@@ -1679,6 +1679,10 @@ fn cut_face(face: &str, width: usize) -> String {
     format!("{}…{close}", out.trim_end())
 }
 
+/// The fewest cells a face is cut to so that its row's boxes stay on
+/// one row.
+const MIN_WHOLE_FACE: usize = 8;
+
 /// A box to place: where Chrome put it, and what it holds.
 struct Item {
     source: Option<usize>,
@@ -1707,6 +1711,16 @@ struct Item {
     media: Option<(usize, usize, usize)>,
     /// Kept to one line, cut with `…` (a control's face).
     one_line: bool,
+    /// A control's face that a full row can hold: never split over rows.
+    /// It takes the cells it needs where it can ([`min_cells`]), and is
+    /// cut with `…` inside its brackets where it cannot.
+    whole: bool,
+    /// A whole face whose box holds at least half of it: a button that
+    /// shows its label on the page, a little wider in cells than in the
+    /// page's font (or clipped by the page to its box). It is cut with
+    /// `…` to keep its row's boxes on one row. (Not an icon button named
+    /// in words, whose box is a few cells: that one moves whole.)
+    shrinks: bool,
     /// A table cell's row (the table's node, the row's index): the
     /// cells of a row start on one terminal row.
     row: Option<(crate::engine::NodeId, usize)>,
@@ -1823,6 +1837,8 @@ fn project_part(
             log: None,
             media: None,
             one_line: false,
+            whole: false,
+            shrinks: false,
             row: None,
             caption: None,
             editor: None,
@@ -1857,6 +1873,8 @@ fn project_part(
     let mut freed: Vec<(f64, f64, usize, usize)> = Vec::new();
     // Controls: one row each, cut rather than wrapped.
     let mut one_row: Vec<usize> = Vec::new();
+    // One-row faces in boxes taller than a row and a half.
+    let mut tall_faces: Vec<usize> = Vec::new();
     // Text items by what made them, for folding labels into titles: the
     // item, whether its block is a heading, and the block's layer.
     let mut texts: Vec<(usize, bool, Option<usize>)> = Vec::new();
@@ -1940,6 +1958,8 @@ fn project_part(
             log: None,
             media: None,
             one_line: false,
+            whole: false,
+            shrinks: false,
             row: None,
             caption: None,
             editor: None,
@@ -1978,6 +1998,8 @@ fn project_part(
                 log: None,
                 media: None,
                 one_line: false,
+                whole: false,
+                shrinks: false,
                 row: None,
                 caption: None,
                 editor: None,
@@ -2137,6 +2159,8 @@ fn project_part(
                     log: Some(log.node),
                     media: None,
                     one_line: false,
+                    whole: false,
+                    shrinks: false,
                     row: None,
                     caption: None,
                     editor: None,
@@ -2196,6 +2220,8 @@ fn project_part(
                         log: None,
                         media: None,
                         one_line: false,
+                        whole: false,
+                        shrinks: false,
                         row: None,
                         caption: None,
                         editor: None,
@@ -2273,6 +2299,8 @@ fn project_part(
                     log: None,
                     media: Some((*index, rows, w)),
                     one_line: false,
+                    whole: false,
+                    shrinks: false,
                     row: None,
                     caption,
                     editor: None,
@@ -2322,6 +2350,8 @@ fn project_part(
                     log: None,
                     media: None,
                     one_line: false,
+                    whole: false,
+                    shrinks: false,
                     row: None,
                     caption: None,
                     editor: Some((*index, first, Vec::new())),
@@ -2370,6 +2400,7 @@ fn project_part(
                 if cell_len(&text) > room {
                     text = compact_face(&text);
                 }
+                let face_text = text.clone();
                 let span = Span {
                     text,
                     style: style.into(),
@@ -2390,6 +2421,27 @@ fn project_part(
                     first,
                 );
                 item.one_line = !wrap_action;
+                // A bracketed face of at most half a row is never split
+                // (`[Action` over `menu]`); a longer one is text that
+                // wraps, whole (wrap-action-labels).
+                let hint: usize = item
+                    .wrap
+                    .iter()
+                    .flat_map(|(_, first)| first)
+                    .map(|s| cell_len(&s.text))
+                    .sum();
+                item.whole = wrap_action
+                    && matches!(control.role, Role::Button | Role::Tab | Role::MenuItem)
+                    && hint + cell_len(&face_text) <= columns / 2;
+                item.shrinks = item.whole && 2 * (c1 - c0) >= cell_len(&face_text);
+                // A button's box taller than its face (a 40 px round menu
+                // button beside a title's line): see `tall_faces`.
+                if part == Part::Flow
+                    && control.rect.height > 1.5 * ch
+                    && control.rect.height <= 3.0 * ch
+                {
+                    tall_faces.push(items.len());
+                }
                 items.push(item);
             }
             BlockKind::Code => {
@@ -2416,6 +2468,8 @@ fn project_part(
                     log: None,
                     media: None,
                     one_line: false,
+                    whole: false,
+                    shrinks: false,
                     row: None,
                     caption: None,
                     editor: None,
@@ -2783,6 +2837,37 @@ fn project_part(
             }
         }
     }
+    // A face in a box taller than a row (a 40 px round menu button whose
+    // box starts above the title beside it) is level with the line of
+    // text Chrome put within its box's height, the one nearest its
+    // middle: on that text's row, not on the row its box's top rounds to
+    // (a row above the title, where packing lifted it into the card
+    // above).
+    for &n in &tall_faces {
+        let (top, height) = (items[n].top, items[n].bottom - items[n].top);
+        let middle = top + height / 2.0;
+        let level = items
+            .iter()
+            .enumerate()
+            .filter(|&(m, it)| {
+                m != n
+                    && it.wrap.is_some()
+                    && it.row.is_none()
+                    && !tall_faces.contains(&m)
+                    && it.top > top - ch / 2.0
+                    && it.top <= top + height - ch
+            })
+            .map(|(_, it)| it.top)
+            .min_by(|a, b| {
+                (a + ch / 2.0 - middle)
+                    .abs()
+                    .total_cmp(&(b + ch / 2.0 - middle).abs())
+            });
+        if let Some(level) = level {
+            items[n].top = level;
+            items[n].bottom = level + ch;
+        }
+    }
     // A control whose face needs more cells than its box pushes the
     // controls after it on its row to the right.
     let mut rows_of: HashMap<i64, Vec<usize>> = HashMap::new();
@@ -3124,6 +3209,35 @@ fn project_part(
             Some(over) if over > 0 && x0 >= floor + over => over,
             _ => 0,
         };
+        // Still too long for its row, with no cells to move into: the
+        // faces that show their labels on the page ([`Item::shrinks`])
+        // give way, the widest first, none under [`MIN_WHOLE_FACE`]
+        // cells, before any box goes onto a row of its own (a label, a
+        // chapter's button and a `More` button: one row, the chapter cut
+        // with `…`).
+        let mut cut: HashMap<usize, usize> = HashMap::new();
+        if shift == 0 && packed > columns {
+            let mut lens: Vec<(usize, usize)> = row
+                .iter()
+                .filter(|&&m| items[m].shrinks)
+                .map(|&m| (m, drawn_len(&items[m])))
+                .collect();
+            let mut over = packed - columns;
+            while over > 0 {
+                let Some(widest) = lens
+                    .iter_mut()
+                    .filter(|(_, len)| *len > MIN_WHOLE_FACE)
+                    .max_by_key(|(_, len)| *len)
+                else {
+                    break;
+                };
+                widest.1 -= 1;
+                over -= 1;
+            }
+            if over == 0 {
+                cut = lens.into_iter().collect();
+            }
+        }
         // A run of controls alone has its faces shortened to fit already;
         // a line with text in it flows.
         let flows = text || row.iter().any(|m| !one_row.contains(m));
@@ -3137,9 +3251,17 @@ fn project_part(
         }
         for &m in &row {
             let it = &items[m];
-            let (mut a, width, drawn) = (it.x0, it.x1 - it.x0, drawn_len(it));
+            let (mut a, mut width, mut drawn) = (it.x0, it.x1 - it.x0, drawn_len(it));
+            if let Some(&len) = cut.get(&m) {
+                (width, drawn) = (len, len);
+            }
             let overflows = a > end + 1 && a + drawn > columns;
-            if shift > 0 || a <= end || line > 0 || !moved.is_empty() && overflows {
+            if shift > 0
+                || a <= end
+                || line > 0
+                || !moved.is_empty() && overflows
+                || cut.contains_key(&m)
+            {
                 a = end + 1;
                 if flows && a + drawn > columns && a > start + 1 {
                     line += 1;
@@ -3180,6 +3302,11 @@ fn project_part(
             // On the face's row, as Chrome has them on its line; the rest
             // on the rows under it, first on theirs: they continue it.
             let row_top = (items[face].top / ch).round() * ch;
+            // A text the run follows keeps the cells its words take: a
+            // whole face after it does not grow back over them.
+            if text && shift == 0 && !moved.is_empty() {
+                items[face].x1 = items[face].x1.max(reach);
+            }
             for (m, a, b, line) in moved {
                 let item = &mut items[m];
                 item.x0 = a;
@@ -3286,7 +3413,7 @@ fn project_part(
         let Some((spans, first)) = &items[n].wrap else {
             continue;
         };
-        let want = min_content(first, spans).min(columns);
+        let want = min_cells(&items[n], first, spans).min(columns);
         let (top, bottom, x0, x1) = placed[n];
         if x1 - x0 >= want {
             continue;
@@ -3325,21 +3452,49 @@ fn project_part(
             if items[n].one_line {
                 continue;
             }
-            let want = min_content(first, spans).min(columns);
+            let want = min_cells(&items[n], first, spans).min(columns);
             let (top, bottom, mut x0, x1) = placed[n];
             if x1 - x0 >= want {
                 continue;
             }
-            let label = spans
-                .iter()
-                .flat_map(|s| s.text.split_whitespace())
-                .take(2)
-                .count()
-                == 1;
+            let label = items[n].whole
+                || spans
+                    .iter()
+                    .flat_map(|s| s.text.split_whitespace())
+                    .take(2)
+                    .count()
+                    == 1;
             let mut end = x0 + want;
             if end > columns {
                 x0 = columns - want;
                 end = columns;
+                // A whole face moved left takes its cells from the text
+                // that ran up to it on its rows (a title before a menu
+                // button), which wraps a cell before it; a text that
+                // cannot give them (its longest word needs them) keeps
+                // them, and the face is cut.
+                if items[n].whole {
+                    for m in 0..items.len() {
+                        let (t, b, m0, m1) = placed[m];
+                        if m == n || t >= bottom - 0.5 || top >= b - 0.5 || m1 <= x0 || m0 >= x0 {
+                            continue;
+                        }
+                        let gives = match &items[m].wrap {
+                            Some((spans, first)) => {
+                                !items[m].one_line
+                                    && !items[m].whole
+                                    && x0 > m0 + min_content(first, spans)
+                            }
+                            None => false,
+                        };
+                        if gives {
+                            items[m].x1 = x0 - 1;
+                            placed[m].3 = x0 - 1;
+                        } else {
+                            x0 = x0.max((m1 + 1).min(placed[n].2));
+                        }
+                    }
+                }
             }
             // What starts in the cells it takes, on its rows, and what
             // each can give: its new first column.
@@ -3426,7 +3581,7 @@ fn project_part(
             continue;
         };
         item.lines = wrap(spans, item.x1 - item.x0, first, &[]);
-        if item.one_line && item.lines.len() > 1 {
+        if (item.one_line || item.whole) && item.lines.len() > 1 {
             // A face keeps its closing bracket: `[Sign…]`.
             let width = item.x1 - item.x0;
             let hint: usize = first.iter().map(|s| cell_len(&s.text)).sum();
@@ -3503,7 +3658,15 @@ fn project_part(
             for i in window {
                 match group.last() {
                     Some(&g) if items[i].x0 < items[g].x1 => continue,
-                    Some(&g) if items[i].x0 > items[g].x1 + LEVEL_GUTTER_CELLS => {
+                    // (A whole face level with a text is in its row
+                    // however far the text's words end from it: a menu
+                    // button at the right edge of a card with a short
+                    // title. Alone, it packed upwards onto a row of its
+                    // own above the title.)
+                    Some(&g)
+                        if items[i].x0 > items[g].x1 + LEVEL_GUTTER_CELLS
+                            && !(items[i].whole && items[g].wrap.is_some()) =>
+                    {
                         groups.push(std::mem::take(&mut group));
                     }
                     _ => {}
@@ -4676,6 +4839,16 @@ fn gutter_rows(items: &mut [Item], page: &Page, ch: f64) {
             );
             item.editor = Some((index, first, gutter));
         }
+    }
+}
+
+/// The fewest cells `item` needs: its whole face when that is never
+/// split ([`Item::whole`]), else its longest word ([`min_content`]).
+fn min_cells(item: &Item, first: &[Span], spans: &[Span]) -> usize {
+    if item.whole {
+        first.iter().chain(spans).map(|s| cell_len(&s.text)).sum()
+    } else {
+        min_content(first, spans)
     }
 }
 

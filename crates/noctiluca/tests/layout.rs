@@ -3454,3 +3454,141 @@ fn a_cells_paragraphs_stay_paragraphs_and_its_header_keeps_its_line() {
     assert!(lines[bob - 2].contains("reply"), "{lines:#?}");
     assert_eq!(at("A short answer."), bob + 1, "{lines:#?}");
 }
+
+/// A card as a results page lays it out: a title, a 40 px menu button at
+/// its right whose box starts above the title's first line, and a strip
+/// under them of a number, a label, a chapter's button and a `More`
+/// button, the chapter's label `chapter_text` in a box of 24 cells.
+fn crowded_card(title_text: &str, title: (f64, f64), chapter_text: &str) -> Vec<String> {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/crowded-card.html",
+        "Crowded",
+        960.0,
+        900.0,
+    );
+    let body = p.body();
+    let above = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(524.0, 482.0, 364.0, 36.0)),
+    );
+    p.text(
+        above,
+        "The card above ends here, with two lines of its own text.",
+        Rect::new(524.0, 482.0, 364.0, 36.0),
+    );
+    let (title_width, title_height) = title;
+    let heading = p.element(
+        body,
+        "H3",
+        &[],
+        &[],
+        Some(Rect::new(524.0, 606.0, title_width, title_height + 6.0)),
+    );
+    p.text(
+        heading,
+        title_text,
+        Rect::new(524.0, 608.0, title_width, title_height),
+    );
+    p.element(
+        body,
+        "BUTTON",
+        &[("aria-label", "Action menu")],
+        &[],
+        Some(Rect::new(896.0, 595.0, 40.0, 40.0)),
+    );
+    let number = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(532.0, 700.0, 52.0, 18.0)),
+    );
+    p.text(number, "No. 1", Rect::new(532.0, 702.0, 40.0, 14.0));
+    let label = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(596.0, 700.0, 94.0, 18.0)),
+    );
+    p.text(
+        label,
+        "Matching chapter",
+        Rect::new(596.0, 702.0, 94.0, 14.0),
+    );
+    let chapter = p.element(
+        body,
+        "BUTTON",
+        &[],
+        &[("overflow-y", "hidden")],
+        Some(Rect::new(696.0, 700.0, 196.0, 18.0)),
+    );
+    p.text(chapter, chapter_text, Rect::new(696.0, 702.0, 192.0, 32.0));
+    p.element(
+        body,
+        "BUTTON",
+        &[("aria-label", "More")],
+        &[],
+        Some(Rect::new(892.0, 689.0, 40.0, 40.0)),
+    );
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_controls_label_is_never_split_over_rows() {
+    // The menu button's box is taller than its face and starts above the
+    // title's line: its face is on the row of its box's middle, the
+    // title's row, whole, and the title wraps before it. It used to go a
+    // row above the title, into the card above, as `[Action` / `menu]`.
+    let long = "Learn the whole language in one sitting, a complete course";
+    let chapter = "0:57 Part I: Why the code does not break";
+    let lines = crowded_card(long, (364.0, 46.0), chapter);
+    let text = lines.join("\n");
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {text}"))
+    };
+    assert!(
+        lines[at("Learn the whole")].ends_with("[Action menu]"),
+        "{text}"
+    );
+    assert!(!text.contains("[Action\n"), "{text}");
+    // A label wider in cells than its box, between a label and a button:
+    // one row, cut with `…` inside its brackets (the page clips it too);
+    // never `break]` on a row of its own, nor `[More]`.
+    let strip = &lines[at("Matching chapter")];
+    assert!(strip.contains("Matching chapter [0:57 Part I"), "{text}");
+    assert!(strip.ends_with("…] [More]"), "{text}");
+    assert!(!text.contains("break]"), "{text}");
+    // A short title far from the button: still one row, the button's.
+    let lines = crowded_card("A short title", (110.0, 20.0), chapter);
+    let text = lines.join("\n");
+    let row = lines
+        .iter()
+        .find(|l| l.contains("A short title"))
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(row.ends_with("[Action menu]"), "{text}");
+    // With room on the row, the label is whole.
+    let lines = crowded_card(long, (364.0, 46.0), "0:57 Part I: Why");
+    let text = lines.join("\n");
+    let strip = lines
+        .iter()
+        .find(|l| l.contains("Matching chapter"))
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(
+        strip.contains("Matching chapter [ 0:57 Part I: Why ]"),
+        "{text}"
+    );
+    assert!(strip.ends_with("[More]"), "{text}");
+}
