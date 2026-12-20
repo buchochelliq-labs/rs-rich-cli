@@ -45,7 +45,10 @@ fn two_tabs_at_one_address_are_two_documents() {
         url: "second.html".into(),
     });
     next(&updates, "the tab shown", |u| match u {
-        Update::Done(id, result) if id == shown => Some(result.unwrap()),
+        Update::Done(id, result) if id == shown => {
+            result.unwrap();
+            Some(())
+        }
         _ => None,
     });
     let second = next(&updates, "the second tab's page", |u| match u {
@@ -61,7 +64,10 @@ fn two_tabs_at_one_address_are_two_documents() {
         url: "second.html".into(),
     });
     next(&updates, "the first tab shown", |u| match u {
-        Update::Done(id, result) if id == back => Some(result.unwrap()),
+        Update::Done(id, result) if id == back => {
+            result.unwrap();
+            Some(())
+        }
         _ => None,
     });
     let again = next(&updates, "the first tab's page", |u| match u {
