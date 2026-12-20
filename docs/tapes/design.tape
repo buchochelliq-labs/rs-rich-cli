@@ -17,7 +17,7 @@ Enter
 Wait /intuiTUIve design/
 Sleep 400ms
 Screenshot dark
-Alt+M
+Alt+m
 Wait /cannot be undone/
 Sleep 300ms
 Screenshot dialog

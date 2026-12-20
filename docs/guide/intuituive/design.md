@@ -150,8 +150,10 @@ and modals get theirs without asking: `cx.popup` casts a shadow, and
 `cx.modal` and the built-in dialogs also dim what is behind them.
 `ModalOptions::no_shadow()`, `no_backdrop()` and `plain()` turn that off,
 and `shadow("…")` and `backdrop("…")` still take a style of your own.
-Toasts float the same way, two cells in from the screen's edge, so a
-toast's box never runs into a panel's border.
+A shadow is the `shadow` ground, a step darker than what it falls on, one
+cell to the right and one row down. Toasts float the same way, inside the
+screen's margin and inside the innermost panel at their corner, so a
+toast's box never lies across a panel's border.
 
 ![A dialog over the design example: what is behind it is dimmed, and the box casts a shadow](../../media/tapes/design/dialog.png)
 

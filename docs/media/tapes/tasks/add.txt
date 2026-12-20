@@ -23,6 +23,6 @@ Due           YYYY-MM-DD hh:mm:ss                                               
 Last modified YYYY-MM-DD hh:mm:ss (5d)                                                                       │
 Tags          review                                                                                         │
 Virtual tags  ANNOTATED DUE OVERDUE PENDING PROJECT READY TAGGED UNBLOCKED                                   │
-UUID          5e project:home.bills  -000000000003                                                           │
+UUID          5e▌project:home.bills  -000000000003                                                           │
 Add Task         project:home.garden
 Water the plants project:home.bills

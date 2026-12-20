@@ -12,7 +12,7 @@ Kinds                                                                           
 • Copepods                                                                                         ┃
 1. Bloom                                                                                           ┃
 2. Glow   ╭─ Open: an address, a keyword, or words to search ────────────────────────────╮         ┃
-          │lamp shine                                                                    │         ┃
+          │ lamp shine                                                                   │         ┃
 │ The sea ╰──────────────────────────────────────────────────────────────────────────────╯         ┃
                                                                                                    ┃
 ▏glow = touch * 0.1                                                                                ┃

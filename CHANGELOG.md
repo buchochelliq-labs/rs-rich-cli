@@ -65,7 +65,8 @@ from 0.1.0: that is the point. Nothing in the API was removed.
   modals sit on the `panel` ground and cast a shadow, and modals dim
   what is behind them, by default. `ModalOptions::no_shadow`,
   `no_backdrop` and `plain` opt out. Toasts float on their own ground
-  with a shadow, two cells in from the edge.
+  with a shadow, inside the screen's margin and off the lines of the
+  panel at their corner.
 - **Buttons** are one row tall whatever room the layout gives; only
   `Primary` is solid. Chips sit on `boost`.
 - **Spacing**: `design::space` (0, 1, 2, 4 across; 0, 1 down, and the

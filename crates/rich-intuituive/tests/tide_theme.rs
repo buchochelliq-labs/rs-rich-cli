@@ -204,11 +204,13 @@ fn the_256_form_is_palette_entries_and_the_16_form_terminal_colours() {
         assert!(r >= 3.0, "{name}: the bar on the selection is {r:.2}");
         // Without colour: the mono preset.
         let none = theme.for_colors(None);
-        assert!(
-            none.styles
-                .iter()
-                .all(|(_, s)| s.color().is_none() && s.bgcolor().is_none())
-        );
+        for role in Role::ALL {
+            let style = none.role(role);
+            assert!(
+                style.color().is_none() && style.bgcolor().is_none(),
+                "{name}: {role}"
+            );
+        }
     }
 }
 
@@ -462,18 +464,18 @@ fn a_modal_is_lifted_and_dims_what_is_behind_it_unless_told_not_to() {
     };
     let lifted = open(None);
     // The backdrop over the page, the panel's ground under the box, and the
-    // shadow two cells right and one row down.
+    // shadow one cell right and one row down.
     assert!(lifted.contains("[#566176 on #090c11]below"), "{lifted}");
     assert!(lifted.contains("on #1f2735"), "{lifted}");
-    assert!(lifted.contains("on #05070a"), "{lifted}");
+    assert!(lifted.contains("on #050709"), "{lifted}");
     let plain = open(Some(ModalOptions::plain()));
     assert!(
-        !plain.contains("#090c11") && !plain.contains("#05070a"),
+        !plain.contains("#090c11") && !plain.contains("#050709"),
         "{plain}"
     );
     assert!(plain.starts_with("below"), "{plain}");
     let no_backdrop = open(Some(ModalOptions::new().no_backdrop()));
-    assert!(no_backdrop.contains("on #05070a") && !no_backdrop.contains("#090c11"));
+    assert!(no_backdrop.contains("on #050709") && !no_backdrop.contains("#090c11"));
     assert_eq!(Elevation::Modal.ground(), Role::Panel);
     assert!(Elevation::Modal.backdrop() && !Elevation::Popup.backdrop());
 }

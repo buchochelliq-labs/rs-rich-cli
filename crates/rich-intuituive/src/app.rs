@@ -5728,6 +5728,9 @@ impl App {
                     .shadow
                     .style(console, lifted, "shadow")
                     .filter(|style| !style.is_null());
+                let page = (self.theme.painted_ground().as_ref())
+                    .and_then(Style::bgcolor)
+                    .and_then(rich::Color::get_truecolor);
                 if layer.modal.is_some() && (backdrop.is_some() || shadow.is_some()) {
                     let damaged: Vec<Rect> = if full {
                         vec![area]
@@ -5745,8 +5748,7 @@ impl App {
                         }
                     }
                     if let Some(shadow) = shadow {
-                        // A cell is about twice as tall as wide: the
-                        // design language's shadow reaches two columns
+                        // How far the theme's shadow reaches: one cell
                         // right and one row down.
                         let (across, down) = self.theme.look.shadow;
                         let strips = [
@@ -5764,12 +5766,8 @@ impl App {
                             ),
                         ];
                         for strip in strips {
-                            for part in &damaged {
-                                let part = strip.intersection(*part);
-                                if !part.is_empty() {
-                                    restyle_rect(screen, part, &shadow);
-                                }
-                            }
+                            let strip = strip.intersection(area);
+                            cast_shadow(screen, strip, Some(&damaged), &shadow, page);
                         }
                     }
                 }
@@ -5873,7 +5871,17 @@ impl App {
             let corner = self.toast_corner;
             let widest = crate::place::resolve(self.notify_width, area.width, &|| area.width);
             let look = (&self.theme, corner, widest);
-            let drawn = crate::notify::draw(console, screen, area, &notes, look);
+            // A toast's shadow falls on what was drawn this frame: the
+            // cells kept from the last one have theirs already.
+            let redrawn = (!full).then_some(frame.damage.as_slice());
+            let drawn = crate::notify::draw(
+                console,
+                screen,
+                area,
+                &notes,
+                look,
+                (&self.toast_hits, redrawn),
+            );
             frame.damage.extend(drawn.iter().map(|d| d.changed));
             self.toast_hits = drawn;
         }
@@ -10676,6 +10684,55 @@ struct Drag {
 }
 
 /// Lay `style` over every cell of `rect`.
+/// Cast a shadow on the cells of `rect`: each a step darker than it
+/// was, its own ground (else `page`, the theme's) mixed towards black,
+/// so a shadow reads the same on the page, on a selected row and on a
+/// backdrop. Where the theme's `shadow` is not a true colour (256 and
+/// 16 colours) or the page's is not known, the cells are restyled in
+/// it instead. Cast once on a cell: again, it would darken further.
+pub(crate) fn cast_shadow(
+    screen: &mut Screen,
+    rect: Rect,
+    parts: Option<&[Rect]>,
+    shadow: &Style,
+    page: Option<rich::ColorTriplet>,
+) {
+    // Only the cells of `rect` inside `parts` (all of it without), each
+    // once however many parts hold it.
+    let inside = |x: u16, y: u16| parts.is_none_or(|parts| parts.iter().any(|p| p.contains(x, y)));
+    use rich::color::ColorType;
+    let blends = shadow
+        .bgcolor()
+        .is_some_and(|c| c.kind == ColorType::Truecolor);
+    let (true, Some(page)) = (blends, page) else {
+        for row in rect.y..rect.bottom() {
+            for column in (rect.x..rect.right()).filter(|x| inside(*x, row)) {
+                screen.restyle(column, row, shadow);
+            }
+        }
+        return;
+    };
+    let black = rich::ColorTriplet::new(0, 0, 0);
+    for row in rect.y..rect.bottom() {
+        for column in (rect.x..rect.right()).filter(|x| inside(*x, row)) {
+            let Some(cell) = screen.get(column, row) else {
+                continue;
+            };
+            let own = screen.style(cell.style).cloned();
+            let pick = |get: fn(&Style) -> Option<&rich::Color>| {
+                own.as_ref()
+                    .and_then(get)
+                    .and_then(rich::Color::get_truecolor)
+            };
+            let ground = crate::fx::mix(pick(Style::bgcolor).unwrap_or(page), black, 0.45);
+            let ink = pick(Style::color).map(|ink| crate::fx::mix(ink, black, 0.3));
+            let color = |c: rich::ColorTriplet| rich::Color::from_rgb(c.red, c.green, c.blue);
+            let over = Style::from_color(ink.map(color), Some(color(ground)));
+            screen.restyle(column, row, &over);
+        }
+    }
+}
+
 fn restyle_rect(screen: &mut Screen, rect: Rect, style: &Style) {
     for row in rect.y..rect.bottom() {
         for column in rect.x..rect.right() {

@@ -412,7 +412,8 @@ impl Roles {
             selection: pick("#1c3250", "#d3e3fb"),
             selection_blur: pick("#2b364a", "#d1d9e6"),
             backdrop: pick("#090c11", "#c6ccd7"),
-            shadow: pick("#05070a", "#a9b1c0"),
+            // A step darker than the page and than the backdrop.
+            shadow: pick("#070a0e", "#b3bbc8"),
             border: pick("#36425c", "#b6c0d1"),
             text: pick("#dbe1ec", "#1a2230"),
             muted: pick("#96a1b4", "#535e72"),
@@ -833,7 +834,7 @@ impl Look {
         gutter: 2,
         panel: space::PANEL,
         dialog: space::DIALOG,
-        shadow: (2, 1),
+        shadow: (1, 1),
         lifted: true,
         dark: None,
         ansi: None,

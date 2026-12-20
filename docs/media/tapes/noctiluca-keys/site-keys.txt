@@ -1,7 +1,7 @@
  NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Reader fixture
  https://fixture.example/reader.html
 Plank╭─ Site shortcuts ───────────────────────────────────────────────────────────────────────╮    ┃
-     │▸          n  link "the second page"  [fixture.example]                                 │    ┃
+     │ ▸          n  link "the second page"  [fixture.example]                                │    ┃
 Tiny │                                                                                        │    ┃
      │                                                                                        │    ┃
 Kinds│                                                                                        │    ┃
@@ -23,7 +23,7 @@ Name │                                                                        
 ─────│                                                                                        │    ┃
 Nocti│                                                                                        │    ┃
 Copep│                                                                                        │    ┃
-     │Enter tests · d removes · e binds another key · s: this host or *.host · Esc closes     │    │
+     │ Enter tests · d removes · e binds another key · s: this host or *.host · Esc closes    │    │
 image╰────────────────────────────────────────────────────────────────────────────────────────╯    │
 ▀▀▀▀▀                                                                                              │
  reader | row 1/29

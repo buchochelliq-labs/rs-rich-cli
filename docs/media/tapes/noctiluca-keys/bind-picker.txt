@@ -1,29 +1,29 @@
  NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Reader fixture
  https://fixture.example/reader.html
 Plank╭─ Bind a key on this site: to what? ────────────────────────────────────────────────────╮    ┃
-     │▸ link "open sea"                                                                       │    ┃
-Tiny │  link "the second page"                                                                │    ┃
-     │  action open  Open an address, a keyword or a search                                   │    ┃
-Kinds│  action open_tab  Open in a new tab                                                    │    ┃
-     │  action address  Edit this page's address                                              │    ┃
-• Din│  action hints  Link hints: follow a link or use a control                              │    ┃
-  ◦ N│  action back  Back                                                                     │    ┃
-  ◦ P│  action forward  Forward                                                               │    ┃
-• Cop│  action reload  Reload                                                                 │    ┃
-1. Bl│  action tab.next  Next tab                                                             │    ┃
-2. Gl│  action tab.previous  Previous tab                                                     │    ┃
-     │  action find  Find in page                                                             │    ┃
-│ The│  action find.next  Next match                                                          │    ┃
-     │  action find.previous  Previous match                                                  │    ┃
-▏glow│  action scroll.down  Scroll down                                                       │    ┃
-▏slee│  action scroll.up  Scroll up                                                           │    ┃
-     │  action page.down  Page down                                                           │    ┃
-Sizes│  action page.up  Page up                                                               │    ┃
-Name │  action top  To the top                                                                │    ┃
-─────│  action bottom  To the bottom                                                          │    ┃
-Nocti│  action reader  Reader mode on or off                                                  │    ┃
+     │ ▸ link "open sea"                                                                      │    ┃
+Tiny │   link "the second page"                                                               │    ┃
+     │   action open  Open an address, a keyword or a search                                  │    ┃
+Kinds│   action open_tab  Open in a new tab                                                   │    ┃
+     │   action address  Edit this page's address                                             │    ┃
+• Din│   action hints  Link hints: follow a link or use a control                             │    ┃
+  ◦ N│   action back  Back                                                                    │    ┃
+  ◦ P│   action forward  Forward                                                              │    ┃
+• Cop│   action reload  Reload                                                                │    ┃
+1. Bl│   action tab.next  Next tab                                                            │    ┃
+2. Gl│   action tab.previous  Previous tab                                                    │    ┃
+     │   action find  Find in page                                                            │    ┃
+│ The│   action find.next  Next match                                                         │    ┃
+     │   action find.previous  Previous match                                                 │    ┃
+▏glow│   action scroll.down  Scroll down                                                      │    ┃
+▏slee│   action scroll.up  Scroll up                                                          │    ┃
+     │   action page.down  Page down                                                          │    ┃
+Sizes│   action page.up  Page up                                                              │    ┃
+Name │   action top  To the top                                                               │    ┃
+─────│   action bottom  To the bottom                                                         │    ┃
+Nocti│   action reader  Reader mode on or off                                                 │    ┃
 Copep│                                                                                        │    ┃
-     │Enter chooses · Esc closes                                                              │    │
+     │ Enter chooses · Esc closes                                                             │    │
 image╰────────────────────────────────────────────────────────────────────────────────────────╯    │
 ▀▀▀▀▀                                                                                              │
  reader | row 1/29

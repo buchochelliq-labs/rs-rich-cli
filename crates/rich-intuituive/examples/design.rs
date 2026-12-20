@@ -113,9 +113,9 @@ fn roles() -> Node {
     label(
         "[text]text[/]  [muted]muted[/]  [faint]faint[/]  [primary]primary[/]  [accent]accent[/]  \
          [success]success[/]  [warning]warning[/]  [error]error[/]  [link]link[/]\n\
-         [on background] background [/][on surface] surface [/][on panel] panel [/]\
-         [on boost] boost [/][selection] selection [/][solid] solid [/]\
-         [on diff-added] added [/][on diff-removed] removed [/]",
+         [background] background [/][surface] surface [/][panel] panel [/]\
+         [boost] boost [/][selection] selection [/][solid] solid [/]\
+         [diff-added] added [/][diff-removed] removed [/]",
     )
     .fixed(2)
 }

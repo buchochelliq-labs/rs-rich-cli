@@ -30,5 +30,5 @@
 
 ╭─ Prompt · mode Ask (Shift+Tab, Alt+M · Plan mode too) ─────────────────────────────────────────────────────╮
 │Greet by name in @src/main.rs                                                                               │
-╰───────────────── src/main.rs  ─────────────────────────────────────────────────────────────────────────────╯
+╰─────────────────▌src/main.rs  ─────────────────────────────────────────────────────────────────────────────╯
 Enter send · Alt+Enter line · Shift+Tab/Alt+M mode · Alt+M choose a mode · Ctrl+N new · Ctrl+O reopen

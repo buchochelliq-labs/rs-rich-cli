@@ -10,9 +10,9 @@ Kinds                                                                           
   ◦ Noctiluca                                                                                      ┃
   ◦ Pyrocystis                                                                                     ┃
 • Copepods╭─ Bind a key on this site ────────────────────────────────────────────────────╮         ┃
-1. Bloom  │Bind a key to link "the second page" on fixture.example.                      │         ┃
-2. Glow   │n already does find.next here: Enter replaces it.                             │         ┃
-          │n: Enter binds it on fixture.example · w on *.fixture.example · Esc cancels   │         ┃
+1. Bloom  │ Bind a key to link "the second page" on fixture.example.                     │         ┃
+2. Glow   │ n already does find.next here: Enter replaces it.                            │         ┃
+          │ n: Enter binds it on fixture.example · w on *.fixture.example · Esc cancels  │         ┃
 │ The sea │                                                                              │         ┃
           │                                                                              │         ┃
 ▏glow = to│                                                                              │         ┃
