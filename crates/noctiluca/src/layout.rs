@@ -2507,8 +2507,7 @@ fn project_part(
                 columns,
                 (cw, ch),
                 &snap,
-                minimum,
-                fits,
+                (minimum, fits),
                 |item| {
                     (
                         &mut item.top,
@@ -3417,7 +3416,8 @@ fn project_part(
         })
         .collect();
     // Each float placed so far: its rows (first, end) and its columns.
-    let mut float_at: Vec<Option<((usize, usize), (usize, usize))>> = vec![None; page.floats.len()];
+    type Extent = ((usize, usize), (usize, usize));
+    let mut float_at: Vec<Option<Extent>> = vec![None; page.floats.len()];
     let mut placed_logs = Vec::new();
     let slot_start = slots.len();
     let mut occupied: Vec<(NodeId, Region)> = Vec::new();
@@ -3972,8 +3972,9 @@ fn snap_grid<T>(
     columns: usize,
     cell: (f64, f64),
     snap: &dyn Fn(f64, f64) -> (usize, usize),
-    minimum: usize,
-    fits: usize,
+    // The least cells a card has when the grid flows, and the cells a
+    // card has when the grid is left as Chrome fitted it.
+    (minimum, fits): (usize, usize),
     parts: impl Fn(
         &mut T,
     ) -> (

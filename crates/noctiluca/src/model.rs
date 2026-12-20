@@ -996,7 +996,7 @@ pub struct Page {
     #[doc(hidden)]
     /// The grounds the page paints under its blocks, by the block's node:
     /// the saturated background colour of a bar, a button or a badge (a
-    /// box at most [`MAX_GROUND_HEIGHT`] tall) the block is in, as red,
+    /// box six rows tall at most) the block is in, as red,
     /// green and blue. A block not here stands on the page's own ground.
     pub grounds: HashMap<NodeId, [u8; 3]>,
     #[doc(hidden)]
@@ -1765,7 +1765,7 @@ fn article(page: &Page, contents: &[(usize, usize, bool)]) -> Option<(usize, usi
 /// A ground is a box at most this many CSS pixels tall (six rows): a bar,
 /// a button, a badge. A taller coloured box is a panel or the page, whose
 /// colour the terminal's own ground stands for.
-pub const MAX_GROUND_HEIGHT: f64 = 108.0;
+const MAX_GROUND_HEIGHT: f64 = 108.0;
 
 /// Each block's [ground](Page::grounds): the nearest box around it (itself
 /// first) that paints an opaque background. A saturated colour on a short
