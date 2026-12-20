@@ -864,3 +864,83 @@ fn a_buttons_wide_face_moves_the_trail_after_it_along_its_row() {
         "{lines:#?}"
     );
 }
+
+#[test]
+fn a_tab_in_the_background_keeps_its_text_and_its_scroll() {
+    let Some(binary) = chrome() else { return };
+    let mut live = Live::start(binary);
+    let name_of = |page: &Page| {
+        page.controls
+            .iter()
+            .find(|c| c.name == "Name")
+            .and_then(|c| c.value.clone())
+    };
+    // Where Chrome has the page scrolled: the next metrics update.
+    fn scrolled(live: &mut Live, ask: Command) -> f64 {
+        live.tab.send(ask);
+        let start = Instant::now();
+        loop {
+            assert!(start.elapsed() < Duration::from_secs(30), "no metrics");
+            match live.updates.recv_timeout(Duration::from_millis(100)) {
+                Ok(Update::Metrics(m)) => return m.scroll_y,
+                Ok(Update::Page(page)) => live.page = Some(page),
+                Ok(Update::Done(id, result)) => live.done.push((id, result)),
+                _ => {}
+            }
+        }
+    }
+    // Tab 0: a form, with a name typed into its field.
+    let page = live.open_form("form.html");
+    let field = page.controls.iter().find(|c| c.name == "Name").unwrap();
+    let id = live.tab.send(Command::Act {
+        binding: field.binding(&page),
+        intent: Intent::SetValue {
+            value: "Grace Hopper".into(),
+            base: Some("Ada".into()),
+        },
+    });
+    assert_eq!(live.result(id), Ok(()));
+    live.wait("the typed name", |p| {
+        name_of(p).as_deref() == Some("Grace Hopper")
+    });
+    // Tab 1: a tall page of its own, scrolled down.
+    let tall = fixture("search-results.html");
+    live.tab.send(Command::TabShow {
+        from: 0,
+        tab: 1,
+        url: tall.clone(),
+    });
+    live.wait("the second tab's page", |p| {
+        p.url == tall && p.text().contains("Tide tables for today")
+    });
+    let down = scrolled(&mut live, Command::Scroll(300.0));
+    assert!(down > 100.0, "the page scrolled: {down}");
+    // Back to tab 0: the page it had, not its address opened again. A
+    // page opened again would hold the form's first value, "Ada".
+    let form = fixture("form.html");
+    live.tab.send(Command::TabShow {
+        from: 1,
+        tab: 0,
+        url: form.clone(),
+    });
+    let page = live.wait("the first tab's page", |p| {
+        p.url == form && !p.controls.is_empty()
+    });
+    assert_eq!(name_of(&page).as_deref(), Some("Grace Hopper"));
+    // And tab 1 again: where it was left scrolled.
+    live.tab.send(Command::TabShow {
+        from: 0,
+        tab: 1,
+        url: tall.clone(),
+    });
+    live.wait("the second tab again", |p| p.url == tall);
+    let kept = scrolled(&mut live, Command::Wheel(0.0));
+    assert!(
+        (kept - down).abs() < 2.0,
+        "scrolled to {down}, back at {kept}"
+    );
+    // A closed tab's page ends, and the tab in front goes on working.
+    live.tab.send(Command::TabClose(0));
+    let again = scrolled(&mut live, Command::Scroll(0.0));
+    assert!(again < 1.0, "{again}");
+}

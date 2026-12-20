@@ -133,7 +133,7 @@ fn the_f1_overlay_lists_the_registry_with_reasons_and_follows_the_page() {
     wait_for(&mut driver, "Link hints");
     let text = screen(&driver);
     assert!(text.contains("Back (Nothing to go back to.)"), "{text}");
-    assert!(text.contains("One tab for now"), "{text}");
+    assert!(text.contains("One tab is open"), "{text}");
     // The page moves while the overlay is open: it follows.
     state.lock().unwrap().go("second.html");
     wait_for(&mut driver, "Second page");
@@ -1315,4 +1315,46 @@ fn the_last_sessions_tabs_come_back_when_no_address_is_given() {
     wait_for(&mut driver, "Plankton");
     wait_for(&mut driver, "/3");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_pages_kept_loaded_are_bounded_and_the_rest_say_so() {
+    use noctiluca::__private::tab::MAX_LIVE_TABS;
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    // One tab more than the browser keeps pages for.
+    for n in 0..MAX_LIVE_TABS {
+        driver.press("O");
+        wait_for(&mut driver, "Open in a new tab");
+        driver.type_text("https://fixture.example/docs.html");
+        driver.press("enter");
+        wait_for(&mut driver, &format!("tab {}/{}", n + 2, n + 2));
+    }
+    // The page longest in the background ended: the first tab's. (The
+    // tab's worker is a thread of its own: it gets there in a moment.)
+    let start = Instant::now();
+    while state.lock().unwrap().closed.is_empty() && start.elapsed() < Duration::from_secs(10) {
+        driver.settle();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    {
+        let state = state.lock().unwrap();
+        assert_eq!(state.closed.len(), 1, "{:?}", state.closed);
+        assert_eq!(state.background.len(), MAX_LIVE_TABS - 1);
+    }
+    // The list says which tab has no page.
+    driver.press("g l");
+    wait_for(&mut driver, "Enter goes to it");
+    let list = screen(&driver);
+    assert_eq!(list.matches("not loaded").count(), 1, "{list}");
+    let first = list.lines().find(|l| l.contains("second.html")).unwrap();
+    assert!(first.contains("not loaded"), "{list}");
+    // Shown again, it opens its address in a page of its own.
+    let opened = state.lock().unwrap().opened.len();
+    driver.press("enter");
+    wait_for(&mut driver, "You followed the link");
+    assert_eq!(state.lock().unwrap().opened.len(), opened + 1);
 }

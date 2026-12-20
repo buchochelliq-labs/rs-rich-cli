@@ -14,6 +14,12 @@ view = "projection"
 # projection, and in Chrome's pixels where the image protocol keeps
 # transparency. --transparent sets it for one run.
 transparent = false
+# The pages visited and the tabs open are kept in the data directory
+# (history.tsv, session.tsv). false: neither is read or written.
+history = true
+# With no address given, the last session's tabs come back. false: every
+# start is one tab.
+restore = true
 
 [search]
 # The search engine for words the address bar does not know. {} is the

@@ -2425,8 +2425,9 @@ fn tabs_list(b: Browser, cx: &mut Ctx) {
                         } else {
                             "  "
                         },
-                        markup(tab.name()),
-                        markup(&tab.url),
+                        // (One row each: a long title is cut.)
+                        markup(&crate::clean::truncate(tab.name(), 56)),
+                        markup(&crate::clean::truncate(&tab.url, 44)),
                         // A tab with no page in the browser says so: it
                         // opens its address again when shown.
                         if i == t.active() || live.contains(&tab.id) {
@@ -2480,6 +2481,10 @@ fn history_list(b: Browser, cx: &mut Ctx) {
             let room = (viewport().get_untracked().1 as usize * 85 / 100)
                 .saturating_sub(5)
                 .max(3);
+            // The columns a row has: the box's, less its border and mark.
+            let wide = (viewport().get_untracked().0 as usize * 90 / 100)
+                .saturating_sub(6)
+                .max(20);
             let list = text(move || {
                 let all = found();
                 let at = selected.get().min(all.len().saturating_sub(1));
@@ -2496,7 +2501,12 @@ fn history_list(b: Browser, cx: &mut Ctx) {
                             (" ", "")
                         };
                         let name = if title.trim().is_empty() { url } else { title };
-                        format!("{mark} {}  [dim]{}[/]{end}", markup(name), markup(url))
+                        // One row each: a long title is cut, and the
+                        // address has what is left.
+                        let name = crate::clean::truncate(name, wide * 6 / 10);
+                        let rest = wide.saturating_sub(rich::cells::cell_len(&name) + 2);
+                        let url = crate::clean::truncate(url, rest.max(8));
+                        format!("{mark} {}  [dim]{}[/]{end}", markup(&name), markup(&url))
                     })
                     .collect();
                 if out.is_empty() {

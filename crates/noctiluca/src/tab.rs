@@ -2429,8 +2429,11 @@ impl Worker<'_> {
                         // The page in front is another document: read it
                         // now, and again once it settles.
                         self.asked = None;
-                        self.dirty.get_or_insert_with(Instant::now);
                         self.read();
+                        // (A reading the engine refused, its viewport not
+                        // applied yet, is tried again: a page that sits
+                        // still sends no ping to ask for one.)
+                        self.dirty.get_or_insert_with(Instant::now);
                         Ok(())
                     }
                     // An engine with one page: the tab is gone to by its

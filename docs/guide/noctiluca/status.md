@@ -241,7 +241,8 @@ the same pages through a real Chrome in CI.
 
 ### Known limits
 
-- **One tab.** The tab actions are listed and say "One tab for now".
+- **Eight loaded tabs.** More tabs than that are kept as addresses and
+  open again when shown.
 - **The projection is rough:** no fixed or sticky layer, no paint order.
 - **No pictures in the projection**, no animated GIFs (a still frame in
   reader mode), and no video frames (a video's sound plays). All three

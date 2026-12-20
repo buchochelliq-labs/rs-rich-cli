@@ -1263,6 +1263,7 @@ impl ChromeEngine {
         }
         let id = self.next_page;
         self.post(Request::NewPage(id, url.to_string()))?;
+        self.left_front();
         self.next_page += 1;
         self.pages.push(id);
         self.front = id;
@@ -1281,8 +1282,21 @@ impl ChromeEngine {
             return Err(io::Error::new(ErrorKind::NotFound, "no such page"));
         }
         self.post(Request::Activate(page.0))?;
+        self.left_front();
         self.front = page.0;
         Ok(())
+    }
+
+    /// Another page is coming in front: from this call on, what was read
+    /// or cast of the page that was is not the front page's. A capture
+    /// scope taken before it is no longer current, and none is given
+    /// until the new front page's viewport is applied.
+    fn left_front(&mut self) {
+        let mut state = lock(&self.shared);
+        state.revision = state.revision.wrapping_add(1);
+        state.applied_viewport = None;
+        state.frame = None;
+        state.raw = None;
     }
 
     /// Close the background page `page`: its target ends. The page in
@@ -2570,13 +2584,12 @@ impl Session {
         self.parked.push((self.front, parked));
         // What is drawn and known is the old page's: none of it is the
         // new front's.
+        // (The engine moved the revision on when it asked for the change,
+        // so a reading begun since is the new front's.)
         let mut state = lock(shared);
-        state.revision = state.revision.wrapping_add(1);
         state.frame = None;
         state.raw = None;
         state.applied_viewport = None;
-        let error = state.state.error.take();
-        drop(error);
         state.state = PageState::default();
         Ok(())
     }

@@ -14,6 +14,10 @@ use crate::engine::{
     Playback, Rect, TabId,
 };
 
+/// A page in the background: its id, the snapshot it shows, its history
+/// and its place in it, and where it is scrolled.
+pub type BackgroundPage = (u64, Option<String>, Vec<String>, usize, f64);
+
 /// What a [`FakeEngine`] shows, shared with the test.
 #[derive(Default, Debug)]
 pub struct FakeState {
@@ -40,7 +44,7 @@ pub struct FakeState {
     /// The pages in the background ([`Engine::tab_open`]): each its id,
     /// the snapshot it shows, its history and place in it, and its scroll
     /// position, kept as they were left.
-    pub background: Vec<(u64, Option<String>, Vec<String>, usize, f64)>,
+    pub background: Vec<BackgroundPage>,
     /// The id of the page in front, and the last id given.
     pub front: u64,
     /// The last page id given.

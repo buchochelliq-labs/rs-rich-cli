@@ -50,8 +50,9 @@ field while you were editing it. Your text is kept. `Ctrl+R` in the field
 takes the page's value; then edit and press Enter again. See
 [Typing in a field](forms.md#typing-in-a-field).
 
-**`O` or `g t` says "One tab for now".** Tabs need several pages in
-rs-rich-embed, which is still to come.
+**A tab reloads when I come back to it.** Eight tabs stay loaded; with
+more, the one longest in the background is kept as its address (the tabs
+list marks it `not loaded`). See [Tabs](reading.md#tabs).
 
 ## Pictures and sound
 

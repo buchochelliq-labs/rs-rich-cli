@@ -48,6 +48,34 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   merge for it: CI's `public API and SemVer` job checks each crate
   against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
 
+### Noctiluca: tabs, history, the session
+
+- **Tabs.** `O` opens an address in a new tab; `g t` and `g T` switch,
+  `g x` closes, `g u` reopens the tab closed last, `g l` lists them. A
+  tab in the background stays loaded: it is a page of its own in Chrome,
+  and comes back with its document, its scroll position and its fields'
+  text. Eight pages are kept; past that the page
+  longest in the background ends and its tab is its address, marked `not
+  loaded` in the list. With more than one tab, the header shows the tabs
+  in place of the title, the one in front always in view and the hidden
+  ones counted at each end.
+- **History with search.** Every page opened is a visit, kept in
+  `history.tsv`; `g h` searches it as you type, by every word, in the
+  address or the title.
+- **The session comes back.** The tabs open are kept in `session.tsv`
+  and restored, by address, when Noctiluca starts with no address.
+  `[startup] restore = false` and `history = false` turn them off.
+- `Options::history` and `Options::tabs`; the `history` module (`History`,
+  `Tabs`). Not breaking.
+
+### rs-rich-embed: several pages in one `ChromeEngine`
+
+- `ChromeEngine::new_page`, `activate_page`, `close_page`, `page` and
+  `pages`, and `PageId`. Each page is a Chrome target of its own; the one
+  in front is the one every other method is about. A page in the
+  background stays loaded, is not cast, and its events reach no
+  listener. Additive: an engine used with one page works as before.
+
 ### Noctiluca: the projection overhaul
 
 From an audit of 0.1.0 on real sites: the default view gave a poor first

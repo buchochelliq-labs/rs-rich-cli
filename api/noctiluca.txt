@@ -4,7 +4,9 @@ pub struct noctiluca::app::Options
 impl noctiluca::app::Options
 pub fn noctiluca::app::Options::bookmarks(self, noctiluca::bookmarks::Bookmarks) -> noctiluca::app::Options
 pub fn noctiluca::app::Options::config(self, noctiluca::config::Config) -> noctiluca::app::Options
+pub fn noctiluca::app::Options::history(self, noctiluca::history::History) -> noctiluca::app::Options
 pub fn noctiluca::app::Options::images(self, noctiluca::config::Images) -> noctiluca::app::Options
+pub fn noctiluca::app::Options::tabs(self, noctiluca::history::Tabs) -> noctiluca::app::Options
 pub fn noctiluca::app::Options::url(self, impl core::convert::Into<alloc::string::String>) -> noctiluca::app::Options
 pub fn noctiluca::app::Options::view(self, noctiluca::config::View) -> noctiluca::app::Options
 impl core::clone::Clone for noctiluca::app::Options
@@ -258,6 +260,7 @@ pub fn noctiluca::config::Config::audio(&self) -> bool
 pub fn noctiluca::config::Config::bandwidth(&self) -> core::option::Option<u64>
 pub fn noctiluca::config::Config::destination(&self, &str, &str, &[noctiluca::bookmarks::Bookmark]) -> noctiluca::config::Destination
 pub fn noctiluca::config::Config::fps(&self) -> u32
+pub fn noctiluca::config::Config::history(&self) -> bool
 pub fn noctiluca::config::Config::home(&self) -> core::option::Option<&str>
 pub fn noctiluca::config::Config::images(&self) -> noctiluca::config::Images
 pub fn noctiluca::config::Config::load(core::option::Option<&std::path::Path>) -> core::result::Result<noctiluca::config::Config, noctiluca::Error>
@@ -265,6 +268,7 @@ pub fn noctiluca::config::Config::parse(&str) -> core::result::Result<noctiluca:
 pub fn noctiluca::config::Config::path(&self) -> core::option::Option<&std::path::Path>
 pub fn noctiluca::config::Config::preset(&self) -> noctiluca::config::Preset
 pub fn noctiluca::config::Config::profile(&self) -> core::option::Option<&str>
+pub fn noctiluca::config::Config::restore(&self) -> bool
 pub fn noctiluca::config::Config::search(&self) -> &str
 pub fn noctiluca::config::Config::send_to(&self) -> &noctiluca::config::SendTo
 pub fn noctiluca::config::Config::transparent(&self) -> bool
@@ -309,6 +313,108 @@ impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::dump::Format
 impl core::panic::unwind_safe::UnwindSafe for noctiluca::dump::Format
 pub fn noctiluca::dump::dump(&noctiluca::model::Page, noctiluca::dump::Format) -> alloc::string::String
 pub fn noctiluca::dump::read_page(alloc::boxed::Box<dyn noctiluca::Engine>, &str, core::time::Duration) -> core::result::Result<alloc::sync::Arc<noctiluca::model::Page>, noctiluca::Error>
+pub mod noctiluca::history
+pub struct noctiluca::history::History
+impl noctiluca::history::History
+pub fn noctiluca::history::History::items(&self) -> &[noctiluca::history::Visit]
+pub fn noctiluca::history::History::load(&std::path::Path) -> noctiluca::history::History
+pub fn noctiluca::history::History::record(&mut self, &str, &str) -> std::io::error::Result<()>
+pub fn noctiluca::history::History::record_at(&mut self, &str, &str, u64) -> std::io::error::Result<()>
+pub fn noctiluca::history::History::remove(&mut self, &str) -> std::io::error::Result<()>
+pub fn noctiluca::history::History::search(&self, &str) -> alloc::vec::Vec<&noctiluca::history::Visit>
+impl core::clone::Clone for noctiluca::history::History
+pub fn noctiluca::history::History::clone(&self) -> noctiluca::history::History
+impl core::cmp::Eq for noctiluca::history::History
+impl core::cmp::PartialEq for noctiluca::history::History
+pub fn noctiluca::history::History::eq(&self, &noctiluca::history::History) -> bool
+impl core::default::Default for noctiluca::history::History
+pub fn noctiluca::history::History::default() -> noctiluca::history::History
+impl core::fmt::Debug for noctiluca::history::History
+pub fn noctiluca::history::History::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for noctiluca::history::History
+impl core::marker::Freeze for noctiluca::history::History
+impl core::marker::Send for noctiluca::history::History
+impl core::marker::Sync for noctiluca::history::History
+impl core::marker::Unpin for noctiluca::history::History
+impl core::marker::UnsafeUnpin for noctiluca::history::History
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::history::History
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::history::History
+pub struct noctiluca::history::TabEntry
+pub noctiluca::history::TabEntry::id: u64
+pub noctiluca::history::TabEntry::title: alloc::string::String
+pub noctiluca::history::TabEntry::url: alloc::string::String
+impl noctiluca::history::TabEntry
+pub fn noctiluca::history::TabEntry::name(&self) -> &str
+impl core::clone::Clone for noctiluca::history::TabEntry
+pub fn noctiluca::history::TabEntry::clone(&self) -> noctiluca::history::TabEntry
+impl core::cmp::Eq for noctiluca::history::TabEntry
+impl core::cmp::PartialEq for noctiluca::history::TabEntry
+pub fn noctiluca::history::TabEntry::eq(&self, &noctiluca::history::TabEntry) -> bool
+impl core::default::Default for noctiluca::history::TabEntry
+pub fn noctiluca::history::TabEntry::default() -> noctiluca::history::TabEntry
+impl core::fmt::Debug for noctiluca::history::TabEntry
+pub fn noctiluca::history::TabEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for noctiluca::history::TabEntry
+impl core::marker::Freeze for noctiluca::history::TabEntry
+impl core::marker::Send for noctiluca::history::TabEntry
+impl core::marker::Sync for noctiluca::history::TabEntry
+impl core::marker::Unpin for noctiluca::history::TabEntry
+impl core::marker::UnsafeUnpin for noctiluca::history::TabEntry
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::history::TabEntry
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::history::TabEntry
+pub struct noctiluca::history::Tabs
+impl noctiluca::history::Tabs
+pub fn noctiluca::history::Tabs::active(&self) -> usize
+pub fn noctiluca::history::Tabs::close(&mut self, usize) -> core::result::Result<core::option::Option<&noctiluca::history::TabEntry>, &'static str>
+pub fn noctiluca::history::Tabs::closed(&self) -> &[noctiluca::history::TabEntry]
+pub fn noctiluca::history::Tabs::current(&self) -> &noctiluca::history::TabEntry
+pub fn noctiluca::history::Tabs::fresh(&std::path::Path) -> noctiluca::history::Tabs
+pub fn noctiluca::history::Tabs::go(&mut self, usize) -> core::option::Option<&noctiluca::history::TabEntry>
+pub fn noctiluca::history::Tabs::load(&std::path::Path) -> noctiluca::history::Tabs
+pub fn noctiluca::history::Tabs::open(&mut self, &str)
+pub fn noctiluca::history::Tabs::reopen(&mut self) -> core::option::Option<&noctiluca::history::TabEntry>
+pub fn noctiluca::history::Tabs::restorable(&self) -> bool
+pub fn noctiluca::history::Tabs::set_current(&mut self, &str, &str)
+pub fn noctiluca::history::Tabs::step(&mut self, isize) -> core::option::Option<&noctiluca::history::TabEntry>
+pub fn noctiluca::history::Tabs::tabs(&self) -> &[noctiluca::history::TabEntry]
+impl core::clone::Clone for noctiluca::history::Tabs
+pub fn noctiluca::history::Tabs::clone(&self) -> noctiluca::history::Tabs
+impl core::cmp::Eq for noctiluca::history::Tabs
+impl core::cmp::PartialEq for noctiluca::history::Tabs
+pub fn noctiluca::history::Tabs::eq(&self, &noctiluca::history::Tabs) -> bool
+impl core::default::Default for noctiluca::history::Tabs
+pub fn noctiluca::history::Tabs::default() -> noctiluca::history::Tabs
+impl core::fmt::Debug for noctiluca::history::Tabs
+pub fn noctiluca::history::Tabs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for noctiluca::history::Tabs
+impl core::marker::Freeze for noctiluca::history::Tabs
+impl core::marker::Send for noctiluca::history::Tabs
+impl core::marker::Sync for noctiluca::history::Tabs
+impl core::marker::Unpin for noctiluca::history::Tabs
+impl core::marker::UnsafeUnpin for noctiluca::history::Tabs
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::history::Tabs
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::history::Tabs
+pub struct noctiluca::history::Visit
+pub noctiluca::history::Visit::at: u64
+pub noctiluca::history::Visit::title: alloc::string::String
+pub noctiluca::history::Visit::url: alloc::string::String
+impl core::clone::Clone for noctiluca::history::Visit
+pub fn noctiluca::history::Visit::clone(&self) -> noctiluca::history::Visit
+impl core::cmp::Eq for noctiluca::history::Visit
+impl core::cmp::PartialEq for noctiluca::history::Visit
+pub fn noctiluca::history::Visit::eq(&self, &noctiluca::history::Visit) -> bool
+impl core::fmt::Debug for noctiluca::history::Visit
+pub fn noctiluca::history::Visit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for noctiluca::history::Visit
+impl core::marker::Freeze for noctiluca::history::Visit
+impl core::marker::Send for noctiluca::history::Visit
+impl core::marker::Sync for noctiluca::history::Visit
+impl core::marker::Unpin for noctiluca::history::Visit
+impl core::marker::UnsafeUnpin for noctiluca::history::Visit
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::history::Visit
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::history::Visit
+pub fn noctiluca::history::default_path() -> core::option::Option<std::path::PathBuf>
+pub fn noctiluca::history::session_path() -> core::option::Option<std::path::PathBuf>
 pub mod noctiluca::model
 #[non_exhaustive] pub enum noctiluca::model::Check
 pub noctiluca::model::Check::Mixed

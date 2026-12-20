@@ -43,14 +43,12 @@ pub struct History {
     path: Option<PathBuf>,
 }
 
-/// The history file's usual place.
-#[doc(hidden)]
+/// The history file's usual place: `history.tsv` in the data directory.
 pub fn default_path() -> Option<PathBuf> {
     crate::config::data_dir().map(|d| d.join("history.tsv"))
 }
 
-/// The session file's usual place.
-#[doc(hidden)]
+/// The session file's usual place: `session.tsv` in the data directory.
 pub fn session_path() -> Option<PathBuf> {
     crate::config::data_dir().map(|d| d.join("session.tsv"))
 }
@@ -126,8 +124,8 @@ impl History {
         self.record_at(url, title, now())
     }
 
-    /// [`record`](Self::record), at a given time.
-    #[doc(hidden)]
+    /// [`record`](Self::record), at a given time (seconds since the Unix
+    /// epoch).
     pub fn record_at(&mut self, url: &str, title: &str, at: u64) -> io::Result<()> {
         if !kept(url) {
             return Ok(());
