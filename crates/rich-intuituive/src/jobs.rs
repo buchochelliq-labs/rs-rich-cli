@@ -495,7 +495,7 @@ impl<P: JobProgress> Jobs<P> {
 fn bar(fraction: f64, width: usize) -> String {
     let filled = ((fraction.clamp(0.0, 1.0) * width as f64).round() as usize).min(width);
     format!(
-        "[green]{}[/][bright_black]{}[/]",
+        "[success]{}[/][muted]{}[/]",
         "━".repeat(filled),
         "━".repeat(width - filled)
     )
@@ -529,9 +529,9 @@ pub fn job_line_with<P: JobProgress>(job: &Job<P>, options: &JobsPanelOptions) -
                 n => format!(" (and {} more)", n - 1),
             };
             if options.failed_title {
-                format!("[red]failed[/]  {title}: {}{more}", escape(first))
+                format!("[error]failed[/]  {title}: {}{more}", escape(first))
             } else {
-                format!("[red]failed[/]  {}{more}", escape(first))
+                format!("[error]failed[/]  {}{more}", escape(first))
             }
         }
     }
@@ -596,7 +596,7 @@ pub fn jobs_panel_with<P: JobProgress>(jobs: Jobs<P>, options: JobsPanelOptions)
         move || list.with(Vec::is_empty),
         move |empty| {
             if empty {
-                return text(|| "[bright_black]No tasks".into()).text_align(TextAlign::Center);
+                return text(|| "[muted]No tasks".into()).text_align(TextAlign::Center);
             }
             let options = options.clone();
             list_lazy(
@@ -634,13 +634,13 @@ mod tests {
         let line = job_line(&job);
         assert!(line.contains(" 50%  Export"), "{line}");
         assert!(
-            line.starts_with("[green]━━━━━━━━[/][bright_black]━━━━━━━━[/]"),
+            line.starts_with("[success]━━━━━━━━[/][muted]━━━━━━━━[/]"),
             "{line}"
         );
         job.state = JobState::Failed(vec!["a: denied".into(), "b: denied".into()]);
         assert_eq!(
             job_line(&job),
-            "[red]failed[/]  Export: a: denied (and 1 more)"
+            "[error]failed[/]  Export: a: denied (and 1 more)"
         );
     }
 }

@@ -5,32 +5,32 @@
   First I need to find where the program starts. Then read its configuration and search for ca…
 
 I'll look around t╭─ Cornacai · keys ────────────────────────────────────────────────────────────────╮
-▸ Read src/main.rs│? Search keys ›                                                                   │         3 lines ✓
+▸ Read src/main.rs│ ? Search keys ›                                                                  │         3 lines ✓
 ▸ Search for print│                                                                                  │       3 matches ✓
-▸ Fetch https://do│  enter               send                                                        │   1 line ✗ failed
-▸ Run cargo build │  alt+enter           new line                                                    │61 lines · 0.0 s ✓
-▸ Delete build/tmp│  shift+tab           mode                                                        │: the turn ended ■
-▸ Move notes.md to│  alt+m               choose a mode from the list                                 │                 ✓
-▸ Think Consider t│  pgup/pgdn           scroll the conversation                                     │                 ✓
-▸ Tool mcp__github│  ctrl+u/ctrl+d       scroll half a page (with the prompt empty)                  │: the turn ended ■
-▸ Edit A tool with│  ctrl+home/home      the start of the conversation                               │                 ✓
-                  │  ctrl+end/end/alt+l  the latest of the conversation                              │
-The build passes; │  f6                  open or fold the plan                                       │
-                  │  alt+q               queue the prompt, or resume the queue                       │
-                  │  f5                  the queued prompts                                          │
-                  │  f1                  help                                                        │
-                  │  ctrl+q              quit                                                        │
-                  │  ctrl+c              cancel the turn, or ask to quit                             │
-                  │  ctrl+t              shell                                                       │
-                  │  ctrl+n              new session                                                 │
-                  │  alt+n/alt+p         tab                                                         │
-                  │  alt+w               close tab                                                   │
-                  │  ctrl+o              reopen                                                      │
-                  │  f2                  agent log                                                   │
-                  │  f3                  tool activity                                               │
-                  │  f4                  inspect a tool call                                         │
-                  │  ctrl+r              restart the agent                                           │
-                  │  23 keys · type to search · ↑↓ scroll · esc close                                │
+▸ Fetch https://do│   enter               send                                                       │   1 line ✗ failed
+▸ Run cargo build │   alt+enter           new line                                                   │61 lines · 0.0 s ✓
+▸ Delete build/tmp│   shift+tab           mode                                                       │: the turn ended ■
+▸ Move notes.md to│   alt+m               choose a mode from the list                                │                 ✓
+▸ Think Consider t│   pgup/pgdn           scroll the conversation                                    │                 ✓
+▸ Tool mcp__github│   ctrl+u/ctrl+d       scroll half a page (with the prompt empty)                 │: the turn ended ■
+▸ Edit A tool with│   ctrl+home/home      the start of the conversation                              │                 ✓
+                  │   ctrl+end/end/alt+l  the latest of the conversation                             │
+The build passes; │   f6                  open or fold the plan                                      │
+                  │   alt+q               queue the prompt, or resume the queue                      │
+                  │   f5                  the queued prompts                                         │
+                  │   f1                  help                                                       │
+                  │   ctrl+q              quit                                                       │
+                  │   ctrl+c              cancel the turn, or ask to quit                            │
+                  │   ctrl+t              shell                                                      │
+                  │   ctrl+n              new session                                                │
+                  │   alt+n/alt+p         tab                                                        │
+                  │   alt+w               close tab                                                  │
+                  │   ctrl+o              reopen                                                     │
+                  │   f2                  agent log                                                  │
+                  │   f3                  tool activity                                              │
+                  │   f4                  inspect a tool call                                        │
+                  │   ctrl+r              restart the agent                                          │
+                  │   23 keys · type to search · ↑↓ scroll · esc close                               │
                   ╰──────────────────────────────────────────────────────────────────────────────────╯
 Plan 3/5 · Fetch the upstream docs · F6 opens it
 ╭─ Prompt ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮

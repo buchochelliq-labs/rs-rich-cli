@@ -1,9 +1,9 @@
  Form │ Chat
 ╭─ First name ───────────────────────────────────╮╭─ Last name ────────────────────────────────────╮
-│Ada1                                            ││Lovelace                                        │
+│ Ada1                                           ││ Lovelace                                       │
 ╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯
 ╭─ Age ────╮
-│0         │
+│ 0        │
 ╰──────────╯
 ✗ The first name takes letters, spaces, hyphens and apostrophes.
 

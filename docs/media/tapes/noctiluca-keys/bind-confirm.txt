@@ -10,9 +10,9 @@
            ◦ Noctiluca                                                                             ┃
            ◦ Pyrocystis                                                                            ┃
          •╭─ Bind a key on this site ────────────────────────────────────────────────────╮         ┃
-         1│Bind a key to link "the second page" on fixture.example.                      │         ┃
-         2│n already does find.next here: Enter replaces it.                             │         ┃
-          │n: Enter binds it on fixture.example · w on *.fixture.example · Esc cancels   │         ┃
+         1│ Bind a key to link "the second page" on fixture.example.                     │         ┃
+         2│ n already does find.next here: Enter replaces it.                            │         ┃
+          │ n: Enter binds it on fixture.example · w on *.fixture.example · Esc cancels  │         ┃
          ││                                                                              │         ┃
           │                                                                              │         ┃
          ▏│                                                                              │         ┃

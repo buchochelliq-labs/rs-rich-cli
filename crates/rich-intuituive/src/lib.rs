@@ -385,6 +385,7 @@ mod commands;
 pub mod complete;
 mod controls;
 mod datetime;
+pub mod design;
 mod dial;
 mod dialog;
 mod diff_view;
@@ -515,9 +516,9 @@ pub mod interact {
 pub use actions::{Action, action_overlay};
 pub use app::DEFAULT_MODE;
 pub use app::{
-    Anchor, App, Ctx, Driver, Easing, FinishOutput, FrameStats, Handoff, Holds, ModalOptions,
-    Placement, StatsHandle, Theme, ThemeError, Timer, after, every, fixed_step, held_keys,
-    plain_key, rate,
+    Anchor, App, COLORS_VAR, Ctx, Driver, Easing, FinishOutput, FrameStats, Handoff, Holds,
+    ModalOptions, Placement, StatsHandle, TEST_THEME_VAR, THEME_VAR, Theme, ThemeError, Timer,
+    after, every, fixed_step, held_keys, plain_key, rate,
 };
 #[cfg_attr(docsrs, doc(cfg(feature = "art")))]
 #[cfg(feature = "art")]

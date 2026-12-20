@@ -276,7 +276,7 @@ impl Widget for MenuList {
         cx.hovered();
         let w = canvas.width();
         let selected = cx.style("selected", "reverse");
-        let dim = cx.style("menu.separator", "bright_black");
+        let dim = cx.style("menu.separator", "border");
         let hint_style = cx.style("menu.hint", "dim");
         for (row, item) in self.items.iter().enumerate() {
             let y = row as u16;
@@ -330,6 +330,13 @@ impl Widget for MenuList {
                     .collect();
             }
             canvas.lines_at(0, y, w, 1, &[segments]);
+            // The selection's bar, in the blank cell before the label.
+            if row == self.selected.get()
+                && item.selectable()
+                && let Some(bar) = crate::widget::selection_bar(cx.console())
+            {
+                canvas.print(0, y, "▌", Some(&crate::widget::bar_on(&bar, &selected)));
+            }
         }
     }
 
