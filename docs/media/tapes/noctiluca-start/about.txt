@@ -18,11 +18,11 @@
       │ on  page-colors          keep saturated text colours, readable; greys follow the terminal               ┃│
       │ on  screen-reader-twins  a price shown in parts reads as its screen-reader text ($29.99)                ┃│
       │ on  indicators           meters and ratings drawn on a canvas or SVG as native bars and dials           ┃│
-  o op│ on  shelves              sideways shelves get a strip that pages them: ‹ 1–3 of 6 ›                     ┃│
-      │ on  bandwidth            lower frame rate and tier when the terminal is short of bandwidth              ┃│
-  Book│ on  figure-flow          stack source figures and captions with surrounding ordinary flow               ┃│
-  › Ti│ on  wrap-action-labels   wrap complete action names; Shift+F1 lists names in compact mode               ││
-    A │ on  badge-text           a tiny badge before a line's text reads as its alt text                        ││
+  Book│ on  shelves              sideways shelves get a strip that pages them: ‹ 1–3 of 6 ›                     ┃│
+  › Ti│ on  bandwidth            lower frame rate and tier when the terminal is short of bandwidth              ┃│
+    A │ on  figure-flow          stack source figures and captions with surrounding ordinary flow               ┃│
+      │ on  wrap-action-labels   wrap complete action names; Shift+F1 lists names in compact mode               ││
+      │ on  badge-text           a tiny badge before a line's text reads as its alt text                        ││
       │ on  one-row-bars         a one-row bar (a cookie banner) stays one row, its text cut                    ││
       │ on  whole-words          never break a word over rows; what is beside it moves                          ││
       │ on  floats               run text beside a floated box by the terminal's rows                           ││
@@ -33,4 +33,4 @@
       │ H.265 (MP4)    no              video/mp4; codecs="hev1.1.6.L93.B0"                                      ││
       ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  projection · row 1/1
- f1 actions · f hints · o open · r reader · q quit
+ o open an address · M bookmarks · f1 all actions · ? about · q quit · Tab the lanternfish
