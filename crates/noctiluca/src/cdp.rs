@@ -1099,7 +1099,10 @@ impl Engine for ChromeBackend {
         if self.pages.is_empty() {
             self.pages.push((self.front, self.engine.page()));
         }
-        let page = self.engine.new_page(url)?;
+        // The page is made empty, set up, and only then sent to the
+        // address: a setting applied while the address loads would miss
+        // the start of the page (a script run before scripts are off).
+        let page = self.engine.new_page("about:blank")?;
         let id = self.next_page;
         self.next_page += 1;
         self.pages.push((id, page));
@@ -1109,6 +1112,7 @@ impl Engine for ChromeBackend {
         self.read_scope = None;
         // The binding, the script and the switches are a page's own.
         self.set_up()?;
+        self.engine.open(url)?;
         Ok(id)
     }
 

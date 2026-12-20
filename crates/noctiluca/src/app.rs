@@ -2402,6 +2402,12 @@ fn open_tab_prompt(b: Browser, cx: &mut Ctx) {
                     .with_untracked(|m| c.destination(&typed, &url, &m.items))
             });
             let url = destination.url().to_string();
+            // From the start page there is no page to keep behind the
+            // new one: the address opens in the tab that is there.
+            if b.start.get_untracked() {
+                b.send(Command::Open(url));
+                return;
+            }
             let from = b.tabs.with_untracked(|t| t.current().id);
             b.tabs.update(|t| t.open(&url));
             show_tab(b, from);

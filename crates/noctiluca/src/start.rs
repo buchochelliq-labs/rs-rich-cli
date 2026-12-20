@@ -78,6 +78,8 @@ pub fn leaves(command: &crate::tab::Command) -> bool {
     match command {
         Command::Open(url) => url != crate::about::ADDRESS,
         Command::History(_) => true,
+        // Another tab in front is a page too.
+        Command::TabShow { .. } => true,
         _ => false,
     }
 }

@@ -51,6 +51,11 @@ pub struct FakeState {
     pub page_ids: u64,
     /// The ids of the pages closed, in order.
     pub closed: Vec<u64>,
+    /// How many readings the page that comes in front refuses first, as
+    /// a browser does until that page's viewport is applied.
+    pub refuse_after_switch: usize,
+    /// The readings still to refuse.
+    pub refusals: usize,
     /// The viewport's height in CSS pixels.
     pub viewport_height: f64,
     /// Image nodes whose picture has not loaded (lazy, below the fold).
@@ -637,6 +642,13 @@ fn read_snapshot(state: &Mutex<FakeState>) -> io::Result<PageSnapshot> {
         state.slow_read_spans.push((began, ended));
     }
     state.answers()?;
+    if state.refusals > 0 {
+        state.refusals -= 1;
+        return Err(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            "viewport metrics not applied yet",
+        ));
+    }
     state
         .current
         .as_ref()
@@ -952,6 +964,7 @@ impl Engine for FakeEngine {
         );
         state.background.push(left);
         state.front = id;
+        state.refusals = state.refuse_after_switch;
         Ok(())
     }
 

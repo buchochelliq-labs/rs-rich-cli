@@ -1358,3 +1358,25 @@ fn the_pages_kept_loaded_are_bounded_and_the_rest_say_so() {
     wait_for(&mut driver, "You followed the link");
     assert_eq!(state.lock().unwrap().opened.len(), opened + 1);
 }
+
+#[test]
+fn a_still_page_refused_its_first_reading_after_a_switch_is_read_again() {
+    // The page that comes in front refuses a reading until its viewport
+    // is applied. A page that sits still sends no ping to ask for another:
+    // the tab asks again by itself, or the page left would stay on screen.
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "A lamp that glows");
+    state.lock().unwrap().refuse_after_switch = 2;
+    driver.press("g t");
+    wait_for(&mut driver, "You followed the link");
+    assert_eq!(state.lock().unwrap().refusals, 0);
+    assert_eq!(state.lock().unwrap().opened.len(), 2);
+}

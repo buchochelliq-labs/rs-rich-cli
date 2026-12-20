@@ -230,3 +230,26 @@ fn a_url_given_skips_the_start_page() {
     wait_for(&mut driver, "Tiny drifters");
     assert!(!screen(&driver).contains("a web browser for the terminal"));
 }
+
+#[test]
+fn a_new_tab_asked_for_on_the_start_page_opens_there_and_leaves_it() {
+    // The start page is no page to keep behind a new tab: the address
+    // opens in the tab that is there, the start page goes, and the visit
+    // is in the history.
+    let (mut driver, state) = start(100, 30);
+    driver.press("O");
+    driver.type_text("reader.html");
+    driver.press("enter");
+    wait_for(&mut driver, "Tiny drifters of the open sea");
+    let text = screen(&driver);
+    assert!(!text.contains("a web browser for the terminal"), "{text}");
+    assert!(!text.contains("tab 1/"), "one tab: {text}");
+    assert!(state.lock().unwrap().background.is_empty());
+    driver.press("g h");
+    wait_for(&mut driver, "type to search");
+    assert!(
+        screen(&driver).contains("reader.html"),
+        "{}",
+        screen(&driver)
+    );
+}

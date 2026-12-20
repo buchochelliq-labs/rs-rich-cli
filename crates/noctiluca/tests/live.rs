@@ -944,3 +944,33 @@ fn a_tab_in_the_background_keeps_its_text_and_its_scroll() {
     let again = scrolled(&mut live, Command::Scroll(0.0));
     assert!(again < 1.0, "{again}");
 }
+
+#[test]
+fn a_new_tab_has_its_settings_before_its_page_loads() {
+    // With scripts off, a page opened in a new tab runs none: the tab's
+    // page is set up before it goes to the address, not while it loads.
+    let Some(binary) = chrome() else { return };
+    let backend =
+        ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary).no_js(true)).unwrap();
+    let (send, updates) = mpsc::channel();
+    let tab = Tab::spawn(Box::new(backend), move |u| {
+        let _ = send.send(u);
+    });
+    let mut live = Live {
+        tab,
+        updates,
+        page: None,
+        done: Vec::new(),
+    };
+    live.wait_open("reader.html", "Plankton");
+    let url = fixture("script-title.html");
+    live.tab.send(Command::TabShow {
+        from: 0,
+        tab: 1,
+        url: url.clone(),
+    });
+    let page = live.wait("the new tab's page", |p| {
+        p.url == url && p.text().contains("Static text")
+    });
+    assert_eq!(page.title, "As written");
+}

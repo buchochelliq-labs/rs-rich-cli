@@ -2403,11 +2403,17 @@ impl Worker<'_> {
                                 self.tab_pages.push((id, page));
                                 Ok(())
                             }
-                            // Its page went (the browser restarted): by
-                            // its address, in a page of its own.
-                            Err(_) => self.engine.tab_open(&url).map(|page| {
-                                self.tab_pages.push((tab, page));
-                            }),
+                            // Its page went (the browser restarted, and
+                            // every background page with it): by its
+                            // address, in a page of its own. The other
+                            // tabs are addresses again too.
+                            Err(_) => {
+                                let front = self.engine.tab_front();
+                                self.tab_pages.retain(|(_, page)| *page == front);
+                                self.engine.tab_open(&url).map(|page| {
+                                    self.tab_pages.push((tab, page));
+                                })
+                            }
                         }
                     }
                     None => self.engine.tab_open(&url).map(|page| {

@@ -1287,6 +1287,20 @@ impl ChromeEngine {
         Ok(())
     }
 
+    /// What a browser's thread is set up with when it starts.
+    fn wiring(&self) -> Wiring {
+        Wiring {
+            downloads: self.downloads.clone(),
+            listeners: Arc::clone(&self.listeners),
+            screencast: self.screencast,
+            on_demand: self.on_demand,
+            scale: self.scale,
+            area: self.area,
+            start_timeout: self.start_timeout,
+            front: self.front,
+        }
+    }
+
     /// Another page is coming in front: from this call on, what was read
     /// or cast of the page that was is not the front page's. A capture
     /// scope taken before it is no longer current, and none is given
@@ -1486,15 +1500,7 @@ impl ChromeEngine {
         *self.calls.lock().unwrap_or_else(PoisonError::into_inner) = Some(calls);
         let shared = Arc::clone(&self.shared);
         let cell = self.cell;
-        let wiring = Wiring {
-            downloads: self.downloads.clone(),
-            listeners: Arc::clone(&self.listeners),
-            screencast: self.screencast,
-            on_demand: self.on_demand,
-            scale: self.scale,
-            area: self.area,
-            start_timeout: self.start_timeout,
-        };
+        let wiring = self.wiring();
         thread::spawn(move || {
             if let Err(error) = run(connect, stderr, receiver, called, &shared, cell, wiring) {
                 thread_ended(&shared, generation, &error.to_string());
@@ -2439,6 +2445,9 @@ struct Wiring {
     scale: f64,
     area: Option<ScreencastArea>,
     start_timeout: Duration,
+    /// The id of the page the browser starts with: the engine's page in
+    /// front, which keeps its id across a restart.
+    front: u64,
 }
 
 /// The `Browser.setDownloadBehavior` parameters for `downloads`.
@@ -2454,6 +2463,40 @@ pub(crate) fn download_behavior(downloads: &Downloads) -> Value {
 }
 
 impl Session {
+    /// The session of a browser that just started: no page yet, and the
+    /// page it will open numbered as the engine numbers its front one.
+    fn new(transport: Transport, cell: (u32, u32), wiring: &Wiring) -> Session {
+        Session {
+            transport,
+            next: 0,
+            pending: Vec::new(),
+            session: None,
+            target: None,
+            history: Vec::new(),
+            urls: Vec::new(),
+            current: 0,
+            older: Vec::new(),
+            newer: Vec::new(),
+            crossing: None,
+            reset: 0,
+            crashed: false,
+            size: (80, 24),
+            viewport_revision: 0,
+            cell,
+            waiting: Vec::new(),
+            calls: Vec::new(),
+            listeners: Arc::clone(&wiring.listeners),
+            screencast: wiring.screencast,
+            on_demand: wiring.on_demand,
+            scale: wiring.scale,
+            area: wiring.area,
+            restarts: 0,
+            restarting: None,
+            parked: Vec::new(),
+            front: wiring.front,
+        }
+    }
+
     fn send(&mut self, method: &str, params: Value, kind: Pending, page: bool) -> io::Result<()> {
         self.next += 1;
         let session = if page { self.session.clone() } else { None };
@@ -3129,35 +3172,7 @@ fn run(
         #[cfg(unix)]
         Connect::Pipe(write, read) => Transport::pipe(write, read, stderr),
     };
-    let mut session = Session {
-        transport,
-        next: 0,
-        pending: Vec::new(),
-        session: None,
-        target: None,
-        history: Vec::new(),
-        urls: Vec::new(),
-        current: 0,
-        older: Vec::new(),
-        newer: Vec::new(),
-        crossing: None,
-        reset: 0,
-        crashed: false,
-        size: (80, 24),
-        viewport_revision: 0,
-        cell,
-        waiting: Vec::new(),
-        calls: Vec::new(),
-        listeners: wiring.listeners,
-        screencast: wiring.screencast,
-        on_demand: wiring.on_demand,
-        scale: wiring.scale,
-        area: wiring.area,
-        restarts: 0,
-        restarting: None,
-        parked: Vec::new(),
-        front: 0,
-    };
+    let mut session = Session::new(transport, cell, &wiring);
     session.send(
         "Browser.setDownloadBehavior",
         download_behavior(&wiring.downloads),
@@ -4846,8 +4861,22 @@ mod tests {
             engine.activate_page(PageId(99)).unwrap_err().kind(),
             ErrorKind::NotFound
         );
+        // A reading begun before a change of page is not the new front
+        // page's, from the moment the change is asked for: its scope is
+        // no longer current, and none is given until the page that comes
+        // in front has its viewport applied. (Else a reading that began
+        // just before the engine's thread took the request would be
+        // dropped as stale, and a page that sits still never read again.)
+        {
+            let mut state = lock(shared);
+            state.applied_viewport = Some(state.viewport_revision);
+        }
+        let before = engine.screencast_scope().expect("a scope");
+        assert!(engine.screencast_scope_is_current(&before));
         // Back to the first: activated, cast again, its history asked for.
         engine.activate_page(first).unwrap();
+        assert!(!engine.screencast_scope_is_current(&before));
+        assert!(engine.screencast_scope().is_none());
         session.route(requests.try_recv().unwrap(), shared).unwrap();
         assert_eq!(session.session.as_deref(), Some("ours"));
         assert_eq!(lock(shared).state.url, "https://one.test/");
@@ -4880,6 +4909,68 @@ mod tests {
         );
         let last_start = of("Page.startScreencast").last().unwrap()["sessionId"].clone();
         assert_eq!(last_start, "ours");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_browser_started_again_numbers_its_page_as_the_engine_does() {
+        // The engine's front page keeps its id across a restart: the new
+        // browser's thread must know its one page by that id, or a page
+        // opened after it would park it under another, and coming back to
+        // it would find nothing.
+        let (mut engine, session, _output, requests) = pending_session();
+        drop(session);
+        let second = engine.new_page("https://two.test/").unwrap();
+        let _ = requests.try_recv();
+        assert_eq!(engine.page(), second);
+        // The browser goes and another starts: its session, as `run`
+        // makes it.
+        let (read, write) = io::pipe().unwrap();
+        let transport = Transport::Pipe {
+            write,
+            read: mpsc::channel().1,
+            stderr: mpsc::channel().1,
+        };
+        let mut session = Session::new(transport, engine.cell, &engine.wiring());
+        assert_eq!(PageId(session.front), second);
+        // A browser that starts has that one page.
+        engine.pages = vec![engine.front];
+        session.session = Some("new".into());
+        session.target = Some("new-target".into());
+        let shared = Arc::clone(&engine.shared);
+        // A third page, then back to the one kept: found, and activated.
+        let third = engine.new_page("https://three.test/").unwrap();
+        session
+            .route(requests.try_recv().unwrap(), &shared)
+            .unwrap();
+        let create = session.next;
+        session
+            .message(
+                &json!({"id": create, "result": {"targetId": "third"}}).to_string(),
+                &shared,
+            )
+            .unwrap();
+        let attach = session.next;
+        session
+            .message(
+                &json!({"id": attach, "result": {"sessionId": "third-session"}}).to_string(),
+                &shared,
+            )
+            .unwrap();
+        assert_eq!(engine.pages(), vec![second, third]);
+        engine.activate_page(second).unwrap();
+        session
+            .route(requests.try_recv().unwrap(), &shared)
+            .unwrap();
+        assert_eq!(session.session.as_deref(), Some("new"));
+        assert_eq!(PageId(session.front), second);
+        let wire = sent(session, read);
+        let activated: Vec<&Value> = wire
+            .iter()
+            .filter(|m| m["method"] == "Target.activateTarget")
+            .collect();
+        assert_eq!(activated.len(), 1);
+        assert_eq!(activated[0]["params"]["targetId"], "new-target");
     }
 
     #[cfg(unix)]
