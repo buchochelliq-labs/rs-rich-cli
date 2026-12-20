@@ -1804,14 +1804,15 @@ impl Node {
     ///
     /// let app = App::new(|| {
     ///     let (draft, said) = (signal(String::new()), signal(""));
-    ///     column([text_area(draft).pass_when_empty("home").autofocus(), text!("{said}")])
+    ///     let area = text_area(draft).pass_when_empty("home").autofocus();
+    ///     column([area.fixed(2), text!("{said}").fixed(1)])
     ///         .on_key("home", move |_| said.set("top"))
     /// });
     /// let mut driver = app.driver(20, 3);
     /// driver.type_text("x");
     /// driver.press("home");
     /// assert_eq!(driver.screen().plain()[2].trim_end(), "");
-    /// driver.press("delete home");
+    /// driver.press("end backspace home");
     /// assert_eq!(driver.screen().plain()[2].trim_end(), "top");
     /// ```
     ///

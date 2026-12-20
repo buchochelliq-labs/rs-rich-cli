@@ -25,7 +25,6 @@ use rich_acp::{
     ToolCallContent, ToolCallStatus, ToolKind, Workspace,
 };
 use rich_embed::TerminalPane;
-use rich_intuituive::complete::history_session;
 use rich_intuituive::files::path_completer;
 use rich_intuituive::prelude::*;
 use rich_intuituive::widgets::{
@@ -129,6 +128,7 @@ pub struct Options {
     shell: Option<ShellPane>,
     pty: bool,
     store: Option<SessionStore>,
+    keep: bool,
     resume: Option<String>,
     sign_in_command: Option<Vec<String>>,
     cancel_grace: Duration,
@@ -147,6 +147,7 @@ impl std::fmt::Debug for Options {
             .field("shell", &self.shell.is_some())
             .field("pty", &self.pty)
             .field("store", &self.store.as_ref().map(SessionStore::path))
+            .field("keep_conversations", &self.keep)
             .field("resume", &self.resume)
             .field("sign_in_command", &self.sign_in_command)
             .field("cancel_grace", &self.cancel_grace)
@@ -338,6 +339,7 @@ impl Options {
             shell: None,
             pty: false,
             store: None,
+            keep: false,
             resume: None,
             cancel_grace: CANCEL_GRACE,
             replays: Vec::new(),
@@ -386,6 +388,26 @@ impl Options {
     /// (Ctrl+O). By default nothing is kept.
     pub fn session_file(mut self, path: impl Into<PathBuf>) -> Options {
         self.store = Some(SessionStore::new(path));
+        self
+    }
+
+    /// Keep each session's conversation, and the prompts typed in the
+    /// workspace, on disk beside the [session file](Self::session_file)
+    /// (off by default: nothing of a conversation is written). Kept, a
+    /// session reopened with an agent that cannot replay it shows
+    /// Cornacai's own record of it, and the prompt's history outlasts the
+    /// run. It does nothing without a session file.
+    ///
+    /// ```
+    /// use cornacai::{Launch, Options};
+    ///
+    /// let options = Options::new(Launch::command(["agent"]), "/home/me/project")
+    ///     .session_file("/home/me/.local/state/cornacai/sessions.jsonl")
+    ///     .keep_conversations(true);
+    /// assert!(format!("{options:?}").contains("keep_conversations: true"));
+    /// ```
+    pub fn keep_conversations(mut self, on: bool) -> Options {
+        self.keep = on;
         self
     }
 
@@ -505,9 +527,12 @@ pub(crate) struct Hub {
     agent_said: Mutex<std::collections::VecDeque<String>>,
     /// Whether the agent has answered `initialize`.
     answered: AtomicBool,
-    /// Where the prompts typed in this workspace are kept, when sessions
-    /// are: beside the session store.
+    /// Where the prompts typed in this workspace are kept, when
+    /// conversations are: beside the session store.
     history: Option<PathBuf>,
+    /// Whether conversations are kept on disk
+    /// ([`Options::keep_conversations`]).
+    keep: bool,
 }
 
 /// The most of the agent's stderr lines kept, and quoted by a failure.
@@ -621,8 +646,8 @@ impl Hub {
         };
     }
 
-    /// The history of the prompts typed in this workspace: kept in a file
-    /// when sessions are, else for this run.
+    /// The history of the prompts typed in this workspace, shared by its
+    /// tabs: kept in a file when conversations are, else for this run.
     fn history(&self) -> rich_intuituive::complete::InputHistory {
         match &self.history {
             Some(path) => {
@@ -631,7 +656,7 @@ impl Hub {
                 }
                 rich_intuituive::complete::history_file(path).limit(500)
             }
-            None => history_session(),
+            None => "cornacai.prompt".into(),
         }
     }
 
@@ -643,10 +668,14 @@ impl Hub {
     }
 }
 
-/// Keeps `s`'s conversation beside the session store, so the session can
-/// be shown again after Cornacai quits, whether or not the agent can
-/// replay it. Nothing without a store, or before the session has an id.
+/// Keeps `s`'s conversation beside the session store, when conversations
+/// are kept ([`Options::keep_conversations`]), so the session can be shown
+/// again after Cornacai quits, whether or not the agent can replay it.
+/// Nothing without a store, or before the session has an id.
 fn keep_conversation(hub: &Hub, s: Session) {
+    if !hub.keep {
+        return;
+    }
     let Some(store) = &hub.store else {
         return;
     };
@@ -1168,7 +1197,9 @@ impl Ui {
                 );
             }
             detail.extend(describe(&call, &cwd, command.is_none()).map(Node::auto));
-            if !detail.is_empty() {
+            // A change shows its files and its diff: the detail would only
+            // take the diff's rows.
+            if !detail.is_empty() && !change {
                 parts.push(column(detail).auto().style("dim"));
             }
             let more_keys = if change {
@@ -1866,6 +1897,7 @@ pub fn app(options: Options) -> (App, Handle) {
         pty,
         resume,
         store,
+        keep,
         sign_in_command,
         cancel_grace,
         replays,
@@ -1885,8 +1917,9 @@ pub fn app(options: Options) -> (App, Handle) {
             timeout,
         },
     };
-    // The prompts typed in a workspace are kept for it, beside the store.
-    let history = store.as_ref().and_then(|store| {
+    // When conversations are kept, so are the prompts typed in a
+    // workspace, beside the store.
+    let history = store.as_ref().filter(|_| keep).and_then(|store| {
         let dir = store.path().parent()?.join("history");
         let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
         for byte in cwd.to_string_lossy().bytes() {
@@ -1914,6 +1947,7 @@ pub fn app(options: Options) -> (App, Handle) {
         agent_said: Mutex::new(std::collections::VecDeque::new()),
         answered: AtomicBool::new(false),
         history,
+        keep,
     });
     CWD.with(|c| *c.borrow_mut() = cwd);
     let out = Rc::new(RefCell::new(None));
@@ -2914,7 +2948,7 @@ fn interrupt(hub: &Arc<Hub>, ui: Ui, cx: &mut Ctx) {
     let hub = hub.clone();
     cx.modal_with(prompt::width(80), Size::Auto, prompt::modal(), move || {
         let what = match working {
-            0 => "Each conversation is kept: Ctrl+O reopens one the next time.".to_string(),
+            0 => "Ctrl+O reopens a session the next time, when the agent kept it.".to_string(),
             1 => "[b yellow]A turn is running in another tab:[/] quitting stops the agent."
                 .to_string(),
             n => format!(

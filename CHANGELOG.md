@@ -31,6 +31,72 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   1.0.0 from about 6 January to about 3 February 2027
   ([the plan](docs/plans/1.0.0.md), decision 16).
 
+### Cornacai: behaviour and structure, from its audit
+
+What Cornacai does and how its screens are built; its move onto the new
+theme is a separate change. Nothing in a public API is removed or changed.
+
+- **One prompt for every question.** A permission, a command, a read of a
+  secret-looking file, a write with nothing accepted, a sign-in, a restart
+  and quitting ask the same way: the options as a list with the selection
+  bar (no row of buttons), `y` once, `a` always, `n` or Esc deny, the
+  arrows and Enter choose, the keys said once, the screen behind dimmed.
+  **The choice that grants nothing has the focus**, so Enter never allows
+  a command or a read by default (the command and secret-read prompts
+  used to open on the allowing button). An agent that offers no refusal
+  gets *Answer nothing*.
+- **The write review** opens on its first hunk, `a` accepts it, `]` and
+  `[` move between hunks, a partial accept writes what was accepted, and
+  `y` with nothing accepted asks (write every hunk, go back, refuse)
+  instead of refusing without a word. Hunks are headed as panels, and
+  the size of a change is counted from its hunks (a three-line change
+  read `+37 −36`).
+- **Help and hints.** F1, and `?` in an empty prompt, open a help made
+  from the bindings; no key is listed twice; at 80 to 110 columns the
+  hints row keeps sending, help and quitting.
+- **A welcome and a status bar.** An empty session says what it is
+  connected to and what to press. A status bar shows the workspace, the
+  mode, the agent, and the context in use and the cost from the agent's
+  `usage_update`, which was parsed and dropped.
+- **Scrolling and Ctrl+C.** PageUp, PageDown, Ctrl+Home and Ctrl+End (and
+  Home, End, Ctrl+U and Ctrl+D with nothing typed) scroll the
+  conversation while the prompt has the focus. Ctrl+C cancels the running
+  turn, and with none running asks before quitting; it quit at once.
+  With `keep_conversations` (off by default, as the privacy promise
+  says), each conversation is kept beside the session store and shown
+  again on Ctrl+O when the agent cannot replay it.
+- **Tool calls and the plan.** A call is one line: a verb and what it
+  acts on, then what came of it (lines read, matches, exit status, lines
+  of output, how long it took, the change's size). A call open when its
+  turn ends, is cancelled, or the agent goes stops spinning and says
+  why. The plan is one line, opened by F6 or while a turn runs in a tall
+  terminal; at 80x24 the conversation keeps 14 rows.
+- **The prompt.** `/` lists the agent's advertised commands with what
+  each does, filtered fuzzily; the `@` list keeps clear of the border; a
+  shell's editing keys (Ctrl+A/E/K/U/W/Y, Alt+B/F/D); Ctrl+J adds a line;
+  the history is the workspace's; Enter while the agent works queues the
+  prompt, in view.
+- **The shell pane and tabs.** Alt+Z gives the shell the whole screen,
+  Alt+= and Alt+- resize it; Alt+W closes a tab; titles are cut to share
+  the row and keep their width while a turn runs.
+- **Sizes and colour.** A notice below 50x12; `NO_COLOR` and
+  `--no-color` draw with attributes only; prose keeps to about 100
+  columns.
+- **cornacai** (additive): `Options::keep_conversations`; the
+  `sessions.keep_conversations` setting; `--no-color` and
+  `--keep-conversations`.
+- **rs-rich-intuituive** (additive): `DiffOptions::hunk_titles` and
+  `step_keys`; `KeyHintsOptions::priority` and `keys_as`;
+  `Node::pass_when_empty` and `Node::completion_clearance`.
+- **rs-rich-record** (additive): a `Paste` step, bracketed when the
+  program asked for it.
+- Tapes: `cornacai-prompts`, `cornacai-review`, `cornacai-session` and
+  `cornacai-sizes`, against a scripted ACP agent
+  (`crates/cornacai/tests/agents/scripted_agent.py`).
+- Left for later: switching the model and listing the agent's sessions
+  (rs-rich-acp first), checkpoints, images, MCP management, and copy,
+  search, export and notifications.
+
 ## 0.1.0 — published 2026-12-09
 
 Published from `main` at `778433b1` (#1007's merge) by one `release.yml`

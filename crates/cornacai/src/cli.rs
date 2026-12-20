@@ -29,6 +29,10 @@ Options:
   --no-terminal     do not let the agent run commands through Cornacai
   --pty             run the agent's commands on a PTY (else as configured;
                     pipes when a PTY cannot be opened)
+  --no-color        draw with attributes only, no colour (as NO_COLOR does)
+  --keep-conversations
+                    keep each conversation and the prompts typed on disk,
+                    beside the session file (else as configured; off)
   --resume ID       reopen session ID (session/load) instead of a new one
   --sessions        list the sessions kept to reopen, newest first
   --agents          list the agents Cornacai knows, and which are installed
@@ -57,6 +61,7 @@ struct Args {
     no_write: bool,
     no_terminal: bool,
     no_color: bool,
+    keep_conversations: bool,
     pty: bool,
     resume: Option<String>,
 }
@@ -93,6 +98,7 @@ fn parse(args: &[String]) -> Result<Run, String> {
             "--no-write" => parsed.no_write = true,
             "--no-terminal" => parsed.no_terminal = true,
             "--no-color" => parsed.no_color = true,
+            "--keep-conversations" => parsed.keep_conversations = true,
             "--" => {
                 parsed.agent = Some(it.by_ref().cloned().collect());
                 break;
@@ -274,7 +280,9 @@ fn start(args: Args) -> Result<(), String> {
         {
             notices.push(format!("[yellow]{}[/]", crate::clean::markup(&moved)));
         }
-        options = options.session_file(path);
+        options = options
+            .session_file(path)
+            .keep_conversations(args.keep_conversations || config.keep_conversations);
     }
     if let Some(id) = args.resume {
         options = options.resume(id);

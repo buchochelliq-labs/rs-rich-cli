@@ -19,6 +19,9 @@ terminal = true
 [terminal]
 pty = false
 
+[sessions]
+keep_conversations = false
+
 [turn]
 cancel_grace = 10
 ```
@@ -31,11 +34,13 @@ cancel_grace = 10
 | `capabilities.write` | boolean | `true` | offer `fs/write_text_file`: each write reviewed as a diff |
 | `capabilities.terminal` | boolean | `true` | offer `terminal/*`: each command asked about |
 | `terminal.pty` | boolean | `false` | run the agent's commands on a terminal of their own (pipes when one cannot be opened) |
+| `sessions.keep_conversations` | boolean | `false` | keep each conversation and the prompts typed on disk, beside `sessions.jsonl` ([its format](cornacai-sessions.md#kept-conversations)); off, nothing of a conversation is written |
 | `turn.cancel_grace` | a number of seconds, more than 0 and at most 3600 | `10` | how long after Esc asks the agent to cancel before Cornacai says it has not stopped |
 
 The command-line flags win over the file: `--agent` and `--` over `agent`,
 `--shell` over `shell`, `--no-read`, `--no-write` and `--no-terminal` over
-`[capabilities]`, `--pty` over `terminal.pty`.
+`[capabilities]`, `--pty` over `terminal.pty`, `--keep-conversations` over
+`sessions.keep_conversations`.
 
 ## Reading it
 

@@ -121,11 +121,17 @@ pub(crate) fn width(most: u16) -> Size {
     Size::Fixed(most.min(columns.saturating_sub(4)).max(20).min(columns))
 }
 
-/// A prompt box's height for content `rows` tall: no taller than leaves
-/// the prompt editor and the status rows below it clear.
+/// A prompt box's height for content `rows` tall: no taller than the
+/// terminal has room for.
 pub(crate) fn height(rows: usize) -> Size {
     let (_, screen) = crate::app::screen_size_untracked();
-    let most = screen.saturating_sub(12).max(screen.min(10));
+    // In a tall terminal the box keeps clear of the prompt editor below
+    // it; in a short one what it shows matters more than that.
+    let most = if screen >= 36 {
+        screen - 12
+    } else {
+        screen.saturating_sub(4).max(screen.min(10))
+    };
     Size::Fixed(rows.min(usize::from(most)).max(8) as u16)
 }
 

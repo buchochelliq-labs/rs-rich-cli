@@ -2184,7 +2184,8 @@ fn a_conversation_is_kept_and_shown_again_when_the_agent_cannot_replay_it() {
             Launch::replay(transcript("The answer was 42."), Some(WAIT)),
             &dir,
         )
-        .session_file(&store);
+        .session_file(&store)
+        .keep_conversations(true);
         let (mut driver, handle) = start_with(options);
         wait_for(&mut driver, "Prompt", WAIT);
         send(&mut driver, "What was it?");
@@ -2205,7 +2206,9 @@ fn a_conversation_is_kept_and_shown_again_when_the_agent_cannot_replay_it() {
         .join("\n"),
     )
     .unwrap();
-    let options = Options::new(Launch::replay(again, Some(WAIT)), &dir).session_file(&store);
+    let options = Options::new(Launch::replay(again, Some(WAIT)), &dir)
+        .session_file(&store)
+        .keep_conversations(true);
     let (mut driver, handle) = start_with(options);
     wait_for(&mut driver, "Prompt", WAIT);
     assert!(!screen(&driver).contains("The answer was 42."));
@@ -2229,4 +2232,25 @@ fn a_conversation_is_kept_and_shown_again_when_the_agent_cannot_replay_it() {
             .unwrap();
         assert_eq!(kept.metadata().unwrap().permissions().mode() & 0o077, 0);
     }
+}
+
+#[test]
+fn nothing_of_a_conversation_is_written_unless_asked() {
+    let dir = workspace("unkept");
+    let store = dir.join("state").join("sessions.jsonl");
+    std::fs::create_dir_all(store.parent().unwrap()).unwrap();
+    let transcript = turn(&[update(
+        serde_json::json!({"sessionUpdate": "agent_message_chunk",
+        "content": {"type": "text", "text": "Said."}}),
+    )]);
+    let options = Options::new(Launch::replay(transcript, Some(WAIT)), &dir).session_file(&store);
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "A private question");
+    wait_for(&mut driver, "Said.", WAIT);
+    finish(&mut driver, &handle);
+    driver.press("ctrl+q");
+    let state = store.parent().unwrap();
+    assert!(!state.join("conversations").exists());
+    assert!(!state.join("history").exists());
 }
