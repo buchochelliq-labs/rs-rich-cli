@@ -23,7 +23,9 @@ and gives each the stock widget for it:
 | A check box | A check box with the page's three states: off, on and mixed |
 | A switch | A switch |
 | Radio buttons of one group | One radio widget, its choices kept apart by their own element |
-| A select, a combo box, a list box | A select whose choices are the page's options |
+| A select (`<select>`) | A select whose choices are the page's options |
+| A combo box you type in (a search box with suggestions: `<input role="combobox">`) | A one-line text field. Each suggestion the page lists under it is a control of its own, chosen with a hint or a click |
+| A combo box the page draws itself (a button that opens its own list) | A button: using it opens the page's list |
 | A slider (a range input) | A slider with the page's minimum, maximum and step, and its number |
 | A text field, a search box, a password field, a number field | A one-line text field |
 
@@ -108,6 +110,10 @@ holds the value your edit started from. If the page changed it meanwhile,
 nothing is sent, and the field shows the conflict. **What you typed is
 never overwritten, and the page's value is never overwritten either.**
 `Ctrl+R` in the field drops your draft and takes the page's value.
+
+In a search box, Enter also searches: once the value is applied,
+Noctiluca presses Enter in the page's field and closes the editor, so a
+search that a script runs (with no form to submit) starts too.
 
 Keys you type in a focused field go to the field, even the ones that are
 actions elsewhere. Esc does not leave a field: `Tab` moves on to the next

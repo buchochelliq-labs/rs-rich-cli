@@ -1,30 +1,30 @@
  NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Reader fixture
  https://fixture.example/reader.html
-Plank╭─ Site shortcuts ───────────────────────────────────────────────────────────────────────╮    ┃
-     │ ▸          n  link "the second page"  [fixture.example]                                │    ┃
-Tiny │                                                                                        │    ┃
+     ╭─ Site shortcuts ───────────────────────────────────────────────────────────────────────╮    ┃
+     │▸          n  link "the second page"  [fixture.example]                                 │    ┃
      │                                                                                        │    ┃
-Kinds│                                                                                        │    ┃
      │                                                                                        │    ┃
-• Din│                                                                                        │    ┃
-  ◦ N│                                                                                        │    ┃
-  ◦ P│                                                                                        │    ┃
-• Cop│                                                                                        │    ┃
-1. Bl│                                                                                        │    ┃
-2. Gl│                                                                                        │    ┃
      │                                                                                        │    ┃
-│ The│                                                                                        │    ┃
      │                                                                                        │    ┃
-▏glow│                                                                                        │    ┃
-▏slee│                                                                                        │    ┃
      │                                                                                        │    ┃
-Sizes│                                                                                        │    ┃
-Name │                                                                                        │    ┃
-─────│                                                                                        │    ┃
-Nocti│                                                                                        │    ┃
-Copep│                                                                                        │    ┃
-     │ Enter tests · d removes · e binds another key · s: this host or *.host · Esc closes    │    │
-image╰────────────────────────────────────────────────────────────────────────────────────────╯    │
-▀▀▀▀▀                                                                                              │
- reader | row 1/29
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │                                                                                        │    ┃
+     │Enter tests · d removes · e binds another key · s: this host or *.host · Esc closes     │    ┃
+     ╰────────────────────────────────────────────────────────────────────────────────────────╯    │
+         image: A glowing wave                                                                     │
+ reader | row 1/28
  f1 actions | f hints | o open | r reader | q quit

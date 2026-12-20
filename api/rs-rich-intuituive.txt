@@ -3733,6 +3733,7 @@ impl intuituive::Node
 pub fn intuituive::Node::caps(self, intuituive::widgets::Caps) -> intuituive::Node
 impl intuituive::Node
 pub fn intuituive::Node::caret(self, intuituive::Caret) -> intuituive::Node
+pub fn intuituive::Node::completion_clearance(self, u16) -> intuituive::Node
 pub fn intuituive::Node::grow(self, u16, u16) -> intuituive::Node
 pub fn intuituive::Node::language(self, &str) -> intuituive::Node
 pub fn intuituive::Node::line_numbers(self) -> intuituive::Node
@@ -3740,6 +3741,7 @@ pub fn intuituive::Node::mask(self, char) -> intuituive::Node
 pub fn intuituive::Node::max_length(self, usize) -> intuituive::Node
 pub fn intuituive::Node::newline_on(self, &str) -> intuituive::Node
 pub fn intuituive::Node::on_submit(self, impl core::ops::function::FnMut(&str, &mut intuituive::Ctx) + 'static) -> intuituive::Node
+pub fn intuituive::Node::pass_when_empty(self, &str) -> intuituive::Node
 pub fn intuituive::Node::placeholder(self, &str) -> intuituive::Node
 pub fn intuituive::Node::read_only(self) -> intuituive::Node
 pub fn intuituive::Node::select(self, core::ops::range::Range<usize>) -> intuituive::Node
@@ -5365,6 +5367,7 @@ impl intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::context(self, usize) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::cursor(self, intuituive::Signal<core::option::Option<usize>>) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::decide(self, intuituive::Signal<alloc::vec::Vec<intuituive::widgets::Decision>>) -> intuituive::widgets::DiffOptions
+pub fn intuituive::widgets::DiffOptions::hunk_titles(self, bool) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::language(self, impl core::convert::Into<alloc::string::String>) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::layout(self, rich_ext::diff::Layout) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::line_numbers(self, bool) -> intuituive::widgets::DiffOptions
@@ -5372,6 +5375,7 @@ pub fn intuituive::widgets::DiffOptions::new() -> intuituive::widgets::DiffOptio
 pub fn intuituive::widgets::DiffOptions::on_done(self, impl core::ops::function::Fn(&[intuituive::widgets::Decision], &mut intuituive::Ctx) + 'static) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::reveal_with(self, impl core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String> + 'static) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::side_by_side_at(self, u16) -> intuituive::widgets::DiffOptions
+pub fn intuituive::widgets::DiffOptions::step_keys(self, &str, &str) -> intuituive::widgets::DiffOptions
 impl core::clone::Clone for intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::clone(&self) -> intuituive::widgets::DiffOptions
 impl core::default::Default for intuituive::widgets::DiffOptions
@@ -5390,8 +5394,10 @@ impl intuituive::widgets::KeyHintsOptions
 pub fn intuituive::widgets::KeyHintsOptions::format(self, impl core::ops::function::Fn(&str, &str) -> alloc::string::String + 'static) -> intuituive::widgets::KeyHintsOptions
 pub fn intuituive::widgets::KeyHintsOptions::key_format(self, intuituive::KeyFormat) -> intuituive::widgets::KeyHintsOptions
 pub fn intuituive::widgets::KeyHintsOptions::key_symbols(self, bool) -> intuituive::widgets::KeyHintsOptions
+pub fn intuituive::widgets::KeyHintsOptions::keys_as(self, impl core::ops::function::Fn(&str) -> alloc::string::String + 'static) -> intuituive::widgets::KeyHintsOptions
 pub fn intuituive::widgets::KeyHintsOptions::more(self, intuituive::Signal<bool>, impl core::convert::Into<alloc::string::String>) -> intuituive::widgets::KeyHintsOptions
 pub fn intuituive::widgets::KeyHintsOptions::new() -> intuituive::widgets::KeyHintsOptions
+pub fn intuituive::widgets::KeyHintsOptions::priority(self, impl core::ops::function::Fn(&str) -> u8 + 'static) -> intuituive::widgets::KeyHintsOptions
 pub fn intuituive::widgets::KeyHintsOptions::separator(self, impl core::convert::Into<alloc::string::String>) -> intuituive::widgets::KeyHintsOptions
 pub fn intuituive::widgets::KeyHintsOptions::show_disabled(self, bool) -> intuituive::widgets::KeyHintsOptions
 impl core::clone::Clone for intuituive::widgets::KeyHintsOptions
@@ -7781,6 +7787,7 @@ impl intuituive::Node
 pub fn intuituive::Node::caps(self, intuituive::widgets::Caps) -> intuituive::Node
 impl intuituive::Node
 pub fn intuituive::Node::caret(self, intuituive::Caret) -> intuituive::Node
+pub fn intuituive::Node::completion_clearance(self, u16) -> intuituive::Node
 pub fn intuituive::Node::grow(self, u16, u16) -> intuituive::Node
 pub fn intuituive::Node::language(self, &str) -> intuituive::Node
 pub fn intuituive::Node::line_numbers(self) -> intuituive::Node
@@ -7788,6 +7795,7 @@ pub fn intuituive::Node::mask(self, char) -> intuituive::Node
 pub fn intuituive::Node::max_length(self, usize) -> intuituive::Node
 pub fn intuituive::Node::newline_on(self, &str) -> intuituive::Node
 pub fn intuituive::Node::on_submit(self, impl core::ops::function::FnMut(&str, &mut intuituive::Ctx) + 'static) -> intuituive::Node
+pub fn intuituive::Node::pass_when_empty(self, &str) -> intuituive::Node
 pub fn intuituive::Node::placeholder(self, &str) -> intuituive::Node
 pub fn intuituive::Node::read_only(self) -> intuituive::Node
 pub fn intuituive::Node::select(self, core::ops::range::Range<usize>) -> intuituive::Node

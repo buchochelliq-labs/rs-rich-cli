@@ -1,0 +1,40 @@
+ 1 perm please …
+
+❯ perm please
+
+I need to run the test-suite to check that the change did not break anything.
+▸ Run cargo test --workspace --all-features -- --nocapture                                                       pending
+
+
+
+
+
+            ╭─ The agent wants to run a command ───────────────────────────────────────────────────────────╮
+            │ In the workspace                                                                             │
+            │                                                                                              │
+            │   $ cargo test --workspace --all-features -- --nocapture                                     │
+            │                                                                                              │
+            │ Why, in the agent's words:                                                                   │
+            │ │ I need to run the test-suite to check that the change did not break anything.              │
+            │                                                                                              │
+            │ “cargo test --workspace” (the agent's words)                                                 │
+            │                                                                                              │
+            │   y  Allow once  this once; it asks again next time                                          │
+            │   a  Always allow `cargo`  and without asking from now on (the agent keeps that)             │
+            │ ▌ n  Reject  the agent is told, and may try another way                                      │
+            │   4  Never allow  and the agent stops asking (it keeps the refusal)                          │
+            │                                                                                              │
+            │ ↑↓ choose   enter confirm   esc deny                                                         │
+            ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+╭─ the agent is working (Esc cancels · Enter queues) ──────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                             Scripted Agent 0.9.1  24% context   48k of 200k  $0.42
+

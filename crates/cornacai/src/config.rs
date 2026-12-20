@@ -23,6 +23,11 @@
 //! [terminal]
 //! pty = true
 //!
+//! # Keep each conversation, and the prompts typed, on disk beside the
+//! # session file (off by default: nothing of a conversation is written).
+//! [sessions]
+//! keep_conversations = true
+//!
 //! # Seconds after Esc asks the agent to cancel a turn before Cornacai
 //! # says it has not stopped and offers to restart it (Ctrl+R). The turn
 //! # stays open until the agent ends it.
@@ -162,6 +167,9 @@ pub(crate) struct Config {
     pub terminal: bool,
     /// Run the agent's commands on a PTY.
     pub pty: bool,
+    /// Whether conversations and the prompt's history are kept on disk
+    /// (`sessions.keep_conversations`); off by default.
+    pub keep_conversations: bool,
     /// How long after a cancel the agent is said not to have stopped.
     pub cancel_grace: std::time::Duration,
     warnings: Vec<Warning>,
@@ -178,6 +186,7 @@ impl Default for Config {
             write: true,
             terminal: true,
             pty: false,
+            keep_conversations: false,
             cancel_grace: crate::app::CANCEL_GRACE,
             warnings: Vec::new(),
         }
@@ -185,7 +194,14 @@ impl Default for Config {
 }
 
 /// The keys each table knows.
-const TOP_KEYS: &[&str] = &["agent", "shell", "capabilities", "terminal", "turn"];
+const TOP_KEYS: &[&str] = &[
+    "agent",
+    "shell",
+    "capabilities",
+    "terminal",
+    "sessions",
+    "turn",
+];
 
 impl Config {
     /// Reads a configuration: unknown keys warn ([`Config::warnings`]), a
@@ -287,6 +303,16 @@ impl Config {
                 config.pty = value
                     .as_bool()
                     .ok_or_else(|| ConfigError::invalid("terminal.pty", "true or false"))?;
+            }
+        }
+        if let Some(sessions) = section("sessions")? {
+            for key in sessions.keys().filter(|k| *k != "keep_conversations") {
+                config.warn(format!("unknown key `sessions.{key}`: ignored"), false);
+            }
+            if let Some(value) = sessions.get("keep_conversations") {
+                config.keep_conversations = value.as_bool().ok_or_else(|| {
+                    ConfigError::invalid("sessions.keep_conversations", "true or false")
+                })?;
             }
         }
         if let Some(turn) = section("turn")? {
@@ -861,6 +887,13 @@ mod tests {
         assert!(config.read && config.write && !config.terminal);
         assert!(!config.pty);
         assert!(Config::parse("[terminal]\npty = true\n").unwrap().pty);
+        assert!(!config.keep_conversations);
+        assert!(
+            Config::parse("[sessions]\nkeep_conversations = true\n")
+                .unwrap()
+                .keep_conversations
+        );
+        assert!(Config::parse("[sessions]\nkeep_conversations = 1\n").is_err());
         assert!(Config::parse("[capabilities]\nread = 1\n").is_err());
         assert!(Config::parse("[terminal]\npty = \"yes\"\n").is_err());
         assert_eq!(config.cancel_grace, crate::app::CANCEL_GRACE);

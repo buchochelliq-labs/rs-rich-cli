@@ -1,0 +1,10 @@
+Cornacai needs 50 columns and 12 rows.
+Make the terminal larger; Ctrl+Q quits.
+
+
+
+
+
+
+
+

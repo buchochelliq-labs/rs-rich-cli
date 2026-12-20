@@ -31,6 +31,7 @@ impl core::panic::unwind_safe::UnwindSafe for cornacai::Handle
 pub struct cornacai::Options
 impl cornacai::Options
 pub fn cornacai::Options::cancel_grace(self, core::time::Duration) -> cornacai::Options
+pub fn cornacai::Options::keep_conversations(self, bool) -> cornacai::Options
 pub fn cornacai::Options::new(cornacai::Launch, impl core::convert::Into<std::path::PathBuf>) -> cornacai::Options
 pub fn cornacai::Options::pty(self, bool) -> cornacai::Options
 pub fn cornacai::Options::read_files(self, bool) -> cornacai::Options

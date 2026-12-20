@@ -1,0 +1,40 @@
+ 1 perm please
+
+❯ perm please
+
+I need to run the test-suite to check that the change did not break anything.
+▸ Run cargo test --workspace --all-features -- --nocapture                                              1 line · 0.0 s ✓
+
+All 128 tests pass.
+
+❯ permdiff
+
+The greeting should take a name.
+▸ Edit src/main.rs                                                                                       +2 −1 · 0.0 s ✓
+
+Answered: {"outcome": {"outcome": "selected", "optionId": "no"}}
+
+❯ read files
+Read through Cornacai: src/main.rs (37 B)
+Refused the read of .env
+
+Read main.rs (ok) and .env (refused).
+
+❯ term
+
+Listing the workspace.
+▸ Run ls -la                                                                                              0.0 s ✗ failed
+Refused the command LC_ALL=C PATH=/usr/bin:/bin sh -c 'ls -la; printf '\''\033[31mred text\033[0m\n'\''; sleep 1; echo
+done'
+
+The command was refused.
+
+
+
+
+
+╭─ Prompt ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                             Scripted Agent 0.9.1  24% context   48k of 200k  $0.42
+Enter send · Alt+Enter new line · Shift+Tab mode · F1 help · Ctrl+Q quit · Ctrl+T shell · Ctrl+N new session

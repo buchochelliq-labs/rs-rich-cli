@@ -39,7 +39,7 @@ cornacai --agent "gemini --experimental-acp"
 - **Agent text is untrusted:** control sequences are neutralised, hidden
   characters revealed, and links show where they go.
 - **Private:** no network connection of its own, no telemetry, no
-  conversation on disk.
+  conversation on disk unless you ask for it (`keep_conversations`).
 
 It is a binary first; the small library (`cornacai::{app, Options,
 Launch, Handle}`) is described in the guide's
