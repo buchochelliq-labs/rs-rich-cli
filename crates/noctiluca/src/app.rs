@@ -206,6 +206,12 @@ pub struct Browser {
     pub tabs_live: Signal<Vec<u64>>,
     /// Where each tab left its page scrolled, by its number.
     pub tab_scroll: Signal<HashMap<u64, u64>>,
+    /// Each tab's page as it was last read (and its source), by the tab's
+    /// number: shown at once when the tab comes back in front.
+    pub tab_models: Signal<HashMap<u64, TabModel>>,
+    /// A tab came in front and the tab's worker has not taken the change
+    /// yet: the readings it still sends are of the page left.
+    pub tab_wait: Signal<bool>,
     pub images: Signal<Images>,
     /// How images show where no site says otherwise.
     pub images_default: Signal<Images>,
@@ -869,15 +875,15 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
             b.tabs.update(|t| {
                 t.step(by);
             });
-            show_tab(b, from);
+            show_tab(b, from, cx);
         }
-        "tab.close" => close_tab(b, b.tabs.with_untracked(|t| t.active())),
+        "tab.close" => close_tab(b, b.tabs.with_untracked(|t| t.active()), cx),
         "tab.reopen" => {
             let from = b.tabs.with_untracked(|t| t.current().id);
             b.tabs.update(|t| {
                 t.reopen();
             });
-            show_tab(b, from);
+            show_tab(b, from, cx);
         }
         "adapt" => {
             b.faithful.update(|f| *f = !*f);
@@ -2344,19 +2350,36 @@ fn bookmarks_list(b: Browser, cx: &mut Ctx) {
 /// Another tab came in front (the one numbered `from` was, until now):
 /// show its page. A tab whose page is loaded comes back as it was left;
 /// one with no page gets one, at its address.
-fn show_tab(b: Browser, from: u64) {
+fn show_tab(b: Browser, from: u64, cx: &mut Ctx) {
     let (tab, url) = b
         .tabs
         .with_untracked(|t| (t.current().id, t.current().url.clone()));
     if tab == from {
         return;
     }
-    // Where the tab left is scrolled, for when it comes back.
+    // Where the tab left is scrolled, and its page as last read, for
+    // when it comes back.
     let scroll = b.scroll.get_untracked();
     b.tab_scroll.update(|s| {
         s.insert(from, scroll);
     });
+    let left = b
+        .page
+        .with_untracked(Clone::clone)
+        .map(|page| (page, b.source.with_untracked(Clone::clone)));
+    b.tab_models.update(|m| match left {
+        Some(left) => drop(m.insert(from, left)),
+        None => drop(m.remove(&from)),
+    });
     b.tab_switch.set(true);
+    // What the tab's worker says of the page left, until it has taken
+    // the change, is not this tab's.
+    b.tab_wait.set(true);
+    // The tab's page as it was last read shows at once: the reading from
+    // the browser follows, and replaces it where the page moved on.
+    if let Some((page, source)) = b.tab_models.with_untracked(|m| m.get(&tab).cloned()) {
+        apply_page(b, page, source, cx);
+    }
     let url = if url.is_empty() {
         "about:blank".to_string()
     } else {
@@ -2367,7 +2390,7 @@ fn show_tab(b: Browser, from: u64) {
 
 /// Close the tab at `index`: its page ends. The tab in front closed, the
 /// one after it (else the one before) comes in front.
-fn close_tab(b: Browser, index: usize) {
+fn close_tab(b: Browser, index: usize, cx: &mut Ctx) {
     let from = b.tabs.with_untracked(|t| t.current().id);
     let Some(closed) = b
         .tabs
@@ -2381,10 +2404,13 @@ fn close_tab(b: Browser, index: usize) {
         b.say(why.to_string());
         return;
     }
-    show_tab(b, from);
+    show_tab(b, from, cx);
     b.send(Command::TabClose(closed));
     b.tab_scroll.update(|s| {
         s.remove(&closed);
+    });
+    b.tab_models.update(|m| {
+        m.remove(&closed);
     });
 }
 
@@ -2395,7 +2421,7 @@ fn open_tab_prompt(b: Browser, cx: &mut Ctx) {
         "Open in a new tab: an address, a keyword, or words to search",
         String::new(),
         cx,
-        move |typed, _| {
+        move |typed, cx| {
             let url = b.url();
             let destination = b.config.with_untracked(|c| {
                 b.bookmarks
@@ -2410,7 +2436,7 @@ fn open_tab_prompt(b: Browser, cx: &mut Ctx) {
             }
             let from = b.tabs.with_untracked(|t| t.current().id);
             b.tabs.update(|t| t.open(&url));
-            show_tab(b, from);
+            show_tab(b, from, cx);
         },
     );
 }
@@ -2453,9 +2479,9 @@ fn tabs_list(b: Browser, cx: &mut Ctx) {
             t.go(i);
         });
         cx.pop();
-        show_tab(b, from);
+        show_tab(b, from, cx);
     });
-    let close: Choose = Rc::new(move |i, _| close_tab(b, i));
+    let close: Choose = Rc::new(move |i, cx| close_tab(b, i, cx));
     chooser(
         "Tabs",
         "Enter goes to it · d closes it · Esc closes",
@@ -2660,6 +2686,18 @@ fn apply(b: Browser, update: Update, cx: &mut Ctx) {
     apply_pair(b, update, None, cx);
 }
 
+/// A tab's page as last read, and its source.
+pub type TabModel = (Arc<Page>, Option<crate::model::SourcePage>);
+
+/// Show `page` as a reading of the tab in front, whatever the tab's
+/// worker is still sending.
+fn apply_page(b: Browser, page: Arc<Page>, source: Option<crate::model::SourcePage>, cx: &mut Ctx) {
+    let wait = b.tab_wait.get_untracked();
+    b.tab_wait.set(false);
+    apply_pair(b, Update::Page(page), source, cx);
+    b.tab_wait.set(wait);
+}
+
 fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePage>, cx: &mut Ctx) {
     assert!(
         source
@@ -2678,6 +2716,8 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
         }
     }
     match update {
+        // (A reading of the page a tab switch left behind.)
+        Update::Page(_) if b.tab_wait.get_untracked() => {}
         Update::Page(page) => {
             let new_document =
                 b.page.with_untracked(|p| p.as_ref().map(|p| p.document)) != Some(page.document);
@@ -2800,7 +2840,10 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             b.state.set(state);
         }
         Update::Metrics(metrics) => b.chrome_y.set(metrics.scroll_y),
-        Update::Tabs(live) => b.tabs_live.set(live),
+        Update::Tabs(live) => {
+            b.tabs_live.set(live);
+            b.tab_wait.set(false);
+        }
         Update::Done(id, result) => {
             let mut then = None;
             b.waiting.update(|w| then = w.remove(&id));
@@ -4248,6 +4291,8 @@ pub fn app_with_presentation(
             tab_switch: signal(false),
             tabs_live: signal(Vec::new()),
             tab_scroll: signal(HashMap::new()),
+            tab_models: signal(HashMap::new()),
+            tab_wait: signal(false),
             images: images_signal,
             images_default: signal(images),
             viewport: port,

@@ -1380,3 +1380,35 @@ fn a_still_page_refused_its_first_reading_after_a_switch_is_read_again() {
     assert_eq!(state.lock().unwrap().refusals, 0);
     assert_eq!(state.lock().unwrap().opened.len(), 2);
 }
+
+#[test]
+fn a_tab_coming_back_shows_its_page_at_once_and_the_reading_follows() {
+    // A reading from the browser takes time on a heavy page. The tab's
+    // page as it was last read is shown at once on a switch, at the row
+    // it was left on; the reading follows.
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "A lamp that glows");
+    wait_for(&mut driver, "tab 2/2");
+    // From here on a reading costs two seconds.
+    state.lock().unwrap().read_cost = Duration::from_secs(2);
+    let before = state.lock().unwrap().slow_reads;
+    let pressed = Instant::now();
+    driver.press("g t");
+    wait_for(&mut driver, "You followed the link");
+    let shown = pressed.elapsed();
+    assert!(
+        shown < Duration::from_millis(1000),
+        "the tab's page took {shown:?} to show"
+    );
+    // No slow reading had ended when it showed: it was the kept page.
+    assert_eq!(state.lock().unwrap().slow_reads, before);
+    assert!(!screen(&driver).contains("A lamp that glows"));
+}

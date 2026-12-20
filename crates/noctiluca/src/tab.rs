@@ -2432,24 +2432,35 @@ impl Worker<'_> {
                         (self.update)(Update::Tabs(
                             self.tab_pages.iter().map(|(id, _)| *id).collect(),
                         ));
-                        // The page in front is another document: read it
-                        // now, and again once it settles.
+                        // The page in front is another document: it is
+                        // read as soon as the engine gives a reading (its
+                        // viewport applied), and until then again and
+                        // again, since a page that sits still sends no
+                        // ping to ask for one. The tab does not wait here
+                        // for a reading of the page left that is still
+                        // under way: that one is dropped when it comes.
                         self.asked = None;
-                        self.read();
-                        // (A reading the engine refused, its viewport not
-                        // applied yet, is tried again: a page that sits
-                        // still sends no ping to ask for one.)
-                        self.dirty.get_or_insert_with(Instant::now);
+                        self.dirty = Some(
+                            Instant::now()
+                                .checked_sub(Duration::from_secs(1))
+                                .unwrap_or_else(Instant::now),
+                        );
                         Ok(())
                     }
                     // An engine with one page: the tab is gone to by its
                     // address.
                     Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {
                         self.tab_pages.clear();
+                        (self.update)(Update::Tabs(Vec::new()));
                         self.asked = Some(url.clone());
                         self.engine.open(TabId(0), &url).map_err(failed)
                     }
-                    Err(e) => Err(failed(e)),
+                    Err(e) => {
+                        (self.update)(Update::Tabs(
+                            self.tab_pages.iter().map(|(id, _)| *id).collect(),
+                        ));
+                        Err(failed(e))
+                    }
                 }
             }
             Command::TabClose(tab) => {
