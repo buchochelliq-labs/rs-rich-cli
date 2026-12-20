@@ -286,3 +286,52 @@ fn the_start_page_keeps_its_keys_when_the_pixel_view_is_chosen() {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+#[test]
+fn a_new_tab_asked_for_on_the_start_page_in_the_pixel_view_opens_there() {
+    // The two rules agree: with the pixel view chosen and the start page
+    // up, no key goes to the engine's blank page, so `O` is Noctiluca's;
+    // and the address it takes opens in the tab that is there.
+    rich_intuituive::a11y::set_motion(Some(true));
+    let engine = engine();
+    let state = engine.state.clone();
+    let options = Options::default()
+        .config(Config::default())
+        .bookmarks(marks())
+        .view(noctiluca::config::View::Pixels)
+        .images(noctiluca::config::Images::Ansi);
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    driver.settle();
+    wait_for(&mut driver, "Plankton");
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("reader.html");
+    driver.press("enter");
+    let start = Instant::now();
+    loop {
+        driver.settle();
+        let opened = state.lock().unwrap().opened.clone();
+        if opened.iter().any(|url| url.contains("reader.html")) {
+            break;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "the address was not opened: {opened:?}\n{}",
+            screen(&driver)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    driver.settle();
+    let text = screen(&driver);
+    assert!(!text.contains("tab 1/"), "one tab: {text}");
+    let state = state.lock().unwrap();
+    assert!(state.background.is_empty(), "no page is kept behind");
+    assert!(
+        !state
+            .actions
+            .iter()
+            .any(|a| matches!(a, noctiluca::__private::engine::PageAction::Key(_))),
+        "keys sent to the page: {:?}",
+        state.actions
+    );
+}

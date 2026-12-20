@@ -2009,16 +2009,16 @@ fn chooser(
             let first = at.saturating_sub(room.saturating_sub(2));
             let mut out = Vec::new();
             for (i, entry) in all.iter().enumerate().skip(first).take(room) {
-                let mark = if i == at { "[reverse]▸" } else { " " };
+                let mark = if i == at { "[selection]▸" } else { " " };
                 let end = if i == at { "[/]" } else { "" };
                 let body = match &entry.unavailable {
                     None => entry.text.clone(),
-                    Some(why) => format!("[dim]{}  — {}[/]", entry.text, markup(why)),
+                    Some(why) => format!("[muted]{}  — {}[/]", entry.text, markup(why)),
                 };
                 out.push(format!("{mark} {body}{end}"));
             }
             if out.is_empty() {
-                out.push("[dim]Nothing here yet.[/]".into());
+                out.push("[muted]Nothing here yet.[/]".into());
             }
             out.join("\n")
         })
@@ -2473,6 +2473,10 @@ fn show_tab(b: Browser, from: u64, cx: &mut Ctx) {
     // change asked for before the first is answered is still waited for
     // when the first's answer comes.
     b.tab_wait.update(|n| *n += 1);
+    // The pixel view's tiles, its scroll target, the field that had the
+    // keyboard and theatre mode are the tab left's: none of them is the
+    // new tab's. Its own pixels come once the worker has it in front.
+    crate::pixel_view::left_tab(b);
     // The tab's page as it was last read shows at once: the reading from
     // the browser follows, and replaces it where the page moved on. A tab
     // with none kept shows an empty page until its own is read, never
@@ -2499,6 +2503,12 @@ fn show_tab(b: Browser, from: u64, cx: &mut Ctx) {
     let id = b.send(Command::TabShow { from, tab, url });
     b.after(id, move |result, cx| {
         b.tab_wait.update(|n| *n = n.saturating_sub(1));
+        // The tab is in front: its pixels are asked for again, in case
+        // its page paints nothing more (the worker shows the frame it
+        // has of this page, and none of another's).
+        if b.tab_wait.get_untracked() == 0 && b.view.get_untracked() == View::Pixels {
+            b.send(Command::Pixels(true));
+        }
         if let Err(refusal) = result {
             b.refused(&refusal, cx);
         }
@@ -2568,7 +2578,7 @@ fn tabs_list(b: Browser, cx: &mut Ctx) {
                 .enumerate()
                 .map(|(i, tab)| Entry {
                     text: format!(
-                        "{}{}  [dim]{}{}[/]",
+                        "{}{}  [muted]{}{}[/]",
                         if i == t.active() {
                             "[bold]● [/]"
                         } else {
@@ -2645,7 +2655,7 @@ fn history_list(b: Browser, cx: &mut Ctx) {
                     .take(room)
                     .map(|(i, (url, title))| {
                         let (mark, end) = if i == at {
-                            ("[reverse]▸", "[/]")
+                            ("[selection]▸", "[/]")
                         } else {
                             (" ", "")
                         };
@@ -2655,14 +2665,14 @@ fn history_list(b: Browser, cx: &mut Ctx) {
                         let name = crate::clean::truncate(name, wide * 6 / 10);
                         let rest = wide.saturating_sub(rich::cells::cell_len(&name) + 2);
                         let url = crate::clean::truncate(url, rest.max(8));
-                        format!("{mark} {}  [dim]{}[/]{end}", markup(&name), markup(&url))
+                        format!("{mark} {}  [muted]{}[/]{end}", markup(&name), markup(&url))
                     })
                     .collect();
                 if out.is_empty() {
                     out.push(if query.with(String::is_empty) {
-                        "[dim]No page visited yet.[/]".into()
+                        "[muted]No page visited yet.[/]".into()
                     } else {
-                        "[dim]No page matches.[/]".into()
+                        "[muted]No page matches.[/]".into()
                     });
                 }
                 out.join("\n")
@@ -2672,7 +2682,7 @@ fn history_list(b: Browser, cx: &mut Ctx) {
             column([
                 line.fixed(1),
                 list.flex(1),
-                label("[dim]type to search · Enter opens · Ctrl+D forgets · Esc closes[/]")
+                label("[muted]type to search · Enter opens · Ctrl+D forgets · Esc closes[/]")
                     .fixed(1),
             ])
             .focusable()
@@ -3004,6 +3014,8 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 ));
             }
         }
+        // (The pixels of the page a tab switch left behind.)
+        Update::Screen(_) if b.tab_wait.get_untracked() > 0 => {}
         Update::Screen(frame) => crate::pixel_view::frame(b, &frame),
         Update::Still(node) => {
             b.pacing.with_untracked(|p| p.borrow_mut().still(node));
@@ -5976,6 +5988,39 @@ mod update_measurements {
         driver.settle();
         (driver, b, page, proxy)
     }
+    #[test]
+    fn a_reading_of_the_page_keeps_what_was_typed_before_the_draft_heard_of_it() {
+        // Keys typed into a field change its text at once; its draft
+        // hears of them a moment later. A reading of the page that is
+        // applied between the two is of the page before the keys: the
+        // text stays as typed, and the draft is an edit, not clean.
+        let (mut driver, b, _, proxy) = setup();
+        let seen = Arc::new(std::sync::Mutex::new(None));
+        proxy.run_with({
+            let seen = seen.clone();
+            move |_| {
+                let page = b.page.with_untracked(Clone::clone).unwrap();
+                let control = page
+                    .controls
+                    .iter()
+                    .find(|c| c.role.is_text())
+                    .cloned()
+                    .expect("the fixture's message field");
+                let web = b.web_control(&control);
+                let was = web.text.get_untracked();
+                web.text.set(format!("{was} typed"));
+                // (The reading, before any `on_write` of the field ran.)
+                b.refresh_controls();
+                let dirty = web.draft.borrow().is_dirty();
+                *seen.lock().unwrap() = Some((was, web.text.get_untracked(), dirty));
+            }
+        });
+        driver.settle();
+        let (was, now, dirty) = seen.lock().unwrap().clone().expect("the closure ran");
+        assert_eq!(now, format!("{was} typed"));
+        assert!(dirty, "the draft is an edit");
+    }
+
     #[test]
     fn source_pair_is_atomic_and_external_legacy_replacement_cannot_reuse_it() {
         let (mut driver, b, _, proxy) = setup();

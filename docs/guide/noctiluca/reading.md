@@ -263,8 +263,16 @@ says `tab 2/5`.
 **A tab in the background stays loaded.** Each tab is a page of its own
 in Chrome: come back to it and its document, where it was scrolled and
 the text typed in its fields are as you left them. Its page goes on
-running in Chrome meanwhile: a video in it plays on, and none of its
-frames are drawn until the tab is in front again.
+running in Chrome meanwhile, and what can be heard plays on: music, or a
+video with its sound on. Chrome holds a video that makes no sound (one
+with no sound track, or muted) while its tab is behind, and it picks up
+where it stopped when the tab is in front again. None of a background
+tab's frames are drawn.
+
+In [the pixel view](media.md#the-pixel-view) the pixels on screen are the
+tab in front's: on a switch they go, and the new tab's come with its
+page's next frame. Theatre mode ends when its tab leaves the front, and a
+field that had the keyboard gives it back.
 
 A switch shows the tab at once, as it was last read, at the row you left
 it on. Noctiluca then reads the page from Chrome again (a second or

@@ -173,6 +173,101 @@ fn navigation_and_view_switch_discard_old_tiles_until_a_new_frame() {
     );
 }
 
+/// Wait until `met` holds of the screen, settling the driver meanwhile.
+fn wait_screen(driver: &mut Driver, what: &str, met: impl Fn(&str) -> bool) {
+    let start = Instant::now();
+    while !met(&screen(driver)) {
+        driver.settle();
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "{what}:\n{}",
+            screen(driver)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_tab_switch_shows_the_new_tabs_pixels_and_never_the_old_tabs_tiles() {
+    // Each tab is a page of its own: the tiles on screen are of the tab
+    // in front. Another tab coming in front, they go at once, and none
+    // come back (the tab's worker keeps the last frame it sent, to show
+    // again when asked: not across a change of tab) until the browser
+    // paints the new tab's page.
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = kitty_app(engine).driver(80, 10);
+    driver.settle();
+    let start = Instant::now();
+    while !state.lock().unwrap().screencast {
+        driver.settle();
+        assert!(start.elapsed() < Duration::from_secs(5));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let first = RgbImage::from_pixel(640, 108, Rgb([255, 0, 0]));
+    state.lock().unwrap().frames.push(frame(&first));
+    let output = written(&mut driver, 200, |o| o.contains("a=T"));
+    assert!(
+        output.contains("a=T"),
+        "the first tab's frame was not uploaded"
+    );
+    assert!(screen(&driver).contains(rich_art::kitty::PLACEHOLDER));
+    // A second tab, at another page.
+    driver.press("O");
+    wait_screen(&mut driver, "the prompt", |s| {
+        s.contains("Open in a new tab")
+    });
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_screen(&mut driver, "the second tab", |s| s.contains("tab 2/2"));
+    assert!(
+        !screen(&driver).contains(rich_art::kitty::PLACEHOLDER),
+        "the first tab's tiles under the second tab"
+    );
+    // Its page is read, and the view asks for its pixels again: the
+    // worker has none of this page, and sends none of the other's.
+    wait_screen(&mut driver, "the second tab's page", |s| {
+        s.contains("docs.html")
+    });
+    let output = written(&mut driver, 30, |_| false);
+    assert!(
+        !output.contains("a=T") && !screen(&driver).contains(rich_art::kitty::PLACEHOLDER),
+        "tiles with no frame of the second tab's page"
+    );
+    // The browser paints it: its own tiles.
+    let second = RgbImage::from_pixel(640, 108, Rgb([0, 0, 255]));
+    state.lock().unwrap().frames.push(frame(&second));
+    let output = written(&mut driver, 200, |o| o.contains("a=T"));
+    assert!(
+        output.contains("a=T"),
+        "the second tab's frame was not uploaded"
+    );
+    assert!(screen(&driver).contains(rich_art::kitty::PLACEHOLDER));
+    // Back to the first: the second's tiles go, and the first's come
+    // with its next frame, not from what was drawn of it before.
+    driver.press("g t");
+    wait_screen(&mut driver, "the first tab again", |s| {
+        s.contains("tab 1/2")
+    });
+    assert!(
+        !screen(&driver).contains(rich_art::kitty::PLACEHOLDER),
+        "the second tab's tiles under the first tab"
+    );
+    let output = written(&mut driver, 30, |_| false);
+    assert!(
+        !output.contains("a=T") && !screen(&driver).contains(rich_art::kitty::PLACEHOLDER),
+        "tiles with no new frame of the first tab's page"
+    );
+    state.lock().unwrap().frames.push(frame(&first));
+    let output = written(&mut driver, 200, |o| o.contains("a=T"));
+    assert!(
+        output.contains("a=T"),
+        "the first tab's frame was not uploaded again"
+    );
+    // One page was opened for each tab, and none again.
+    assert_eq!(state.lock().unwrap().opened.len(), 2);
+}
+
 #[test]
 fn navigation_discards_old_tiles_until_a_new_frame() {
     let engine = engine();

@@ -97,8 +97,11 @@ pub fn header_button(b: Browser, column: usize) -> Option<&'static str> {
 const TAB_NAME_CELLS: usize = 24;
 
 /// The tabs `names` as a strip `width` cells wide, as markup: each tab
-/// its number and its name, the one in front (`active`) bold. When they
-/// do not all fit, the tab in front and as many of its neighbours as do
+/// its number and its name. The one in front (`active`) is drawn as the
+/// theme draws a selection: on the `selection` ground, under the bar at
+/// its left edge, with a cell of that ground after its name. The others
+/// are in the theme's `muted`, the lines between them in its `border`: no
+/// colour is named here. When they do not all fit, the tab in front and as many of its neighbours as do
 /// are shown, with the count of the tabs hidden at each end (`‹3`, `2›`):
 /// the strip never grows past its width, and the tab in front is always
 /// in it.
@@ -107,8 +110,11 @@ pub fn tab_strip(names: &[&str], active: usize, width: usize) -> String {
         let text = names[i].trim();
         format!("{} {}", i + 1, truncate(text, TAB_NAME_CELLS))
     };
+    let active = active.min(names.len().saturating_sub(1));
     let cells = |from: usize, to: usize| -> usize {
-        // (Each tab, the separators between them, and the two counts.)
+        // (Each tab, the separators between them, and the two counts.
+        // The bar and the cell after the tab in front stand in a
+        // separator's spaces, and are cells of their own at an end.)
         let tabs: usize = (from..to).map(|i| cell_len(&name(i))).sum();
         let ends = if from > 0 {
             cell_len(&format!("‹{from} "))
@@ -119,9 +125,11 @@ pub fn tab_strip(names: &[&str], active: usize, width: usize) -> String {
         } else {
             0
         };
-        tabs + 3 * (to - from).saturating_sub(1) + ends
+        tabs + 3 * (to - from).saturating_sub(1)
+            + ends
+            + usize::from(active == from)
+            + usize::from(active + 1 == to)
     };
-    let active = active.min(names.len().saturating_sub(1));
     // Grow from the tab in front, to its right first, then to its left.
     let (mut from, mut to) = (active, active + 1);
     loop {
@@ -140,11 +148,15 @@ pub fn tab_strip(names: &[&str], active: usize, width: usize) -> String {
     let counts = !alone || width >= ends + 4;
     let mut out = String::new();
     if from > 0 && counts {
-        out.push_str(&format!("[dim]‹{from}[/] "));
+        out.push_str(&format!("[muted]‹{from}[/] "));
     }
     for i in from..to {
         if i > from {
-            out.push_str(" [dim]│[/] ");
+            // (The space either side of the line is the tab in front's
+            // bar, or the cell after its name, when it is next to it.)
+            let before = if i == active + 1 { "" } else { " " };
+            let after = if i == active { "" } else { " " };
+            out.push_str(&format!("{before}[border]│[/]{after}"));
         }
         if i == active {
             let room = if !alone {
@@ -152,15 +164,18 @@ pub fn tab_strip(names: &[&str], active: usize, width: usize) -> String {
             } else if counts {
                 width - ends
             } else {
-                width.max(4)
+                width.saturating_sub(2).max(4)
             };
-            out.push_str(&format!("[bold]{}[/]", markup(&truncate(&name(i), room))));
+            out.push_str(&format!(
+                "[selection.bar]▌[/][selection]{} [/]",
+                markup(&truncate(&name(i), room))
+            ));
         } else {
-            out.push_str(&format!("[dim]{}[/]", markup(&name(i))));
+            out.push_str(&format!("[muted]{}[/]", markup(&name(i))));
         }
     }
     if to < names.len() && counts {
-        out.push_str(&format!(" [dim]{}›[/]", names.len() - to));
+        out.push_str(&format!(" [muted]{}›[/]", names.len() - to));
     }
     out
 }
@@ -337,6 +352,10 @@ fn key_parts(b: Browser) -> Vec<(String, &'static str)> {
         (format!("{} open", keys_for("open")), "open"),
         (format!("{} reader", keys_for("reader")), "reader"),
     ];
+    // With more than one tab, the key to the next.
+    if b.tabs.with(|t| t.tabs().len() > 1) {
+        parts.push((format!("{} next tab", keys_for("tab.next")), "tab.next"));
+    }
     if current_media(b).is_some() {
         parts.push((
             format!("{} play/pause", keys_for("media.play_pause")),
@@ -363,7 +382,10 @@ fn key_parts(b: Browser) -> Vec<(String, &'static str)> {
 /// The actions whose keys leave the row first when it is too narrow for
 /// them all, the first to go first. The actions list and quit always
 /// stay.
-const KEYS_TO_DROP: [&str; 7] = [
+const KEYS_TO_DROP: [&str; 8] = [
+    // (The tabs are in the header, and which is in front in the row
+    // above: their key is the first the row can do without.)
+    "tab.next",
     "media.theatre",
     "media.mute",
     "media.seek_forward",
@@ -423,13 +445,27 @@ mod tests {
         let names = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"];
         // All of them fit.
         let all = plain(&tab_strip(&names, 1, 80));
-        assert_eq!(all, "1 Alpha │ 2 Beta │ 3 Gamma │ 4 Delta │ 5 Epsilon");
+        assert_eq!(all, "1 Alpha │▌2 Beta │ 3 Gamma │ 4 Delta │ 5 Epsilon");
+        // The tab in front is the theme's selection under its bar; no
+        // tab is in reverse video or names a colour.
+        let strip = tab_strip(&names, 1, 80);
+        assert!(
+            strip.contains("[selection.bar]▌[/][selection]2 Beta [/]"),
+            "{strip}"
+        );
+        assert!(
+            !strip.contains("reverse") && !strip.contains("dim"),
+            "{strip}"
+        );
+        // At an end the bar, or the cell after the name, is a cell more.
+        assert_eq!(plain(&tab_strip(&names[..2], 0, 80)), "▌1 Alpha │ 2 Beta");
+        assert_eq!(plain(&tab_strip(&names[..2], 1, 80)), "1 Alpha │▌2 Beta ");
         // Too narrow: the tab in front, its neighbours that fit, and the
         // count hidden at each end. Never wider than asked.
         for width in [6, 12, 20, 30, 40] {
             for active in 0..names.len() {
                 let strip = plain(&tab_strip(&names, active, width));
-                assert!(cell_len(&strip) <= width.max(4), "{strip:?} at {width}");
+                assert!(cell_len(&strip) <= width.max(6), "{strip:?} at {width}");
                 let first = format!("{} ", active + 1);
                 assert!(strip.contains(&first), "{strip:?} at {width}");
             }
@@ -500,6 +536,32 @@ mod tests {
         }
         // Narrower than the two that always stay: those two, uncut.
         assert_eq!(row(10), " f1 actions | q quit");
+        // With more than one tab the row has the key to the next, and
+        // it is the first to go: the tabs are in the header.
+        let mut tabs = all.clone();
+        tabs.insert(4, ("g/t next tab".to_string(), "tab.next"));
+        let row = |width: usize| {
+            let parts: Vec<String> = fit_keys(tabs.clone(), width)
+                .into_iter()
+                .map(|(text, _)| text)
+                .collect();
+            format!(" {}", parts.join(" | "))
+        };
+        assert_eq!(
+            row(140),
+            " f1 actions | f hints | o open | r reader | g/t next tab | space play/pause | \
+             alt+left/alt+right seek | alt+m mute | F theatre | q quit"
+        );
+        assert_eq!(
+            row(125),
+            " f1 actions | f hints | o open | r reader | space play/pause | \
+             alt+left/alt+right seek | alt+m mute | F theatre | q quit"
+        );
+        for width in 22..=140 {
+            let row = row(width);
+            assert!(row.ends_with("q quit"), "{width}: {row:?}");
+            assert!(cell_len(&row) <= width, "{width}: {row:?}");
+        }
     }
 
     #[test]

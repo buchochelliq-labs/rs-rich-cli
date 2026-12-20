@@ -2517,6 +2517,14 @@ impl Worker<'_> {
                 self.aside.another = true;
                 self.page = None;
                 self.source = None;
+                // The pixel view's last frame was the page left's: it is
+                // not shown again for this one. Theatre mode's box was of
+                // that page too; the whole viewport is cast again.
+                self.screen_last = None;
+                self.screen_at = None;
+                if self.theatre.take().is_some() && self.pixels {
+                    self.set_area(None);
+                }
                 match shown {
                     Ok(()) => {
                         // The pages kept are bounded: the one longest in
