@@ -78,6 +78,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   in front is the one every other method is about. A page in the
   background stays loaded, is not cast, and its events reach no
   listener. Additive: an engine used with one page works as before.
+- A `DevTools::call` goes to the page that was in front when it was
+  made, whichever page the browser's thread has in front when it sends
+  it: to a background page on its own session, to a page still being
+  opened once it is attached. One made for a page closed since fails
+  with the new `DevToolsError::PageClosed`. A viewport answer from the
+  page left no longer marks the new front page's viewport as applied.
 
 ### Noctiluca: the projection overhaul
 
