@@ -9,6 +9,21 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Tapes: two `Wait`s in a row are a sequence (0.1.1)
+
+- **rs-rich-record:** a `Wait` right after another `Wait` starts from the
+  screen that one matched on, not from the step before both: the second
+  is no longer answered by text that was on screen before the first
+  matched. A `Wait` alone is unchanged, and a step between two waits
+  starts the next from the screen as it is then
+  ([the tape format](docs/formats/tape.md)). No docs tape changes its
+  result.
+- Cornacai's five tapes wait on the tab's settled title (its busy mark
+  gone) before a screenshot; `cornacai-sizes` took one while a turn still
+  ran. Its scripted agent's slow turn prints one line, then nothing.
+  `stream-with-log` waits for the chat's emotes before its first
+  screenshot.
+
 ### Noctiluca leads with pixels (0.1.1)
 
 The audit of 20 December found that the one view which looks like the

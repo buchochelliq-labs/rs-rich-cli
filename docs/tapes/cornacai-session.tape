@@ -4,6 +4,12 @@
 # the empty prompt), the agent's slash commands, a paste of two lines,
 # PageUp and Home scrolling the conversation from the prompt, a prompt queued with
 # Enter while the agent works, and Ctrl+C asking before it quits.
+# A turn has ended when its tab's busy mark is gone: `1 tools please …`
+# while it runs, `1 tools please` once the agent has answered. The tape
+# waits on that, never on text that is on screen before the turn ends
+# (two `Wait` lines in a row look at every screen since the step before
+# the first, so the second cannot wait for a prompt box that was there
+# when Enter was pressed).
 Set Title "Cornacai · a session: welcome, tools, help, commands"
 Set Size 120x40
 Set TypingDelay 20ms
@@ -25,8 +31,7 @@ Sleep 500ms
 Screenshot welcome
 Type "tools please"
 Enter
-Wait /I used what I know/
-Wait /─ Prompt ─/
+Wait /1 tools please\s[^…]/
 Sleep 500ms
 Screenshot tools
 Type "?"
@@ -52,7 +57,8 @@ Ctrl+K
 Type "markdown"
 Enter
 Wait /the agent is working/
-Wait /─ Prompt ─/
+Sleep 100ms
+Wait /1 tools please\s[^…]/
 Sleep 500ms
 PageUp
 Sleep 200ms
