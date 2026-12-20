@@ -68,7 +68,9 @@ pub enum Rule {
     /// Rows that are blank in every column (the place of a box that draws
     /// nothing: an empty ad slot, a hidden menu, a spacer) collapse to one
     /// blank row between what is above and what is below, as a reader
-    /// collapses margins.
+    /// collapses margins. And the space between two boxes is the page's:
+    /// a box Chrome set apart from the one above it keeps one blank row
+    /// when the rows above it grew.
     CollapseGaps,
     /// Of a pair of [screen-reader twins](crate::model::Twin) (a price
     /// shown in parts, `aria-hidden`, beside the whole price in visually
@@ -107,6 +109,13 @@ pub enum Rule {
     /// a box keeps Chrome's columns and a long word is cut at its edge
     /// (`Subscriptio` / `ns`).
     WholeWords,
+    /// Text runs beside a floated box (an encyclopedia's infobox, a
+    /// thumbnail in an article) by the terminal's rows: a paragraph that
+    /// starts while the float's rows last is wrapped to the columns beside
+    /// it, and what it has left under the float to the whole width. Off,
+    /// each box keeps Chrome's columns, and a float taller in rows than
+    /// Chrome drew it is pulled apart by the text under it.
+    Floats,
 }
 
 /// A label [folded](Rule::FoldLabels) into the title under it is at most
@@ -250,6 +259,12 @@ pub const RULES: &[RuleInfo] = &[
         default: true,
     },
     RuleInfo {
+        rule: Rule::Floats,
+        name: "floats",
+        what: "run text beside a floated box by the terminal's rows",
+        default: true,
+    },
+    RuleInfo {
         rule: Rule::FoldLabels,
         name: "fold-labels",
         what: "a short label above a title goes in front of it: Sponsored · …",
@@ -390,6 +405,9 @@ pub const ICON_PX: f64 = 16.0;
 pub const MAX_PICTURE_ROWS: usize = 14;
 /// Below this many columns a terminal is narrow: navigation collapses.
 pub const NARROW_COLUMNS: u16 = 100;
+/// Text runs beside a float when the columns beside it are at least this
+/// many; with fewer, the float has rows of its own.
+pub const MIN_BESIDE_FLOAT: usize = 24;
 /// A grid card is at least this many cells wide when grids snap.
 pub const MIN_GRID_CELLS: usize = 32;
 /// A grid whose cards Chrome gave at least this many cells each is left
@@ -710,7 +728,7 @@ mod tests {
         assert!(!adapt.on(Rule::Captions));
         assert!(adapt.on(Rule::WholeWords));
         assert!(Adapt::none().is_none());
-        assert_eq!(RULES.len(), 21);
+        assert_eq!(RULES.len(), 22);
         for info in RULES {
             assert_eq!(Rule::parse(info.name), Some(info.rule));
         }

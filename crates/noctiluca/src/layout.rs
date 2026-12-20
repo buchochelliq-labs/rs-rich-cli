@@ -1132,6 +1132,26 @@ fn picture_lines(
     lines
 }
 
+/// The text of wrapped `lines` as one run of spans again, a space where a
+/// line ended: for wrapping what is left of a paragraph to another width.
+fn rejoined(lines: &[Line]) -> Vec<Span> {
+    let mut spans: Vec<Span> = Vec::new();
+    for line in lines {
+        if let (Some(last), Some(next)) = (spans.last().cloned(), line.spans.first()) {
+            // Inside one link or one style, the space is part of it.
+            let same = last.style == next.style && last.control == next.control;
+            spans.push(Span {
+                text: " ".into(),
+                style: if same { last.style } else { String::new() },
+                control: last.control.filter(|_| same),
+                picture: None,
+            });
+        }
+        spans.extend(line.spans.iter().cloned());
+    }
+    spans
+}
+
 /// Take `cells` cells off the end of a picture's placeholder row.
 fn narrow_placeholder(line: &mut Line, cells: usize) {
     let Some(last) = line.spans.last_mut() else {
@@ -1144,6 +1164,10 @@ fn narrow_placeholder(line: &mut Line, cells: usize) {
         last.text.pop();
     }
 }
+
+/// One-row boxes on one line at most this many cells apart start on one
+/// row (a label and its value).
+const LINE_GAP_CELLS: usize = 8;
 
 /// The most rows a media region takes in the projection.
 const MAX_MEDIA_ROWS: usize = 200;
@@ -1476,6 +1500,10 @@ struct Item {
     /// wrapped once the box has its final columns (a snapped grid or a
     /// source allocation can narrow it).
     editor: Option<(usize, Vec<Span>)>,
+    /// The float it is in: an index into [`Page::floats`].
+    float: Option<usize>,
+    /// The group of one-row boxes Chrome put on one line that it is in.
+    line: Option<usize>,
 }
 
 /// One part of the page projected ([`project`]).
@@ -1579,6 +1607,8 @@ fn project_part(
             row: None,
             caption: None,
             editor: None,
+            float: None,
+            line: None,
         }
     };
     // Landmarks that collapse: on a narrow terminal, with the rule, in the
@@ -1694,6 +1724,8 @@ fn project_part(
             row: None,
             caption: None,
             editor: None,
+            float: None,
+            line: None,
         });
         if !side {
             shrunk.push((items.len() - 1, region.rect.height, x0, x1));
@@ -1730,6 +1762,8 @@ fn project_part(
                 row: None,
                 caption: None,
                 editor: None,
+                float: None,
+                line: None,
             });
         }
     }
@@ -1873,6 +1907,8 @@ fn project_part(
                     row: None,
                     caption: None,
                     editor: None,
+                    float: None,
+                    line: None,
                 });
             }
             BlockKind::Media(index)
@@ -1927,6 +1963,8 @@ fn project_part(
                         row: None,
                         caption: None,
                         editor: None,
+                        float: None,
+                        line: None,
                     });
                     if (full as f64) < (indicator.rect.height / ch).round() {
                         shrunk.push((items.len() - 1, indicator.rect.height, i0, i1));
@@ -1992,6 +2030,8 @@ fn project_part(
                     row: None,
                     caption,
                     editor: None,
+                    float: None,
+                    line: None,
                 });
                 if rows < full {
                     let (o0, o1) = snap(media.rect.x, media.rect.right());
@@ -2039,6 +2079,8 @@ fn project_part(
                     row: None,
                     caption: None,
                     editor: Some((*index, first)),
+                    float: None,
+                    line: None,
                 });
             }
             BlockKind::Control(index) => {
@@ -2120,6 +2162,8 @@ fn project_part(
                     row: None,
                     caption: None,
                     editor: None,
+                    float: None,
+                    line: None,
                 });
             }
             kind => {
@@ -2213,6 +2257,17 @@ fn project_part(
         fold_labels(&mut items, &texts, (cw, ch));
     }
     let mut stacked_grids = Vec::new();
+    // The boxes of each float: what Chrome laid out inside it.
+    if part == Part::Flow && adapt.on(Rule::Floats) {
+        for item in &mut items {
+            item.float = page.floats.iter().position(|f| {
+                item.left >= f.rect.x - 1.0
+                    && item.left < f.rect.right()
+                    && item.top >= f.rect.y - 1.0
+                    && item.top < f.rect.bottom()
+            });
+        }
+    }
     // A grid snaps first, on Chrome's own places.
     if let Some(source) = source {
         if part == Part::Flow {
@@ -3020,21 +3075,59 @@ fn project_part(
     // one by one they can land on two rows, the count above its stars.
     // One-row boxes whose tops are within a third of a row share the top
     // of the highest of them, so they round together.
+    // Each group of boxes on one line: its boxes' columns.
+    let mut lines_of: Vec<Vec<(usize, usize)>> = Vec::new();
     {
         let mut order: Vec<usize> = (0..items.len())
             .filter(|&i| items[i].row.is_none() && items[i].bottom - items[i].top <= 1.5 * ch)
             .collect();
         order.sort_by(|&a, &b| items[a].top.total_cmp(&items[b].top));
         let mut anchor = f64::NEG_INFINITY;
+        let mut line: Vec<usize> = Vec::new();
+        let mut close = |line: &mut Vec<usize>, items: &mut [Item]| {
+            // Those of a line that stand close together (a label and its
+            // value, a few cells apart) start on one row too, whatever is
+            // above each: a group of the line.
+            line.sort_by_key(|&i| items[i].x0);
+            let mut group: Vec<usize> = Vec::new();
+            let mut end = 0;
+            for &i in line.iter() {
+                if !group.is_empty() && items[i].x0 > end + LINE_GAP_CELLS {
+                    if group.len() > 1 {
+                        lines_of.push(group.iter().map(|&g| (items[g].x0, items[g].x1)).collect());
+                        for &g in &group {
+                            items[g].line = Some(lines_of.len() - 1);
+                        }
+                    }
+                    group.clear();
+                }
+                end = end.max(items[i].x1);
+                group.push(i);
+            }
+            if group.len() > 1 {
+                lines_of.push(group.iter().map(|&g| (items[g].x0, items[g].x1)).collect());
+                for &g in &group {
+                    items[g].line = Some(lines_of.len() - 1);
+                }
+            }
+            line.clear();
+        };
         for i in order {
             if items[i].top - anchor < ch / 3.0 {
                 let shift = items[i].top - anchor;
                 items[i].top -= shift;
                 items[i].bottom -= shift;
             } else {
+                close(&mut line, &mut items);
                 anchor = items[i].top;
             }
+            // (In a float: a box of its own, where Chrome's rows are
+            // re-counted. Elsewhere the rows stay level with Chrome's.)
+            if items[i].lines.len() == 1 && items[i].float.is_some() {
+                line.push(i);
+            }
         }
+        close(&mut line, &mut items);
     }
     let mut table_rows_at: HashMap<crate::engine::NodeId, Vec<(usize, i64)>> = HashMap::new();
     for item in &items {
@@ -3056,14 +3149,36 @@ fn project_part(
             row_at.insert((table, index), floor);
         }
     }
-    let key = |item: &Item| match item.row {
+    let own = |item: &Item| match item.row {
         Some(row) => (row_at[&row], row.1, item.left),
         None => (terminal_row(item.top), 0, item.left),
     };
+    // A float is placed whole, at the row it starts on, before what runs
+    // beside it: its boxes sort together at its top (half a row early, so
+    // a paragraph Chrome starts level with it, a few pixels higher, is
+    // still after it), in their own order. Then the rows it takes are
+    // known when the text beside it is placed.
+    let key = |item: &Item| {
+        let (row, index, left) = own(item);
+        match item.float {
+            Some(f) => (
+                terminal_row(page.floats[f].rect.y - ch / 2.0),
+                0,
+                row,
+                index,
+                left,
+            ),
+            None => (row, 1, row, index, left),
+        }
+    };
     items.sort_by(|a, b| {
-        let (ra, ia, la) = key(a);
-        let (rb, ib, lb) = key(b);
-        ra.cmp(&rb).then(ia.cmp(&ib)).then(la.total_cmp(&lb))
+        let (ma, ga, ra, ia, la) = key(a);
+        let (mb, gb, rb, ib, lb) = key(b);
+        ma.cmp(&mb)
+            .then(ga.cmp(&gb))
+            .then(ra.cmp(&rb))
+            .then(ia.cmp(&ib))
+            .then(la.total_cmp(&lb))
     });
     let mut logs = Vec::new();
     type Placed = (
@@ -3076,6 +3191,12 @@ fn project_part(
         crate::engine::NodeId,
         Option<(usize, usize, usize)>,
         Option<(crate::engine::NodeId, usize)>,
+        // Its text, when it can be wrapped again beside a float, and the
+        // float it is in.
+        Option<(Vec<Span>, Vec<Span>)>,
+        Option<usize>,
+        // The group of boxes on one line it is in.
+        Option<usize>,
     );
     // Each table row's cells' columns, so its first cell placed starts the
     // row below every cell's column, and the rest start there too.
@@ -3087,25 +3208,38 @@ fn project_part(
         }
     }
     let mut row_tops: HashMap<(crate::engine::NodeId, usize), usize> = HashMap::new();
-    let boxes: Vec<Placed> = items
+    let mut line_tops: HashMap<usize, usize> = HashMap::new();
+    // The last box placed of each of Chrome's rows: its row and its end.
+    let mut line_last: HashMap<i64, (usize, usize)> = HashMap::new();
+    let mut boxes: std::collections::VecDeque<Placed> = items
         .into_iter()
         .map(|i| {
             if let Some(log) = i.log {
                 logs.push((log, i.lines.len()));
             }
+            // A face cut to one row, a table's cell and a float's own text
+            // keep their lines.
+            let again = i
+                .wrap
+                .filter(|_| !i.one_line && i.row.is_none() && i.float.is_none());
             (
                 i.top,
                 i.anchor.unwrap_or(i.top),
-                i.left,
+                i.bottom,
                 i.x0,
                 i.x1,
                 i.lines,
                 i.node,
                 i.media,
                 i.row,
+                again,
+                i.float,
+                i.line,
             )
         })
         .collect();
+    // Each float placed so far: its rows (first, end) and its columns.
+    let mut float_at: Vec<Option<((usize, usize), (usize, usize))>> = vec![None; page.floats.len()];
     let mut placed_logs = Vec::new();
     let slot_start = slots.len();
     let mut occupied: Vec<(NodeId, Region)> = Vec::new();
@@ -3115,6 +3249,8 @@ fn project_part(
     // place on the page.
     let mut owner: Vec<Option<(crate::engine::NodeId, usize, f64)>> = Vec::new();
     let mut skyline = vec![0usize; columns];
+    // Under each column's last box: where Chrome ended it, in pixels.
+    let mut under = vec![f64::NEG_INFINITY; columns];
     // Each cell holds its grapheme (a character and any zero-width marks
     // after it); an empty string is the second cell of a wide character.
     let mut grid: Vec<Vec<Option<(String, usize)>>> = Vec::new();
@@ -3137,7 +3273,21 @@ fn project_part(
     };
     // The rows the boxes outside sticky sidebars take.
     let mut flow_rows = 0usize;
-    for (top, anchor, _, x0, x1, lines, node, media, table_row) in boxes {
+    while let Some(next) = boxes.pop_front() {
+        let (
+            top,
+            anchor,
+            bottom,
+            mut x0,
+            mut x1,
+            mut lines,
+            node,
+            media,
+            table_row,
+            again,
+            float,
+            line,
+        ) = next;
         let sidebar = collapse && !sidebars.is_empty() && in_sidebar(node, media);
         // A page can place a block millions of pixels down: blank rows
         // past a few screens tell the reader nothing, so the gap is capped
@@ -3154,24 +3304,160 @@ fn project_part(
             flow_rows
         };
         let keep = below + usize::from(below > 0);
-        if collapse && !sidebar && y0 > keep {
+        // (A float's boxes take their rows beside the page's: they lift
+        // nothing.)
+        if collapse && !sidebar && float.is_none() && y0 > keep {
             lifted += y0 - keep;
             y0 = keep;
         }
-        let mut y = skyline[x0..x1].iter().copied().max().unwrap_or(0).max(y0);
+        // Text runs beside a float by the terminal's rows, not Chrome's:
+        // a paragraph that starts while the float's rows last is wrapped
+        // to the columns beside it, and the lines it has past the float's
+        // last row are wrapped again to the whole width, under it. Chrome
+        // decides the same by its own line heights, which are not ours: a
+        // paragraph it put under the float can start beside it here, and
+        // left at its whole width would push the float's rows apart or
+        // leave a section's heading without its body.
+        if let Some((spans, first)) = &again {
+            let level = |from: usize, to: usize, skyline: &[usize]| {
+                skyline[from..to].iter().copied().max().unwrap_or(0).max(y0)
+            };
+            for (f, at) in float_at.iter().enumerate() {
+                let Some(((_, end), (f0, f1))) = *at else {
+                    continue;
+                };
+                let right = page.floats[f].right;
+                let touches = if right {
+                    x1 + 1 >= f0 && x0 < f0
+                } else {
+                    x0 <= f1 + 1 && x1 > f1
+                };
+                // Beside it, and the columns it has under it.
+                let (b0, b1) = if right {
+                    (x0, f0.saturating_sub(1))
+                } else {
+                    ((f1 + 1).min(columns), x1)
+                };
+                if !touches || b1 <= b0 {
+                    continue;
+                }
+                let (w0, w1) = if right {
+                    (x0, x1.max(f1).min(columns))
+                } else {
+                    (x0.min(f0), x1)
+                };
+                let start = level(b0, b1, &skyline);
+                if start >= end {
+                    // Under this float: the whole width, if Chrome's lines
+                    // beside it had narrowed its box. Another float may
+                    // still be beside it.
+                    if (w0, w1) != (x0, x1) {
+                        (x0, x1) = (w0, w1);
+                        lines = wrap(spans, x1 - x0, first, &[]);
+                    }
+                    continue;
+                }
+                if b1 - b0 < crate::adapt::MIN_BESIDE_FLOAT {
+                    break;
+                }
+                let beside = wrap(spans, b1 - b0, first, &[]);
+                let room = end - start;
+                (x0, x1) = (b0, b1);
+                // (One line more than the float has rows stays with them.)
+                if beside.len() <= room + 1 {
+                    lines = beside;
+                } else {
+                    let rest = wrap(&rejoined(&beside[room..]), w1 - w0, &[], &[]);
+                    boxes.push_front((
+                        top,
+                        anchor + room as f64 * ch,
+                        bottom,
+                        w0,
+                        w1,
+                        rest,
+                        node,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                    ));
+                    lines = beside[..room].to_vec();
+                }
+                break;
+            }
+        }
+        // The row a box starts on, under the boxes above it in `ranges`
+        // of columns. Chrome's own row, or the first free one. And the
+        // space between two boxes is the page's, not the rounding's: a
+        // box Chrome set apart from the one above it (a paragraph's
+        // margin, most of a row or more) keeps a blank row when the rows
+        // above it grew and it is pushed down. Inside a float, a box
+        // Chrome put right under another (an infobox's rows, a row and a
+        // half apart) starts on the next row, with no blank row where
+        // Chrome's pixels round to one: a float is a box of its own, with
+        // no row beside it to stay level with.
+        let settle = |ranges: &[(usize, usize)], skyline: &[usize], under: &[f64]| {
+            let (mut sky, mut edge) = (0usize, f64::NEG_INFINITY);
+            for &(a, b) in ranges {
+                for c in a..b {
+                    if skyline[c] > sky {
+                        (sky, edge) = (skyline[c], under[c]);
+                    } else if skyline[c] == sky {
+                        edge = edge.max(under[c]);
+                    }
+                }
+            }
+            if sky == 0 || !collapse || !edge.is_finite() {
+                return sky.max(y0);
+            }
+            // (A table's padding, a third of a row or so, is not a
+            // margin; a paragraph's, most of a row, is.)
+            let gap = top - edge;
+            if gap >= 0.8 * ch {
+                y0.max(sky + 1)
+            } else if gap > -2.0 && float.is_some() {
+                sky
+            } else {
+                sky.max(y0)
+            }
+        };
+        // What follows a box on its line (a time and the section after
+        // it, a rank and its headline: Chrome's row, a few cells on) starts
+        // on the row that box got, not on one counted again from what is
+        // above its own columns: the two would part.
+        let chrome_row = (top / ch).round() as i64;
+        let mate = line_last
+            .get(&chrome_row)
+            .filter(|(_, end)| float.is_none() && x0 >= *end && x0 <= end + LINE_GAP_CELLS)
+            .map(|&(row, _)| row);
+        let mut y = match mate {
+            Some(row) => skyline[x0..x1]
+                .iter()
+                .copied()
+                .max()
+                .unwrap_or(0)
+                .max(y0)
+                .max(row),
+            None => settle(&[(x0, x1)], &skyline, &under),
+        };
         // A table row's cells start together: a cell that wrapped onto two
         // rows pushes the next row's cells down, all of them, not only the
         // ones in its column.
         if let Some(key) = table_row {
-            let row_y = *row_tops.entry(key).or_insert_with(|| {
-                table_rows[&key]
-                    .iter()
-                    .flat_map(|&(a, b)| skyline[a..b].iter().copied())
-                    .max()
-                    .unwrap_or(0)
-                    .max(y0)
-            });
+            let row_y = *row_tops
+                .entry(key)
+                .or_insert_with(|| settle(&table_rows[&key], &skyline, &under));
             y = y.max(row_y);
+        } else if let Some(line) = line.filter(|_| lines.len() == 1) {
+            // So do the boxes of one line that stand together.
+            let row_y = line_tops
+                .entry(line)
+                .or_insert_with(|| settle(&lines_of[line], &skyline, &under));
+            // (The first of them placed may be lower still: the rest
+            // follow it.)
+            y = y.max(*row_y);
+            *row_y = y;
         }
         let rectangle = Region {
             row: y,
@@ -3261,6 +3547,20 @@ fn project_part(
         }
         for slot in &mut skyline[x0..x1] {
             *slot = y + lines.len();
+        }
+        if !lines.is_empty() {
+            for slot in &mut under[x0..x1] {
+                *slot = bottom;
+            }
+            if table_row.is_none() {
+                line_last.insert(chrome_row, (y, x1));
+            }
+        }
+        if let Some(f) = float {
+            let (c0, c1) = snap(page.floats[f].rect.x, page.floats[f].rect.right());
+            let at = float_at[f].get_or_insert(((y, y), (c0.min(x0), c1.max(x1))));
+            at.0 = (at.0.0.min(y), at.0.1.max(y + lines.len()));
+            at.1 = (at.1.0.min(x0), at.1.1.max(x1));
         }
     }
     // Texts over a picture, in its cells where they are in its box; at

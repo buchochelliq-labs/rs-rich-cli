@@ -73,6 +73,7 @@ pub const SNAPSHOT_STYLES: &[&str] = &[
     "position",
     "overflow-x",
     "overflow-clip-margin",
+    "float",
 ];
 
 /// The script of the isolated world. It reports only that something

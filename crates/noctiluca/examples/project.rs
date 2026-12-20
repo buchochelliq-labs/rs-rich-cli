@@ -65,6 +65,9 @@ fn main() -> std::io::Result<()> {
         for shelf in &page.shelves {
             println!("shelf {shelf:?}");
         }
+        for float in &page.floats {
+            println!("float {float:?}");
+        }
         return Ok(());
     }
     let mut marks = Marks::default();

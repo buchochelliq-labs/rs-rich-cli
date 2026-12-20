@@ -2507,3 +2507,120 @@ fn a_paragraph_chrome_wrapped_in_its_column_keeps_wrapping_there() {
         "{lines:#?}"
     );
 }
+
+/// infobox.html, an encyclopedia article: a table floated right beside
+/// the lead and the first sections, a picture floated right and one left.
+fn infobox(columns: u16, marks: &Marks) -> Vec<String> {
+    projection(&page("infobox"), columns, (8.0, 18.0), marks)
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn text_runs_beside_a_float_and_every_heading_keeps_its_body() {
+    let floats = page("infobox").floats;
+    assert_eq!(floats.len(), 3, "{floats:?}");
+    assert!(floats[0].right && floats[1].right && !floats[2].right);
+    // (The snapshot is Chrome's layout at 100 columns: at that width and
+    // wider.)
+    for columns in [100, 120] {
+        let lines = infobox(columns, &Marks::default());
+        let at = |text: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(text))
+                .unwrap_or_else(|| panic!("{text:?} at {columns}: {lines:#?}"))
+        };
+        // Each section's heading, then its first paragraph, a blank row
+        // between them: no heading left with nothing under it, none of
+        // the float's rows between a heading and its body.
+        for (heading, body) in [
+            ("Description [edit]", "The cell has no shell"),
+            ("Taxonomy [edit]", "The species was described"),
+            ("Distribution [edit]", "Blooms are reported"),
+            ("Bioluminescence [edit]", "The glow is a chemical"),
+        ] {
+            let (h, b) = (at(heading), at(body));
+            assert!(b > h && b <= h + 3, "{heading} at {columns}: {lines:#?}");
+        }
+        // The lead runs beside the infobox: its first line holds the
+        // box's title too, and the box is to its right.
+        let lead = &lines[at("is a free-living marine")];
+        let title = lead.rfind("Sea sparkle").unwrap();
+        assert!(title > lead.find("is a free-living").unwrap(), "{lead}");
+        // The box is one box: its rows follow one another, a label and its
+        // value on one row, with no text of the article among them.
+        let rows = [
+            ("Domain:", "Eukaryota"),
+            ("Clade:", "Alveolata"),
+            ("Phylum:", "Dinoflagellata"),
+            ("Class:", "Noctilucophyceae"),
+            ("Order:", "Noctilucales"),
+            ("Family:", "Noctilucaceae"),
+            ("Genus:", "Noctiluca"),
+        ];
+        let first = at("Domain:");
+        for (k, (label, value)) in rows.iter().enumerate() {
+            let line = &lines[first + k];
+            let (l, v) = (line.find(label), line.rfind(value));
+            assert!(
+                l.is_some() && v > l,
+                "{label} {value} on row {k} at {columns}: {lines:#?}"
+            );
+        }
+        // Under the box the text has the page's whole width again.
+        let under = &lines[at("The species was described")];
+        assert!(
+            under.chars().count() > usize::from(columns) * 3 / 4,
+            "{under}"
+        );
+        // No word is lost: the paragraph that ends beside the box and
+        // goes on under it reads on in order.
+        let all = lines.join(" ");
+        let squeezed: String = all.split_whitespace().collect::<Vec<_>>().join(" ");
+        for words in [
+            "a breaking wave, a swimming fish",
+            "a hand trailed in the water",
+        ] {
+            assert!(squeezed.contains(words), "{words:?} at {columns}");
+        }
+    }
+}
+
+#[test]
+fn with_the_floats_rule_off_each_box_keeps_chromes_columns() {
+    use noctiluca::__private::adapt::{Adapt, Rule};
+    let marks = Marks {
+        adapt: Adapt::default().with(Rule::Floats, false),
+        ..Marks::default()
+    };
+    let lines = infobox(100, &marks);
+    // Chrome put this paragraph under the box, at the page's width: it
+    // keeps that width, wherever the box's rows end here.
+    let line = lines
+        .iter()
+        .find(|l| l.contains("The species was described"))
+        .unwrap();
+    assert!(line.chars().count() > 75, "{line}");
+    assert!(lines.iter().any(|l| l.contains("Domain:")));
+}
+
+#[test]
+fn a_picture_in_a_table_is_drawn_as_a_picture() {
+    // The infobox's photograph is a media region, not a cell's words.
+    let page = page("infobox");
+    let picture = page
+        .media
+        .iter()
+        .position(|m| m.alt == "A bloom lighting the surf at night")
+        .expect("the infobox's picture");
+    use noctiluca::__private::layout::project;
+    let projection = project(&page, 100, (8.0, 18.0), &Marks::default());
+    let region = projection
+        .regions
+        .iter()
+        .find(|r| r.media == picture)
+        .expect("its region");
+    assert!(region.rows >= 6 && region.cols >= 24, "{region:?}");
+}

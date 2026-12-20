@@ -93,6 +93,8 @@ one-row-bars = true
 fold-labels = true
 # A word is never broken over rows; what is beside it moves to make room.
 whole-words = true
+# Text runs beside a floated box (an infobox, a thumbnail) by the terminal's rows.
+floats = true
 collapse-nav = true
 collapse-gaps = true
 text-over-pictures = false

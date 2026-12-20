@@ -35,6 +35,7 @@ fn page_key(page: &Page) -> impl PartialEq + '_ {
         grids,
         indicators,
         shelves,
+        floats,
         layers,
         overlays,
         scroll_y,
@@ -52,6 +53,7 @@ fn page_key(page: &Page) -> impl PartialEq + '_ {
             view_height,
         ),
         (regions, grids, indicators, shelves, layers, overlays),
+        floats,
     )
 }
 fn media_key(media: &Media) -> impl PartialEq + '_ {

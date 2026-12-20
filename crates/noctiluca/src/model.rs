@@ -61,6 +61,11 @@ const MAX_OPTIONS: usize = 500;
 const SNAPSHOT_OVERFLOW_X: usize = 15;
 /// Optional appended fact; older snapshots have no clip-margin proof.
 const SNAPSHOT_OVERFLOW_CLIP_MARGIN: usize = 16;
+/// `float`'s place in [`SNAPSHOT_STYLES`](crate::cdp::SNAPSHOT_STYLES).
+/// A snapshot saved before it was read has no such style: no float.
+const SNAPSHOT_FLOAT: usize = 17;
+/// The most floats a page's text is run beside.
+const MAX_FLOATS: usize = 200;
 
 /// A run of text with one style.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -814,6 +819,25 @@ pub struct Grid {
     pub items: Vec<Rect>,
 }
 
+/// A float: a box the page floats left or right (`float`), tall enough
+/// for text to run beside it (an encyclopedia's infobox, a thumbnail in an
+/// article). Chrome runs the lines of the paragraphs after it beside it;
+/// the projection runs them beside it too, by its own rows.
+#[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
+pub struct Float {
+    /// The floated box's node.
+    pub node: NodeId,
+    /// Its box, in CSS pixels of the document.
+    pub rect: Rect,
+    /// Whether it floats right (else left).
+    pub right: bool,
+}
+
+/// A float is at least this many CSS pixels tall (three rows): a floated
+/// icon or label is part of its line.
+const MIN_FLOAT_HEIGHT: f64 = 54.0;
+
 /// A shelf: a box that scrolls sideways (`overflow-x: auto` or `scroll`,
 /// wider inside than out) over three or more alike items side by side,
 /// a shop's "Customers also viewed", a row of videos. The projection
@@ -961,6 +985,9 @@ pub struct Page {
     #[doc(hidden)]
     /// Its boxes that scroll sideways over alike items ([`Shelf`]).
     pub shelves: Vec<Shelf>,
+    #[doc(hidden)]
+    /// Its floated boxes that text runs beside ([`Float`]).
+    pub floats: Vec<Float>,
     #[doc(hidden)]
     /// Its fixed and sticky boxes ([`Stack::layer`]).
     pub layers: Vec<Layer>,
@@ -2372,6 +2399,26 @@ impl Walker<'_> {
         if laid_out && dom.shows(i) && background_picture(dom, i).is_some() {
             self.media(i, MediaKind::Image, context);
         }
+        // A float text runs beside: in the page's flow (not in a fixed or
+        // sticky box, where the bar's own layout holds), narrower than the
+        // box it floats in, and tall enough to have lines beside it.
+        if laid_out
+            && dom.shows(i)
+            && let side @ ("left" | "right") = dom.style(i, SNAPSHOT_FLOAT)
+            && let Some(rect) = dom.rect(i).filter(|r| !r.is_empty())
+            && rect.height >= MIN_FLOAT_HEIGHT
+            && usize::try_from(dom.parent[i])
+                .ok()
+                .and_then(|p| dom.rect(p))
+                .is_some_and(|parent| rect.width <= 0.7 * parent.width)
+            && self.page.floats.len() < MAX_FLOATS
+        {
+            self.page.floats.push(Float {
+                node: backend,
+                rect,
+                right: side == "right",
+            });
+        }
         // Controls: an interactive role in the AX tree, or a form element.
         let role = self
             .ax
@@ -3586,7 +3633,7 @@ fn pending_box(dom: &Dom, i: usize) -> Option<Rect> {
 
 /// Whether table `i` lays a page out rather than holding data: it says
 /// so (`role="presentation"` or `"none"`), or a table is nested in it, as
-/// browsers' accessibility trees judge. Its contents are then read as the
+/// browsers' accessibility trees judge, or it holds a picture. Its contents are then read as the
 /// blocks they are, so a page built of tables (Hacker News) keeps its text.
 fn layout_table(dom: &Dom, i: usize) -> bool {
     let role = dom.attr(i, "role").unwrap_or_default();
@@ -3596,6 +3643,17 @@ fn layout_table(dom: &Dom, i: usize) -> bool {
     let mut stack: Vec<usize> = dom.children[i].clone();
     while let Some(n) = stack.pop() {
         if dom.name[n] == "TABLE" {
+            return true;
+        }
+        // A table with a picture in it (an encyclopedia's infobox: a
+        // photograph over rows of facts) is a layout of boxes too: read
+        // as data, its picture would be a cell's few words of alt text.
+        // An icon in a cell (a flag, a tick) is still data.
+        if matches!(dom.name[n].as_str(), "IMG" | "VIDEO" | "PICTURE")
+            && dom
+                .rect(n)
+                .is_some_and(|r| r.height >= MIN_FLOAT_HEIGHT && r.width >= 80.0)
+        {
             return true;
         }
         stack.extend(dom.children[n].iter().copied());
