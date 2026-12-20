@@ -231,7 +231,16 @@ fn media_lifecycle_matches_clean_render() {
         .view(View::Projection)
         .images(Images::Ansi);
     let mut d = app(Box::new(engine), options).driver(80, 30);
-    wait(&mut d, |d| d.screen().plain().join("\n").contains("▀▀▀▀▀"));
+    // The picture, in block characters (quadrants by default).
+    let blocks = |d: &Driver| {
+        d.screen().plain().iter().any(|line| {
+            line.chars()
+                .filter(|c| "▀▄█▌▐▘▝▖▗▚▞▙▛▜▟".contains(*c))
+                .count()
+                >= 5
+        })
+    };
+    wait(&mut d, blocks);
     let baseline = d.screen().plain();
     d.press("f1");
     wait(&mut d, |d| {

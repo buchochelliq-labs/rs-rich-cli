@@ -462,6 +462,27 @@ pub trait Engine: Send + sealed::Sealed {
     fn set_device_scale(&mut self, _tab: TabId, _scale: f64) -> io::Result<()> {
         Ok(())
     }
+    /// Have the browser fetch `<img>` `node` now when it put the fetch off
+    /// (`loading=lazy`, not near the browser's own viewport): the view
+    /// shows the page further down than the browser's viewport reaches
+    /// where pictures are capped, and a picture in view must arrive.
+    /// What a scroll to it would do. Backends that cannot ignore it.
+    #[doc(hidden)]
+    fn wake_image(&mut self, _tab: TabId, _node: NodeId) -> io::Result<()> {
+        Ok(())
+    }
+    /// Where `query` is in the page's text as the browser laid it out:
+    /// each place's box in CSS pixels of the document, and the words
+    /// there as written, in the document's order; the letters' case does
+    /// not matter. For the pixel view's find, which marks the word where
+    /// it is painted. Backends that cannot say it is unsupported.
+    #[doc(hidden)]
+    fn find_text(&mut self, _tab: TabId, _query: &str) -> io::Result<Vec<(Rect, String)>> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "this engine cannot find text",
+        ))
+    }
     /// Ask for screencast frames with every pixel as painted (PNG), for
     /// the pixel view, or the usual JPEG. Backends that cannot ignore it.
     #[doc(hidden)]
