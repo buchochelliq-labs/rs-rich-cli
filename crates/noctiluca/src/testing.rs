@@ -734,9 +734,41 @@ impl FakeEngine {
 
     /// Play videos from Chrome's recorded frames in `dir` (see
     /// [`FakeState::recorded`]).
+    ///
+    /// The frames are decoded here, before the engine is handed to a tab.
+    /// Decoded at the first screencast frame they held the tab's thread
+    /// for 1.5 s in a debug build (forty JPEGs a video), and for more
+    /// than five on a loaded machine: no frame came meanwhile, where
+    /// Chrome has its frames ready.
     #[must_use]
     pub fn replaying(self, dir: &std::path::Path) -> FakeEngine {
-        self.lock().recorded = Some(dir.to_path_buf());
+        let mut stems: Vec<String> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?;
+                let (stem, number) = name.strip_suffix(".jpg")?.rsplit_once('-')?;
+                number
+                    .bytes()
+                    .all(|b| b.is_ascii_digit())
+                    .then(|| stem.to_string())
+            })
+            .collect();
+        stems.sort();
+        stems.dedup();
+        let decoded: Vec<_> = stems
+            .into_iter()
+            .map(|stem| {
+                let frames = recorded_frames(dir, &stem);
+                (stem, frames)
+            })
+            .collect();
+        {
+            let mut state = self.lock();
+            state.recorded = Some(dir.to_path_buf());
+            state.recorded_frames.extend(decoded);
+        }
         self
     }
 
@@ -853,12 +885,10 @@ impl FakeState {
             // The frame at the clock the status line shows: the frames
             // span the video's length.
             let at = self.clock(video.node).unwrap_or(0.0) / self.length(video.node);
-            let frames = self.recorded_frames.entry(stem.clone()).or_insert_with(|| {
-                (0..100)
-                    .map_while(|k| image::open(dir.join(format!("{stem}-{k:02}.jpg"))).ok())
-                    .map(|i| i.to_rgb8())
-                    .collect()
-            });
+            let frames = self
+                .recorded_frames
+                .entry(stem.clone())
+                .or_insert_with(|| recorded_frames(&dir, &stem));
             if frames.is_empty() {
                 continue;
             }
@@ -893,6 +923,14 @@ impl FakeState {
             },
         ))
     }
+}
+
+/// The recorded frames of `stem` in `dir`, in order: `STEM-00.jpg` on.
+fn recorded_frames(dir: &std::path::Path, stem: &str) -> Vec<image::RgbImage> {
+    (0..100)
+        .map_while(|k| image::open(dir.join(format!("{stem}-{k:02}.jpg"))).ok())
+        .map(|i| i.to_rgb8())
+        .collect()
 }
 
 /// What a click does when a test says nothing else: a link goes where
