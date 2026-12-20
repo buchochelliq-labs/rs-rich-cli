@@ -8,7 +8,7 @@
          Size
          [f][g]( ) Small
                (•) Large
-         [h]Mirror    First mirror                                                                 ▾
+         [h]Mirror    First mirror                          ▾
          [j]Volume    ━━━━━━━━━━━━●───────────50
          [k] Send
           Unavailable

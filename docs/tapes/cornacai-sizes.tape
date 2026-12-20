@@ -57,6 +57,9 @@ Type "markdown"
 Enter
 Wait /the agent is working/
 Wait /─ Prompt ─/
+# The turn is over once the tab loses its busy mark: on a slow machine
+# the prompt's title can come back a frame before it.
+Wait /5 markdown\s\s/
 Sleep 500ms
 Home
 Sleep 500ms

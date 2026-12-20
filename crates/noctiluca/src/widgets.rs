@@ -379,9 +379,13 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
             });
             row([
                 caption(&name),
+                // As wide as a field, not the whole row: its arrow stays
+                // near its value.
                 mark(&web, stock_select(options, web.key))
                     .disabled_when(disabled)
-                    .flex(1),
+                    .flex(1)
+                    .max_size(SELECT_CELLS),
+                label("").flex(1),
             ])
         }
         Role::Slider => {
@@ -492,6 +496,9 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
 /// The fewest cells a control's label takes: short labels (`Name`,
 /// `Secret`) then end in one column, and their controls start in one.
 const CAPTION_CELLS: u16 = 10;
+
+/// The most cells a select takes in the reader.
+const SELECT_CELLS: u16 = 40;
 
 /// A control's label, before its widget.
 fn caption(name: &str) -> Node {
