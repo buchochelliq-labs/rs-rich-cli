@@ -1240,7 +1240,11 @@ fn tabs_open_switch_close_and_reopen() {
     wait_for(&mut driver, "A lamp that glows");
     driver.settle();
     assert!(!screen(&driver).contains("tab 1/"), "{}", screen(&driver));
-    // Its page ended; the other's was never opened again.
+    // Its page ended (the worker closes it in a moment); the other's was
+    // never opened again.
+    wait_engine(&state, "the closed tab's page ended", |s| {
+        s.closed.len() == 1
+    });
     {
         let state = state.lock().unwrap();
         assert_eq!(state.closed.len(), 1);
