@@ -1868,6 +1868,25 @@ fn ctrl_c_asks_before_quitting_and_cancels_a_running_turn() {
     finish(&mut driver, &handle);
 }
 
+/// A cancel asked the moment a prompt is sent, before the prompt (which
+/// goes from a thread of its own) is written: it reaches the agent after
+/// the prompt, not before it, where it would cancel nothing and the turn
+/// would run on under "cancelling…".
+#[test]
+fn a_cancel_right_after_sending_reaches_the_agent_after_the_prompt() {
+    for round in 0..20 {
+        let dir = workspace(&format!("cancel-at-once-{round}"));
+        let (mut driver, handle) = start("cancel.jsonl", &dir);
+        wait_for(&mut driver, "Prompt", WAIT);
+        send(&mut driver, "Do it");
+        // No wait: the turn is open as soon as it is sent.
+        driver.press("ctrl+c");
+        wait_for(&mut driver, "The turn was cancelled.", WAIT);
+        assert!(!driver.is_done());
+        finish(&mut driver, &handle);
+    }
+}
+
 #[test]
 fn a_call_left_open_when_its_turn_ends_stops_spinning() {
     let transcript = turn(&[

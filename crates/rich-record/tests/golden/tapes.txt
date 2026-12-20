@@ -951,17 +951,18 @@ video fps=None kitty=false repeat=None audio=false
 57: Key { key: Enter, count: 1 }
 58: Wait { pattern: Pattern::regex("the agent is working"), timeout: None }
 59: Wait { pattern: Pattern::regex("─ Prompt ─"), timeout: None }
-60: Sleep(500ms)
-61: Key { key: Home, count: 1 }
-62: Sleep(500ms)
-63: Screenshot("wide-200x60")
-64: Resize { columns: 40, rows: 10 }
+62: Wait { pattern: Pattern::regex("5 markdown\\s\\s"), timeout: None }
+63: Sleep(500ms)
+64: Key { key: Home, count: 1 }
 65: Sleep(500ms)
-66: Screenshot("too-small")
-67: Resize { columns: 80, rows: 24 }
-68: Sleep(300ms)
-69: Key { key: Ctrl('Q'), count: 1 }
-70: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+66: Screenshot("wide-200x60")
+67: Resize { columns: 40, rows: 10 }
+68: Sleep(500ms)
+69: Screenshot("too-small")
+70: Resize { columns: 80, rows: 24 }
+71: Sleep(300ms)
+72: Key { key: Ctrl('Q'), count: 1 }
+73: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
 == cornacai.tape
 size 110x34
 title Some("Cornacai · a session with a coding agent")

@@ -165,7 +165,7 @@ pub fn status(b: Browser) -> Node {
                 "type a label"
             };
             return format!(
-                " [highlight] hints [/] {what}: {}  [muted]Esc cancels[/]",
+                " [hint] hints [/] {what}: {}  [muted]Esc cancels[/]",
                 markup(&hints.typed)
             );
         }

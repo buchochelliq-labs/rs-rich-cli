@@ -249,6 +249,76 @@ fn no_tide_component_style_is_reverse_video() {
     }
 }
 
+/// Text on a solid ground: a hint's label, a search match, a gauge, the
+/// main action's face, a caret. Each must read (4.5:1) in true colour and
+/// in 256 colours, and is made of the theme's own values: a named colour
+/// (`black`, `yellow`) is whatever the terminal's scheme says it is, and
+/// "black on yellow" came out grey on mustard in more than one.
+#[test]
+fn text_on_a_solid_ground_reads_and_names_no_terminal_colour() {
+    use rich::color::ColorType;
+    // Not text to read: a quiet ground under dimmed or faint ink, a bar's
+    // glyph, grounds with the body text checked above.
+    let quiet = |name: &str| {
+        name.starts_with("backdrop")
+            || name.starts_with("shadow")
+            || name == "selection.bar"
+            || name == "button.disabled"
+            || name == "scrollbar.thumb"
+    };
+    let mut seen = 0;
+    let mut low = Vec::new();
+    for (theme_name, theme) in themes() {
+        for depth in DEPTHS {
+            let theme = theme.for_colors(depth);
+            for (name, style) in &theme.styles {
+                let (Some(ink), Some(ground)) = (style.color(), style.bgcolor()) else {
+                    continue;
+                };
+                assert!(
+                    !matches!(ink.kind, ColorType::Standard)
+                        && !matches!(ground.kind, ColorType::Standard),
+                    "{theme_name} {depth:?}: {name} names a terminal colour ({} on {})",
+                    ink.name,
+                    ground.name
+                );
+                if quiet(name) {
+                    continue;
+                }
+                let r = contrast(ink, ground).expect("colours with values");
+                if r < 4.5 {
+                    low.push(format!("{theme_name} {depth:?}: {name} is {r:.2}"));
+                }
+                seen += 1;
+            }
+            // The ones an app puts over content.
+            for name in ["hint", "find.match", "find.current", "highlight"] {
+                let style = &theme.styles.iter().find(|(n, _)| n == name).unwrap().1;
+                let r = contrast(style.color().unwrap(), style.bgcolor().unwrap()).unwrap();
+                assert!(r >= 4.5, "{theme_name} {depth:?}: {name} is {r:.2}");
+                // In the dark theme it is the strongest pair on screen.
+                assert!(
+                    theme_name != "dark" || r >= 7.0,
+                    "dark {depth:?}: {name} is {r:.2}"
+                );
+            }
+        }
+    }
+    assert!(low.is_empty(), "below 4.5:1:\n{}", low.join("\n"));
+    assert!(seen > 40, "{seen}");
+    // The hint is a role: bold, the page's ink on the accent.
+    let hint = Theme::tide_dark().role(Role::Hint);
+    assert_eq!(hint.bold(), Some(true));
+    assert_eq!(
+        hint.bgcolor(),
+        Theme::tide_dark().role(Role::Accent).color()
+    );
+    assert_eq!(
+        hint.color(),
+        Theme::tide_dark().role(Role::Background).bgcolor()
+    );
+}
+
 #[test]
 fn every_built_in_theme_names_every_role() {
     for (name, theme) in Theme::builtin() {

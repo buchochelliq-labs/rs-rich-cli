@@ -2125,9 +2125,11 @@ impl Theme {
     /// What the built-in components' parts are drawn in by the presets:
     /// the values their code fell back on before it named roles, so the
     /// presets draw as they always did.
-    const PRESET_PARTS: [(&'static str, &'static str); 28] = [
+    const PRESET_PARTS: [(&'static str, &'static str); 30] = [
         ("selected.range", "on grey30"),
         ("highlight", "bold black on yellow"),
+        ("find.match", "black on yellow"),
+        ("find.current", "bold black on bright_yellow"),
         ("status_bar.gauge", "black on green"),
         ("status_bar.gauge.rest", "white on bright_black"),
         ("marker.selected", "on yellow"),

@@ -474,7 +474,7 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                             .get(*i)
                             .is_some_and(|c| nodes.contains(&c.node))
                     })
-                    .map(|(label, _)| format!("[highlight]\\[{label}][/]"))
+                    .map(|(label, _)| format!("[hint]\\[{label}][/]"))
                     .collect()
             })
         })

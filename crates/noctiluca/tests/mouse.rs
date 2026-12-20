@@ -229,3 +229,45 @@ fn a_click_selects_a_bookmark_and_a_second_opens_it() {
         !screen(d).contains('▸')
     });
 }
+
+/// Hints are how links are followed: their labels and the "hints" badge
+/// read at once in the theme, in both views. They are the theme's `hint`
+/// role, made of its own values: "bold black on yellow" was the
+/// terminal's black on its yellow, grey on mustard in some schemes.
+#[test]
+fn hint_labels_and_the_hints_badge_read_in_the_theme() {
+    use rich_intuituive::design::{Role, contrast};
+    let theme = rich_intuituive::Theme::tide_dark();
+    let hint = theme.role(Role::Hint);
+    let (ink, ground) = (hint.color().unwrap(), hint.bgcolor().unwrap());
+    assert!(contrast(ink, ground).unwrap() >= 7.0);
+    // (Neither is one of the terminal's 16 colours.)
+    for colour in [ink, ground] {
+        assert!(colour.get_truecolor().is_some() && !colour.is_system_defined());
+    }
+    let look = format!("[{}]", hint.definition());
+    for view in [View::Reader, View::Projection] {
+        let mut driver = app(Box::new(engine()), options(view, "reader.html"))
+            .theme(theme.clone())
+            .driver(100, 30);
+        wait_for(&mut driver, "Tiny drifters");
+        driver.press("f");
+        wait_for(&mut driver, "type a label");
+        let styled = rich_intuituive::testing::styled(&driver);
+        // The link's label, and the badge on the status row.
+        let label = styled
+            .lines()
+            .find(|l| l.contains("open sea"))
+            .unwrap_or_else(|| panic!("{view:?}: {styled}"));
+        assert!(
+            label.contains(&format!("{look}\\[a][/]")),
+            "{view:?}: {label}"
+        );
+        let status = styled.lines().find(|l| l.contains("type a label")).unwrap();
+        assert!(
+            status.contains(&format!("{look} hints [/]")),
+            "{view:?}: {status}"
+        );
+        assert!(!styled.contains("black on yellow"), "{view:?}: {styled}");
+    }
+}

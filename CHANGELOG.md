@@ -81,11 +81,27 @@ page's.
   key row is key hints in the accent. In the reader, a form's labels keep
   one column and each field starts right after its label, where a label
   and its field stood a third of the width apart.
+- **Hints read in every scheme.** Noctiluca's link hint labels and its
+  find matches were styled `black on yellow`: the terminal's own black
+  on its own yellow, which is grey on mustard in more than one scheme
+  (the theme cannot know a terminal's 16 colours). They are now the
+  theme's new `hint` role (the page's ink on the accent ground, bold) and
+  its `find.match` and `find.current` styles, made of the theme's own
+  values; the "hints" badge and the reader's labels use the role too. A
+  test holds every text-on-a-solid-ground style of both Tide themes to
+  4.5:1 in true colour and in 256 colours, and to naming no terminal
+  colour. It found one below the line: the light theme's success ink
+  (4.49:1 on a raised button), now a step darker.
+- **Cornacai: a cancel asked the moment a prompt is sent** reached the
+  agent before the prompt, which goes from a thread of its own; the
+  agent then had nothing to cancel, and the turn ran on under
+  "cancelling…". The cancel now goes right after the prompt. (This was
+  the Ctrl+C test that failed now and then.)
 - **rs-rich-interact** (additive): `terminal_background()`, the
   terminal's background colour as it answers `OSC 11`.
 - **rs-rich-intuituive** (additive): `Theme::chosen` (a theme by the name
   a user gave, `auto` included), `Theme::is_choice`,
-  `Theme::terminal_is_dark`,
+  `Theme::terminal_is_dark`, `design::Role::Hint`,
   `DiffOptions::hunk_panels`, and `testing::colour_literals` (the colour
   guard's scan, for an app's own guard). A selected tab has the selection
   bar in a theme that draws one, in the first cell of its padding. The

@@ -39,6 +39,7 @@ and `intuituive::design::Role`.
 | `solid` | The main action's face: its label on the primary ground. |
 | `accent` | Highlights. |
 | `key` | A key in a hint: `[key]q[/] [muted]quit[/]`. |
+| `hint` | A label over content that must be read at once (a link's hint, a badge): the page's ink on the accent ground, bold. |
 | `success`, `warning`, `error` | States, and nothing else. |
 | `link` | A link's text. |
 | `diff-added`, `diff-removed` | The grounds of added and removed lines. |

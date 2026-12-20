@@ -521,6 +521,11 @@ pub(crate) struct Hub {
     /// Held while the store is read and written: the connecting thread,
     /// the prompts' and the reader's change it.
     store_lock: Mutex<()>,
+    /// The turns whose prompt has not been written to the agent yet (it
+    /// goes from a thread of its own), each with whether a cancel was
+    /// asked meanwhile: that cancel is sent right after the prompt, as a
+    /// cancel that reached the agent first would cancel nothing.
+    unsent: Mutex<HashMap<u64, bool>>,
     /// The sign-in methods `initialize` advertised.
     auth_methods: Mutex<Vec<AuthMethod>>,
     /// What a `terminal` sign-in method runs (`Options::sign_in_command`).
@@ -1948,6 +1953,7 @@ pub fn app(options: Options) -> (App, Handle) {
         agent_key,
         store,
         store_lock: Mutex::new(()),
+        unsent: Mutex::new(HashMap::new()),
         auth_methods: Mutex::new(Vec::new()),
         sign_in_command,
         can_load: AtomicBool::new(false),
@@ -3044,10 +3050,8 @@ fn close_tab(
             // with nowhere to show its answer.
             s.queue.update(Vec::clear);
             if let Some(id) = s.id.get_untracked() {
-                if s.turn.get_untracked() != Turn::Idle
-                    && let Some((_, connection)) = hub.current()
-                {
-                    let _ = connection.cancel(&id);
+                if s.turn.get_untracked() != Turn::Idle {
+                    let _ = hub.cancel_turn(&id, s.turn_id.get_untracked());
                 }
                 invalidate_dialogs(|d| d.session == id, "its tab was closed");
             }
@@ -3790,6 +3794,27 @@ fn prompt_status(link: Link, s: Session) -> String {
     }
 }
 
+impl Hub {
+    /// `session/cancel` for turn `turn` of session `id`: sent now, or,
+    /// while the turn's prompt is still on its way to the agent, right
+    /// after it (see [`Hub::unsent`]).
+    fn cancel_turn(&self, id: &SessionId, turn: u64) -> Result<(), rich_acp::Error> {
+        let mut unsent = self
+            .unsent
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(wanted) = unsent.get_mut(&turn) {
+            *wanted = true;
+            return Ok(());
+        }
+        // (The lock is held: a prompt cannot slip in between.)
+        match self.current() {
+            Some((_, connection)) => connection.cancel(id),
+            None => Err(rich_acp::Error::Closed),
+        }
+    }
+}
+
 /// Esc during a turn: ask the agent to cancel it. The turn goes on until
 /// the agent ends it; after the grace period, the tab says the agent has
 /// not stopped and how to restart it. A cancel that could not be sent
@@ -3798,10 +3823,7 @@ fn cancel(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
     let Some(id) = s.id.get_untracked() else {
         return;
     };
-    let sent = match hub.current() {
-        Some((_, connection)) => connection.cancel(&id),
-        None => Err(rich_acp::Error::Closed),
-    };
+    let sent = hub.cancel_turn(&id, s.turn_id.get_untracked());
     if let Err(e) = sent {
         s.notice(format!(
             "[error]The cancel was not sent:[/] {}. The turn goes on: Esc tries again, Ctrl+R \
@@ -3897,6 +3919,11 @@ fn start_turn(hub: &Arc<Hub>, proxy: &Proxy, s: Session, text: String, request: 
     s.asks.update(|a| a.reviewed.clear());
     let (hub, proxy) = (hub.clone(), proxy.clone());
     let generation = hub.generation();
+    // Until its prompt is written, a cancel of this turn waits for it.
+    hub.unsent
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(turn, false);
     thread::spawn(move || {
         hub.touch(&request.session_id, Some(&text));
         run_prompt(&hub, &proxy, generation, s, turn, request);
@@ -3917,8 +3944,27 @@ fn run_prompt(
     request: PromptRequest,
 ) {
     let result = match hub.connection_at(generation) {
-        Some(connection) => connection.prompt(request.clone()),
-        None => Err(rich_acp::Error::Closed),
+        Some(connection) => {
+            let pending = connection.start_prompt(request.clone());
+            // The prompt is written (or failed): a cancel asked before
+            // goes now, after it; one asked from here on goes at once.
+            let wanted = hub
+                .unsent
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(&turn);
+            if wanted == Some(true) && pending.is_ok() {
+                let _ = connection.cancel(&request.session_id);
+            }
+            pending.and_then(rich_acp::Pending::wait)
+        }
+        None => {
+            hub.unsent
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(&turn);
+            Err(rich_acp::Error::Closed)
+        }
     };
     if let Err(e) = &result
         && auth_required(e)
