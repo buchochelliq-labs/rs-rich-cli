@@ -1917,7 +1917,10 @@ fn site_key(b: Browser, key: Key) -> Option<Target> {
         .map(|k| k.target.clone())
 }
 
-/// A text box in a box: Enter gives its text to `submit`.
+/// A text box in a box: Enter gives its text to `submit`. What it starts
+/// with (the last query, the page's address) is selected, as a browser's
+/// find bar and address bar select theirs: typing replaces it, an arrow
+/// key keeps it to edit, and Enter alone gives it again.
 fn prompt(
     b: Browser,
     title: &str,
@@ -1938,6 +1941,7 @@ fn prompt(
                     submit(value, cx);
                 })
                 .on_key("esc", |cx| cx.pop())
+                .select(0..usize::MAX)
                 .autofocus()
                 .panel(&title),
         )

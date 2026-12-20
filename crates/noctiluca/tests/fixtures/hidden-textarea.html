@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Hidden textarea</title>
+<!-- A comment form for Noctiluca's tests, built as a Markdown editor
+     builds one (CodeMirror 5, as EasyMDE uses it): the form's textarea is
+     hidden (display: none); the editor types into a textarea of its own
+     kept out of sight (in a box with no height, overflow hidden), behind
+     its toolbar, and draws what was typed in lines of its own, which are
+     not editable. -->
+<style>
+  body { margin: 0; font: 16px sans-serif }
+  main { margin-left: 16px; width: 640px }
+  .editor { position: relative; border: 1px solid #ccc }
+  .toolbar { position: relative; z-index: 2; display: flex; gap: 4px; padding: 4px; background: #f4f4f4 }
+  .toolbar button { width: 28px; height: 28px }
+  .input { position: absolute; top: 4px; left: 4px; overflow: hidden; width: 3px; height: 0 }
+  .input textarea { position: absolute; bottom: -1em; padding: 0; width: 1000px; height: 1em; outline: none }
+  .lines { min-height: 120px; padding: 8px; font: 14px/20px monospace; white-space: pre }
+</style>
+<main>
+  <h1>Comments</h1>
+  <p>Say what you think.</p>
+  <form action="/comment" method="post">
+    <textarea name="comment" style="display: none"></textarea>
+    <div class="editor">
+      <div class="toolbar">
+        <button type="button" title="Bold">B</button>
+        <button type="button" title="Italic">I</button>
+        <button type="button" title="Preview">P</button>
+      </div>
+      <div class="input"><textarea autocorrect="off" autocapitalize="off" spellcheck="false" tabindex="0"></textarea></div>
+      <div class="lines"><div class="line"> </div></div>
+    </div>
+    <button type="submit">Comment</button>
+  </form>
+  <p>After the form.</p>
+</main>
+</html>
