@@ -498,6 +498,11 @@ pub struct ChromeBackend {
     /// How long a call waits now, in milliseconds: [`CALL`], or less
     /// while the tab's periodic work runs ([`Wait`]).
     wait: Arc<AtomicU64>,
+    /// The browser's pages by this engine's ids, and the one in front
+    /// ([`Engine::tab_open`]).
+    pages: Vec<(u64, rich_embed::PageId)>,
+    front: u64,
+    next_page: u64,
 }
 
 impl std::fmt::Debug for ChromeBackend {
@@ -578,6 +583,9 @@ impl ChromeBackend {
             wait: Arc::new(AtomicU64::new(CALL.as_millis() as u64)),
             no_js: options.no_js,
             transparent: options.transparent,
+            pages: Vec::new(),
+            front: 0,
+            next_page: 1,
         };
         backend.set_up()?;
         Ok(backend)
@@ -639,6 +647,8 @@ impl ChromeBackend {
             return Ok(());
         }
         self.engine.restart()?;
+        // The pages in the background went with the browser.
+        self.pages.clear();
         self.world = None;
         self.model_scope = None;
         self.read_scope = None;
@@ -1161,6 +1171,58 @@ impl Engine for ChromeBackend {
     fn open(&mut self, _tab: TabId, url: &str) -> io::Result<()> {
         self.revive()?;
         self.engine.open(url)
+    }
+
+    fn tab_open(&mut self, url: &str) -> io::Result<u64> {
+        self.revive()?;
+        if self.pages.is_empty() {
+            self.pages.push((self.front, self.engine.page()));
+        }
+        // The page is made empty, set up, and only then sent to the
+        // address: a setting applied while the address loads would miss
+        // the start of the page (a script run before scripts are off).
+        let page = self.engine.new_page("about:blank")?;
+        let id = self.next_page;
+        self.next_page += 1;
+        self.pages.push((id, page));
+        self.front = id;
+        self.world = None;
+        self.model_scope = None;
+        self.read_scope = None;
+        // The binding, the script and the switches are a page's own.
+        self.set_up()?;
+        self.engine.open(url)?;
+        Ok(id)
+    }
+
+    fn tab_switch(&mut self, page: u64) -> io::Result<()> {
+        if page == self.front {
+            return Ok(());
+        }
+        let Some(&(_, target)) = self.pages.iter().find(|(id, _)| *id == page) else {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "no such page"));
+        };
+        if self.engine.ended() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "the browser went"));
+        }
+        self.engine.activate_page(target)?;
+        self.front = page;
+        self.world = None;
+        self.model_scope = None;
+        self.read_scope = None;
+        Ok(())
+    }
+
+    fn tab_close(&mut self, page: u64) -> io::Result<()> {
+        let Some(at) = self.pages.iter().position(|(id, _)| *id == page) else {
+            return Ok(());
+        };
+        let (_, target) = self.pages.remove(at);
+        self.engine.close_page(target)
+    }
+
+    fn tab_front(&self) -> u64 {
+        self.front
     }
 
     fn history(&mut self, _tab: TabId, step: HistoryStep) -> io::Result<()> {

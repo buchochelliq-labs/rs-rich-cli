@@ -151,6 +151,10 @@ items = [
     "set_screencast_scale",
     "snapshot",
     "state",
+    "tab_close",
+    "tab_front",
+    "tab_open",
+    "tab_switch",
     "wake_image",
 ]
 reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."

@@ -374,6 +374,45 @@ pub trait Engine: Send + sealed::Sealed {
             "no resources here",
         ))
     }
+    /// Open `url` in another page of the browser, which comes in front;
+    /// the page that was in front stays loaded behind it. The new page's
+    /// id. An engine with one page answers `Unsupported`, and the tab is
+    /// then gone to by its address.
+    #[doc(hidden)]
+    fn tab_open(&mut self, url: &str) -> io::Result<u64> {
+        let _ = url;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "this engine has one page",
+        ))
+    }
+
+    /// Bring the background page `page` in front, as it was left.
+    #[doc(hidden)]
+    fn tab_switch(&mut self, page: u64) -> io::Result<()> {
+        let _ = page;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "this engine has one page",
+        ))
+    }
+
+    /// Close the background page `page`.
+    #[doc(hidden)]
+    fn tab_close(&mut self, page: u64) -> io::Result<()> {
+        let _ = page;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "this engine has one page",
+        ))
+    }
+
+    /// The id of the page in front: every other method is about it.
+    #[doc(hidden)]
+    fn tab_front(&self) -> u64 {
+        0
+    }
+
     /// Optional concurrent cache access for inline pictures. Engines may
     /// return an independent reader, keeping command processing available
     /// during slow optional reads. The default preserves `resource` support:

@@ -231,6 +231,7 @@ pub mod cdp;
 pub mod config;
 pub mod dump;
 mod error;
+pub mod history;
 pub mod model;
 
 mod about;

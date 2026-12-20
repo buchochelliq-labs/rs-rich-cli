@@ -14,6 +14,10 @@ use crate::engine::{
     Playback, Rect, TabId,
 };
 
+/// A page in the background: its id, the snapshot it shows, its history
+/// and its place in it, and where it is scrolled.
+pub type BackgroundPage = (u64, Option<String>, Vec<String>, usize, f64);
+
 /// What a [`FakeEngine`] shows, shared with the test.
 #[derive(Default, Debug)]
 pub struct FakeState {
@@ -37,6 +41,23 @@ pub struct FakeState {
     /// The CSS pixels above the viewport: scrolling and the wheel move it,
     /// within the document.
     pub scroll_y: f64,
+    /// The pages in the background ([`Engine::tab_open`]): each its id,
+    /// the snapshot it shows, its history and place in it, and its scroll
+    /// position, kept as they were left.
+    pub background: Vec<BackgroundPage>,
+    /// The id of the page in front, and the last id given.
+    pub front: u64,
+    /// The last page id given.
+    pub page_ids: u64,
+    /// The ids of the pages closed, in order.
+    pub closed: Vec<u64>,
+    /// How many readings the page that comes in front refuses first, as
+    /// a browser does until that page's viewport is applied.
+    pub refuse_after_switch: usize,
+    /// The readings still to refuse.
+    pub refusals: usize,
+    /// The readings given, counted as each is.
+    pub reads: usize,
     /// The viewport's height in CSS pixels.
     pub viewport_height: f64,
     /// Image nodes whose picture has not loaded (lazy, below the fold).
@@ -625,6 +646,14 @@ fn read_snapshot(state: &Mutex<FakeState>) -> io::Result<PageSnapshot> {
         state.slow_read_spans.push((began, ended));
     }
     state.answers()?;
+    if state.refusals > 0 {
+        state.refusals -= 1;
+        return Err(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            "viewport metrics not applied yet",
+        ));
+    }
+    state.reads += 1;
     state
         .current
         .as_ref()
@@ -902,6 +931,57 @@ impl Engine for FakeEngine {
         state.opened.push(url.to_string());
         state.go(url);
         Ok(())
+    }
+
+    fn tab_open(&mut self, url: &str) -> io::Result<u64> {
+        let mut state = self.lock();
+        state.revive();
+        let left = (
+            state.front,
+            state.current.take(),
+            std::mem::take(&mut state.history),
+            std::mem::take(&mut state.at),
+            std::mem::take(&mut state.scroll_y),
+        );
+        state.background.push(left);
+        state.page_ids += 1;
+        state.front = state.page_ids;
+        state.opened.push(url.to_string());
+        state.go(url);
+        Ok(state.front)
+    }
+
+    fn tab_switch(&mut self, page: u64) -> io::Result<()> {
+        let mut state = self.lock();
+        if page == state.front {
+            return Ok(());
+        }
+        let Some(at) = state.background.iter().position(|p| p.0 == page) else {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "no such page"));
+        };
+        let (id, current, history, place, scroll) = state.background.remove(at);
+        let left = (
+            state.front,
+            std::mem::replace(&mut state.current, current),
+            std::mem::replace(&mut state.history, history),
+            std::mem::replace(&mut state.at, place),
+            std::mem::replace(&mut state.scroll_y, scroll),
+        );
+        state.background.push(left);
+        state.front = id;
+        state.refusals = state.refuse_after_switch;
+        Ok(())
+    }
+
+    fn tab_close(&mut self, page: u64) -> io::Result<()> {
+        let mut state = self.lock();
+        state.background.retain(|p| p.0 != page);
+        state.closed.push(page);
+        Ok(())
+    }
+
+    fn tab_front(&self) -> u64 {
+        self.lock().front
     }
 
     fn history(&mut self, _tab: TabId, step: HistoryStep) -> io::Result<()> {

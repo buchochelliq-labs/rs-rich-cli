@@ -76,6 +76,8 @@ The command line wins over the file: `--reader` over `[startup] view`,
 |---|---|---|---|
 | `home` | string | none: an empty page | The page to open when none is named on the command line, and when the address bar is left empty |
 | `view` | `"projection"`, `"reader"`, `"pixels"` or `"raster"` | unset: [the pixel view](media.md#the-pixel-view) where the terminal has Kitty graphics, else the projection | The first view. `pixels` is the pixel view in whatever the terminal draws (real pixels, or block characters with the page's text); `raster` starts the debugging view |
+| `history` | boolean | `true` | Keep the pages visited (`history.tsv`) and the tabs open (`session.tsv`) in the data directory. Off, neither file is read or written |
+| `restore` | boolean | `true` | With no address given, open the last session's tabs again. Off, every start is one tab |
 | `transparent` | boolean | `false` | Where a page sets no background of its own, let the terminal's background show: in the faithful projection (a page with a background keeps it), and in Chrome's pixels, whose transparency Kitty keeps. `--transparent` sets it for one run |
 
 ## `[search]`

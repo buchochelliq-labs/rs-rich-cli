@@ -311,6 +311,19 @@ its own, so no async runtime comes with it.
   one's bindings and scripts: set them up again before navigating. A
   browser that opens no page within 30 seconds is ended, after a second
   wait if it answers DevTools at all. (Since 0.0.27.)
+- **Several pages.** `ChromeEngine::new_page(url)` opens another page,
+  a Chrome target of its own, and brings it in front; the page that was
+  in front stays loaded in the background, with its document, its scroll
+  position, a form's text and what it plays. `activate_page(id)` brings a
+  background page back as it was left, `close_page(id)` ends one, and
+  `page()` and `pages()` say which is in front and which there are. Every
+  other method is about the page in front. Only that page is cast: a
+  background page sends no frames, and its events reach no
+  `DevTools::listen` listener. Bindings and scripts added through
+  `devtools()` are a page's own, so a new page needs them again. The app
+  bounds how many pages it keeps (each has a renderer); a browser that
+  goes takes its background pages with it. An engine used with one page
+  works as before. (Since 0.1.1.)
 - **A crashed page fails at once.** When the page's renderer crashes
   (`Inspector.targetCrashed`), the state's `crashed` is set, the calls
   waiting on the page fail with "the page crashed", and so does every call
