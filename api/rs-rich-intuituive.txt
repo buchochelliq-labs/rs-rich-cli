@@ -846,6 +846,97 @@ pub fn intuituive::complete::history_file(impl core::convert::Into<std::path::Pa
 pub fn intuituive::complete::history_in(&str, &str) -> intuituive::complete::InputHistory
 pub fn intuituive::complete::history_session() -> intuituive::complete::InputHistory
 pub fn intuituive::complete::word_before(&str, usize) -> core::ops::range::Range<usize>
+pub mod intuituive::design
+pub mod intuituive::design::space
+pub const intuituive::design::space::DIALOG: (u16, u16)
+pub const intuituive::design::space::LARGE: u16
+pub const intuituive::design::space::MEDIUM: u16
+pub const intuituive::design::space::NONE: u16
+pub const intuituive::design::space::PANEL: (u16, u16)
+pub const intuituive::design::space::SECTION: u16
+pub const intuituive::design::space::SMALL: u16
+pub const intuituive::design::space::SURFACE: (u16, u16)
+#[non_exhaustive] pub enum intuituive::design::Elevation
+pub intuituive::design::Elevation::Base
+pub intuituive::design::Elevation::Modal
+pub intuituive::design::Elevation::Popup
+pub intuituive::design::Elevation::Raised
+pub intuituive::design::Elevation::Surface
+impl intuituive::design::Elevation
+pub fn intuituive::design::Elevation::backdrop(self) -> bool
+pub fn intuituive::design::Elevation::ground(self) -> intuituive::design::Role
+pub fn intuituive::design::Elevation::shadow(self) -> bool
+pub fn intuituive::design::Elevation::style(self) -> &'static str
+impl core::clone::Clone for intuituive::design::Elevation
+pub fn intuituive::design::Elevation::clone(&self) -> intuituive::design::Elevation
+impl core::cmp::Eq for intuituive::design::Elevation
+impl core::cmp::PartialEq for intuituive::design::Elevation
+pub fn intuituive::design::Elevation::eq(&self, &intuituive::design::Elevation) -> bool
+impl core::default::Default for intuituive::design::Elevation
+pub fn intuituive::design::Elevation::default() -> intuituive::design::Elevation
+impl core::fmt::Debug for intuituive::design::Elevation
+pub fn intuituive::design::Elevation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for intuituive::design::Elevation
+pub fn intuituive::design::Elevation::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for intuituive::design::Elevation
+impl core::marker::StructuralPartialEq for intuituive::design::Elevation
+impl core::marker::Freeze for intuituive::design::Elevation
+impl core::marker::Send for intuituive::design::Elevation
+impl core::marker::Sync for intuituive::design::Elevation
+impl core::marker::Unpin for intuituive::design::Elevation
+impl core::marker::UnsafeUnpin for intuituive::design::Elevation
+impl core::panic::unwind_safe::RefUnwindSafe for intuituive::design::Elevation
+impl core::panic::unwind_safe::UnwindSafe for intuituive::design::Elevation
+#[non_exhaustive] pub enum intuituive::design::Role
+pub intuituive::design::Role::Accent
+pub intuituive::design::Role::Backdrop
+pub intuituive::design::Role::Background
+pub intuituive::design::Role::Boost
+pub intuituive::design::Role::Border
+pub intuituive::design::Role::DiffAdded
+pub intuituive::design::Role::DiffRemoved
+pub intuituive::design::Role::Disabled
+pub intuituive::design::Role::Error
+pub intuituive::design::Role::Faint
+pub intuituive::design::Role::Focus
+pub intuituive::design::Role::Key
+pub intuituive::design::Role::Link
+pub intuituive::design::Role::Muted
+pub intuituive::design::Role::Panel
+pub intuituive::design::Role::Primary
+pub intuituive::design::Role::Selection
+pub intuituive::design::Role::SelectionBlur
+pub intuituive::design::Role::Shadow
+pub intuituive::design::Role::Solid
+pub intuituive::design::Role::Success
+pub intuituive::design::Role::Surface
+pub intuituive::design::Role::Text
+pub intuituive::design::Role::Warning
+impl intuituive::design::Role
+pub const intuituive::design::Role::ALL: [intuituive::design::Role; 24]
+pub fn intuituive::design::Role::is_ground(self) -> bool
+pub fn intuituive::design::Role::name(self) -> &'static str
+impl core::clone::Clone for intuituive::design::Role
+pub fn intuituive::design::Role::clone(&self) -> intuituive::design::Role
+impl core::cmp::Eq for intuituive::design::Role
+impl core::cmp::PartialEq for intuituive::design::Role
+pub fn intuituive::design::Role::eq(&self, &intuituive::design::Role) -> bool
+impl core::fmt::Debug for intuituive::design::Role
+pub fn intuituive::design::Role::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for intuituive::design::Role
+pub fn intuituive::design::Role::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for intuituive::design::Role
+pub fn intuituive::design::Role::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for intuituive::design::Role
+impl core::marker::StructuralPartialEq for intuituive::design::Role
+impl core::marker::Freeze for intuituive::design::Role
+impl core::marker::Send for intuituive::design::Role
+impl core::marker::Sync for intuituive::design::Role
+impl core::marker::Unpin for intuituive::design::Role
+impl core::marker::UnsafeUnpin for intuituive::design::Role
+impl core::panic::unwind_safe::RefUnwindSafe for intuituive::design::Role
+impl core::panic::unwind_safe::UnwindSafe for intuituive::design::Role
+pub fn intuituive::design::contrast(&rich::color::Color, &rich::color::Color) -> core::option::Option<f64>
 pub mod intuituive::files
 pub mod intuituive::files::archive
 #[non_exhaustive] pub enum intuituive::files::archive::Format
@@ -3519,6 +3610,7 @@ pub fn intuituive::Node::controlled_modal(self) -> intuituive::Node
 pub fn intuituive::Node::disabled_when(self, impl core::ops::function::Fn() -> bool + 'static) -> intuituive::Node
 pub fn intuituive::Node::dock(self, intuituive::Dock) -> intuituive::Node
 pub fn intuituive::Node::draggable<T: 'static>(self, T) -> intuituive::Node
+pub fn intuituive::Node::elevation(self, intuituive::design::Elevation) -> intuituive::Node
 pub fn intuituive::Node::error_message(self, impl core::ops::function::Fn() -> core::option::Option<alloc::string::String> + 'static) -> intuituive::Node
 pub fn intuituive::Node::error_when(self, impl core::ops::function::Fn() -> bool + 'static) -> intuituive::Node
 pub fn intuituive::Node::expanded_when(self, impl core::ops::function::Fn() -> bool + 'static) -> intuituive::Node
@@ -3920,13 +4012,18 @@ pub fn intuituive::Theme::border_focused(self, rich::style::Style) -> intuituive
 pub fn intuituive::Theme::builtin() -> alloc::vec::Vec<(&'static str, intuituive::Theme)>
 pub fn intuituive::Theme::builtin_names() -> alloc::vec::Vec<&'static str>
 pub fn intuituive::Theme::dark() -> intuituive::Theme
+pub fn intuituive::Theme::for_colors(&self, core::option::Option<rich::color::ColorSystem>) -> intuituive::Theme
 pub fn intuituive::Theme::from_palette(intuituive::Palette) -> intuituive::Theme
+pub fn intuituive::Theme::ground(self, bool) -> intuituive::Theme
 pub fn intuituive::Theme::light() -> intuituive::Theme
 pub fn intuituive::Theme::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 pub fn intuituive::Theme::mono() -> intuituive::Theme
 pub fn intuituive::Theme::named(&str) -> core::option::Option<intuituive::Theme>
+pub fn intuituive::Theme::role(&self, intuituive::design::Role) -> rich::style::Style
 pub fn intuituive::Theme::style(self, &str, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::styles(self, alloc::vec::Vec<(alloc::string::String, rich::style::Style)>) -> intuituive::Theme
+pub fn intuituive::Theme::tide_dark() -> intuituive::Theme
+pub fn intuituive::Theme::tide_light() -> intuituive::Theme
 pub fn intuituive::Theme::title(self, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::with_config(self, &str) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 impl core::clone::Clone for intuituive::Theme
@@ -4781,6 +4878,7 @@ pub fn intuituive::widget::Canvas<'_>::restyle(&mut self, u16, u16, u16, u16, &r
 pub fn intuituive::widget::Canvas<'_>::scroll_up(&mut self, u16)
 pub fn intuituive::widget::Canvas<'_>::set(&mut self, u16, u16, char, core::option::Option<&rich::style::Style>)
 pub fn intuituive::widget::Canvas<'_>::set_cell(&mut self, u16, u16, &str, core::option::Option<&rich::style::Style>)
+pub fn intuituive::widget::Canvas<'_>::underlay(&mut self, u16, u16, u16, u16, &rich::style::Style)
 pub fn intuituive::widget::Canvas<'_>::width(&self) -> u16
 pub fn intuituive::widget::Canvas<'_>::write_premeasured(&mut self, &[rich_ext::surface::screen::PremeasuredCell<'_>]) -> core::result::Result<(), rich_ext::surface::screen::PremeasuredError>
 impl<'a> core::fmt::Debug for intuituive::widget::Canvas<'a>
@@ -6964,6 +7062,7 @@ pub fn intuituive::Driver::finish(self) -> alloc::string::String
 pub fn intuituive::Driver::finish_output(self) -> intuituive::FinishOutput
 pub fn intuituive::Driver::focused(&self) -> core::option::Option<intuituive::NodeId>
 pub fn intuituive::Driver::focused_name(&self) -> core::option::Option<alloc::string::String>
+pub fn intuituive::Driver::ground(&self) -> core::option::Option<rich::style::Style>
 pub fn intuituive::Driver::handed_back(&mut self, intuituive::Handoff, std::io::error::Result<core::option::Option<i32>>)
 pub fn intuituive::Driver::hover_on(&mut self, &str)
 pub fn intuituive::Driver::inspector_selected(&self) -> core::option::Option<intuituive::NodeId>
@@ -6998,6 +7097,7 @@ pub fn intuituive::Driver::take_exit<T: 'static>(&mut self) -> core::option::Opt
 pub fn intuituive::Driver::take_handoff(&mut self) -> core::option::Option<intuituive::Handoff>
 pub fn intuituive::Driver::take_printed(&mut self) -> alloc::vec::Vec<alloc::string::String>
 pub fn intuituive::Driver::timeout(&self, core::time::Duration) -> core::time::Duration
+pub fn intuituive::Driver::to_svg(&self, &str) -> alloc::string::String
 pub fn intuituive::Driver::try_finish(self) -> std::io::error::Result<alloc::string::String>
 pub fn intuituive::Driver::try_finish_output(self) -> std::io::error::Result<intuituive::FinishOutput>
 pub fn intuituive::Driver::try_render(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
@@ -7502,6 +7602,9 @@ impl intuituive::ModalOptions
 pub fn intuituive::ModalOptions::backdrop(self, &str) -> intuituive::ModalOptions
 pub fn intuituive::ModalOptions::input_guard(self, core::time::Duration) -> intuituive::ModalOptions
 pub fn intuituive::ModalOptions::new() -> intuituive::ModalOptions
+pub fn intuituive::ModalOptions::no_backdrop(self) -> intuituive::ModalOptions
+pub fn intuituive::ModalOptions::no_shadow(self) -> intuituive::ModalOptions
+pub fn intuituive::ModalOptions::plain() -> intuituive::ModalOptions
 pub fn intuituive::ModalOptions::shadow(self, &str) -> intuituive::ModalOptions
 impl core::clone::Clone for intuituive::ModalOptions
 pub fn intuituive::ModalOptions::clone(&self) -> intuituive::ModalOptions
@@ -7555,6 +7658,7 @@ pub fn intuituive::Node::controlled_modal(self) -> intuituive::Node
 pub fn intuituive::Node::disabled_when(self, impl core::ops::function::Fn() -> bool + 'static) -> intuituive::Node
 pub fn intuituive::Node::dock(self, intuituive::Dock) -> intuituive::Node
 pub fn intuituive::Node::draggable<T: 'static>(self, T) -> intuituive::Node
+pub fn intuituive::Node::elevation(self, intuituive::design::Elevation) -> intuituive::Node
 pub fn intuituive::Node::error_message(self, impl core::ops::function::Fn() -> core::option::Option<alloc::string::String> + 'static) -> intuituive::Node
 pub fn intuituive::Node::error_when(self, impl core::ops::function::Fn() -> bool + 'static) -> intuituive::Node
 pub fn intuituive::Node::expanded_when(self, impl core::ops::function::Fn() -> bool + 'static) -> intuituive::Node
@@ -7917,6 +8021,7 @@ pub fn intuituive::Palette::panel(self, rich::color::Color) -> intuituive::Palet
 pub fn intuituive::Palette::secondary(self, rich::color::Color) -> intuituive::Palette
 pub fn intuituive::Palette::success(self, rich::color::Color) -> intuituive::Palette
 pub fn intuituive::Palette::surface(self, rich::color::Color) -> intuituive::Palette
+pub fn intuituive::Palette::tide(bool) -> intuituive::Palette
 pub fn intuituive::Palette::variable(self, &str, &str) -> intuituive::Palette
 pub fn intuituive::Palette::warning(self, rich::color::Color) -> intuituive::Palette
 impl core::clone::Clone for intuituive::Palette
@@ -8436,13 +8541,18 @@ pub fn intuituive::Theme::border_focused(self, rich::style::Style) -> intuituive
 pub fn intuituive::Theme::builtin() -> alloc::vec::Vec<(&'static str, intuituive::Theme)>
 pub fn intuituive::Theme::builtin_names() -> alloc::vec::Vec<&'static str>
 pub fn intuituive::Theme::dark() -> intuituive::Theme
+pub fn intuituive::Theme::for_colors(&self, core::option::Option<rich::color::ColorSystem>) -> intuituive::Theme
 pub fn intuituive::Theme::from_palette(intuituive::Palette) -> intuituive::Theme
+pub fn intuituive::Theme::ground(self, bool) -> intuituive::Theme
 pub fn intuituive::Theme::light() -> intuituive::Theme
 pub fn intuituive::Theme::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 pub fn intuituive::Theme::mono() -> intuituive::Theme
 pub fn intuituive::Theme::named(&str) -> core::option::Option<intuituive::Theme>
+pub fn intuituive::Theme::role(&self, intuituive::design::Role) -> rich::style::Style
 pub fn intuituive::Theme::style(self, &str, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::styles(self, alloc::vec::Vec<(alloc::string::String, rich::style::Style)>) -> intuituive::Theme
+pub fn intuituive::Theme::tide_dark() -> intuituive::Theme
+pub fn intuituive::Theme::tide_light() -> intuituive::Theme
 pub fn intuituive::Theme::title(self, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::with_config(self, &str) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 impl core::clone::Clone for intuituive::Theme
@@ -8594,7 +8704,10 @@ impl core::marker::Unpin for intuituive::WatchOptions
 impl core::marker::UnsafeUnpin for intuituive::WatchOptions
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::WatchOptions
 impl core::panic::unwind_safe::UnwindSafe for intuituive::WatchOptions
+pub const intuituive::COLORS_VAR: &str
 pub const intuituive::DEFAULT_MODE: &str
+pub const intuituive::TEST_THEME_VAR: &str
+pub const intuituive::THEME_VAR: &str
 pub trait intuituive::Count: intuituive::sealed::Count + 'static
 pub fn intuituive::Count::count(&self) -> usize
 impl intuituive::Count for intuituive::Memo<usize>

@@ -49,7 +49,6 @@ use intuituive::prelude::*;
 
 let empty = label("[muted]No results.[/] [key]n[/] [muted]new search[/]");
 let saved = label("saved").fg(Role::Success.name());
-# drop((empty, saved));
 ```
 
 Every built-in theme defines every role: Tide, the 16-colour presets
