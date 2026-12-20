@@ -185,6 +185,13 @@ pub const ACTIONS: &[Action] = &[
         "]",
         "ctrl+right",
     ),
+    action(
+        "media.theatre",
+        "Theatre mode: the video fills the page area",
+        "media",
+        "F",
+        "f11",
+    ),
     action("media.volume_up", "Volume up", "media", "+", "alt+up"),
     action("media.volume_down", "Volume down", "media", "-", "alt+down"),
     action(

@@ -93,8 +93,8 @@ usage: noctiluca [OPTIONS] [URL | FILE | KEYWORD WORDS…]
        noctiluca action [--session PID] [--json] VERB [ARGS…]
 
   --reader | --projection | --pixels | --raster
-                                       the first view (default: projection;
-                                       pixels needs Kitty graphics)
+                                       the first view (default: pixels with
+                                       Kitty graphics, else projection)
   --view NAME                          the same: projection, reader, pixels, raster
   --audio                              let pages play sound over SSH too (on by
                                        default here, off over SSH: it plays where

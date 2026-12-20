@@ -253,6 +253,10 @@ fn key_parts(b: Browser) -> Vec<(String, &'static str)> {
             "media.seek_forward",
         ));
         parts.push((format!("{} mute", keys_for("media.mute")), "media.mute"));
+        parts.push((
+            format!("{} theatre", keys_for("media.theatre")),
+            "media.theatre",
+        ));
     }
     parts.push((format!("{} quit", keys_for("quit")), "quit"));
     parts

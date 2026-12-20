@@ -248,6 +248,9 @@ pub enum Command {
     /// screencast runs at full scale and every frame comes as an
     /// [`Update::Screen`] (the video regions get none, as none are drawn).
     Pixels(bool),
+    /// Theatre mode: the pixel view shows only this box of the document
+    /// (a video's), which then fills the page area; `None` leaves it.
+    Theatre(Option<Rect>),
     /// The pixel view's frames as this fraction of the viewport's size: 1
     /// for a graphics protocol; a quarter for block characters, which
     /// show two pixels a cell.
@@ -603,6 +606,8 @@ struct Worker<'a> {
     stills_pending: bool,
     /// The pixel view's frames as a fraction of the viewport's size.
     pixel_scale: f64,
+    /// Theatre mode's box of the document, while it is on.
+    theatre: Option<Rect>,
     /// The pixel view's last frame of the document open now.
     screen_last: Option<Arc<rich_embed::ScreencastFrame>>,
     /// The pixel view is shown: the whole viewport's frames go to the
@@ -2030,8 +2035,9 @@ impl Worker<'_> {
         self.screen_last = None;
         self.pixels = on;
         if on {
-            // The pixel view shows the whole viewport.
-            self.set_area(None);
+            // The pixel view shows the whole viewport, or theatre mode's
+            // box of it.
+            self.set_area(self.theatre);
             let _ = self.engine.set_screencast_scale(TabId(0), self.pixel_scale);
             // Every pixel as painted: the view sends only the rows that
             // changed, and JPEG's blocks differ once the page scrolls.
@@ -2425,6 +2431,14 @@ impl Worker<'_> {
                 .engine
                 .set_device_scale(TabId(0), scale)
                 .map_err(failed),
+            Command::Theatre(area) => {
+                self.theatre = area;
+                if self.pixels {
+                    self.set_area(area);
+                    self.screen_last = None;
+                }
+                Ok(())
+            }
             Command::PixelScale(scale) => {
                 self.pixel_scale = scale.clamp(0.05, 1.0);
                 if self.pixels {
@@ -2743,6 +2757,7 @@ fn run_with_source(
         stills_pending: false,
         pixel_scale: 1.0,
         screen_last: None,
+        theatre: None,
         pixels: false,
         pixels_cast: false,
         screen_at: None,
@@ -2981,6 +2996,7 @@ mod tests {
             stills_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,
@@ -3945,6 +3961,7 @@ mod tests {
             stills_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,
@@ -4208,6 +4225,7 @@ mod tests {
                 stills_pending: false,
                 pixel_scale: 1.0,
                 screen_last: None,
+                theatre: None,
                 pixels: false,
                 pixels_cast: false,
                 screen_at: None,
@@ -4622,6 +4640,7 @@ mod tests {
             stills_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,
@@ -4724,6 +4743,7 @@ mod tests {
                 stills_pending: false,
                 pixel_scale: 1.0,
                 screen_last: None,
+                theatre: None,
                 pixels: false,
                 pixels_cast: false,
                 screen_at: None,
@@ -4865,6 +4885,7 @@ mod tests {
             stills_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,
@@ -5122,6 +5143,7 @@ mod tests {
             stills_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,

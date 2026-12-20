@@ -239,6 +239,9 @@ pub struct Browser {
     pub(crate) screen: Signal<Rc<RefCell<crate::pixel_view::Screen>>>,
     /// The pixel view's tiles, as shown.
     pub screen_tiles: Signal<Vec<rich_art::tiles::Tile>>,
+    /// Where the pixel view's frame starts in the view, in cells: the
+    /// middle, in theatre mode.
+    pub(crate) screen_offset: Signal<(usize, usize)>,
     /// The pixel view's frame as block cells, where it is drawn in cells.
     pub(crate) screen_cells: Signal<Rc<Vec<Vec<rich_art::cells::ColorCell>>>>,
     /// What the pixel view has sent.
@@ -270,6 +273,9 @@ pub struct Browser {
     /// The view the reader toggles back to: the pixel view or the
     /// projection.
     pub(crate) home_view: Signal<View>,
+    /// Theatre mode: the video's box in the document, and the view it
+    /// was entered from.
+    pub theatre: Signal<Option<(crate::engine::Rect, View)>>,
 }
 
 impl std::fmt::Debug for Browser {
@@ -679,8 +685,9 @@ pub fn availability(b: Browser, id: &str) -> Result<(), String> {
         {
             Err("Find something first.".into())
         }
+        "media.theatre" if b.theatre.with(Option::is_some) => Ok(()),
         "media.play_pause" | "media.mute" | "media.volume_up" | "media.volume_down"
-        | "media.seek_back" | "media.seek_forward" => {
+        | "media.seek_back" | "media.seek_forward" | "media.theatre" => {
             if current_media(b).is_some() {
                 Ok(())
             } else if b.page.with(|p| {
@@ -768,12 +775,19 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
     let rows = b.viewport.get_untracked().1.saturating_sub(4).max(1) as u64;
     let pixels = b.view.get_untracked() == View::Pixels;
     match id {
+        "media.theatre" => crate::pixel_view::theatre(b),
+        // In theatre mode the page does not scroll under the video.
+        "scroll.down" | "scroll.up" | "page.down" | "page.up" | "top" | "bottom"
+            if b.theatre.with_untracked(Option::is_some) => {}
         "open" => open_prompt(b, String::new(), cx),
         "address" => open_prompt(b, b.url(), cx),
         "hints" => start_hints(b),
         "agent.send" => {
             start_hints(b);
             b.agent_pick.set(true);
+        }
+        "view.pixels" | "reader" if b.theatre.with_untracked(Option::is_some) => {
+            crate::pixel_view::theatre(b);
         }
         "view.pixels" => {
             b.view.update(|v| {
@@ -2467,6 +2481,10 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 b.pixel_focus.set(None);
                 b.pixel_target.set(None);
                 b.screen_at.set(0.0);
+                if b.theatre.with_untracked(Option::is_some) {
+                    b.theatre.set(None);
+                    b.send(Command::Theatre(None));
+                }
             }
             let url = page.url.clone();
             // A site whose config says `audio = false` keeps its media
@@ -3992,6 +4010,7 @@ pub fn app_with_presentation(
             screen: signal(crate::pixel_view::state()),
             screen_tiles: signal(Vec::new()),
             screen_cells: signal(Rc::default()),
+            screen_offset: signal((0, 0)),
             screen_stats: signal(crate::pixel_view::ScreenStats::default()),
             stop_told: signal(false),
             screen_at: signal(0.0),
@@ -4000,6 +4019,7 @@ pub fn app_with_presentation(
             chrome_read: signal(0.0),
             selection: signal(None),
             page_keys: signal(false),
+            theatre: signal(None),
             pixel_focus: signal(None),
             home_view: signal(if first_view == View::Pixels { View::Pixels } else { View::Projection }),
             graphics_why: signal(
@@ -4156,6 +4176,15 @@ pub fn app_with_presentation(
                             b.page_keys.set(false);
                         }
                         b.send(Command::Key(key));
+                        return true;
+                    }
+                    // Esc leaves theatre mode.
+                    if key.code == KeyCode::Escape
+                        && !key.modifiers.ctrl
+                        && !key.modifiers.alt
+                        && b.theatre.with_untracked(Option::is_some)
+                    {
+                        crate::pixel_view::theatre(b);
                         return true;
                     }
                     // Esc clears what is over the pixels: a selection,

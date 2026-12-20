@@ -12,7 +12,7 @@ Set Size 120x40
 Set TypingDelay 40ms
 Set Timeout 90s
 Output png
-Type "noctiluca --images kitty https://github.com/buchochelliq-labs/rs-rich-cli"
+Type "noctiluca --projection --images kitty https://github.com/buchochelliq-labs/rs-rich-cli"
 Enter
 Wait /rs-rich-cli/
 Sleep 10s

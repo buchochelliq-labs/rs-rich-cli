@@ -62,13 +62,13 @@ noctiluca action [--session PID] [--json] [--no-wait] VERB [ARGS…]
 
 | Switch | What it does |
 |---|---|
-| `--reader`, `--projection`, `--pixels`, `--raster` | The first view (default: the config's `[startup] view`, else the projection). Choose one. `--pixels` needs Kitty graphics: see [the pixel view](media.md#the-pixel-view) |
+| `--reader`, `--projection`, `--pixels`, `--raster` | The first view (default: the config's `[startup] view`, else [the pixel view](media.md#the-pixel-view) where the terminal has Kitty graphics, else the projection). Choose one |
 | `--view NAME` | The same, by name: `projection`, `reader`, `pixels` or `raster` |
 | `--audio` | Let pages play sound over SSH too. Sound is on by default on your own machine and off over SSH, as it plays where Chrome runs |
 | `--mute`, `--no-audio` | Keep every page quiet |
 | `--profile NAME` | Keep a profile, with its cookies and storage, between runs (opt-in). A name of letters, digits, `-` and `_` |
 | `--chrome PATH` | The browser to run (default: [the one found](getting-started.md#the-chrome-it-needs)) |
-| `--images MODE` | How images reach the terminal: `ansi`, `kitty`, `sixel`, `iterm2` or `none` (default: the config's, else detected). See [images](media.md#images) |
+| `--images MODE` | How images reach the terminal: `kitty`, `sixel`, `iterm2`, `blocks` (or `ansi`) or `none`. A mode named here is obeyed as given; without one the terminal is asked what it has. See [how pictures reach your terminal](media.md#how-pictures-reach-your-terminal) |
 | `--fps N` | The most frames a second a moving picture (a GIF, a video) shows, 1 to 60: a ceiling, not a target (default 30); video never goes above 30 |
 | `--adapt LIST` | Switch [terminal adaptations](adaptations.md#terminal-adaptations) off (`-name`) or on (`+name`) for this run: `--adapt=-collapse-nav,+text-over-pictures` |
 | `--no-adapt` | Every adaptation off: the faithful projection |
@@ -248,13 +248,14 @@ keys with a space (`g g`) is a sequence: press one, then the other.
 | `bottom` | To the bottom | `G` | `end` |
 | `reader` | Reader mode on or off | `r` | `alt+r` |
 | `adapt` | Adapted or faithful projection (terminal adaptations on or off) | `a` | `alt+a` |
-| `view.pixels` | Pixel view on or off: Chrome's own pixels (Kitty graphics) | `alt+x` | `alt+x` |
+| `view.pixels` | Pixel view or projection: the page as pixels, or as terminal text | `alt+x` | `alt+x` |
 | `log.older` | Scroll the live log up (it holds still) | `{` | `alt+pageup` |
 | `log.newer` | Scroll the live log down (at its end it follows again) | `}` | `alt+pagedown` |
 | `shelf.previous` | Page the shelf in view back (a sideways row: ‹ 1–3 of 12 ›) | `<` | `<` |
 | `shelf.next` | Page the shelf in view on (Chrome scrolls it, so its items load) | `>` | `>` |
 | `media.play_pause` | Play or pause the media | `p` | `alt+p` |
 | `media.mute` | Mute or unmute the media | `alt+m` | `alt+m` |
+| `media.theatre` | Theatre mode: the video fills the page area | `F` | `f11` |
 | `media.volume_up` | Volume up | `+` | `alt+up` |
 | `media.seek_back` | Back five seconds in the media | `[` | `ctrl+left` |
 | `media.seek_forward` | On five seconds in the media | `]` | `ctrl+right` |

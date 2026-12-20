@@ -38,9 +38,9 @@ pub enum View {
     Reader,
     /// Chrome's own pixels, in half blocks: a debug view.
     Raster,
-    /// Chrome's own pixels in Kitty graphics, sent as tiles only where
-    /// they changed (#818): pixel-perfect, for terminals with Kitty
-    /// graphics. Elsewhere the projection shows, and says why.
+    /// Chrome's own pixels with the page model under them (#818): in
+    /// Kitty graphics, where it is the first view, in Sixel or iTerm2's
+    /// images, or in block characters with the page's text as text.
     Pixels,
 }
 

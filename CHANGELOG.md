@@ -9,6 +9,63 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca leads with pixels (0.1.1)
+
+The audit of 20 December found that the one view which looks like the
+web, the pixel view, was opt-in, Kitty-only and blocked by terminal
+detection. Now:
+
+- **`--images` is obeyed, and the terminal is asked.** `--images
+  kitty|sixel|iterm2|blocks` (and `[media] images`) draws that way
+  whatever the environment suggests (it was silently overridden unless
+  the environment named the terminal, which broke WezTerm, tmux, SSH and
+  the repository's own live tapes). Without it, Noctiluca asks the
+  terminal before taking the screen: a Kitty graphics query, `XTVERSION`,
+  the cell size and the device attributes, 0.4 seconds at most; the
+  environment's hints are the fallback. The header names the protocol
+  and, where the terminal has pixels that cannot be used (Kitty graphics
+  without Unicode placeholders), why. `blocks` is the new name of
+  `ansi`, which still reads.
+- **The pixel view is the first view where the terminal has Kitty's
+  placeholders**, and has the page model under it: link hints are labels
+  where each control is drawn, find scrolls to a match and labels it,
+  `j`/`k`/`Space`/`G`/`g g` scroll by whole rows, a drag copies the text
+  of the boxes it crosses, a text field picked by a hint or a click takes
+  the keyboard until Esc, `Tab` and `Enter` use the page's focus. The
+  projection is `Alt+X` away, and stays the first view elsewhere.
+- **A scroll sends only the rows that came into view.** Kitty's tiles are
+  one row high and kept by document row; frames are PNG while the view
+  shows (JPEG's blocks made the same pixels differ after a scroll); a
+  scroll no longer waits for a reading of the page, nor for stills the
+  view does not draw. On a news front page a line scroll went from 1.0 to
+  1.3 MB and 0.5 to 0.9 s to 115 to 330 kB and 50 to 190 ms. A frame the
+  byte budget had no room for is shown once it has (the view could rest
+  on a stale frame), and the budget counts the tiles' real bytes.
+- **In the terminal's own pixels**: Chrome paints at the terminal's cell
+  width over the page's (1 to 2 device pixels a CSS pixel), so text is
+  sharp on a HiDPI terminal.
+- **In every terminal**: the pixel view also draws through Sixel and
+  iTerm2's inline images, and without graphics in block characters
+  (quadrants; `[media] blocks = "sextants"` or `"half"`) with the page's
+  text written as terminal text where Chrome drew it, in its colour on
+  the frame's.
+- **Theatre mode** (`F`, `media.theatre`): the playing video fills the
+  page area, in any of those; the status rows show the media keys.
+- The live tapes that show the projection with Kitty pictures now name
+  `--projection`.
+
+Under it: rs-rich-ext's `graphics::query_graphics`, `GraphicsReply`,
+`parse_graphics_replies` and `GRAPHICS_QUERY`; intuiTUIve's
+`ImagePresentation::probe`, `from_reply` and `asserted`; rs-rich-art's
+`tiles::ScrollTiler`, the `cells` module (`color_cells`, `CellGlyphs`,
+`ColorCell`) and `Picture::prepared_len_with_context`; rs-rich-embed's
+`ChromeEngine::set_screencast_lossless` and `set_device_scale` (PNG
+frames are decoded only after they were asked for). All additions.
+
+Not done here, from the audit's list: lazy pictures and stills in the
+projection, half-block dithering, a poster for an unstarted player, and
+Kitty's shared-memory transmission for cheaper video frames.
+
 ### Versions: 0.1.1 opened
 
 - Every package moves to 0.1.1 after 0.1.0's publication, for the

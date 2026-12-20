@@ -173,6 +173,13 @@ Quadrants)` (or `Braille`, `Ascii`) draws with other cells, and
 preview pane does. `image_bytes(bytes, view)` and `image_bytes_of(||
 cover.get(), view)` draw an image in memory (a cover embedded in a song).
 
+- **Which protocol:** `ImagePresentation::probe(timeout)` asks the
+  terminal before the app takes it over (a Kitty graphics query,
+  `XTVERSION`, the cell size and the device attributes; rs-rich-ext's
+  `graphics::query_graphics`) and returns the policy with the reason, for
+  people; `detect()` reads the environment's hints only, and
+  `presentation.asserted(Pixels::Kitty)` takes a user's word for it.
+
 - **Real pixels:** `ImageView::new().pixels(Pixels::detect())` (or
   `Pixels::Kitty`, `Sixel`, `Iterm`) with
   `App::graphics(image_graphics())`: the node keeps its half blocks in
@@ -216,7 +223,12 @@ cover.get(), view)` draw an image in memory (a cover embedded in a song).
   into tiles of 8 by 4 cells; a tile whose pixels did not change keeps its
   picture's id and version, so with `image_graphics` only the tiles that
   changed go up again. A caret blinking is one tile; a page scrolling
-  changes nearly all of them. Noctiluca's pixel view is built on it.
+  changes nearly all of them. For a document that scrolls by whole rows,
+  `tiles::ScrollTiler` keeps tiles one row high by the document row they
+  show, so a scroll sends only the rows that came into view; and
+  `cells::color_cells` turns a frame into half-block, quadrant or sextant
+  cells where there is no graphics protocol. Noctiluca's pixel view is
+  built on all three.
 
 Any other picture drawn in pixels goes the same way: `App::graphics(source)`
 takes an rs-rich-ext `PlacementSource` (`image_graphics()` is the image

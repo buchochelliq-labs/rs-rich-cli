@@ -335,6 +335,72 @@ fn cell_pixels() -> CellPixels {
         .unwrap_or_default()
 }
 
+/// Enter or leave theatre mode: the video the media keys work on fills
+/// the page area (the frames are of its box only, fitted to the view
+/// with its shape kept), in whichever way the view is drawn. Leaving goes
+/// back to the view it was entered from.
+pub fn theatre(b: Browser) {
+    if let Some((_, from)) = b.theatre.get_untracked() {
+        b.theatre.set(None);
+        b.send(Command::Theatre(None));
+        invalidate(b);
+        if from != crate::config::View::Pixels {
+            b.view.set(from);
+        }
+        b.say("left theatre mode");
+        return;
+    }
+    let Some((node, _)) = crate::app::current_media(b) else {
+        return;
+    };
+    let rect = b.page.with_untracked(|p| {
+        p.as_ref()?
+            .media
+            .iter()
+            .find(|m| m.node == node)
+            .map(|m| m.rect)
+            .filter(|r| !r.is_empty())
+    });
+    let Some(rect) = rect else {
+        b.say("[yellow]The video is not on the page yet.[/]");
+        return;
+    };
+    let from = b.view.get_untracked();
+    b.theatre.set(Some((rect, from)));
+    b.page_keys.set(false);
+    b.hints.set(None);
+    b.selection.set(None);
+    b.send(Command::Theatre(Some(rect)));
+    if from == crate::config::View::Pixels {
+        invalidate(b);
+    } else {
+        b.view.set(crate::config::View::Pixels);
+    }
+    let keys = b
+        .keymap
+        .with_untracked(|k| crate::actions::keys_label(k, "media.theatre"));
+    b.say(format!(
+        "theatre mode · {} or Esc leaves",
+        crate::clean::markup(&keys)
+    ));
+}
+
+/// The cells a box of `width` x `height` CSS pixels takes in a view of
+/// `cols` x `rows` cells with its shape kept, and where: columns, rows,
+/// first column, first row.
+pub fn fitted(width: f64, height: f64, cols: usize, rows: usize) -> (usize, usize, usize, usize) {
+    let (cw, ch) = (f64::from(CELL.0), f64::from(CELL.1));
+    if width <= 0.0 || height <= 0.0 {
+        return (cols, rows, 0, 0);
+    }
+    // The view's own shape, in CSS pixels.
+    let (view_w, view_h) = (cols as f64 * cw, rows as f64 * ch);
+    let scale = (view_w / width).min(view_h / height);
+    let across = ((width * scale / cw).round() as usize).clamp(1, cols);
+    let down = ((height * scale / ch).round() as usize).clamp(1, rows);
+    (across, down, (cols - across) / 2, (rows - down) / 2)
+}
+
 /// A screencast frame for the pixel view: cut into tiles and shown, if
 /// the view shows and the budget lets it through; else it waits
 /// ([`retry`]).
@@ -344,6 +410,7 @@ pub fn frame(b: Browser, frame: &Arc<rich_embed::ScreencastFrame>) {
     }
     let (cols, rows) = b.viewport.get_untracked();
     let rows = rows.saturating_sub(CHROME_ROWS);
+    let theatre = b.theatre.get_untracked().map(|(rect, _)| rect);
     // A frame can already be in the producer/UI queue when the view resizes.
     // Known source dimensions must match the new pixel-coordinate viewport;
     // legacy engines with unknown metadata retain their existing behavior.
@@ -351,17 +418,43 @@ pub fn frame(b: Browser, frame: &Arc<rich_embed::ScreencastFrame>) {
         u32::from(cols.max(20)) * CELL.0,
         u32::from(rows.max(5)) * CELL.1,
     );
-    if (frame.meta.device_width > 0.0 && frame.meta.device_width != f64::from(expected.0))
-        || (frame.meta.device_height > 0.0 && frame.meta.device_height != f64::from(expected.1))
+    // (A frame of theatre mode's box says the box's size, and is checked
+    // by its shape below.)
+    if theatre.is_none()
+        && ((frame.meta.device_width > 0.0 && frame.meta.device_width != f64::from(expected.0))
+            || (frame.meta.device_height > 0.0
+                && frame.meta.device_height != f64::from(expected.1)))
     {
         return;
     }
+    // In theatre mode the frame is the video's box: it takes the cells
+    // that keep its shape, in the middle of the view, and a frame of the
+    // whole viewport (one painted before the mode was entered) is not it.
+    let (across, down, left, above) = match theatre {
+        Some(rect) => {
+            let pixels = &frame.pixels;
+            let shape = f64::from(pixels.width()) / f64::from(pixels.height().max(1));
+            let wanted = rect.width / rect.height.max(1.0);
+            if (shape / wanted - 1.0).abs() > 0.08 {
+                return;
+            }
+            fitted(rect.width, rect.height, cols.into(), rows.into())
+        }
+        None => (cols.into(), rows.into(), 0, 0),
+    };
+    if b.screen_offset.get_untracked() != (left, above) {
+        b.screen_offset.set((left, above));
+    }
     let cut = Cut {
         pixels: b.pixels.get_untracked(),
-        cols: cols.into(),
-        rows: rows.into(),
+        cols: across,
+        rows: down,
         cell: cell_pixels(),
-        scroll_y: frame.meta.scroll_y,
+        scroll_y: if theatre.is_some() {
+            0.0
+        } else {
+            frame.meta.scroll_y
+        },
         glyphs: b.config.with_untracked(|c| c.blocks()),
         encoding: Some(b.presentation.encoding(cell_pixels())),
     };
@@ -1451,6 +1544,15 @@ pub fn status(b: Browser) -> String {
     let leave = b
         .keymap
         .with(|k| crate::actions::keys_label(k, "view.pixels"));
+    if b.theatre.with(Option::is_some) {
+        let keys = b
+            .keymap
+            .with(|k| crate::actions::keys_label(k, "media.theatre"));
+        return format!(
+            "[bold]theatre[/] | [dim]{} or Esc leaves[/]",
+            crate::clean::markup(&keys)
+        );
+    }
     if b.page_keys.get() {
         let what = b.pixel_focus.get().unwrap_or_else(|| "the page".into());
         return format!(
@@ -1537,10 +1639,17 @@ pub fn view(b: Browser) -> Node {
         let cell = metrics
             .map(|(w, h)| CellPixels::new(w.into(), h.into()))
             .unwrap_or_default();
+        let (left, above) = b.screen_offset.get();
+        let theatre = b.theatre.with(Option::is_some);
         let mut tiles: Vec<Tile> = b
             .screen_tiles
             .get()
             .into_iter()
+            .map(|mut tile| {
+                tile.col += left;
+                tile.row += above;
+                tile
+            })
             .filter(|t| t.col + t.cols <= width && t.row + t.rows <= height)
             .map(|mut tile| {
                 tile.picture = b.presentation.picture(&tile.picture);
@@ -1557,14 +1666,20 @@ pub fn view(b: Browser) -> Node {
             // Block characters from the frame, and the page's text over
             // them as text.
             let cells = b.screen_cells.get();
-            for (row, line) in cells.iter().enumerate().take(height) {
-                rows[row] = cell_segments(line, width);
-                filled[row] = line.len().min(width);
+            for (row, line) in cells.iter().enumerate() {
+                let Some(target) = rows.get_mut(row + above) else {
+                    break;
+                };
+                if left > 0 {
+                    target.push(Segment::new(" ".repeat(left), None));
+                }
+                target.extend(cell_segments(line, width.saturating_sub(left)));
+                filled[row + above] = (left + line.len()).min(width);
             }
             let top = b.screen_at.get();
             let runs = b.page.with(|page| {
                 page.as_ref()
-                    .filter(|_| !cells.is_empty())
+                    .filter(|_| !cells.is_empty() && !theatre)
                     .map(|page| text_layer(page, &cells, top, width, height))
                     .unwrap_or_default()
             });
@@ -1650,6 +1765,7 @@ pub fn view(b: Browser) -> Node {
         };
         let over = b.page.with(|page| {
             page.as_ref()
+                .filter(|_| !theatre)
                 .map(|page| labels(page, &marks, top, width, height))
                 .unwrap_or_default()
         });
@@ -1674,6 +1790,14 @@ pub fn view(b: Browser) -> Node {
         rows
     })
     .on_mouse(move |cx, mouse| {
+        // In theatre mode the view is the video, not the page: a click
+        // plays or pauses it.
+        if b.theatre.with_untracked(Option::is_some) {
+            if mouse.kind == MouseKind::Down(Button::Left) {
+                crate::app::run(b, "media.play_pause", cx);
+            }
+            return true;
+        }
         let (column, row) = mouse.precise();
         let (x, y) = point(column, row);
         let top = b.screen_at.get_untracked();
@@ -1783,6 +1907,16 @@ mod tests {
         assert_eq!(screen.cells[0][7].bg, [255, 255, 255]);
         // Side by side cells of one colour are one segment.
         assert_eq!(cell_segments(&screen.cells[0], 8).len(), 2);
+    }
+
+    #[test]
+    fn a_video_keeps_its_shape_in_theatre_mode() {
+        // 16:9 in 120 x 36 cells of 8 x 18: the full width, 30 rows, in
+        // the middle.
+        assert_eq!(fitted(640.0, 360.0, 120, 36), (120, 30, 0, 3));
+        // A tall video: the full height, in the middle.
+        assert_eq!(fitted(360.0, 640.0, 120, 36), (46, 36, 37, 0));
+        assert_eq!(fitted(0.0, 0.0, 80, 20), (80, 20, 0, 0));
     }
 
     #[test]

@@ -16,10 +16,17 @@ Every picture is a real terminal frame, recorded by
 CI does not run these tapes or check their screenshots. See
 [Recording them again](#recording-them-again).
 
+Since 0.1.1 a terminal with Kitty graphics opens every page in
+[the pixel view](media.md#the-pixel-view): the page as Chrome paints it,
+with hints, find and text selection over it. The pictures below are of the
+projection and of reader mode, which are one key away there (`Alt+X`,
+`r`) and are what a terminal without graphics shows first, so their tapes
+now name `--projection`.
+
 ## BBC News
 
 [`real-bbc.tape`](../../tapes/live/real-bbc.tape) opens the
-[BBC News front page](https://www.bbc.com/news) with `--images kitty`
+[BBC News front page](https://www.bbc.com/news) with `--projection --images kitty`
 and pages down once (`Space`), then opens
 [an article](https://www.bbc.com/news/articles/ckm23y3mg1yyo) in reader
 mode (`--reader`) and pages down.
@@ -38,7 +45,7 @@ mode (`--reader`) and pages down.
 
 [`real-wikipedia.tape`](../../tapes/live/real-wikipedia.tape) opens
 [Noctiluca scintillans](https://en.wikipedia.org/wiki/Noctiluca_scintillans)
-with `--images kitty`, shows link hints (`f`), then switches to reader
+with `--projection --images kitty`, shows link hints (`f`), then switches to reader
 mode (`r`) and finds a sentence (`/`).
 
 ![Noctiluca's reader mode on the Wikipedia article: a paragraph with the found words highlighted, then the article's photograph of a Noctiluca cell drawn as Kitty graphics, with its caption](../../media/tapes/live/real-wikipedia/wikipedia-reader.png)
@@ -95,7 +102,7 @@ mode (`r`) and pages down again.
 
 [`real-github.tape`](../../tapes/live/real-github.tape) opens
 [this project's repository](https://github.com/buchochelliq-labs/rs-rich-cli)
-with `--images kitty`, then switches to reader mode (`r`) and finds the
+with `--projection --images kitty`, then switches to reader mode (`r`) and finds the
 README's "Install and try" (`/`).
 
 | The projection | The README in reader mode |
@@ -108,7 +115,7 @@ README's "Install and try" (`/`).
 [`real-youtube.tape`](../../tapes/live/real-youtube.tape) opens a watch
 page, the Blender Foundation's
 [Big Buck Bunny](https://www.youtube.com/watch?v=aqz-KE-bpKQ), with
-`--images kitty`, then the about page (`?`).
+`--projection --images kitty`, then the about page (`?`).
 
 | The watch page | What Chrome can play |
 |---|---|
@@ -124,7 +131,7 @@ For a video playing in place, see the
 [category directory](https://www.twitch.tv/directory) in half blocks
 (`--images ansi`), then the
 [Astronomiemuseum's live channel](https://www.twitch.tv/astronomiemuseum),
-which streams a meteor radar around the clock, with `--images kitty`.
+which streams a meteor radar around the clock, with `--projection --images kitty`.
 Twitch starts the stream itself, muted, so no key is pressed.
 
 | The directory | A live channel |
