@@ -55,7 +55,7 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 
 ## New in 0.1.0
 
-To be published ([release notes](docs/releases/0.1.0.md)): the API review
+Published on 2026-12-09 ([release notes](docs/releases/0.1.0.md)): the API review
 of the sixteen packages of the stable set, the release that makes 1.0
 possible.
 
@@ -186,10 +186,10 @@ why, is in [docs/ROADMAP.md](docs/ROADMAP.md); the tracking epic is
 ## Releases
 
 Each release has notes in [`docs/releases/`](docs/releases/) (the newest
-published one is [0.0.28](docs/releases/0.0.28.md)), and
+published one is [0.1.0](docs/releases/0.1.0.md)), and
 [`CHANGELOG.md`](CHANGELOG.md) lists every change. What comes next is in the
 [roadmap](docs/ROADMAP.md) and the [plan to 1.0.0](docs/plans/1.0.0.md),
-whose stage 3 is 0.1.0. The
+whose stage 4 is 0.1.1. The
 manifest table above describes this checkout; crates.io is the source for
 published versions.
 
@@ -200,8 +200,8 @@ published versions.
 syntect, its bincode 1.x and a second `fancy-regex` from your build:
 
 ```toml
-rs-rich = { version = "0.0.18", default-features = false }
-rs-rich-ext = { version = "0.0.25", default-features = false }  # if you use it
+rs-rich = { version = "0.1.0", default-features = false }
+rs-rich-ext = { version = "0.1.0", default-features = false }  # if you use it
 ```
 
 ## The `rich` command

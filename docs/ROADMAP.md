@@ -1,13 +1,13 @@
 # Roadmap
 
 What each release delivered, and where this goes next: the
-[plan to 1.0.0](plans/1.0.0.md), after the 0.0.28 cohort (published
-2026-12-03), with 0.1.0, the API review of
-[stage 3](plans/1.0.0.md#stage-3-api-review-and-stability-tooling-010), next
-(about 16 December; tracked in
-[#968](https://github.com/buchochelliq-labs/rs-rich-cli/issues/968)), then
-0.1.1 and `1.0.0-rc.1` (about 23 December) and 1.0.0 (about 6 January
-2027).
+[plan to 1.0.0](plans/1.0.0.md), after 0.1.0 (published 2026-12-09), the
+API review of
+[stage 3](plans/1.0.0.md#stage-3-api-review-and-stability-tooling-010)
+(tracked in
+[#968](https://github.com/buchochelliq-labs/rs-rich-cli/issues/968)), with
+0.1.1, [stage 4](plans/1.0.0.md#stage-4-hardening-01x)'s hardening, and
+`1.0.0-rc.1` next (about 23 December), then 1.0.0 (about 6 January 2027).
 Ordered by what unblocks people, not by what is most interesting to build.
 
 Two rules constrain everything here:
@@ -220,6 +220,17 @@ and #499). Delivered:
   and `capture` commands;
 - Atkinson dithering, OKLab distance, Sixel/GIF colour modes, alpha backgrounds
   (#498) and `--theme-file` (#499).
+
+## 0.1.0 — the API review (published 2026-12-09)
+
+Stage 3 of the [plan to 1.0.0](plans/1.0.0.md#stage-3-api-review-and-stability-tooling-010):
+the public API of the sixteen packages of the stable set reviewed item by
+item (#949 to #967, tracked in #968), with every package at 0.1.0. Cargo's
+rules hold from here: a 0.1.x release is compatible with 0.1.0, and a
+breaking change needs 0.2.0. Rendered output is unchanged (see the
+[release notes](releases/0.1.0.md)). The two manual checks (Noctiluca on
+real sites, Cornacai with a real agent) were not made and are carried to
+0.1.1, stage 4's hardening, which follows it.
 
 ## 0.0.28 — Cornacai with Claude's adapter, pictures in real pixels (published 2026-12-03)
 

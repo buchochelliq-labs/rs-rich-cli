@@ -53,7 +53,7 @@ topic and a widget index.
 ## New in 0.1.0
 
 ![Memo, intuiTUIve's elephant, in the cartoon look](assets/intuituive/mascot/memo-cartoon.svg){ .tui-mascot width="128" }
-0.1.0 ([release notes](releases/0.1.0.md)), to be published, is the API
+0.1.0, published on 2026-12-09 ([release notes](releases/0.1.0.md)), is the API
 review of the sixteen packages of the stable set: the release that makes
 1.0 possible.
 

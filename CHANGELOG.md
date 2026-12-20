@@ -9,10 +9,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## 0.1.0 — to be published (planned about 2026-12-16)
+## 0.1.0 — published 2026-12-09
 
-To be published from `main` by one `release.yml` run on rab v2.4.5 (tag
-`release-0.1.0`): every crate at 0.1.0 (core / macros / plugin API / art /
+Published from `main` at `778433b1` (#1007's merge) by one `release.yml`
+run on rab v2.4.5 (tag `release-0.1.0`): every crate at 0.1.0 (core / macros / plugin API / art /
 diagram / mermaid / lumis / ext / micro / record / interact / ratatui /
 intuituive / embed / web / data / marketplace / acp / noctiluca / cornacai /
 CLI), and `rs-rich` 0.1.0 on PyPI (`python-v0.1.0`, same commit). Stage 3
@@ -26,7 +26,8 @@ output is unchanged, and no golden fixture changed. The six 0.x crates
 review. Every internal requirement is written `"0.1.0"` (Cargo's caret:
 `>=0.1.0, <0.2.0`), except rs-rich-macros's and rs-rich-marketplace's, which
 are exact (`=0.1.0`). Every break is on record with the decision behind it
-in `api/semver-breaks.toml` (248 entries). See
+in `api/semver-breaks.toml` as of the `release-0.1.0` tag (248 entries,
+spent and removed after publication). See
 [the release notes](docs/releases/0.1.0.md).
 
 ### Python: what changed since `rs-rich` 0.0.16
