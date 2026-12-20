@@ -309,10 +309,20 @@ a reading as a ping does, which goes to the reader's thread.
 
 CPU (Noctiluca / Chrome, % of a core) stayed where it was: 33 to 36 / 84
 to 98 before, 39 to 42 / 86 to 100 after in Kitty on xQc. The live test
-`a_video_beside_a_chat_that_brings_new_pictures_keeps_its_frames` asserts
-a longest gap under 0.8 s and at most two over 0.5 s on the fixture
-(without the fix: 0.93 s and ten); the unit test
-`stills_wait_for_the_next_turn_while_a_video_is_cast` checks the budget.
+`a_video_beside_a_chat_that_brings_new_pictures_keeps_its_frames` first
+asserted a longest gap under 0.8 s and at most two over 0.5 s on the
+fixture (without the fix: 0.93 s and ten). On a loaded machine every
+call of Chrome's is slow and that failed six runs in ten, so it now
+checks what the turns did (0.1.1): given no time for stills, each turn
+starts one still at most, takes no capture after a file read, and takes
+no still while a reading is out, over forty frames. It fails without
+either fix. The unit tests
+`stills_wait_for_the_next_turn_while_a_video_is_cast` and
+`a_capture_waits_for_the_next_turn_after_a_file_read_spent_the_time`
+check the budget. That second one is a fix from the same look: a turn's
+captures did not count the time its file read had spent, so one read
+and one capture, 300 to 800 ms on a loaded machine, held the frames
+together.
 
 ## What is left
 

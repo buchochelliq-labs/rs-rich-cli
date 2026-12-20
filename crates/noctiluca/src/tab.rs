@@ -489,6 +489,31 @@ impl Tab {
         engine: Box<dyn Engine>,
         update: impl Fn(Update, Option<SourcePage>) + Send + 'static,
     ) -> Tab {
+        Self::spawn_turned(engine, StillsTurn::default(), update)
+    }
+
+    /// [`spawn`](Self::spawn), with `cast` as a turn's time for stills
+    /// while a video is cast instead of [`STILLS_TURN`]: for the live
+    /// tests, which give it zero so a turn starts one still whatever the
+    /// machine's speed.
+    #[doc(hidden)]
+    pub fn spawn_with_stills_time(
+        engine: Box<dyn Engine>,
+        cast: Duration,
+        update: impl Fn(Update) + Send + 'static,
+    ) -> Tab {
+        let turn = StillsTurn {
+            cast: Some(cast),
+            ..StillsTurn::default()
+        };
+        Self::spawn_turned(engine, turn, move |event, _| update(event))
+    }
+
+    fn spawn_turned(
+        engine: Box<dyn Engine>,
+        turn: StillsTurn,
+        update: impl Fn(Update, Option<SourcePage>) + Send + 'static,
+    ) -> Tab {
         let (commands, receive) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         let (ended, done) = mpsc::channel::<()>();
@@ -509,6 +534,7 @@ impl Tab {
                 &stop,
                 &|event| update(event, None),
                 Some(&update),
+                turn,
             );
         });
         Tab {
@@ -1721,6 +1747,8 @@ impl Worker<'_> {
         let over = |until: Option<Instant>| until.is_some_and(|until| Instant::now() >= until);
         let most = STILLS_PER_READ;
         let mut tried = 0;
+        // Whether a file the page loaded was read this turn.
+        let mut read_file = false;
         let mut shots: Vec<(StillKey, StillRecovery, Rect)> = Vec::new();
         for media in candidates {
             // Whether the file the page loaded is what would be read.
@@ -1776,6 +1804,7 @@ impl Worker<'_> {
                 } else if src.is_empty() {
                     None
                 } else {
+                    read_file = true;
                     match self.engine.resource(TabId(0), src) {
                         Ok(bytes) => Some(bytes),
                         Err(error) => {
@@ -1820,7 +1849,12 @@ impl Worker<'_> {
             }
             self.recovery.insert(key, state);
         }
-        for (key, mut state, bytes) in self.screenshots_of(shots, now, until) {
+        // The captures share the turn's time with the files read above:
+        // after one was read, none is taken once `until` passed. (Not
+        // after an image-ready check alone: a busy browser's check can
+        // take the whole time, and the capture it was made for would
+        // then never come.)
+        for (key, mut state, bytes) in self.screenshots_of(shots, now, until, read_file) {
             if let Some(bytes) = bytes {
                 self.submit_still(
                     page.document,
@@ -1880,8 +1914,10 @@ impl Worker<'_> {
     /// captured by its own box.
     ///
     /// The turn's time for stills ends at `until` (never, when `None`):
-    /// the first capture is always taken, and after `until` the boxes
-    /// left get none, are due again at once and wait for another turn
+    /// the turn's first still is always taken (`started`: a file was read
+    /// for one before these), and after `until` no capture starts: the
+    /// boxes left get
+    /// none, are due again at once and wait for another turn
     /// ([`Self::stills_pending`]),
     /// so a busy browser's slow captures do not hold the tab's commands
     /// and a video's frames for the sum of them.
@@ -1890,12 +1926,18 @@ impl Worker<'_> {
         mut shots: Vec<(StillKey, StillRecovery, Rect)>,
         now: Instant,
         until: Option<Instant>,
+        started: bool,
     ) -> Vec<(StillKey, StillRecovery, Option<Vec<u8>>)> {
         let over = || until.is_some_and(|until| Instant::now() >= until);
         shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
         let mut out = Vec::new();
         let mut shots = shots.into_iter().peekable();
-        let mut captured_any = false;
+        // Whether a still was started this turn: then a capture waits for
+        // another turn once the turn's time is over. A band's capture
+        // and a box's own one alike: on a busy browser each costs
+        // hundreds of milliseconds, and taken past the time a file's
+        // read had spent, they held a video's frames for up to a second.
+        let mut captured_any = started;
         // A box put off to another turn: no failure, due at once.
         let put_off = |out: &mut Vec<_>, (key, mut state, _): (StillKey, StillRecovery, Rect)| {
             state.screenshot_due = Some(now);
@@ -1910,6 +1952,8 @@ impl Worker<'_> {
                 }
                 break;
             }
+            // The turn's first still: taken whatever the time.
+            let turn_first = !captured_any;
             captured_any = true;
             let mut band = first.2;
             let mut group = vec![first];
@@ -1923,6 +1967,7 @@ impl Worker<'_> {
             }
             let captured =
                 (group.len() > 1).then(|| self.engine.capture_model(TabId(0), band, Format::Png));
+            let banded = captured.is_some();
             // A capture Chrome refused is tried again later, for each.
             if matches!(captured, Some(Err(_))) {
                 for (key, mut state, _) in group {
@@ -1948,7 +1993,7 @@ impl Worker<'_> {
                     Some(bytes) => Some(bytes),
                     // Captures by its own box, of a band that could not
                     // be cut, end with the turn's time too.
-                    None if own > 0 && over() => {
+                    None if !(turn_first && own == 0 && !banded) && over() => {
                         self.stills_pending = true;
                         put_off(&mut out, (key, state, rect));
                         continue;
@@ -3161,7 +3206,7 @@ fn run(
     stop: &AtomicBool,
     update: &dyn Fn(Update),
 ) {
-    run_with_source(engine, commands, stop, update, None);
+    run_with_source(engine, commands, stop, update, None, StillsTurn::default());
 }
 
 fn run_with_source(
@@ -3170,6 +3215,7 @@ fn run_with_source(
     stop: &AtomicBool,
     update: &dyn Fn(Update),
     source_update: Option<&dyn Fn(Update, Option<SourcePage>)>,
+    turn: StillsTurn,
 ) {
     let (decode, decoded) = still_decoder();
     // The optional worker owns actual inline decoding. These channels keep
@@ -3220,7 +3266,7 @@ fn run_with_source(
         stills_pending: false,
         originals_pending: false,
         woken: HashSet::new(),
-        turn: StillsTurn::default(),
+        turn,
         pixel_scale: 1.0,
         screen_last: None,
         theatre: None,
@@ -3602,6 +3648,45 @@ mod tests {
         worker.capture_stills_at(now);
         assert_eq!(state.lock().unwrap().resource_reads.len(), 8);
         assert!(!worker.stills_pending);
+    }
+
+    #[test]
+    fn a_capture_waits_for_the_next_turn_after_a_file_read_spent_the_time() {
+        // A picture whose file cannot be read is captured from Chrome's
+        // pixels instead. Read and captured in one turn, a busy browser
+        // held a video's frames for both (300 to 800 ms): the capture
+        // now waits for the next turn once the read spent the turn's time.
+        let engine = recovery_engine(1);
+        let state = engine.state.clone();
+        let update = |_: Update| {};
+        let (mut worker, _jobs, _done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        worker.turn = StillsTurn {
+            cast: Some(Duration::ZERO),
+            idle: None,
+        };
+        worker.frames.on = true;
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), 1);
+        assert!(state.lock().unwrap().captures.is_empty());
+        assert!(worker.stills_pending, "the capture waits for the next turn");
+        // The next turn reads no file, and takes the capture.
+        worker.capture_stills_at(now);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), 1);
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
+        // With no video cast, both in one turn.
+        let engine = recovery_engine(1);
+        let state = engine.state.clone();
+        let (mut worker, _jobs, _done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        worker.turn = StillsTurn {
+            cast: Some(Duration::ZERO),
+            idle: None,
+        };
+        worker.capture_stills_at(now);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), 1);
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
     }
 
     fn recovery_png() -> Vec<u8> {
