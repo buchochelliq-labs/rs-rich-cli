@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use noctiluca::__private::engine::PageAction;
-use noctiluca::__private::testing::FakeEngine;
+use noctiluca::__private::testing::{FakeEngine, FakeState};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, View};
@@ -133,7 +133,7 @@ fn the_f1_overlay_lists_the_registry_with_reasons_and_follows_the_page() {
     wait_for(&mut driver, "Link hints");
     let text = screen(&driver);
     assert!(text.contains("Back (Nothing to go back to.)"), "{text}");
-    assert!(text.contains("One tab for now"), "{text}");
+    assert!(text.contains("One tab is open"), "{text}");
     // The page moves while the overlay is open: it follows.
     state.lock().unwrap().go("second.html");
     wait_for(&mut driver, "Second page");
@@ -315,7 +315,8 @@ fn a_search_box_with_suggestions_is_typed_in_and_enter_searches() {
     open_search_field(&mut driver);
     driver.press("end");
     driver.type_text(" today");
-    assert!(screen(&driver).contains("tide tables today"));
+    // (Waited for, not read at once: the field draws on its next frame.)
+    wait_for(&mut driver, "tide tables today");
     driver.press("enter");
     let start = Instant::now();
     loop {
@@ -337,10 +338,93 @@ fn a_search_box_with_suggestions_is_typed_in_and_enter_searches() {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
-    // The box is gone: the page is in view again.
+    // The box is gone: the page is in view again. (It closes when the
+    // tab's worker has answered: waited for, not read at once.)
+    let start = Instant::now();
+    while screen(&driver).contains("The \"Search\" field") {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "{}",
+            screen(&driver)
+        );
+        driver.settle();
+        std::thread::yield_now();
+    }
+}
+
+#[test]
+fn a_fields_box_has_the_keyboard_from_the_key_that_opens_it() {
+    // What is typed right after the key that opens a field's box goes
+    // into the field: no frame need pass between the two, so nothing a
+    // user types as the box appears is lost.
+    let mut driver = app(
+        Box::new(engine()),
+        projection(Config::default(), "search-results-scrolled.html"),
+    )
+    .driver(100, 40);
+    wait_for(&mut driver, "Search [tide tables_]");
+    driver.press("f");
+    wait_for(&mut driver, "hints");
+    let text = screen(&driver);
+    let before = text.split("Search [tide tables_]").next().unwrap();
+    let label = before
+        .rsplit('[')
+        .next()
+        .and_then(|l| l.split(']').next())
+        .unwrap()
+        .to_string();
+    // The hint's last letter opens the box; the keys after it come
+    // before the box is ever drawn.
+    for key in label.chars() {
+        driver.press(&key.to_string());
+    }
+    driver.press("end");
+    driver.type_text(" today");
+    wait_for(&mut driver, "The \"Search\" field");
+    wait_for(&mut driver, "tide tables today");
+}
+
+#[test]
+fn a_box_that_opens_has_the_keyboard_at_once() {
+    // The address box, find and the history's search take what is typed
+    // right after the key that opens them, with no frame between.
+    let mut driver = app(
+        Box::new(engine()),
+        projection(Config::default(), "search-results-scrolled.html"),
+    )
+    .driver(100, 40);
+    wait_for(&mut driver, "Search [tide tables_]");
+    driver.press("o");
+    driver.type_text("harbour");
+    wait_for(&mut driver, "harbour");
+    assert!(
+        screen(&driver).contains("an address"),
+        "{}",
+        screen(&driver)
+    );
+    driver.press("esc");
+    driver.settle();
+    driver.press("/");
+    driver.type_text("almanac");
+    wait_for(&mut driver, "│almanac");
+    assert!(
+        screen(&driver).contains("Find in page"),
+        "{}",
+        screen(&driver)
+    );
+    driver.press("esc");
+    driver.settle();
+    driver.press("g h");
+    driver.type_text("fixture");
+    wait_for(&mut driver, "search: fixture");
+    driver.press("esc");
+    driver.settle();
+    // The tabs list: the key after the one that opens it is the list's.
+    driver.press("g l");
+    driver.press("esc");
     driver.settle();
     assert!(
-        !screen(&driver).contains("The \"Search\" field"),
+        !screen(&driver).contains("Enter goes to it"),
         "{}",
         screen(&driver)
     );
@@ -1187,4 +1271,382 @@ fn a_link_under_the_pointer_shows_as_a_link() {
     wait_for(&mut driver, "hints");
     let hinted = driver.screen().plain();
     assert!(hinted.iter().any(|l| l.contains("]Ferry")), "{hinted:#?}");
+}
+
+#[test]
+fn tabs_open_switch_close_and_reopen() {
+    // One page is live: a tab is an address gone back to.
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    assert!(!screen(&driver).contains("tab 1/"), "one tab says nothing");
+    // A new tab, from its prompt.
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "A lamp that glows");
+    wait_for(&mut driver, "tab 2/2");
+    // The new tab is a page of its own in the browser: the first one
+    // stays loaded behind it.
+    {
+        let state = state.lock().unwrap();
+        assert_eq!(state.opened.len(), 2, "{:?}", state.opened);
+        assert_eq!(state.background.len(), 1);
+    }
+    // The next tab, round the end, is the first: its page comes back, and
+    // no address is opened again.
+    driver.press("g t");
+    wait_for(&mut driver, "You followed the link");
+    wait_for(&mut driver, "tab 1/2");
+    {
+        let state = state.lock().unwrap();
+        assert_eq!(state.opened.len(), 2, "{:?}", state.opened);
+        assert_eq!(state.background.len(), 1);
+    }
+    // The list names both, the one in front marked.
+    driver.press("g l");
+    wait_for(&mut driver, "Enter goes to it");
+    let list = screen(&driver);
+    assert!(list.contains("https://fixture.example/docs.html"), "{list}");
+    assert!(list.contains("● "), "{list}");
+    driver.press("esc");
+    // Closing the tab in front shows the other; one tab says nothing.
+    driver.press("g x");
+    wait_for(&mut driver, "A lamp that glows");
+    driver.settle();
+    assert!(!screen(&driver).contains("tab 1/"), "{}", screen(&driver));
+    // Its page ended (the worker closes it in a moment); the other's was
+    // never opened again.
+    wait_engine(&state, "the closed tab's page ended", |s| {
+        s.closed.len() == 1
+    });
+    {
+        let state = state.lock().unwrap();
+        assert_eq!(state.closed.len(), 1);
+        assert!(state.background.is_empty());
+        assert_eq!(state.opened.len(), 2, "{:?}", state.opened);
+    }
+    // The last tab stays.
+    driver.press("g x");
+    driver.settle();
+    assert!(screen(&driver).contains("A lamp that glows"));
+    // The closed tab comes back, in front.
+    driver.press("g u");
+    wait_for(&mut driver, "You followed the link");
+    wait_for(&mut driver, "tab 2/2");
+}
+
+#[test]
+fn the_history_is_searched_as_you_type_and_opens_a_page() {
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let mut driver = app(Box::new(engine()), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    driver.press("o");
+    wait_for(&mut driver, "Open: an address");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "A lamp that glows");
+    driver.press("g h");
+    wait_for(&mut driver, "type to search");
+    let all = screen(&driver);
+    assert!(
+        all.contains("second.html") && all.contains("docs.html"),
+        "{all}"
+    );
+    // Words narrow it; a key that is an action elsewhere is typed here.
+    driver.type_text("second");
+    driver.settle();
+    let found = screen(&driver);
+    assert!(found.contains("search: second"), "{found}");
+    assert!(
+        !found
+            .lines()
+            .any(|l| l.contains('│') && l.contains("docs.html")),
+        "{found}"
+    );
+    driver.press("enter");
+    wait_for(&mut driver, "You followed the link");
+}
+
+#[test]
+fn the_last_sessions_tabs_come_back_when_no_address_is_given() {
+    use noctiluca::history::Tabs;
+    let dir = std::env::temp_dir().join(format!("noctiluca-restore-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("session.tsv");
+    std::fs::write(
+        &path,
+        "active\t1\ntab\thttps://fixture.example/second.html\tSecond\n\
+         tab\thttps://fixture.example/docs.html\tDocs\n",
+    )
+    .unwrap();
+    let restore = Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .tabs(Tabs::load(&path))
+        .view(View::Projection);
+    let mut driver = app(Box::new(engine()), restore).driver(100, 30);
+    // The tab that was in front, and the other behind it.
+    wait_for(&mut driver, "A lamp that glows");
+    wait_for(&mut driver, "tab 2/2");
+    driver.press("g T");
+    wait_for(&mut driver, "You followed the link");
+    drop(driver);
+    // An address asked for opens in a tab of its own, in front.
+    let asked = options(Config::default(), "https://fixture.example/reader.html")
+        .tabs(Tabs::load(&path))
+        .view(View::Projection);
+    let mut driver = app(Box::new(engine()), asked).driver(100, 30);
+    wait_for(&mut driver, "Plankton");
+    wait_for(&mut driver, "/3");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_pages_kept_loaded_are_bounded_and_the_rest_say_so() {
+    use noctiluca::__private::tab::MAX_LIVE_TABS;
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    // One tab more than the browser keeps pages for.
+    for n in 0..MAX_LIVE_TABS {
+        driver.press("O");
+        wait_for(&mut driver, "Open in a new tab");
+        driver.type_text("https://fixture.example/docs.html");
+        driver.press("enter");
+        wait_for(&mut driver, &format!("tab {}/{}", n + 2, n + 2));
+    }
+    // The page longest in the background ended: the first tab's. (The
+    // tab's worker is a thread of its own: it gets there in a moment.)
+    let start = Instant::now();
+    while state.lock().unwrap().closed.is_empty() && start.elapsed() < Duration::from_secs(10) {
+        driver.settle();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    {
+        let state = state.lock().unwrap();
+        assert_eq!(state.closed.len(), 1, "{:?}", state.closed);
+        assert_eq!(state.background.len(), MAX_LIVE_TABS - 1);
+    }
+    // The list says which tab has no page (once the app has heard which
+    // pages are loaded: the worker says so after it closed the page).
+    driver.press("g l");
+    wait_for(&mut driver, "Enter goes to it");
+    wait_for(&mut driver, "not loaded");
+    let list = screen(&driver);
+    assert_eq!(list.matches("not loaded").count(), 1, "{list}");
+    let first = list.lines().find(|l| l.contains("second.html")).unwrap();
+    assert!(first.contains("not loaded"), "{list}");
+    // Shown again, it opens its address in a page of its own.
+    let opened = state.lock().unwrap().opened.len();
+    driver.press("enter");
+    wait_for(&mut driver, "You followed the link");
+    // (The tab's kept page shows at once; the worker opens the address
+    // in a moment.)
+    wait_engine(&state, "the address opened again", |s| {
+        s.opened.len() == opened + 1
+    });
+}
+
+#[test]
+fn a_still_page_refused_its_first_reading_after_a_switch_is_read_again() {
+    // The page that comes in front refuses a reading until its viewport
+    // is applied. A page that sits still sends no ping to ask for another:
+    // the tab asks again by itself, until a reading is given.
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "A lamp that glows");
+    // The tab's worker is a thread of its own: what it has done is read
+    // from the engine's own counts, waited for, never assumed from what
+    // is on screen (the tab's kept page shows before any reading).
+    let wait = |driver: &mut Driver, what: &str, done: &dyn Fn(&FakeState) -> bool| {
+        let start = Instant::now();
+        while !done(&state.lock().unwrap()) {
+            assert!(
+                start.elapsed() < Duration::from_secs(30),
+                "{what} never happened"
+            );
+            driver.settle();
+            std::thread::yield_now();
+        }
+    };
+    // (Every reading of the new tab's page asked for so far is in.)
+    wait(&mut driver, "the new tab's reading", &|s| s.reads >= 2);
+    let (reads, opened) = {
+        let mut state = state.lock().unwrap();
+        state.refuse_after_switch = 2;
+        (state.reads, state.opened.len())
+    };
+    driver.press("g t");
+    // Both refusals are used up, and then a reading is given: the page
+    // in front was read again, though it sent nothing to ask for it.
+    wait(&mut driver, "the refused readings", &|s| {
+        s.refusals == 0 && s.front == 0
+    });
+    wait(&mut driver, "the reading after them", &|s| s.reads > reads);
+    wait_for(&mut driver, "You followed the link");
+    assert_eq!(
+        state.lock().unwrap().opened.len(),
+        opened,
+        "no address opened again"
+    );
+}
+
+#[test]
+fn a_tab_coming_back_shows_its_page_at_once_and_the_reading_follows() {
+    // A reading from the browser takes time on a heavy page. The tab's
+    // page as it was last read is shown at once on a switch, at the row
+    // it was left on; the reading follows.
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "A lamp that glows");
+    wait_for(&mut driver, "tab 2/2");
+    // From here on a reading costs two seconds.
+    state.lock().unwrap().read_cost = Duration::from_secs(2);
+    let before = state.lock().unwrap().slow_reads;
+    let pressed = Instant::now();
+    driver.press("g t");
+    wait_for(&mut driver, "You followed the link");
+    let shown = pressed.elapsed();
+    assert!(
+        shown < Duration::from_millis(1000),
+        "the tab's page took {shown:?} to show"
+    );
+    // No slow reading had ended when it showed: it was the kept page.
+    assert_eq!(state.lock().unwrap().slow_reads, before);
+    assert!(!screen(&driver).contains("A lamp that glows"));
+}
+
+/// Wait until the scripted engine's state holds `met`.
+fn wait_engine(
+    state: &std::sync::Arc<std::sync::Mutex<FakeState>>,
+    what: &str,
+    met: impl Fn(&FakeState) -> bool,
+) {
+    let start = Instant::now();
+    while !met(&state.lock().unwrap()) {
+        assert!(start.elapsed() < Duration::from_secs(10), "never: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Give the app `keys` without letting it look at what its tab sent
+/// meanwhile ([`Driver::press`] settles before each key).
+fn keys_unsettled(driver: &mut Driver, keys: &str) {
+    for key in rich_interact::keymap::keys(keys) {
+        driver.event(rich_intuituive::interact::Event::Key(key));
+    }
+}
+
+#[test]
+fn a_tab_with_no_page_read_yet_shows_nothing_of_the_tab_left() {
+    // A new tab's page takes time to come. Until it does, the tab shows
+    // an empty page, not the page of the tab left; and the page of the
+    // tab left is not kept as the new tab's when it is left in turn
+    // before its own page was read.
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    // From here on the browser gives no reading.
+    state.lock().unwrap().refusals = usize::MAX;
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "tab 2/2");
+    wait_engine(&state, "the new page", |s| s.opened.len() == 2);
+    driver.settle();
+    let new = screen(&driver);
+    assert!(!new.contains("You followed the link"), "{new}");
+    // Back to the first tab: its page was kept.
+    driver.press("g t");
+    wait_for(&mut driver, "tab 1/2");
+    wait_for(&mut driver, "You followed the link");
+    // And to the second again, still not read: nothing of the first.
+    driver.press("g t");
+    wait_for(&mut driver, "tab 2/2");
+    driver.settle();
+    let again = screen(&driver);
+    assert!(!again.contains("You followed the link"), "{again}");
+    // Its own page, once the browser reads it.
+    state.lock().unwrap().refusals = 0;
+    wait_for(&mut driver, "A lamp that glows");
+    assert!(!screen(&driver).contains("You followed the link"));
+}
+
+#[test]
+fn a_reading_of_a_tab_passed_through_is_not_shown_for_the_tab_in_front() {
+    // Two changes of tab, the second asked for before the app has looked
+    // at the first one's answer: the browser read the tab passed through
+    // on its way, and that reading is not the page of the tab in front.
+    // With a reader's thread (as Chrome has) and without.
+    for with_reader in [true, false] {
+        let options = options(Config::default(), "second.html").view(View::Projection);
+        let engine = engine();
+        let state = engine.state.clone();
+        state.lock().unwrap().with_reader = with_reader;
+        let mut driver = app(Box::new(engine), options).driver(100, 30);
+        wait_for(&mut driver, "You followed the link");
+        driver.press("O");
+        wait_for(&mut driver, "Open in a new tab");
+        driver.type_text("https://fixture.example/docs.html");
+        driver.press("enter");
+        wait_for(&mut driver, "A lamp that glows");
+        wait_for(&mut driver, "tab 2/2");
+        driver.settle();
+        // To the first tab. The browser takes the change and reads the
+        // first tab's page; the app has not looked at its answers yet.
+        let front = state.lock().unwrap().front;
+        keys_unsettled(&mut driver, "g t");
+        wait_engine(&state, "the first tab in front", |s| s.front != front);
+        let reads = state.lock().unwrap().reads;
+        wait_engine(&state, "the first tab read", |s| s.reads > reads);
+        // From the next change on the browser gives no reading, so
+        // nothing puts right what the app shows.
+        state.lock().unwrap().refuse_after_switch = usize::MAX;
+        // And to the second again, at once.
+        keys_unsettled(&mut driver, "g t");
+        wait_engine(&state, "the second tab in front", |s| s.front == front);
+        wait_engine(&state, "a reading refused", |s| s.refusals < usize::MAX);
+        // Every answer of the browser's is in.
+        for _ in 0..20 {
+            driver.settle();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let shown = screen(&driver);
+        assert!(shown.contains("tab 2/2"), "{shown}");
+        assert!(
+            shown.contains("A lamp that glows"),
+            "{with_reader}: {shown}"
+        );
+        assert!(
+            !shown.contains("You followed the link"),
+            "{with_reader}: {shown}"
+        );
+        assert!(
+            shown.contains("fixture.example/docs.html"),
+            "{with_reader}: {shown}"
+        );
+    }
 }

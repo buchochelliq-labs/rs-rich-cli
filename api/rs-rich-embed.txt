@@ -2,6 +2,7 @@ pub mod rich_embed
 #[non_exhaustive] pub enum rich_embed::DevToolsError
 pub rich_embed::DevToolsError::Crashed
 pub rich_embed::DevToolsError::Gone
+pub rich_embed::DevToolsError::PageClosed
 pub rich_embed::DevToolsError::Protocol
 pub rich_embed::DevToolsError::Protocol::code: i64
 pub rich_embed::DevToolsError::Protocol::message: alloc::string::String
@@ -121,11 +122,13 @@ impl rich_embed::ChromeEngine
 pub const rich_embed::ChromeEngine::ALLOWED_SWITCHES: &[&str]
 pub const rich_embed::ChromeEngine::BINARY_NAMES: &[&str]
 pub const rich_embed::ChromeEngine::BROWSER_VARIABLE: &str
+pub fn rich_embed::ChromeEngine::activate_page(&mut self, rich_embed::PageId) -> std::io::error::Result<()>
 pub fn rich_embed::ChromeEngine::allow_debugging_port(self, bool) -> rich_embed::ChromeEngine
 pub fn rich_embed::ChromeEngine::args<I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>>(self, I) -> rich_embed::ChromeEngine
 pub fn rich_embed::ChromeEngine::audio(self, bool) -> rich_embed::ChromeEngine
 pub fn rich_embed::ChromeEngine::binary(self, impl core::convert::Into<std::path::PathBuf>) -> rich_embed::ChromeEngine
 pub fn rich_embed::ChromeEngine::cell_pixels(self, u32, u32) -> rich_embed::ChromeEngine
+pub fn rich_embed::ChromeEngine::close_page(&mut self, rich_embed::PageId) -> std::io::error::Result<()>
 pub fn rich_embed::ChromeEngine::devtools(&mut self) -> std::io::error::Result<rich_embed::DevTools>
 pub fn rich_embed::ChromeEngine::downloads(self, rich_embed::Downloads) -> rich_embed::ChromeEngine
 pub fn rich_embed::ChromeEngine::end_all()
@@ -133,6 +136,9 @@ pub fn rich_embed::ChromeEngine::ended(&self) -> bool
 pub fn rich_embed::ChromeEngine::find() -> core::option::Option<std::path::PathBuf>
 pub fn rich_embed::ChromeEngine::key_events(rich_interact::event::Key) -> alloc::vec::Vec<serde_json::value::Value>
 pub fn rich_embed::ChromeEngine::new() -> rich_embed::ChromeEngine
+pub fn rich_embed::ChromeEngine::new_page(&mut self, &str) -> std::io::error::Result<rich_embed::PageId>
+pub fn rich_embed::ChromeEngine::page(&self) -> rich_embed::PageId
+pub fn rich_embed::ChromeEngine::pages(&self) -> alloc::vec::Vec<rich_embed::PageId>
 pub fn rich_embed::ChromeEngine::profile(self, impl core::convert::Into<std::path::PathBuf>) -> rich_embed::ChromeEngine
 pub fn rich_embed::ChromeEngine::restart(&mut self) -> std::io::error::Result<()>
 pub fn rich_embed::ChromeEngine::screencast(self, bool) -> rich_embed::ChromeEngine
@@ -313,6 +319,29 @@ impl core::marker::Unpin for rich_embed::LocalPty
 impl core::marker::UnsafeUnpin for rich_embed::LocalPty
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_embed::LocalPty
 impl !core::panic::unwind_safe::UnwindSafe for rich_embed::LocalPty
+pub struct rich_embed::PageId(_)
+impl core::clone::Clone for rich_embed::PageId
+pub fn rich_embed::PageId::clone(&self) -> rich_embed::PageId
+impl core::cmp::Eq for rich_embed::PageId
+impl core::cmp::Ord for rich_embed::PageId
+pub fn rich_embed::PageId::cmp(&self, &rich_embed::PageId) -> core::cmp::Ordering
+impl core::cmp::PartialEq for rich_embed::PageId
+pub fn rich_embed::PageId::eq(&self, &rich_embed::PageId) -> bool
+impl core::cmp::PartialOrd for rich_embed::PageId
+pub fn rich_embed::PageId::partial_cmp(&self, &rich_embed::PageId) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for rich_embed::PageId
+pub fn rich_embed::PageId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_embed::PageId
+pub fn rich_embed::PageId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_embed::PageId
+impl core::marker::StructuralPartialEq for rich_embed::PageId
+impl core::marker::Freeze for rich_embed::PageId
+impl core::marker::Send for rich_embed::PageId
+impl core::marker::Sync for rich_embed::PageId
+impl core::marker::Unpin for rich_embed::PageId
+impl core::marker::UnsafeUnpin for rich_embed::PageId
+impl core::panic::unwind_safe::RefUnwindSafe for rich_embed::PageId
+impl core::panic::unwind_safe::UnwindSafe for rich_embed::PageId
 #[non_exhaustive] pub struct rich_embed::PageState
 pub rich_embed::PageState::can_go_back: bool
 pub rich_embed::PageState::can_go_forward: bool
