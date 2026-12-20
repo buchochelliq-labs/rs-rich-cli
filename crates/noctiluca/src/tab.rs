@@ -626,6 +626,9 @@ struct Worker<'a> {
     /// Some of the stills that wait are read from the files the page
     /// loaded: those are started while the page is changing too.
     originals_pending: bool,
+    /// The `<img>`s whose put-off fetch was asked for, so each is asked
+    /// once ([`Engine::wake_image`]).
+    woken: HashSet<NodeId>,
     /// The pixel view's frames as a fraction of the viewport's size.
     pixel_scale: f64,
     /// Theatre mode's box of the document, while it is on.
@@ -1197,6 +1200,7 @@ impl Worker<'_> {
             self.stills.clear();
             self.pictures.clear();
             self.recovery.clear();
+            self.woken.clear();
             self.svg_accepted.clear();
             self.inline.clear();
             self.inline_asked.clear();
@@ -1643,6 +1647,13 @@ impl Worker<'_> {
                     .image_ready(TabId(0), media.node)
                     .unwrap_or(true)
             {
+                // One near the view that the browser put off (it is not
+                // near the browser's own viewport) is fetched now: the
+                // view reaches further down the page than that viewport
+                // where pictures are capped. Its load says when it came.
+                if (media.rect.y - view).abs() <= WAKE_WITHIN && self.woken.insert(media.node) {
+                    let _ = self.engine.wake_image(TabId(0), media.node);
+                }
                 continue;
             }
             admitted += 1;
@@ -2779,6 +2790,10 @@ impl StillRecovery {
     }
 }
 
+/// How far from the view's top, in CSS pixels, a picture the browser put
+/// off is asked for: about three views.
+const WAKE_WITHIN: f64 = 2400.0;
+
 /// The tallest band of the page captured at once for the stills in it,
 /// in CSS pixels: about two views.
 const SHOT_BAND: f64 = 1600.0;
@@ -2964,6 +2979,7 @@ fn run_with_source(
         settle: None,
         stills_pending: false,
         originals_pending: false,
+        woken: HashSet::new(),
         pixel_scale: 1.0,
         screen_last: None,
         theatre: None,
@@ -3216,6 +3232,7 @@ mod tests {
             settle: None,
             stills_pending: false,
             originals_pending: false,
+            woken: HashSet::new(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -3684,6 +3701,54 @@ mod tests {
                 .iter()
                 .all(|m| m.picture.is_some())
         );
+    }
+
+    #[test]
+    fn a_put_off_picture_near_the_view_is_asked_for_once() {
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/lazy", "lazy", 400.0, 800.0);
+        // One just under the browser's viewport, one far down the page.
+        for (n, y) in [(0, 900.0), (1, 9000.0)] {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(0.0, y, 160.0, 90.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("lazy".into(), builder.snapshot());
+            state.current = Some("lazy".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, _done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let (near, far) = {
+            let page = worker.page.as_ref().unwrap();
+            (page.media[0].node, page.media[1].node)
+        };
+        state.lock().unwrap().not_loaded.extend([near, far]);
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        worker.capture_stills_at(now);
+        assert_eq!(
+            state.lock().unwrap().woken,
+            [near],
+            "once, and not the far one"
+        );
+        assert!(jobs.try_recv().is_err(), "nothing to decode yet");
+        // It loaded: its file is read as any picture's.
+        state.lock().unwrap().not_loaded.remove(&near);
+        state
+            .lock()
+            .unwrap()
+            .resources
+            .insert("https://example.test/0.png".into(), recovery_png());
+        worker.capture_stills_at(now);
+        assert_eq!(jobs.try_recv().unwrap().0.3, StillOrigin::Original);
     }
 
     #[test]
@@ -4307,6 +4372,7 @@ mod tests {
             settle: None,
             stills_pending: false,
             originals_pending: false,
+            woken: HashSet::new(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -4572,6 +4638,7 @@ mod tests {
                 settle: None,
                 stills_pending: false,
                 originals_pending: false,
+                woken: HashSet::new(),
                 pixel_scale: 1.0,
                 screen_last: None,
                 theatre: None,
@@ -4988,6 +5055,7 @@ mod tests {
             settle: None,
             stills_pending: false,
             originals_pending: false,
+            woken: HashSet::new(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -5092,6 +5160,7 @@ mod tests {
                 settle: None,
                 stills_pending: false,
                 originals_pending: false,
+                woken: HashSet::new(),
                 pixel_scale: 1.0,
                 screen_last: None,
                 theatre: None,
@@ -5235,6 +5304,7 @@ mod tests {
             settle: None,
             stills_pending: false,
             originals_pending: false,
+            woken: HashSet::new(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -5494,6 +5564,7 @@ mod tests {
             settle: None,
             stills_pending: false,
             originals_pending: false,
+            woken: HashSet::new(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,

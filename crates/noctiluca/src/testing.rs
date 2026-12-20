@@ -102,6 +102,8 @@ pub struct FakeState {
     pub paint: Option<[u8; 3]>,
     /// The regions captured of Chrome's pixels, in order.
     pub captures: Vec<Rect>,
+    /// The `<img>`s whose put-off fetch was asked for, in order.
+    pub woken: Vec<i64>,
     /// Scripted capture bytes or failures, consumed before the default paint.
     pub capture_steps: VecDeque<Option<Vec<u8>>>,
     /// Why the browser stopped, as rs-rich-embed's state says it: while it
@@ -1051,6 +1053,11 @@ impl Engine for FakeEngine {
 
     fn image_ready(&mut self, _tab: TabId, node: i64) -> io::Result<bool> {
         Ok(!self.lock().not_loaded.contains(&node))
+    }
+
+    fn wake_image(&mut self, _tab: TabId, node: i64) -> io::Result<()> {
+        self.lock().woken.push(node);
+        Ok(())
     }
 
     fn resource(&mut self, _tab: TabId, url: &str) -> io::Result<Vec<u8>> {

@@ -423,6 +423,15 @@ pub trait Engine: Send + sealed::Sealed {
     fn set_device_scale(&mut self, _tab: TabId, _scale: f64) -> io::Result<()> {
         Ok(())
     }
+    /// Have the browser fetch `<img>` `node` now when it put the fetch off
+    /// (`loading=lazy`, not near the browser's own viewport): the view
+    /// shows the page further down than the browser's viewport reaches
+    /// where pictures are capped, and a picture in view must arrive.
+    /// What a scroll to it would do. Backends that cannot ignore it.
+    #[doc(hidden)]
+    fn wake_image(&mut self, _tab: TabId, _node: NodeId) -> io::Result<()> {
+        Ok(())
+    }
     /// Where `query` is in the page's text as the browser laid it out:
     /// each place's box in CSS pixels of the document, and the words
     /// there as written, in the document's order; the letters' case does

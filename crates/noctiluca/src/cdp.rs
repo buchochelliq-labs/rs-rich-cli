@@ -1382,6 +1382,17 @@ impl Engine for ChromeBackend {
         })
     }
 
+    fn wake_image(&mut self, _tab: TabId, node: i64) -> io::Result<()> {
+        let _wait = self.waiting(PERIODIC);
+        self.call_on(
+            node,
+            "function() { if (this instanceof HTMLImageElement && !this.complete && \
+               this.loading === 'lazy') this.loading = 'eager'; }",
+            vec![],
+        )
+        .map(drop)
+    }
+
     fn find_text(&mut self, _tab: TabId, query: &str) -> io::Result<Vec<(Rect, String)>> {
         let _wait = self.waiting(PERIODIC);
         if query.is_empty() {
