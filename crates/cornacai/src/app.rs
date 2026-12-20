@@ -279,7 +279,8 @@ fn diff_rows(old: &str, new: &str) -> usize {
     let runs = (added + removed).clamp(1, 12);
     // No more than the whole file with its removed lines and a header.
     let whole = new.lines().count().max(lines.min(1)) + removed + 2;
-    (added + removed + runs * 8).min(whole) + 1
+    // (A hunk is a panel: its bottom border is a row too.)
+    (added + removed + runs * 9).min(whole + runs) + 1
 }
 
 /// A command set apart as a block: `$` and the line, in full.
@@ -1325,7 +1326,7 @@ impl Ui {
                     .context(3)
                     .decide(decisions)
                     .cursor(cursor)
-                    .hunk_titles(true)
+                    .hunk_panels(true)
                     // `n` refuses, here as in every prompt.
                     .step_keys("]", "[")
                     .reveal_with(reveal_line);
@@ -1363,11 +1364,13 @@ impl Ui {
                 }
             });
             let keys = if whole {
-                "[b]y[/] [muted]write it whole[/]   [b]n[/] [muted]or[/] [b]esc[/] [muted]refuse the \
-                 write[/]"
+                "[key_hints.key]y[/] [key_hints.desc]write it whole[/]   [key_hints.key]n[/] \
+                 [key_hints.desc]or[/] [key_hints.key]esc[/] [key_hints.desc]refuse the write[/]"
             } else {
-"[b]\\[ ][/] [muted]hunk[/]  [b]a[/] [muted]accept[/]  [b]r[/] [muted]reject[/]  [b]A R[/] \
-                 [muted]all[/]  [b]y[/] [muted]write[/]  [b]n[/] [muted]refuse[/]"
+                "[key_hints.key]\\[ ][/] [key_hints.desc]hunk[/]   [key_hints.key]a[/] \
+                 [key_hints.desc]accept[/]   [key_hints.key]r[/] [key_hints.desc]reject[/]   \
+                 [key_hints.key]A R[/] [key_hints.desc]all[/]   [key_hints.key]y[/] \
+                 [key_hints.desc]write[/]   [key_hints.key]n[/] [key_hints.desc]refuse[/]"
             };
             let mut head = format!("[b]The agent wants to {what}[/] {shown}{place}{warning}");
             if several {
@@ -3104,7 +3107,8 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
         }
     };
     // intuiTUIve's tab strip: each title padded, no divider, the selected
-    // one reversed; titles are cut to share the width when there are many
+    // one as the theme draws it (a tinted ground and a bar in the design
+    // language, never reverse video); titles are cut to share the width when there are many
     // (each ends in `…` then); clicks select, and the keys stay the
     // screen's (the prompt keeps the focus).
     let strip = tabs(

@@ -428,6 +428,7 @@ macro_rules! assert_screen_svg {
 /// `// roles-guard: begin (why)` and `// roles-guard: end`.
 pub fn colour_literals(src: &Path, exempt: &[&str], reverse: bool) -> Vec<String> {
     use std::path::PathBuf;
+    // roles-guard: begin (the colour names the scan looks for)
     const NAMES: [&str; 14] = [
         "red", "green", "blue", "yellow", "cyan", "magenta", "white", "black", "grey", "gray",
         "orange", "purple", "pink", "gold",
@@ -475,6 +476,7 @@ pub fn colour_literals(src: &Path, exempt: &[&str], reverse: bool) -> Vec<String
             .windows(7)
             .any(|w| w[0] == b'#' && w[1..].iter().all(u8::is_ascii_hexdigit))
     }
+    // roles-guard: end
     fn files(dir: &Path, out: &mut Vec<PathBuf>) {
         for entry in std::fs::read_dir(dir).expect("a source directory") {
             let path = entry.expect("an entry").path();

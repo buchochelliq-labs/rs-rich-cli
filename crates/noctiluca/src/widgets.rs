@@ -378,7 +378,7 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                 );
             });
             row([
-                label(format!("{name} ")).auto(),
+                caption(&name),
                 mark(&web, stock_select(options, web.key))
                     .disabled_when(disabled)
                     .flex(1),
@@ -398,7 +398,7 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                 }
             });
             row([
-                label(format!("{name} ")).auto(),
+                caption(&name),
                 mark(&web, stock_slider(web.number, min..=max.max(min), step))
                     .disabled_when(disabled)
                     .fixed(24),
@@ -439,17 +439,18 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                 })
                 .flex(1);
             let status = web.status;
-            grid(
-                [],
-                [
-                    label(format!("{name} ")).auto(),
-                    field,
-                    text(move || status.get()).auto(),
-                ],
-            )
-            .adaptive_columns(28, 3)
-            .rows([Size::Auto])
-            .gap(1)
+            // The label keeps its own width, so the field starts right
+            // after it (and in one column with the form's other
+            // controls); the field's state stands beside the field where
+            // there is room, else under it.
+            row([
+                caption(&name),
+                grid([], [field, text(move || status.get()).auto()])
+                    .adaptive_columns(28, 2)
+                    .rows([Size::Auto])
+                    .gap(1)
+                    .flex(1),
+            ])
         }
     };
     // Link hints label widgets too: the hint of each control of the group.
@@ -486,6 +487,15 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
     } else {
         node.fixed(rows)
     }
+}
+
+/// The fewest cells a control's label takes: short labels (`Name`,
+/// `Secret`) then end in one column, and their controls start in one.
+const CAPTION_CELLS: u16 = 10;
+
+/// A control's label, before its widget.
+fn caption(name: &str) -> Node {
+    label(format!("{name} ")).auto().min_size(CAPTION_CELLS)
 }
 
 /// Keep `node`'s id as the widget to focus for its control.

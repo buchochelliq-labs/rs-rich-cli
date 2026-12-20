@@ -1,17 +1,20 @@
-//! The header and the status bar, as the PoC drew them:
+//! The header and the status bar, in the theme's roles (no colour is
+//! written here):
 //!
-//! - the header's first row, on a violet band: the browser, the view and
-//!   how pictures reach the terminal, then the page's title; its second
-//!   row, on a dark band, the address;
-//! - the status bar's first row: a message, else the media state
-//!   (`media PLAYING 0:03 / 0:05`), the row in view and the sound; its
-//!   second row the main keys.
+//! - the header's first row, the tab strip: the browser's mark and the
+//!   page's title as the tab in front; its second row the address row:
+//!   back, forward and reload, the address, and at the right edge a quiet
+//!   chip with the view and how pictures reach the terminal;
+//! - the status bar's first row: a message, else the view, the media
+//!   state (`media PLAYING 0:03 / 0:05`), the row in view and the sound;
+//!   its second row the main keys, as key hints (the key in the theme's
+//!   `key_hints.key`, what it does in `key_hints.desc`).
 //!
 //! Each row is an intuiTUIve `text` node over the app's signals, so it
 //! follows the page, the view and the media as they change. The mouse
-//! uses them as a toolbar: `◀` `▶` `↻` in the header go back, forward and
-//! reload, the address row edits the address, and each key in the status
-//! bar's second row runs its action.
+//! uses them as a toolbar: `◀` `▶` `↻` in the address row go back,
+//! forward and reload, the rest of that row edits the address, and each
+//! key in the status bar's second row runs its action.
 
 use rich_intuituive::prelude::*;
 
@@ -23,10 +26,10 @@ use crate::clean::{markup, truncate};
 use crate::config::Images;
 use crate::engine::Playback;
 
-/// The header's band: the theme's bar.
-const BAND: &str = "header";
-/// The address's and the status bar's band: a surface.
-const DARK: &str = "elevation.surface";
+/// The chrome's rows: a surface, a step off the page.
+const BAR: &str = "elevation.surface";
+/// Between the parts of a row.
+const DOT: &str = " [key_hints.separator]·[/] ";
 
 /// How the view's pictures reach the terminal, as the header says it:
 /// the protocol in use (`auto` resolved to what the terminal speaks), or
@@ -62,83 +65,93 @@ pub fn clock(seconds: f64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-/// The header's band before its buttons, as plain text: where they start.
-fn band_prefix(b: Browser) -> String {
-    let view = b.view.get().name().to_uppercase();
-    let pixels = pixels_name(b.images.get(), b.pixels.get());
-    format!(" NOCTILUCA   {view} + {pixels}   ")
-}
+/// The address row's buttons, `◀ ▶ ↻`: each one's column, and the action
+/// it runs.
+const BUTTONS: [(usize, &str); 3] = [(1, "back"), (3, "forward"), (5, "reload")];
 
-/// The header's buttons, `◀ ▶ ↻`: each one's column after the band's
-/// prefix, and the action it runs.
-const BUTTONS: [(usize, &str); 3] = [(0, "back"), (2, "forward"), (4, "reload")];
-
-/// The action of the header's button at `column`, if one is there.
-pub fn header_button(b: Browser, column: usize) -> Option<&'static str> {
-    let start = cell_len(&band_prefix(b));
+/// The action of the address row's button at `column`, if one is there.
+pub fn header_button(column: usize) -> Option<&'static str> {
     BUTTONS
         .iter()
-        .find(|(at, _)| column == start + at)
+        .find(|(at, _)| column == *at)
         .map(|(_, id)| *id)
 }
 
-/// The header: two rows.
+/// The chip at the address row's right edge, as plain text: the view and
+/// how its pictures reach the terminal.
+fn mode_chip(b: Browser) -> String {
+    let view = b.view.get().name().to_uppercase();
+    let pixels = pixels_name(b.images.get(), b.pixels.get());
+    format!(" {view} + {pixels} ")
+}
+
+/// The header: two rows, the tab strip and the address row.
 pub fn header(b: Browser) -> Node {
-    let band = text(move || {
+    let tabs = text(move || {
+        let title = b
+            .page
+            .with(|p| p.as_ref().map(|p| p.title.clone()))
+            .unwrap_or_default();
+        let title = match title.trim() {
+            "" => "Noctiluca".to_string(),
+            title => truncate(title, 80),
+        };
+        format!(" [primary]◐[/] [tabs.selected] {} [/]", markup(&title))
+    })
+    .no_wrap()
+    .style(BAR)
+    .fixed(1)
+    .name("header");
+    let address = text(move || {
         let state = b.state.get();
         let back = if state.can_go_back {
             "◀"
         } else {
-            "[muted]◀[/]"
+            "[control.disabled]◀[/]"
         };
         let forward = if state.can_go_forward {
             "▶"
         } else {
-            "[muted]▶[/]"
+            "[control.disabled]▶[/]"
         };
         let loading = if state.loading {
             " [warning]…[/]"
         } else {
             ""
         };
-        let title = b
-            .page
-            .with(|p| p.as_ref().map(|p| p.title.clone()))
-            .unwrap_or_default();
-        let view = b.view.get().name().to_uppercase();
-        let pixels = pixels_name(b.images.get(), b.pixels.get());
-        format!(
-            " [bold]NOCTILUCA[/]   {view} + {pixels}   {back} {forward} ↻{loading}   [bold]{}[/]",
-            markup(&truncate(&title, 80))
-        )
-    })
-    .no_wrap()
-    .style(BAND)
-    .fixed(1)
-    .on_click_at(move |cx, column, _| {
-        header_button(b, usize::from(column)).is_some_and(|id| {
-            run(b, id, cx);
-            true
-        })
-    })
-    .name("header");
-    let address = text(move || {
         let url = b
             .page
             .with(|p| p.as_ref().map(|p| p.url.clone()))
             .unwrap_or_default();
-        format!(" {}", markup(&truncate(&url, 200)))
+        // The chip keeps the right edge; the address has what is left.
+        let chip = mode_chip(b);
+        let width = usize::from(rich_intuituive::viewport().get().0);
+        let before = 8 + usize::from(state.loading) * 2;
+        let room = width.saturating_sub(before + cell_len(&chip) + 2);
+        let url = truncate(&url, room.min(200));
+        let pad = room.saturating_sub(cell_len(&url)) + 1;
+        format!(
+            " {back} {forward} ↻{loading}  {}{}[chip][muted] {} [/][/] ",
+            markup(&url),
+            " ".repeat(pad),
+            markup(chip.trim())
+        )
     })
     .no_wrap()
-    .style(DARK)
+    .style(BAR)
     .fixed(1)
-    // A click edits the address, as Ctrl+L does.
-    .on_click_at(move |cx, _, _| {
-        run(b, "address", cx);
+    // A click on a button runs it; elsewhere it edits the address, as
+    // Ctrl+L does.
+    .on_click_at(move |cx, column, _| {
+        run(
+            b,
+            header_button(usize::from(column)).unwrap_or("address"),
+            cx,
+        );
         true
     })
     .name("address");
-    column([band, address]).fixed(2)
+    column([tabs, address]).fixed(2)
 }
 
 /// The status bar: two rows.
@@ -199,18 +212,26 @@ pub fn status(b: Browser) -> Node {
         let rows = b.layout.with(|l| l.lines.len());
         let row = b.scroll.get() + 1;
         parts.push(format!("row {row}/{}", rows.max(1)));
-        format!(" {}", parts.join(" | "))
+        format!(" {}", parts.join(DOT))
     })
     .no_wrap()
-    .style(DARK)
+    .style(BAR)
     .fixed(1)
     .name("status");
     let keys = text(move || {
-        let parts: Vec<String> = key_parts(b).into_iter().map(|(text, _)| text).collect();
-        format!(" {}", markup(&parts.join(" | ")))
+        // Each part is its key, then what it does.
+        let parts: Vec<String> = key_parts(b)
+            .into_iter()
+            .map(|(keys, what, _)| {
+                format!(
+                    "[key_hints.key]{}[/] [key_hints.desc]{what}[/]",
+                    markup(&keys)
+                )
+            })
+            .collect();
+        format!(" {}", parts.join(DOT))
     })
     .no_wrap()
-    .style("muted")
     .fixed(1)
     // A click on a key runs its action.
     .on_click_at(move |cx, column, _| {
@@ -224,41 +245,44 @@ pub fn status(b: Browser) -> Node {
     column([state, keys]).fixed(2)
 }
 
-/// The status bar's keys, as it shows them, each with the action it runs
-/// when clicked. The seek pair runs the forward seek.
-fn key_parts(b: Browser) -> Vec<(String, &'static str)> {
+/// The status bar's keys, as it shows them: each one's keys, what it
+/// does, and the action it runs when clicked. The seek pair runs the
+/// forward seek.
+fn key_parts(b: Browser) -> Vec<(String, &'static str, &'static str)> {
     let keys_for = move |id: &str| b.keymap.with(|k| keys_label(k, id));
     let mut parts = vec![
-        (format!("{} actions", keys_for("actions")), "actions"),
-        (format!("{} hints", keys_for("hints")), "hints"),
-        (format!("{} open", keys_for("open")), "open"),
-        (format!("{} reader", keys_for("reader")), "reader"),
+        (keys_for("actions"), "actions", "actions"),
+        (keys_for("hints"), "hints", "hints"),
+        (keys_for("open"), "open", "open"),
+        (keys_for("reader"), "reader", "reader"),
     ];
     if current_media(b).is_some() {
         parts.push((
-            format!("{} play/pause", keys_for("media.play_pause")),
+            keys_for("media.play_pause"),
+            "play/pause",
             "media.play_pause",
         ));
         parts.push((
             format!(
-                "{}/{} seek",
+                "{}/{}",
                 keys_for("media.seek_back"),
                 keys_for("media.seek_forward")
             ),
+            "seek",
             "media.seek_forward",
         ));
-        parts.push((format!("{} mute", keys_for("media.mute")), "media.mute"));
+        parts.push((keys_for("media.mute"), "mute", "media.mute"));
     }
-    parts.push((format!("{} quit", keys_for("quit")), "quit"));
+    parts.push((keys_for("quit"), "quit", "quit"));
     parts
 }
 
 /// The action of the key at `column` of the status bar's second row.
 fn key_at(b: Browser, column: usize) -> Option<&'static str> {
-    // After the leading space, the parts joined by " | ".
+    // After the leading space, the parts joined by " · ".
     let mut at = 1;
-    key_parts(b).into_iter().find_map(|(text, id)| {
-        let width = cell_len(&text);
+    key_parts(b).into_iter().find_map(|(keys, what, id)| {
+        let width = cell_len(&keys) + 1 + cell_len(what);
         let hit = (at..at + width).contains(&column);
         at += width + 3;
         hit.then_some(id)

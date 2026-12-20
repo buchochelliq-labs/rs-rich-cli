@@ -331,8 +331,9 @@ prompt is dimmed.
   without asking, in Accept edits mode", or "applied without asking: you
   chose “Yes, allow all edits during this session” earlier".
 - **Edits.** Every `fs/write_text_file` opens the file's text and the
-  agent's as a diff, each hunk headed as a panel (`── Hunk 2 · lines
-  21-22 ──`), with the first hunk under the cursor. `a` and `r` accept or
+  agent's as a diff, each hunk a panel of its own with its title in the
+  border (`╭─ Hunk 2 · lines 21-22 ─╮`); the hunk under the cursor, the
+  first as it opens, has its border in the focus colour. `a` and `r` accept or
   reject the hunk under the cursor, `]` and `[` move between hunks, `A`
   and `R` decide all of them; `y` writes what you accepted (undecided
   hunks keep the old lines), and deciding the last hunk writes nothing by

@@ -383,6 +383,59 @@ fn a_selected_row_is_the_selection_ground_under_a_bar() {
 }
 
 #[test]
+fn a_selected_tab_is_a_tinted_ground_under_a_bar_and_never_reversed() {
+    use intuituive::widgets::tabs;
+    let strip = shown(
+        || {
+            let selected = signal(1usize);
+            tabs(|| vec!["One".into(), "Two".into()], selected)
+        },
+        "",
+        20,
+        1,
+    );
+    assert!(strip.contains("▌"), "{strip}");
+    assert!(!strip.contains("reverse"), "{strip}");
+    // The bar stands in the title's padding: the titles do not move.
+    let plain: String = strip
+        .split('[')
+        .map(|part| part.split_once(']').map_or(part, |(_, rest)| rest))
+        .collect();
+    assert!(plain.starts_with(" One │"), "{plain}");
+    assert!(plain.contains("▌Two "), "{plain}");
+}
+
+#[test]
+fn hunk_panels_draw_a_border_round_each_hunk_in_the_cursors_colour() {
+    use intuituive::widgets::{DiffOptions, diff_view_with};
+    let panels = shown(
+        || {
+            let old = signal("a\nb\nc\n".to_string());
+            let new = signal("a\nB\nc\n".to_string());
+            let cursor = signal(Some(0usize));
+            diff_view_with(
+                old,
+                new,
+                DiffOptions::new().hunk_panels(true).cursor(cursor),
+            )
+        },
+        "",
+        30,
+        6,
+    );
+    let rows: Vec<&str> = panels.lines().collect();
+    // Under the cursor the border is the focus colour, all round.
+    assert!(
+        rows[0].starts_with("[bold #5cb6ff]╭─ Hunk 1 · line 2 ─"),
+        "{panels}"
+    );
+    assert!(rows[1].starts_with("[bold #5cb6ff]│ [/]"), "{panels}");
+    assert!(rows[1].ends_with("[bold #5cb6ff] │[/]"), "{panels}");
+    assert!(rows[5].starts_with("[bold #5cb6ff]╰─"), "{panels}");
+    assert!(!panels.contains('▌'), "{panels}");
+}
+
+#[test]
 fn a_table_and_a_menu_mark_their_selected_row_the_same_way() {
     use intuituive::widgets::{Column, table};
     let table_rows = shown(

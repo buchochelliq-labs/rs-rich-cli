@@ -3068,6 +3068,15 @@ impl Widget for Tabs {
                     .collect()
             };
             canvas.lines_at(x, 0, w, 1, &[line]);
+            // In a theme that marks a selection with a bar, the selected
+            // title has it too, in the first cell of its left padding.
+            if i == selected
+                && !text_mode
+                && left.starts_with(' ')
+                && let Some(bar) = crate::widget::selection_bar(console)
+            {
+                canvas.print(x, 0, "▌", Some(&crate::widget::bar_on(&bar, &chosen)));
+            }
             spans.push((x, w));
             x = x.saturating_add(w);
         }

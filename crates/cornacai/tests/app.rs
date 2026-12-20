@@ -1702,7 +1702,8 @@ fn the_review_opens_on_its_first_hunk_and_y_can_write_every_hunk() {
     wait_for(&mut driver, "Review the edit · +1 −1", WAIT);
     // A hunk is selected as it opens, headed as a panel.
     let text = screen(&driver);
-    assert!(text.contains("▌── Hunk 1 · line 2"), "{text}");
+    assert!(text.contains("╭─ Hunk 1 · line 2 ─"), "{text}");
+    assert!(text.contains("│ 2   - two"), "{text}");
     // Nothing accepted: `y` asks, and its `y` writes every hunk.
     answer(&mut driver, "y");
     wait_for(&mut driver, "Nothing is accepted yet", WAIT);

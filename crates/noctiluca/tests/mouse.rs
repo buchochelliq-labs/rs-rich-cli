@@ -105,16 +105,16 @@ fn a_click_on_a_link_follows_it_and_the_header_goes_back_and_forward() {
         wait_for(&mut driver, "The second page");
         assert_eq!(clicks(&state), 1, "{view:?}");
         // The header's buttons: back, then forward.
-        let header = driver.screen().plain()[0].clone();
+        // (They stand in the address row, the header's second.)
+        let header = driver.screen().plain()[1].clone();
         assert!(header.contains("◀ ▶ ↻"), "{header}");
         let back = rich::cells::cell_len(&header[..header.find('◀').unwrap()]) as u16;
-        driver.click(back, 0);
+        driver.click(back, 1);
         wait_for(&mut driver, "Tiny drifters");
-        driver.click(back + 2, 0);
+        driver.click(back + 2, 1);
         wait_for(&mut driver, "You followed the link");
-        // Reload, and nothing else in the band, keeps the page.
-        driver.click(back + 4, 0);
-        driver.click(back + 1, 0);
+        // Reload keeps the page.
+        driver.click(back + 4, 1);
         wait_for(&mut driver, "You followed the link");
     }
 }
@@ -180,7 +180,7 @@ fn the_address_row_and_the_status_keys_take_clicks() {
     let mut driver = app(Box::new(engine()), options(View::Reader, "reader.html")).driver(100, 30);
     wait_for(&mut driver, "Tiny drifters");
     // The address row edits the address.
-    driver.click(5, 1);
+    driver.click(20, 1);
     wait_for(&mut driver, "Open: an address");
     driver.press("esc");
     // The status bar's keys: `r reader` switches the view.
@@ -188,7 +188,7 @@ fn the_address_row_and_the_status_keys_take_clicks() {
     let at = keys.find("r reader").unwrap_or_else(|| panic!("{keys}"));
     driver.click(rich::cells::cell_len(&keys[..at]) as u16 + 2, 29);
     wait(&mut driver, "the projection", |d| {
-        d.screen().plain()[0].contains("PROJECTION")
+        d.screen().plain()[1].contains("PROJECTION")
     });
     // `F1 actions` opens the actions, and a click there runs one.
     assert!(driver.click_text("actions"));

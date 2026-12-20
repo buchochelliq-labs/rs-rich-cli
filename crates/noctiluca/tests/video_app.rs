@@ -123,12 +123,17 @@ fn the_header_and_status_bar_say_the_mode_the_address_and_the_media() {
     let mut driver = app(Box::new(engine()), options(View::Projection)).driver(100, 30);
     wait_for(&mut driver, "The bloom from the air");
     let lines = driver.screen().plain();
-    // The header: the browser, the view and the pictures' protocol, the
-    // title; then the address.
-    assert!(lines[0].contains("NOCTILUCA"), "{}", lines[0]);
-    assert!(lines[0].contains("PROJECTION + CELLS"), "{}", lines[0]);
-    assert!(lines[0].contains("Video fixture"), "{}", lines[0]);
-    assert_eq!(lines[1].trim(), URL);
+    // The header: the browser's mark and the title as a tab; then the
+    // address row: the buttons, the address, and the view and the
+    // pictures' protocol as a chip at the right edge.
+    assert!(lines[0].starts_with(" ◐  Video fixture "), "{}", lines[0]);
+    assert!(
+        lines[1].starts_with(&format!(" ◀ ▶ ↻  {URL} ")),
+        "{}",
+        lines[1]
+    );
+    assert!(lines[1].ends_with(" PROJECTION + CELLS  "), "{}", lines[1]);
+    assert_eq!(rich::cells::cell_len(&lines[1]), 100, "{}", lines[1]);
     // The status bar: the media state and the row, then the keys.
     wait_for(&mut driver, "media PAUSED 0:00 / 0:05");
     let lines = driver.screen().plain();
