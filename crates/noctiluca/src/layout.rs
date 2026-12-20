@@ -657,12 +657,19 @@ fn table_lines(table: &Table, width: usize, page: &Page, marks: &Marks) -> Vec<L
             }
             let first: Vec<Span> = match row.first().filter(|_| hang > 0) {
                 Some(cell) => {
-                    let text = cell.text().trim().to_string();
-                    let pad = hang.saturating_sub(cell_len(&text));
-                    vec![Span::new(
-                        format!("{text}{}", " ".repeat(pad)),
-                        "bright_black",
-                    )]
+                    // The cell's own runs, so a link in it stays a
+                    // control (its click and its hint); the padding is
+                    // a span of its own.
+                    let mut label = spans(&cell.runs, "bright_black", page, marks);
+                    if let Some(span) = label.first_mut() {
+                        span.text = span.text.trim_start().to_string();
+                    }
+                    if let Some(span) = label.last_mut() {
+                        span.text = span.text.trim_end().to_string();
+                    }
+                    let len: usize = label.iter().map(|s| cell_len(&s.text)).sum();
+                    label.push(Span::new(" ".repeat(hang.saturating_sub(len)), ""));
+                    label
                 }
                 None => Vec::new(),
             };

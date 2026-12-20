@@ -3752,6 +3752,9 @@ impl Walker<'_> {
         // Blocks the cell made (its paragraphs, a control) fold back into
         // its text.
         let made: Vec<Block> = self.page.blocks.drain(blocks..).collect();
+        // An article or main part inside the cell named blocks that are
+        // gone now: its range goes with them.
+        self.contents.retain(|&(from, _, _)| from < blocks);
         let mut runs = Vec::new();
         for (index, block) in made.into_iter().enumerate() {
             let original = self
@@ -5538,6 +5541,64 @@ mod tests {
             ],
             "{lines:#?}"
         );
+    }
+
+    #[test]
+    fn a_link_in_the_hanging_column_stays_a_control() {
+        use crate::layout::{Marks, Piece, reader};
+        // A headerless ragged table whose first column is a short link.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let table = f.el(body, "TABLE", &[], "table");
+        for n in 1..=2 {
+            let row = f.el(table, "TR", &[], "table-row");
+            let first = f.el(row, "TD", &[], "table-cell");
+            let link = f.el(first, "A", &[("href", "/go")], "inline");
+            f.text(link, "Go");
+            f.el(row, "TD", &[], "table-cell");
+            let title = f.el(row, "TD", &[], "table-cell");
+            f.text(title, &format!("A place worth going to, number {n}"));
+        }
+        let page = f.page(Value::Null);
+        let lines: Vec<_> = reader(&page, 60, &Marks::default())
+            .into_iter()
+            .flat_map(|piece| match piece {
+                Piece::Text(lines) => lines,
+                _ => Vec::new(),
+            })
+            .collect();
+        assert_eq!(lines[0].plain(), "Go A place worth going to, number 1");
+        for line in &lines {
+            let go = line
+                .spans
+                .iter()
+                .find(|s| s.text == "Go")
+                .expect("the link");
+            assert!(go.control.is_some(), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn an_article_inside_a_table_cell_names_no_blocks() {
+        // The cell's blocks fold into its text, so the article's range
+        // goes with them: the page reads, and has no article.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let table = f.el(body, "TABLE", &[], "table");
+        let row = f.el(table, "TR", &[], "table-row");
+        let cell = f.el(row, "TD", &[], "table-cell");
+        let article = f.el(cell, "ARTICLE", &[], "block");
+        for n in 0..3 {
+            let p = f.el(article, "P", &[], "block");
+            f.text(
+                p,
+                &format!("Paragraph {n}. {}", "Words and words. ".repeat(20)),
+            );
+        }
+        let page = f.page(Value::Null);
+        assert_eq!(page.article, None);
     }
 
     fn clip_style(f: &mut Fake, node: i64, at: usize, value: &str) {
