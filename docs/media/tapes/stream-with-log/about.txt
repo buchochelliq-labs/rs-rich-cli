@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + SIXEL   ◀ ▶ ↻   Stream with log
- file:///noctiluca/fixtures/stream-with-log.html
+ ◐ ▌Stream with log
+ ◀ ▶ ↻  file:///noctiluca/fixtures/stream-with-log.html                                   PROJECTION + SIXEL
      ╭─ About Noctiluca ───────────────────────────────────────────────────────────────────────────────╮
      │Noctiluca 0.1.1                                                                                 ┃│
      │Browser: unknown                                                                                ┃│
@@ -28,5 +28,5 @@
      │ on  floats               run text beside a floated box by the terminal's rows                  ││
      │ on  fold-labels          a short label above a title goes in front of it: Sponsored · …        ││
      ╰─────────────────────────────────────────────────────────────────────────────────────────────────╯
- projection | media PLAYING <time> muted | row 1/24
- f1 actions | f hints | o open | r reader | p play/pause | [/] seek | alt+m mute | F theatre | q quit
+ projection · media PLAYING <time> muted · row 1/24
+ f1 actions · f hints · o open · r reader · p play/pause · [/] seek · alt+m mute · F theatre · q quit

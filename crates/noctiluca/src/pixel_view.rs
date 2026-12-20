@@ -382,7 +382,7 @@ pub fn theatre(b: Browser) {
             .filter(|r| !r.is_empty())
     });
     let Some(rect) = rect else {
-        b.say("[yellow]The video is not on the page yet.[/]");
+        b.say("[warning]The video is not on the page yet.[/]");
         return;
     };
     let from = b.view.get_untracked();
@@ -789,7 +789,7 @@ pub fn find_step(b: Browser, forward: bool, cx: &mut Ctx) {
             .unwrap_or_default()
     });
     if found.is_empty() {
-        cx.toast("[yellow]No matches.[/]");
+        cx.toast("[warning]No matches.[/]");
         return;
     }
     let at = b.find_at.get_untracked();
@@ -866,14 +866,15 @@ pub struct Label {
     pub style: &'static str,
 }
 
-/// The style of a hint's label, as the projection draws it.
-const HINT: &str = "bold black on yellow";
+/// The style of a hint's label, as the projection draws it: the theme's
+/// `hint` role. These are theme styles' names, looked up when drawn.
+const HINT: &str = crate::layout::HINT_STYLE;
 /// The part of a hint's label already typed.
-const HINT_TYPED: &str = "dim black on yellow";
+const HINT_TYPED: &str = "hint.typed";
 /// Find's match.
-const FOUND: &str = "bold black on bright_yellow";
+const FOUND: &str = crate::layout::FIND_CURRENT_STYLE;
 /// Selected text.
-const SELECTED: &str = "reverse";
+const SELECTED: &str = "selection";
 
 /// What the labels are made from.
 #[derive(Clone, Copy, Debug)]
@@ -1576,6 +1577,7 @@ pub fn text_layer(
             len,
             readout,
             // A meter's band, in the terminal's own colour of that name.
+            // roles-guard: allow (a page's meter: content, not chrome)
             colour: Some(crate::indicator::colour(indicator))
                 .filter(|name| matches!(*name, "green" | "yellow" | "red")),
         });
@@ -2249,14 +2251,14 @@ pub fn status(b: Browser) -> String {
             .keymap
             .with(|k| crate::actions::keys_label(k, "media.theatre"));
         return format!(
-            "[bold]theatre[/] | [dim]{} or Esc leaves[/]",
+            "[bold]theatre[/] | [muted]{} or Esc leaves[/]",
             crate::clean::markup(&keys)
         );
     }
     if b.page_keys.get() {
         let what = focus_name(b).unwrap_or_else(|| "the page".into());
         return format!(
-            "[bold black on green] page keys [/] {} has the keyboard · [dim]Esc gives it back[/]",
+            "[hint] page keys [/] {} has the keyboard · [muted]Esc gives it back[/]",
             crate::clean::markup(&crate::clean::truncate(&what, 60))
         );
     }
@@ -2270,7 +2272,7 @@ pub fn status(b: Browser) -> String {
         parts.push(crate::clean::markup(&crate::clean::truncate(&focus, 60)));
     }
     parts.push(format!(
-        "[dim]{} projection[/]",
+        "[muted]{} projection[/]",
         crate::clean::markup(&leave)
     ));
     parts.join(" | ")
@@ -2562,7 +2564,11 @@ pub fn view(b: Browser) -> Node {
                 filled[label.row] = width;
             }
             let mut next = columns(row, 0, label.column);
-            next.push(Segment::new(text, Style::parse(label.style).ok()));
+            // (A theme style by its name; a definition still parses.)
+            let style = console
+                .get_style(&rich::style::StyleType::Name(label.style.to_string()))
+                .ok();
+            next.push(Segment::new(text, style));
             next.extend(columns(row, label.column + cells, width));
             *row = next;
         }

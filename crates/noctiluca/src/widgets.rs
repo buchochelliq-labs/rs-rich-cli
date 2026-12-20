@@ -193,13 +193,13 @@ fn check_state(checked: Option<Check>) -> CheckState {
 fn status_of(state: &DraftState<String>) -> String {
     match state {
         DraftState::Clean => String::new(),
-        DraftState::Dirty => "[dim]● edited · Enter applies[/]".into(),
-        DraftState::Pending => "[dim]… applying[/]".into(),
+        DraftState::Dirty => "[muted]● edited · Enter applies[/]".into(),
+        DraftState::Pending => "[muted]… applying[/]".into(),
         DraftState::Conflict { remote } => format!(
-            "[bold yellow]⚠ the page changed it to {:?} · Ctrl+R takes it[/]",
+            "[b][warning]⚠ the page changed it to {:?} · Ctrl+R takes it[/][/]",
             markup(&crate::clean::truncate(remote, 30))
         ),
-        DraftState::Failed(why) => format!("[red]✗ {}[/]", markup(why)),
+        DraftState::Failed(why) => format!("[error]✗ {}[/]", markup(why)),
     }
 }
 
@@ -213,7 +213,7 @@ fn act(browser: Browser, web: &Rc<WebControl>, node: NodeId, intent: Intent, cx:
     let page = browser.page.with_untracked(Clone::clone);
     let Some(page) = page else { return };
     let Some(control) = page.control(node) else {
-        cx.toast("[red]That control is gone from the page.[/]");
+        cx.toast("[error]That control is gone from the page.[/]");
         return;
     };
     web.pending.set(true);
@@ -387,10 +387,14 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                 );
             });
             row([
-                label(format!("{name} ")).auto(),
+                caption(&name),
+                // As wide as a field, not the whole row: its arrow stays
+                // near its value.
                 mark(&web, stock_select(options, web.key))
                     .disabled_when(disabled)
-                    .flex(1),
+                    .flex(1)
+                    .max_size(SELECT_CELLS),
+                label("").flex(1),
             ])
         }
         Role::Slider => {
@@ -407,7 +411,7 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                 }
             });
             row([
-                label(format!("{name} ")).auto(),
+                caption(&name),
                 mark(&web, stock_slider(web.number, min..=max.max(min), step))
                     .disabled_when(disabled)
                     .fixed(24),
@@ -448,17 +452,23 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                 })
                 .flex(1);
             let status = web.status;
-            grid(
-                [],
-                [
-                    label(format!("{name} ")).auto(),
-                    field,
-                    text(move || status.get()).auto(),
-                ],
-            )
-            .adaptive_columns(28, 3)
-            .rows([Size::Auto])
-            .gap(1)
+            // The label keeps its own width, so the field starts right
+            // after it (and in one column with the form's other
+            // controls); the field's state stands beside the field where
+            // there is room, else under it.
+            let field = grid([], [field, text(move || status.get()).auto()])
+                .adaptive_columns(28, 2)
+                .rows([Size::Auto])
+                .gap(1);
+            // A label that fits the caption's column shares the row with
+            // its field. A longer one would take the row on a narrow
+            // terminal and leave the field no columns: it stands on rows
+            // of its own, the field under it at the full width.
+            if rich::cells::cell_len(control.name.trim()) >= usize::from(CAPTION_CELLS) {
+                column([label(name.clone()).auto(), field.auto()])
+            } else {
+                row([caption(&name), field.flex(1)])
+            }
         }
     };
     // Link hints label widgets too: the hint of each control of the group.
@@ -478,7 +488,7 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                             .get(*i)
                             .is_some_and(|c| nodes.contains(&c.node))
                     })
-                    .map(|(label, _)| format!("[bold black on yellow]\\[{label}][/]"))
+                    .map(|(label, _)| format!("[hint]\\[{label}][/]"))
                     .collect()
             })
         })
@@ -497,6 +507,19 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
     }
 }
 
+/// The fewest cells a control's label takes: short labels (`Name`,
+/// `Secret`) then end in one column, and their controls start in one. A
+/// text field's label that does not fit them stands above its field.
+const CAPTION_CELLS: u16 = 10;
+
+/// The most cells a select takes in the reader.
+const SELECT_CELLS: u16 = 40;
+
+/// A control's label, before its widget.
+fn caption(name: &str) -> Node {
+    label(format!("{name} ")).auto().min_size(CAPTION_CELLS)
+}
+
 /// Keep `node`'s id as the widget to focus for its control.
 fn mark(web: &WebControl, node: Node) -> Node {
     web.widget.set(Some(node.id()));
@@ -510,7 +533,7 @@ fn commit(browser: Browser, web: &Rc<WebControl>, node: NodeId, password: bool, 
     let commit = match request {
         Ok(commit) => commit,
         Err(why) => {
-            cx.toast(format!("[yellow]{}[/]", markup(&why)));
+            cx.toast(format!("[warning]{}[/]", markup(&why)));
             return;
         }
     };

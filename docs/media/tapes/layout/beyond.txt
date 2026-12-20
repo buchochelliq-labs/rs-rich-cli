@@ -1,4 +1,4 @@
- Explorer │ Sizes │ Flex │ Beyond
+ Explorer │ Sizes │ Flex │▌Beyond
 What ratatui's layout has no counterpart for. The `align` example changes each of these with a key.
 align_items(Start)       align_items(Center)      align_items(End)         align_items(Stretch)
 ╭─ a ─╮ ╭─ b ─╮ ╭─ c ─╮          ╭─ b ─╮ ╭─ c ─╮          ╭─ b ─╮          ╭─ a ─╮ ╭─ b ─╮ ╭─ c ─╮

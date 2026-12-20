@@ -226,7 +226,7 @@ pub fn page(start: StartPage) -> Node {
     .auto();
     let page = column([
         top,
-        hints(&start.keymap).fixed(1),
+        // (Its keys are in the status bar's key row, as on every page.)
         bookmarks(start.clone()).flex(1),
     ])
     .gap(1)
@@ -240,7 +240,7 @@ fn title_block(art: AnimatedBanner, play: BannerPlay) -> Node {
     let (art_w, _) = art.size();
     let port = viewport();
     let tagline = label(format!(
-        "[b]{TAGLINE}[/] [dim]· Noctiluca {}[/]",
+        "[b]{TAGLINE}[/] [muted]· Noctiluca {}[/]",
         env!("CARGO_PKG_VERSION")
     ))
     .fixed(1);
@@ -290,27 +290,15 @@ fn fish(art: AnimatedBanner, play: BannerPlay, about: Rc<dyn Fn(&mut Ctx)>, at: 
     .on_key("enter", move |cx| about(cx))
 }
 
-/// The key hints: the keys this keymap binds to opening an address, the
-/// bookmarks, the actions list, the about page and quitting.
-fn hints(keymap: &Keymap) -> Node {
-    let parts: Vec<String> = [
-        ("open", "open an address"),
-        ("bookmarks", "bookmarks"),
-        ("actions", "all actions"),
-        ("about", "about"),
-        ("quit", "quit"),
-    ]
-    .iter()
-    .filter_map(|(id, what)| {
-        let keys = keys_label(keymap, id);
-        (!keys.is_empty()).then(|| format!("[b]{}[/] {what}", crate::clean::markup(&keys)))
-    })
-    .collect();
-    label(format!(
-        "{} [dim]· Tab: the lanternfish[/]",
-        parts.join(" · ")
-    ))
-}
+/// The start page's keys, for the status bar's key row: the action and
+/// what the row says of it. `Tab` reaches the lanternfish.
+pub(crate) const KEYS: [(&str, &str); 5] = [
+    ("open", "open an address"),
+    ("bookmarks", "bookmarks"),
+    ("actions", "all actions"),
+    ("about", "about"),
+    ("quit", "quit"),
+];
 
 /// The bookmarks heading and list: Enter opens the one selected.
 fn bookmarks(start: StartPage) -> Node {
@@ -345,7 +333,7 @@ fn bookmarks(start: StartPage) -> Node {
         .flex(1);
     let add = keys_label(&start.keymap, "bookmark");
     let empty = label(format!(
-        "[dim]No bookmarks yet: on a page, {} keeps it.[/]",
+        "[muted]No bookmarks yet: on a page, {} keeps it.[/]",
         crate::clean::markup(&add)
     ))
     .fixed(1);

@@ -41,6 +41,10 @@ pub struct Args {
     /// `--transparent`: where a page sets no background, the terminal's
     /// own shows.
     pub transparent: bool,
+    /// `--theme NAME`: the chrome's theme.
+    pub theme: Option<String>,
+    /// `--stylesheet FILE`: a stylesheet over the theme.
+    pub stylesheet: Option<PathBuf>,
     /// `--ssh HOST`: Chrome runs here, its network goes through HOST
     /// (the crate's `ssh` module).
     pub ssh: Option<String>,
@@ -112,6 +116,10 @@ usage: noctiluca [OPTIONS] [URL | FILE | KEYWORD WORDS…]
                                        clicks; its own text selection)
   --transparent                        let the terminal's background show where a
                                        page sets none of its own
+  --theme NAME                         the chrome's theme: auto (by the terminal's
+                                       background, the default), tide-dark,
+                                       tide-light, or a palette theme such as nord
+  --stylesheet FILE                    a stylesheet over the theme
   --ssh [USER@]HOST                    run Chrome here, but make every request
                                        through HOST (its localhost is localhost)
   --ssh-arg ARG                        an option for that ssh (repeatable:
@@ -218,6 +226,19 @@ pub fn parse_args(args: &[String]) -> Result<Run, String> {
             "--no-js" => parsed.no_js = true,
             "--no-mouse" => parsed.no_mouse = true,
             "--transparent" => parsed.transparent = true,
+            "--theme" => {
+                let value = value_of(name, inline, &mut rest)?;
+                if !rich_intuituive::Theme::is_choice(&value) {
+                    return Err(format!(
+                        "--theme takes {}, not {value:?}",
+                        crate::config::THEME_NAMES
+                    ));
+                }
+                parsed.theme = Some(value);
+            }
+            "--stylesheet" => {
+                parsed.stylesheet = Some(PathBuf::from(value_of(name, inline, &mut rest)?));
+            }
             "--no-adapt" => parsed.no_adapt = true,
             "--adapt" => {
                 let value = value_of(name, inline, &mut rest)?;

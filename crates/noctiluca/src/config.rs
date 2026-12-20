@@ -10,6 +10,8 @@
 //! - `[media]`: `audio`, `fps` (moving pictures' ceiling), `images`,
 //!   `bandwidth` (bytes a second for moving pictures: `"512K"`, `"4M"`).
 //! - `[profile]`: `name`, a kept profile (opt-in).
+//! - `[look]`: `theme` (`auto`, `tide-dark`, `tide-light`, a palette
+//!   theme's name) and `stylesheet`, a file over it.
 //! - `[adapt]`: each terminal adaptation by name (`collapse-nav = false`),
 //!   on or off; see the crate's `adapt` module.
 //! - `[site."PATTERN"]`: per-site `view`, `images`, `audio`, `fps`,
@@ -26,6 +28,24 @@ use std::path::{Path, PathBuf};
 use crate::Error;
 use crate::adapt::{Adapt, RULES, Rule};
 use crate::url::{complete_address, encode_query, host, looks_like_address};
+
+/// What a theme's name may be, for a warning.
+pub(crate) const THEME_NAMES: &str = "a theme's name: auto, tide-dark, tide-light, dark, light, \
+     mono, or a palette theme (textual-dark, nord, gruvbox, dracula, tokyo-night, …)";
+
+/// A stylesheet's path as the user wrote it: `~/` is the home directory,
+/// and a relative path starts at `base`.
+pub(crate) fn sheet_path(written: &Path, base: Option<&Path>) -> PathBuf {
+    if let Ok(rest) = written.strip_prefix("~")
+        && let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+    {
+        return PathBuf::from(home).join(rest);
+    }
+    match base {
+        Some(base) => base.join(written),
+        None => written.to_path_buf(),
+    }
+}
 
 /// A view of a page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -246,6 +266,10 @@ pub struct Config {
     /// `[startup] transparent`: where a page sets no background of its
     /// own, the terminal's own background shows (see `--transparent`).
     pub(crate) transparent: bool,
+    /// `[look] theme`: the chrome's theme, a name `Theme::chosen` knows.
+    pub(crate) theme: Option<String>,
+    /// `[look] stylesheet`: a stylesheet over the theme, as written.
+    pub(crate) stylesheet: Option<PathBuf>,
     /// `[startup] history`: the pages visited are kept (on).
     pub(crate) history: bool,
     /// `[startup] restore`: the tabs of the last session come back when
@@ -387,6 +411,8 @@ impl Default for Config {
             sites: Vec::new(),
             adapt: Adapt::default(),
             transparent: false,
+            theme: None,
+            stylesheet: None,
             history: true,
             restore: true,
             agent: Agent::default(),
@@ -567,6 +593,22 @@ impl Config {
         self.path.as_deref()
     }
 
+    /// `[look] theme`: the chrome's theme by name, if one is set.
+    pub fn theme(&self) -> Option<&str> {
+        self.theme.as_deref()
+    }
+
+    /// `[look] stylesheet`: the stylesheet over the theme, if one is set:
+    /// `~/` is the home directory, and a relative path starts at the
+    /// config file's directory.
+    pub fn stylesheet(&self) -> Option<PathBuf> {
+        let written = self.stylesheet.as_deref()?;
+        Some(sheet_path(
+            written,
+            self.path.as_deref().and_then(Path::parent),
+        ))
+    }
+
     /// `[search] url`: the search engine, `{}` for the query.
     pub fn search(&self) -> &str {
         &self.search
@@ -689,6 +731,7 @@ impl Config {
         let (mut home, mut view) = (None, View::Projection);
         let mut view_set = false;
         let mut transparent = false;
+        let (mut theme, mut stylesheet) = (None, None);
         let (mut history, mut restore) = (true, true);
         let (mut audio, mut fps, mut images) = (false, 30u32, Images::Auto);
         let mut blocks = rich_art::cells::CellGlyphs::Quadrants;
@@ -895,6 +938,27 @@ impl Config {
                         }
                     }
                 }
+                "look" => {
+                    for (key, value) in body {
+                        match (key.as_str(), value.as_str()) {
+                            ("theme", Some(name)) => {
+                                if rich_intuituive::Theme::is_choice(name) {
+                                    theme = Some(name.trim().to_string());
+                                } else {
+                                    warn(format!("look.theme: {name:?} is not {THEME_NAMES}"));
+                                }
+                            }
+                            ("stylesheet", Some(path)) if !path.trim().is_empty() => {
+                                stylesheet = Some(PathBuf::from(path));
+                            }
+                            ("theme", None) => warn(format!("look.theme: expected {THEME_NAMES}")),
+                            ("stylesheet", _) => {
+                                warn("look.stylesheet: expected a file's path".into())
+                            }
+                            _ => warn(format!("look.{key}: unknown key")),
+                        }
+                    }
+                }
                 "site" => {
                     for (pattern, value) in body {
                         match value.as_table() {
@@ -922,6 +986,8 @@ impl Config {
         config.sites = sites;
         config.adapt = adapt;
         config.transparent = transparent;
+        config.theme = theme;
+        config.stylesheet = stylesheet;
         config.history = history;
         config.restore = restore;
         config.agent = agent;
@@ -1452,6 +1518,24 @@ mod tests {
         assert!(config.shortcuts.contains_key("wiki"));
         // The sample spells out the defaults.
         assert_eq!(config.adapt, Adapt::default());
+        assert_eq!(config.theme(), Some("auto"));
+    }
+
+    #[test]
+    fn the_look_is_a_theme_that_exists_and_a_stylesheet() {
+        let config =
+            Config::parse("[look]\ntheme = \"tide-light\"\nstylesheet = \"/a/my.css\"\n").unwrap();
+        assert!(config.warnings.is_empty(), "{:?}", config.warnings);
+        assert_eq!(config.theme(), Some("tide-light"));
+        assert_eq!(config.stylesheet(), Some(PathBuf::from("/a/my.css")));
+        assert_eq!(
+            sheet_path(Path::new("my.css"), Some(Path::new("/c"))),
+            Path::new("/c/my.css")
+        );
+        let config = Config::parse("[look]\ntheme = \"no-such\"\nfont = 1\n").unwrap();
+        assert_eq!(config.theme(), None);
+        assert_eq!(config.warnings.len(), 2, "{:?}", config.warnings);
+        assert!(config.warnings.iter().any(|w| w.contains("look.theme")));
     }
 
     #[test]

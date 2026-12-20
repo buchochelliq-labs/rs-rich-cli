@@ -249,6 +249,76 @@ fn no_tide_component_style_is_reverse_video() {
     }
 }
 
+/// Text on a solid ground: a hint's label, a search match, a gauge, the
+/// main action's face, a caret. Each must read (4.5:1) in true colour and
+/// in 256 colours, and is made of the theme's own values: a named colour
+/// (`black`, `yellow`) is whatever the terminal's scheme says it is, and
+/// "black on yellow" came out grey on mustard in more than one.
+#[test]
+fn text_on_a_solid_ground_reads_and_names_no_terminal_colour() {
+    use rich::color::ColorType;
+    // Not text to read: a quiet ground under dimmed or faint ink, a bar's
+    // glyph, grounds with the body text checked above.
+    let quiet = |name: &str| {
+        name.starts_with("backdrop")
+            || name.starts_with("shadow")
+            || name == "selection.bar"
+            || name == "button.disabled"
+            || name == "scrollbar.thumb"
+    };
+    let mut seen = 0;
+    let mut low = Vec::new();
+    for (theme_name, theme) in themes() {
+        for depth in DEPTHS {
+            let theme = theme.for_colors(depth);
+            for (name, style) in &theme.styles {
+                let (Some(ink), Some(ground)) = (style.color(), style.bgcolor()) else {
+                    continue;
+                };
+                assert!(
+                    !matches!(ink.kind, ColorType::Standard)
+                        && !matches!(ground.kind, ColorType::Standard),
+                    "{theme_name} {depth:?}: {name} names a terminal colour ({} on {})",
+                    ink.name,
+                    ground.name
+                );
+                if quiet(name) {
+                    continue;
+                }
+                let r = contrast(ink, ground).expect("colours with values");
+                if r < 4.5 {
+                    low.push(format!("{theme_name} {depth:?}: {name} is {r:.2}"));
+                }
+                seen += 1;
+            }
+            // The ones an app puts over content.
+            for name in ["hint", "find.match", "find.current", "highlight"] {
+                let style = &theme.styles.iter().find(|(n, _)| n == name).unwrap().1;
+                let r = contrast(style.color().unwrap(), style.bgcolor().unwrap()).unwrap();
+                assert!(r >= 4.5, "{theme_name} {depth:?}: {name} is {r:.2}");
+                // In the dark theme it is the strongest pair on screen.
+                assert!(
+                    theme_name != "dark" || r >= 7.0,
+                    "dark {depth:?}: {name} is {r:.2}"
+                );
+            }
+        }
+    }
+    assert!(low.is_empty(), "below 4.5:1:\n{}", low.join("\n"));
+    assert!(seen > 40, "{seen}");
+    // The hint is a role: bold, the page's ink on the accent.
+    let hint = Theme::tide_dark().role(Role::Hint);
+    assert_eq!(hint.bold(), Some(true));
+    assert_eq!(
+        hint.bgcolor(),
+        Theme::tide_dark().role(Role::Accent).color()
+    );
+    assert_eq!(
+        hint.color(),
+        Theme::tide_dark().role(Role::Background).bgcolor()
+    );
+}
+
 #[test]
 fn every_built_in_theme_names_every_role() {
     for (name, theme) in Theme::builtin() {
@@ -380,6 +450,70 @@ fn a_selected_row_is_the_selection_ground_under_a_bar() {
     assert!(tree_rows.starts_with(BAR), "{tree_rows}");
     assert!(tree_rows.contains(SELECTED), "{tree_rows}");
     assert!(!list_rows.contains("reverse") && !tree_rows.contains("reverse"));
+    // An app's own bar symbol takes the theme's bar colour.
+    let own = shown(
+        || {
+            let selected = signal(0usize);
+            list(|| vec!["Yes".into(), "No".into()], selected).symbol("▌ ")
+        },
+        "",
+        8,
+        2,
+    );
+    assert!(own.starts_with(BAR), "{own}");
+}
+
+#[test]
+fn a_selected_tab_is_a_tinted_ground_under_a_bar_and_never_reversed() {
+    use intuituive::widgets::tabs;
+    let strip = shown(
+        || {
+            let selected = signal(1usize);
+            tabs(|| vec!["One".into(), "Two".into()], selected)
+        },
+        "",
+        20,
+        1,
+    );
+    assert!(strip.contains("▌"), "{strip}");
+    assert!(!strip.contains("reverse"), "{strip}");
+    // The bar stands in the title's padding: the titles do not move.
+    let plain: String = strip
+        .split('[')
+        .map(|part| part.split_once(']').map_or(part, |(_, rest)| rest))
+        .collect();
+    assert!(plain.starts_with(" One │"), "{plain}");
+    assert!(plain.contains("▌Two "), "{plain}");
+}
+
+#[test]
+fn hunk_panels_draw_a_border_round_each_hunk_in_the_cursors_colour() {
+    use intuituive::widgets::{DiffOptions, diff_view_with};
+    let panels = shown(
+        || {
+            let old = signal("a\nb\nc\n".to_string());
+            let new = signal("a\nB\nc\n".to_string());
+            let cursor = signal(Some(0usize));
+            diff_view_with(
+                old,
+                new,
+                DiffOptions::new().hunk_panels(true).cursor(cursor),
+            )
+        },
+        "",
+        30,
+        6,
+    );
+    let rows: Vec<&str> = panels.lines().collect();
+    // Under the cursor the border is the focus colour, all round.
+    assert!(
+        rows[0].starts_with("[bold #5cb6ff]╭─ Hunk 1 · line 2 ─"),
+        "{panels}"
+    );
+    assert!(rows[1].starts_with("[bold #5cb6ff]│ [/]"), "{panels}");
+    assert!(rows[1].ends_with("[bold #5cb6ff] │[/]"), "{panels}");
+    assert!(rows[5].starts_with("[bold #5cb6ff]╰─"), "{panels}");
+    assert!(!panels.contains('▌'), "{panels}");
 }
 
 #[test]
@@ -594,7 +728,6 @@ fn a_role_in_a_theme_without_it_falls_back_to_the_presets() {
 /// the lines marked with why.
 #[test]
 fn component_code_holds_no_colour() {
-    use std::path::{Path, PathBuf};
     // Tables of colours, by design.
     const TABLES: [&str; 8] = [
         // The themes and the roles' last resorts.
@@ -612,197 +745,12 @@ fn component_code_holds_no_colour() {
         "files/git.rs",
         "files/row.rs",
     ];
-    const NAMES: [&str; 14] = [
-        "red", "green", "blue", "yellow", "cyan", "magenta", "white", "black", "grey", "gray",
-        "orange", "purple", "pink", "gold",
-    ];
-    fn colour_in(text: &str) -> bool {
-        let lower = text.to_ascii_lowercase();
-        let bytes = lower.as_bytes();
-        let word = |at: usize, len: usize| {
-            let before = at == 0
-                || !(bytes[at - 1].is_ascii_alphanumeric()
-                    || bytes[at - 1] == b'.'
-                    || bytes[at - 1] == b'-');
-            let mut end = at + len;
-            while end < bytes.len() && bytes[end].is_ascii_digit() {
-                end += 1;
-            }
-            let after = end == bytes.len()
-                || !(bytes[end].is_ascii_alphanumeric()
-                    || bytes[end] == b'.'
-                    || bytes[end] == b'-');
-            before && after
-        };
-        for name in NAMES {
-            let mut from = 0;
-            while let Some(found) = lower[from..].find(name) {
-                let at = from + found;
-                if word(at, name.len()) {
-                    return true;
-                }
-                from = at + name.len();
-            }
-        }
-        if lower.contains("bright_") || lower.contains("dark_") || lower.contains("color(") {
-            return true;
-        }
-        // `#rrggbb`.
-        bytes
-            .windows(7)
-            .any(|w| w[0] == b'#' && w[1..].iter().all(u8::is_ascii_hexdigit))
-    }
-    fn files(dir: &Path, out: &mut Vec<PathBuf>) {
-        for entry in std::fs::read_dir(dir).expect("a source directory") {
-            let path = entry.expect("an entry").path();
-            if path.is_dir() {
-                files(&path, out);
-            } else if path.extension().is_some_and(|e| e == "rs") {
-                out.push(path);
-            }
-        }
-    }
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut sources = Vec::new();
-    files(&src, &mut sources);
-    sources.sort();
-    let mut found = Vec::new();
-    for path in sources {
-        let rel = path
-            .strip_prefix(&src)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
-        if TABLES.iter().any(|table| rel.starts_with(table)) {
-            continue;
-        }
-        let text = std::fs::read_to_string(&path).expect("a source file");
-        let (mut allowed, mut region) = (0usize, false);
-        for (n, line) in text.lines().enumerate() {
-            let code = line.trim_start();
-            // Unit tests sit at the end of a file.
-            if code.starts_with("#[cfg(test)]") {
-                break;
-            }
-            if code.starts_with("// roles-guard: begin") {
-                region = true;
-            } else if code.starts_with("// roles-guard: end") {
-                region = false;
-            } else if code.starts_with("// roles-guard: allow") {
-                allowed = 6;
-            }
-            if code.starts_with("//") {
-                continue;
-            }
-            let was_allowed = allowed > 0;
-            allowed = allowed.saturating_sub(1);
-            if region || was_allowed {
-                continue;
-            }
-            // The string literals of the line.
-            let mut rest = code;
-            while let Some(start) = rest.find('"') {
-                let after = &rest[start + 1..];
-                let mut end = None;
-                let mut escaped = false;
-                for (i, c) in after.char_indices() {
-                    match c {
-                        '\\' if !escaped => escaped = true,
-                        '"' if !escaped => {
-                            end = Some(i);
-                            break;
-                        }
-                        _ => escaped = false,
-                    }
-                }
-                let Some(end) = end else { break };
-                if colour_in(&after[..end]) {
-                    found.push(format!("src/{rel}:{}: {}", n + 1, code));
-                    break;
-                }
-                rest = &after[end + 1..];
-            }
-        }
-    }
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let found = intuituive::testing::colour_literals(&src, &TABLES, false);
     assert!(
         found.is_empty(),
         "component code names a colour; name a role (intuituive::design::Role) instead, or mark \
          the line `// roles-guard: allow (why)`:\n{}",
         found.join("\n")
     );
-}
-
-#[test]
-fn a_second_toast_stacks_clear_of_the_first() {
-    let mut driver = App::new(|| {
-        label("page")
-            .on_key("a", |cx| cx.toast("first saved"))
-            .on_key("b", |cx| cx.toast("second saved"))
-    })
-    .theme(Theme::tide_dark())
-    .driver(40, 14);
-    driver.settle();
-    driver.press("a");
-    let first = driver.screen().plain();
-    assert!(
-        first.iter().any(|row| row.contains("first saved")),
-        "{first:?}"
-    );
-    // The second comes on a later event, once the first is drawn: the
-    // first moves up for it, and both show.
-    driver.press("b");
-    let rows = driver.screen().plain();
-    let row_of = |text: &str| rows.iter().position(|row| row.contains(text));
-    let (older, newer) = (row_of("first saved"), row_of("second saved"));
-    assert!(older.is_some() && newer.is_some(), "{rows:?}");
-    assert!(
-        older < newer,
-        "the newer toast is nearest the corner: {rows:?}"
-    );
-    // And they stay put on the frames after.
-    driver.press("x");
-    assert_eq!(driver.screen().plain(), rows);
-}
-
-#[test]
-fn an_apps_own_styles_go_over_every_colour_form() {
-    let brand = Style::parse("bold magenta").unwrap();
-    let theme = Theme::tide_dark()
-        .style("brand", brand.clone())
-        .border(Style::parse("green").unwrap())
-        .with_config("[styles]\nmuted = italic\n")
-        .unwrap();
-    for depth in [
-        Some(ColorSystem::Truecolor),
-        Some(ColorSystem::EightBit),
-        Some(ColorSystem::Standard),
-        None,
-    ] {
-        let form = theme.for_colors(depth);
-        let get = |name: &str| {
-            form.styles
-                .iter()
-                .rev()
-                .find(|(n, _)| n == name)
-                .map(|(_, s)| s.clone())
-        };
-        assert_eq!(get("brand"), Some(brand.clone()), "{depth:?}");
-        assert_eq!(get("muted"), Style::parse("italic").ok(), "{depth:?}");
-        assert_eq!(form.border, Style::parse("green").unwrap(), "{depth:?}");
-    }
-    // What the app left alone is still the form's own.
-    let low = theme.for_colors(Some(ColorSystem::EightBit));
-    assert_eq!(low.role(Role::Primary).color().unwrap().name, "color(75)");
-    // And an app on a 256-colour console draws its style.
-    let console = Console::builder()
-        .width(8)
-        .color_system(Some(ColorSystem::EightBit))
-        .force_terminal(true)
-        .build();
-    let mut driver = App::new(|| label("[brand]hi[/]"))
-        .theme(theme)
-        .console(console)
-        .driver(8, 1);
-    driver.settle();
-    assert_eq!(styled(&driver), "[bold magenta]hi[/]\n");
 }

@@ -246,6 +246,15 @@ pub fn log_lines(log: &Log, width: usize, rows: usize, page: &Page, marks: &Mark
     lines
 }
 
+/// The style of a link hint's label, here and over Chrome's pixels: the
+/// theme's `hint` role (its page ink on the accent ground, bold), which
+/// reads whatever the terminal's own colours are. Named colours (`black
+/// on yellow`) came out grey on mustard in some schemes.
+pub(crate) const HINT_STYLE: &str = "hint";
+/// A match of find in page, and the one find is on: theme styles too.
+pub(crate) const FIND_STYLE: &str = "find.match";
+pub(crate) const FIND_CURRENT_STYLE: &str = "find.current";
+
 /// Lines as rich text, one per row, no wrapping.
 pub fn to_text(lines: &[Line], marks: &Marks, first_row: usize) -> Text {
     let mut text = Text::new("").no_wrap(true);
@@ -257,7 +266,9 @@ pub fn to_text(lines: &[Line], marks: &Marks, first_row: usize) -> Text {
         let start = text.plain().len();
         for span in &line.spans {
             let hovered = marks.hover.is_some() && span.control == marks.hover;
-            let style = if hovered && span.picture.is_none() {
+            // (A hint's label keeps its own look: it is a theme style's
+            // name, which takes no more words.)
+            let style = if hovered && span.picture.is_none() && span.style != HINT_STYLE {
                 Some(format!("{} {HOVER_STYLE}", span.style).as_str().into())
             } else {
                 (!span.style.is_empty()).then(|| span.style.as_str().into())
@@ -270,9 +281,9 @@ pub fn to_text(lines: &[Line], marks: &Marks, first_row: usize) -> Text {
             for (k, (at, len)) in matches(&plain, query).into_iter().enumerate() {
                 let current = marks.current == Some((first_row + n, k));
                 let style = if current {
-                    "bold black on bright_yellow"
+                    FIND_CURRENT_STYLE
                 } else {
-                    "black on yellow"
+                    FIND_STYLE
                 };
                 text.stylize(style, start + byte(at), start + byte(at + len));
             }
@@ -403,7 +414,7 @@ fn spans(runs: &[Run], base: &str, page: &Page, marks: &Marks) -> Vec<Span> {
         {
             out.push(Span {
                 text: format!("[{label}]"),
-                style: "bold black on yellow".into(),
+                style: HINT_STYLE.into(),
                 control: run.control,
                 picture: None,
             });
@@ -1911,7 +1922,7 @@ fn project_part(
                     if let Some(label) = marks.hints.get(&c) {
                         first.push(Span {
                             text: format!("[{label}]"),
-                            style: "bold black on yellow".into(),
+                            style: HINT_STYLE.into(),
                             control: Some(c),
                             picture: None,
                         });
@@ -2325,7 +2336,7 @@ fn project_part(
                 if let Some(label) = marks.hints.get(index) {
                     first.push(Span {
                         text: format!("[{label}]"),
-                        style: "bold black on yellow".into(),
+                        style: HINT_STYLE.into(),
                         control: Some(*index),
                         picture: None,
                     });
@@ -2368,7 +2379,7 @@ fn project_part(
                 if let Some(label) = marks.hints.get(index) {
                     first.push(Span {
                         text: format!("[{label}]"),
-                        style: "bold black on yellow".into(),
+                        style: HINT_STYLE.into(),
                         control: Some(*index),
                         picture: None,
                     });

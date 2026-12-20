@@ -463,7 +463,7 @@ impl Browser {
             }
             self.stop_told.set(true);
         }
-        cx.toast(format!("[red]{}[/]", markup(&text)));
+        cx.toast(format!("[error]{}[/]", markup(&text)));
     }
 
     /// A new page state: when the browser has just stopped, or its page
@@ -478,11 +478,11 @@ impl Browser {
         {
             self.stop_told.set(false);
             let said = markup(&crate::clean::stopped(now));
-            self.say(format!("[red]{said}[/] {reload} restarts it"));
+            self.say(format!("[error]{said}[/] {reload} restarts it"));
         } else if state.crashed && !crashed {
             self.stop_told.set(false);
             let said = markup(crate::clean::CRASHED);
-            self.say(format!("[red]{said}.[/] {reload} reloads it"));
+            self.say(format!("[error]{said}.[/] {reload} reloads it"));
         } else if (error.is_some() && state.error.is_none()) || (crashed && !state.crashed) {
             self.stop_told.set(false);
         }
@@ -815,7 +815,7 @@ fn target_availability(b: Browser, target: &Target) -> Result<(), String> {
 #[doc(hidden)]
 pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
     if let Err(why) = availability(b, id) {
-        cx.toast(format!("[yellow]{}[/]", markup(&why)));
+        cx.toast(format!("[warning]{}[/]", markup(&why)));
         return;
     }
     let rows = b.viewport.get_untracked().1.saturating_sub(4).max(1) as u64;
@@ -870,7 +870,7 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
             // Videos too: no frames while frozen.
             send_regions(b);
             b.say(if frozen {
-                "[yellow]Moving pictures frozen[/] · F4 resumes"
+                "[warning]Moving pictures frozen[/] · F4 resumes"
             } else {
                 "Moving pictures resumed"
             });
@@ -889,7 +889,7 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
         "find.next" | "find.previous" => {
             let found = find_rows(b);
             if found.is_empty() {
-                cx.toast("[yellow]No matches.[/]");
+                cx.toast("[warning]No matches.[/]");
                 return;
             }
             let at = b.find_at.get_untracked();
@@ -939,7 +939,7 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
             });
             match result {
                 Ok(()) => cx.toast(format!("Bookmarked {}.", markup(&title))),
-                Err(e) => cx.toast(format!("[red]{}[/]", markup(&e.to_string()))),
+                Err(e) => cx.toast(format!("[error]{}[/]", markup(&e.to_string()))),
             }
         }
         "bookmarks" => bookmarks_list(b, cx),
@@ -965,7 +965,7 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
         "adapt" => {
             b.faithful.update(|f| *f = !*f);
             if b.faithful.get_untracked() {
-                b.say("[yellow]faithful[/] projection: no terminal adaptations");
+                b.say("[warning]faithful[/] projection: no terminal adaptations");
             } else {
                 let on = b.adapt.get_untracked().active().count();
                 b.say(format!("adapted projection: {on} adaptations on"));
@@ -996,7 +996,7 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
                     "live log: following its newest entries".to_string()
                 } else {
                     format!(
-                        "live log: [yellow]paused[/] · {} to follow again",
+                        "live log: [warning]paused[/] · {} to follow again",
                         markup(&keys_label_of(b, "log.newer"))
                     )
                 });
@@ -1119,7 +1119,7 @@ fn about(b: Browser, answers: Vec<String>, product: String, cx: &mut Ctx) {
                 format!("Browser: {}", markup(&product)),
                 String::new(),
                 if faithful {
-                    "[bold]Terminal adaptations[/]: [yellow]off, the faithful projection[/]".into()
+                    "[bold]Terminal adaptations[/]: [warning]off, the faithful projection[/]".into()
                 } else {
                     "[bold]Terminal adaptations[/] (active rules):".into()
                 },
@@ -1127,8 +1127,8 @@ fn about(b: Browser, answers: Vec<String>, product: String, cx: &mut Ctx) {
             for rule in RULES {
                 let on = configured.on(rule.rule) && !faithful;
                 lines.push(format!(
-                    " {} {:<20} [dim]{}[/]",
-                    if on { "[green]on [/]" } else { "[dim]off[/]" },
+                    " {} {:<20} [muted]{}[/]",
+                    if on { "[success]on [/]" } else { "[muted]off[/]" },
                     rule.name,
                     markup(rule.what)
                 ));
@@ -1140,7 +1140,7 @@ fn about(b: Browser, answers: Vec<String>, product: String, cx: &mut Ctx) {
             );
             for ((name, kind), answer) in crate::about::CODECS.iter().zip(&answers) {
                 lines.push(format!(
-                    " {:<14} {:<15} [dim]{}[/]",
+                    " {:<14} {:<15} [muted]{}[/]",
                     name,
                     crate::about::verdict(answer),
                     markup(kind)
@@ -1148,7 +1148,7 @@ fn about(b: Browser, answers: Vec<String>, product: String, cx: &mut Ctx) {
             }
             lines.push(String::new());
             lines.push(format!(
-                "[dim]{} toggles adapted and faithful · \\[adapt] in the config or --adapt=-RULE switch one off · Esc closes[/]",
+                "[muted]{} toggles adapted and faithful · \\[adapt] in the config or --adapt=-RULE switch one off · Esc closes[/]",
                 markup(&keys_label_of(b, "adapt"))
             ));
             lines.join("\n")
@@ -1568,15 +1568,15 @@ fn player(b: Browser, node: NodeId) -> Node {
         let sound = if b.config.with(|c| c.audio) {
             ""
         } else {
-            "  [dim]sound is off: --audio turns it on[/]"
+            "  [muted]sound is off: --audio turns it on[/]"
         };
         match playback() {
-            None => format!("[dim]not ready[/]{sound}"),
+            None => format!("[muted]not ready[/]{sound}"),
             Some(p) => format!(
                 " {} / {}{}{sound}",
                 clock(p.time),
                 p.length(),
-                if p.muted { " [yellow]muted[/]" } else { "" }
+                if p.muted { " [warning]muted[/]" } else { "" }
             ),
         }
     })
@@ -1597,7 +1597,7 @@ fn player(b: Browser, node: NodeId) -> Node {
 /// Run a site key's target.
 fn run_target(b: Browser, target: &Target, cx: &mut Ctx) {
     if let Err(why) = target_availability(b, target) {
-        cx.toast(format!("[yellow]{}[/]", markup(&why)));
+        cx.toast(format!("[warning]{}[/]", markup(&why)));
         return;
     }
     match target {
@@ -1814,7 +1814,7 @@ fn send_to_agent(b: Browser, index: usize, cx: &mut Ctx) {
     match to {
         SendTo::Clipboard => {
             cx.copy(text);
-            b.say("[cyan]Sent to the clipboard[/] for the agent");
+            b.say("[primary]Sent to the clipboard[/] for the agent");
         }
         SendTo::Neighbor | SendTo::Pane(_) => {
             let sent = crate::host::detect()
@@ -1826,11 +1826,11 @@ fn send_to_agent(b: Browser, index: usize, cx: &mut Ctx) {
                         .map_err(|e| e.to_string())
                 });
             match sent {
-                Ok(id) => b.say(format!("[cyan]Sent to pane {}[/]", markup(&id))),
+                Ok(id) => b.say(format!("[primary]Sent to pane {}[/]", markup(&id))),
                 Err(why) => {
                     cx.copy(text);
                     cx.toast(format!(
-                        "[yellow]Could not send to a pane ({}): copied instead.[/]",
+                        "[warning]Could not send to a pane ({}): copied instead.[/]",
                         markup(&why)
                     ));
                 }
@@ -1900,7 +1900,7 @@ fn hint_key(b: Browser, key: Key, cx: &mut Ctx) -> bool {
             } else {
                 b.hints.set(None);
                 b.agent_pick.set(false);
-                cx.toast(format!("[yellow]No hint {}.[/]", markup(&hints.typed)));
+                cx.toast(format!("[warning]No hint {}.[/]", markup(&hints.typed)));
             }
         }
         _ => return false,
@@ -2065,7 +2065,7 @@ fn chooser(
                 }
             });
         let count = items.clone();
-        let mut node = column([list.flex(1), label(format!("[dim]{}[/]", hint)).fixed(1)])
+        let mut node = column([list.flex(1), label(format!("[muted]{}[/]", hint)).fixed(1)])
             .focusable()
             .autofocus()
             .on_key("up k", move |_| {
@@ -2187,7 +2187,7 @@ fn bind_picker(b: Browser, cx: &mut Ctx) {
         for action in ACTIONS {
             out.push((
                 Entry {
-                    text: format!("action {}  [dim]{}[/]", action.id, markup(action.label)),
+                    text: format!("action {}  [muted]{}[/]", action.id, markup(action.label)),
                     unavailable: None,
                 },
                 Target::Action(action.id.to_string()),
@@ -2232,14 +2232,14 @@ fn capture_key(b: Browser, target: Target, note: Option<String>, cx: &mut Ctx) {
                 markup(&host2)
             )];
             if let Some(note) = &note {
-                lines.push(format!("[yellow]{}[/]", markup(note)));
+                lines.push(format!("[warning]{}[/]", markup(note)));
             }
             match key.get() {
                 None => lines.push("Press the key. (Esc cancels.)".into()),
                 Some(k) => {
                     if let Some(now) = conflict(b, k) {
                         lines.push(format!(
-                            "[yellow]{} already does {} here: Enter replaces it.[/]",
+                            "[warning]{} already does {} here: Enter replaces it.[/]",
                             markup(&k.to_string()),
                             markup(&now)
                         ));
@@ -2297,7 +2297,7 @@ fn save_binding(b: Browser, pattern: &str, key: Key, target: &Target, cx: &mut C
                 markup(pattern)
             ));
         }
-        Err(e) => cx.toast(format!("[red]{}[/]", markup(&e.to_string()))),
+        Err(e) => cx.toast(format!("[error]{}[/]", markup(&e.to_string()))),
     }
 }
 
@@ -2327,7 +2327,7 @@ fn site_keys_list(b: Browser, cx: &mut Ctx) {
             .into_iter()
             .map(|(pattern, keys, target)| Entry {
                 text: format!(
-                    "{:>10}  {}  [cyan]\\[{}][/]",
+                    "{:>10}  {}  [primary]\\[{}][/]",
                     markup(&keys),
                     markup(&target.describe()),
                     markup(&pattern)
@@ -2356,7 +2356,7 @@ fn site_keys_list(b: Browser, cx: &mut Ctx) {
                     markup(&pattern)
                 ));
             }
-            Err(e) => cx.toast(format!("[red]{}[/]", markup(&e.to_string()))),
+            Err(e) => cx.toast(format!("[error]{}[/]", markup(&e.to_string()))),
         }
     });
     let edit: Choose = Rc::new(move |i, cx| {
@@ -2387,7 +2387,7 @@ fn site_keys_list(b: Browser, cx: &mut Ctx) {
                 markup(&keys),
                 markup(&other)
             )),
-            Err(e) => cx.toast(format!("[red]{}[/]", markup(&e.to_string()))),
+            Err(e) => cx.toast(format!("[error]{}[/]", markup(&e.to_string()))),
         }
     });
     chooser(
@@ -2406,12 +2406,12 @@ fn bookmarks_list(b: Browser, cx: &mut Ctx) {
                 .iter()
                 .map(|bm| Entry {
                     text: format!(
-                        "{}  [dim]{}[/]{}",
+                        "{}  [muted]{}[/]{}",
                         markup(&bm.title),
                         markup(&bm.url),
                         bm.keyword
                             .as_ref()
-                            .map(|k| format!("  [cyan]{}[/]", markup(k)))
+                            .map(|k| format!("  [primary]{}[/]", markup(k)))
                             .unwrap_or_default()
                     ),
                     unavailable: None,
@@ -3032,7 +3032,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             send_regions(b);
         }
         Update::Download { name, .. } => cx.toast(format!(
-            "[yellow]A download, {}, waits in quarantine.[/]",
+            "[warning]A download, {}, waits in quarantine.[/]",
             markup(&name)
         )),
         Update::DownloadDone { .. } => {}
@@ -4233,14 +4233,14 @@ impl TunnelWatch {
         use crate::ssh::TunnelState;
         let host = markup(&self.host);
         match state {
-            TunnelState::Up => format!("[dim]via ssh {host}[/]"),
-            TunnelState::Connecting => format!("[yellow]ssh {host}: reconnecting…[/]"),
+            TunnelState::Up => format!("[muted]via ssh {host}[/]"),
+            TunnelState::Connecting => format!("[warning]ssh {host}: reconnecting…[/]"),
             TunnelState::Down(why) => {
                 let left = self.retry_at.map_or(0, |at| {
                     at.saturating_duration_since(Instant::now()).as_secs()
                 });
                 format!(
-                    "[red]ssh {host} dropped: {}[/] · retrying in {left} s (reload: now)",
+                    "[error]ssh {host} dropped: {}[/] · retrying in {left} s (reload: now)",
                     markup(why)
                 )
             }
@@ -4497,7 +4497,7 @@ pub fn app_with_presentation(
             message: signal(
                 warnings
                     .iter()
-                    .map(|w| format!("[yellow]config: {}[/]", markup(w)))
+                    .map(|w| format!("[warning]config: {}[/]", markup(w)))
                     .collect::<Vec<_>>()
                     .join(" · "),
             ),

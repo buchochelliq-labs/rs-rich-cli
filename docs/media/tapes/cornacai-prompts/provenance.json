@@ -4,7 +4,7 @@
   "tape_fnv1a64": "9b5f2ddbeeef7335",
   "recorder": "rs-rich-record 0.1.1",
   "rich": "rich (rs-rich-cli) 0.1.1",
-  "commit": "68e14405c26917f39b6cbdf5c8ab70a738663cf3",
+  "commit": "4b67dce1f37a0a166e79d6b4af2d45910b4983f0",
   "screenshots": [
     "permission",
     "permission-diff",

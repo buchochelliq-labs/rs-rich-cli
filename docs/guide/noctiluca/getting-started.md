@@ -76,9 +76,10 @@ while Chrome starts behind it:
   steadily. It is a button, "About Noctiluca": Tab to it and press Enter,
   or click it, to open the about page (as `?` does); Esc comes back;
 - "a web browser for the terminal" and the version;
-- a line of key hints, read from your keymap (so a rebound key shows as
-  rebound): open an address, the bookmarks, all actions, about, quit;
-- your bookmarks: ↑ and ↓ pick one, Enter opens it.
+- your bookmarks: ↑ and ↓ pick one, Enter opens it;
+- on the last row, the start page's keys, read from your keymap (so a
+  rebound key shows as rebound): open an address, the bookmarks, all
+  actions, about, quit, and Tab for the lanternfish.
 
 Any key ends the animation at once, then does what it does. With
 reduced motion (`RICH_A11Y=reduced-motion`, `RICH_ANIMATION=0`) or

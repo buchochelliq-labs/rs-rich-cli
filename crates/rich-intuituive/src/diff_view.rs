@@ -82,6 +82,7 @@ pub struct DiffOptions {
     on_done: Option<Done>,
     reveal: Option<Reveal>,
     hunk_titles: bool,
+    hunk_panels: bool,
     step_keys: Option<(String, String)>,
 }
 
@@ -103,6 +104,7 @@ impl std::fmt::Debug for DiffOptions {
             .field("on_done", &self.on_done.is_some())
             .field("reveal", &self.reveal.is_some())
             .field("hunk_titles", &self.hunk_titles)
+            .field("hunk_panels", &self.hunk_panels)
             .finish_non_exhaustive()
     }
 }
@@ -122,6 +124,7 @@ impl DiffOptions {
             on_done: None,
             reveal: None,
             hunk_titles: false,
+            hunk_panels: false,
             step_keys: None,
         }
     }
@@ -169,6 +172,35 @@ impl DiffOptions {
     /// ```
     pub fn hunk_titles(mut self, on: bool) -> DiffOptions {
         self.hunk_titles = on;
+        self
+    }
+
+    /// Draw each hunk as a panel with its border all round: its title in
+    /// the top border (as [`hunk_titles`](Self::hunk_titles) words it,
+    /// with its decision), its lines between the sides, and a bottom
+    /// border after its last line of context. The border is the theme's
+    /// `diff.hunk`; the hunk under the cursor takes the cursor's style
+    /// (`diff.cursor`) in place of the bar at its left. Folded lines stay
+    /// between the panels. Off by default.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    /// use intuituive::widgets::{DiffOptions, diff_view_with};
+    ///
+    /// let app = App::new(|| {
+    ///     let (old, new) = (signal("a\nb\n".to_string()), signal("a\nB\n".to_string()));
+    ///     diff_view_with(old, new, DiffOptions::new().hunk_panels(true))
+    /// });
+    /// let mut driver = app.driver(30, 6);
+    /// driver.settle();
+    /// let screen = driver.screen().plain();
+    /// assert!(screen[0].starts_with("╭─ Hunk 1 · line 2 ──"));
+    /// assert!(screen[0].ends_with("─╮"));
+    /// assert!(screen[1].starts_with("│ ") && screen[1].ends_with(" │"));
+    /// assert_eq!(screen[4], format!("╰{}╯", "─".repeat(28)));
+    /// ```
+    pub fn hunk_panels(mut self, on: bool) -> DiffOptions {
+        self.hunk_panels = on;
         self
     }
 
@@ -421,19 +453,27 @@ enum Row {
     },
     /// Unchanged lines folded away: gap `gap`, `lines` of them.
     Fold { gap: usize, lines: usize },
+    /// Hunk `0`'s bottom border, when hunks are panels.
+    Footer(usize),
 }
 
 impl Row {
     fn hunk(self) -> Option<usize> {
         match self {
-            Row::Header(hunk) => Some(hunk),
+            Row::Header(hunk) | Row::Footer(hunk) => Some(hunk),
             Row::Line { hunk, .. } | Row::Pair { hunk, .. } => hunk,
             Row::Fold { .. } => None,
         }
     }
 }
 
-fn build_rows(model: &Model, context: usize, open: &BTreeSet<usize>, sbs: bool) -> Vec<Row> {
+fn build_rows(
+    model: &Model,
+    context: usize,
+    open: &BTreeSet<usize>,
+    sbs: bool,
+    panels: bool,
+) -> Vec<Row> {
     let mut rows = Vec::new();
     let n = model.changes.len();
     if n == 0 {
@@ -464,6 +504,10 @@ fn build_rows(model: &Model, context: usize, open: &BTreeSet<usize>, sbs: bool) 
         let (after, hidden, before) = model.gap_parts(gap, context);
         let s = range.start;
         context_rows(&mut rows, gap, s..s + after, gap.checked_sub(1));
+        // A panel closes after its hunk's last line of context.
+        if let Some(hunk) = gap.checked_sub(1).filter(|_| panels) {
+            rows.push(Row::Footer(hunk));
+        }
         if hidden > 0 {
             if open.contains(&gap) {
                 context_rows(&mut rows, gap, s + after..s + after + hidden, None);
@@ -991,12 +1035,53 @@ impl DiffWidget {
         digits: usize,
     ) -> Vec<Segment> {
         let marked = cursor.is_some() && row.hunk() == cursor;
+        // As panels, a hunk's rows stand between its border's sides, and
+        // the border takes the cursor's style in place of the bar.
+        let panel = self.core.options.hunk_panels && row.hunk().is_some() && width >= 6;
+        if panel {
+            let edge = if marked { &looks.cursor } else { &looks.hunk };
+            // (A line keeps a cell clear of each side.)
+            let (left, right) = match row {
+                Row::Header(_) => ("╭─", "─╮"),
+                Row::Footer(_) => ("╰─", "─╯"),
+                _ => ("│ ", " │"),
+            };
+            let inner = width - 4;
+            let mut out = vec![Segment::new(left, Some(edge.clone()))];
+            out.extend(self.render_inner(
+                console, model, looks, row, marked, decisions, inner, digits, true,
+            ));
+            out.push(Segment::new(right, Some(edge.clone())));
+            return out;
+        }
         let mut out = vec![if marked {
             Segment::new("▌", Some(looks.cursor.clone()))
         } else {
             Segment::new(" ", None)
         }];
         let rest = width.saturating_sub(1);
+        out.extend(self.render_inner(
+            console, model, looks, row, marked, decisions, rest, digits, false,
+        ));
+        out
+    }
+
+    /// A row without its first cell (the cursor's bar, or a panel's
+    /// side): `rest` cells, filled to the width when `fill`.
+    #[allow(clippy::too_many_arguments)]
+    fn render_inner(
+        &self,
+        console: &Console,
+        model: &Model,
+        looks: &Looks,
+        row: Row,
+        marked: bool,
+        decisions: &[Decision],
+        rest: usize,
+        digits: usize,
+        fill: bool,
+    ) -> Vec<Segment> {
+        let mut out = Vec::new();
         let gutter = if self.core.options.line_numbers {
             digits * 2 + 2
         } else {
@@ -1007,8 +1092,10 @@ impl DiffWidget {
                 let change = &model.changes[hunk];
                 let mut text = Text::new("");
                 let style = if marked { &looks.cursor } else { &looks.hunk };
-                let titled = self.core.options.hunk_titles;
-                let head = if titled {
+                let titled = self.core.options.hunk_titles || fill;
+                let head = if fill {
+                    format!(" {} ", hunk_title(hunk, change.new.clone()))
+                } else if titled {
                     format!("── {} ", hunk_title(hunk, change.new.clone()))
                 } else {
                     hunk_header(change.old.clone(), change.new.clone())
@@ -1039,6 +1126,10 @@ impl DiffWidget {
                 }
                 out.extend(one_line(console, text, rest, false));
             }
+            Row::Footer(_) => {
+                let style = if marked { &looks.cursor } else { &looks.hunk };
+                out.push(Segment::new("─".repeat(rest), Some(style.clone())));
+            }
             Row::Fold { lines, .. } => {
                 let mut text = Text::new(" ".repeat(gutter));
                 let what = if lines == 1 { "line" } else { "lines" };
@@ -1068,7 +1159,7 @@ impl DiffWidget {
                     self.emphasis_of(model, side, index)
                 };
                 text = text.append_text(&self.content(model, looks, side, index, kind, &em));
-                out.extend(one_line(console, text, rest, false));
+                out.extend(one_line(console, text, rest, fill));
             }
             Row::Pair { left, right, .. } => {
                 let inner = rest.saturating_sub(3);
@@ -1163,7 +1254,14 @@ impl Widget for DiffWidget {
             Axis::Vertical => {
                 let model = self.model_tracked();
                 let open = self.core.open.with(BTreeSet::clone);
-                let rows = build_rows(&model, self.core.options.context, &open, false).len();
+                let rows = build_rows(
+                    &model,
+                    self.core.options.context,
+                    &open,
+                    false,
+                    self.core.options.hunk_panels,
+                )
+                .len();
                 let rows = rows.max(1) + usize::from(self.status_shown());
                 rows.min(u16::MAX as usize) as u16
             }
@@ -1184,7 +1282,13 @@ impl Widget for DiffWidget {
         let sbs = self.side_by_side(width);
         let key = (Rc::as_ptr(&model), open, sbs);
         if self.rows_key.as_ref() != Some(&key) {
-            self.rows = build_rows(&model, self.core.options.context, &key.1, sbs);
+            self.rows = build_rows(
+                &model,
+                self.core.options.context,
+                &key.1,
+                sbs,
+                self.core.options.hunk_panels,
+            );
             self.rows_key = Some(key);
         }
         // A cursor moved by a key (not a click) brings its hunk into view.
@@ -1538,11 +1642,11 @@ mod tests {
         let old: String = (1..=20).map(|i| format!("{i}\n")).collect();
         let new = old.replace("10\n", "ten\n");
         let model = Model::new(&old, &new);
-        let rows = build_rows(&model, 2, &BTreeSet::new(), false);
+        let rows = build_rows(&model, 2, &BTreeSet::new(), false, false);
         assert_eq!(rows[0], Row::Fold { gap: 0, lines: 7 });
         assert_eq!(rows[1], Row::Header(0));
         assert_eq!(rows.last(), Some(&Row::Fold { gap: 1, lines: 8 }));
-        let open = build_rows(&model, 2, &BTreeSet::from([0, 1]), false);
+        let open = build_rows(&model, 2, &BTreeSet::from([0, 1]), false, false);
         assert_eq!(open.len(), 1 + 19 + 2);
     }
 

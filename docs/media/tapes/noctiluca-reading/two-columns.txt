@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + CELLS   ◀ ▶ ↻   Noctiluca fixture
- https://fixture.example/page.html
+ ◐ ▌Noctiluca fixture
+ ◀ ▶ ↻  https://fixture.example/page.html                                       PROJECTION + CELLS
  Sea
  sparkle
 
@@ -26,5 +26,5 @@
 
 
 
- projection | row 1/11
- f1 actions | f hints | o open | r reader | q quit
+ projection · row 1/11
+ f1 actions · f hints · o open · r reader · q quit

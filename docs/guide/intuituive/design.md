@@ -39,6 +39,7 @@ and `intuituive::design::Role`.
 | `solid` | The main action's face: its label on the primary ground. |
 | `accent` | Highlights. |
 | `key` | A key in a hint: `[key]q[/] [muted]quit[/]`. |
+| `hint` | A label over content that must be read at once (a link's hint, a badge): the page's ink on the accent ground, bold. |
 | `success`, `warning`, `error` | States, and nothing else. |
 | `link` | A link's text. |
 | `diff-added`, `diff-removed` | The grounds of added and removed lines. |
@@ -121,6 +122,11 @@ tables, trees, menus, completions and the command palette all draw it the
 same way, and keep two cells at the left of every row for the bar, so
 nothing shifts when the selection moves. A list that does not have the
 focus shows `selection-blur`: the ground, without the bar.
+
+A selected tab is the same: the ground, with the bar in the first cell of
+its padding, so the titles do not move. A diff's hunks can be panels
+(`DiffOptions::hunk_panels`): the hunk under the cursor then has its
+border in the focus colour, as a focused panel does.
 
 **The focus is one treatment.** The focused panel's border and title take
 the `focus` colour; an unfocused panel has a quiet border and its title in

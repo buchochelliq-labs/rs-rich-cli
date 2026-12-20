@@ -413,7 +413,7 @@ fn paint_row(
                 .on_click(move |cx| click_control(b, index, cx))
                 .inset(0, width.saturating_sub(end), 0, start);
                 if first {
-                    zone = zone.focusable().focus_style("reverse");
+                    zone = zone.focusable().focus_style("control.focus");
                 } else {
                     zone = zone.no_focus();
                 }
@@ -712,7 +712,7 @@ pub(super) fn details(b: Browser) -> Node {
                         .map(|(_, c)| {
                             format!(
                                 "{}{}",
-                                if c.disabled { "[dim](disabled) " } else { "" },
+                                if c.disabled { "[muted](disabled) " } else { "" },
                                 format_args!(
                                     "{}{}",
                                     markup(&c.name),
@@ -725,7 +725,7 @@ pub(super) fn details(b: Browser) -> Node {
                 })
             });
             layers([
-                fill(" ", "black on black"),
+                fill(" ", "elevation.base"),
                 scroll_with(body, signal(0))
                     .autofocus()
                     .name("action-label-details")

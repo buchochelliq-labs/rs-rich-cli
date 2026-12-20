@@ -331,8 +331,9 @@ prompt is dimmed.
   without asking, in Accept edits mode", or "applied without asking: you
   chose “Yes, allow all edits during this session” earlier".
 - **Edits.** Every `fs/write_text_file` opens the file's text and the
-  agent's as a diff, each hunk headed as a panel (`── Hunk 2 · lines
-  21-22 ──`), with the first hunk under the cursor. `a` and `r` accept or
+  agent's as a diff, each hunk a panel of its own with its title in the
+  border (`╭─ Hunk 2 · lines 21-22 ─╮`); the hunk under the cursor, the
+  first as it opens, has its border in the focus colour. `a` and `r` accept or
   reject the hunk under the cursor, `]` and `[` move between hunks, `A`
   and `R` decide all of them; `y` writes what you accepted (undecided
   hunks keep the old lines), and deciding the last hunk writes nothing by
@@ -609,7 +610,28 @@ pty = true        # the agent's commands on a terminal (default: pipes)
 
 [turn]
 cancel_grace = 10 # seconds after Esc before "the agent has not stopped"
+
+[look]
+theme = "auto"              # or tide-dark, tide-light, nord, …
+stylesheet = "cornacai.css" # a stylesheet over the theme
 ```
+
+### The look
+
+Cornacai draws in intuiTUIve's [design language](intuituive/design.md):
+no colour is written in its code, so a theme changes all of it.
+`look.theme` (or `--theme NAME`) names one: `tide-dark`, `tide-light`,
+the 16-colour `dark`, `light` and `mono`, or a palette theme (`nord`,
+`gruvbox`, `dracula`, `tokyo-night`, …). `auto`, the default, is
+`tide-light` when the terminal's background is light, and `tide-dark`
+otherwise: Cornacai asks the terminal for its background colour as it
+starts (`OSC 11`, waiting a fifth of a second at most), reads the
+`COLORFGBG` variable some terminals set when there is no answer, and
+takes the dark theme when neither says.
+`look.stylesheet` (or `--stylesheet FILE`) is a
+[stylesheet](../formats/stylesheet.md) over the theme, read again when
+you save it; a relative path in the file starts at the configuration's
+directory.
 
 Every key, its type and its default are written down in
 [`docs/formats/cornacai-config.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/cornacai-config.md).

@@ -1,15 +1,15 @@
- NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Form fixture
- https://fixture.example/form.html
+ ◐ ▌Form fixture
+ ◀ ▶ ↻  https://fixture.example/form.html                                           READER + CELLS
          Sign up
-         Name                          Ada Lovelace                  ● edited · Enter applies
+         Name      Ada Lovelace                             ● edited · Enter applies
          Secret
          [ ] Send news
 
          Size
          ( ) Small
          (•) Large
-         Mirror First mirror                                                                       ▾
-         Volume ━━━━━━━━━━━━●───────────50
+         Mirror    First mirror                           ▾
+         Volume    ━━━━━━━━━━━━●───────────50
           Send
           Unavailable
           Schedule remote update
@@ -26,5 +26,5 @@
 
 
 
- reader | row 1/13
- f1 actions | f hints | o open | r reader | q quit
+ reader · row 1/13
+ f1 actions · f hints · o open · r reader · q quit

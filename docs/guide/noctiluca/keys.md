@@ -73,6 +73,8 @@ noctiluca action [--session PID] [--json] [--no-wait] VERB [ARGS…]
 | `--adapt LIST` | Switch [terminal adaptations](adaptations.md#terminal-adaptations) off (`-name`) or on (`+name`) for this run: `--adapt=-collapse-nav,+text-over-pictures` |
 | `--no-adapt` | Every adaptation off: the faithful projection |
 | `--transparent` | Where a page sets no background of its own, the terminal's background shows (a translucent or themed terminal). See [the config](config.md#startup) |
+| `--theme NAME` | The theme of Noctiluca's own rows and dialogs: `auto`, `tide-dark`, `tide-light`, or a palette theme such as `nord`. See [the config](config.md#look) |
+| `--stylesheet FILE` | A stylesheet over the theme. See [the config](config.md#look) |
 | `--no-mouse` | Leave the mouse to the terminal: no clicks or wheel in Noctiluca, and the terminal's own selection and scrollback. See [the mouse](#the-mouse) |
 | `--ssh [USER@]HOST` | Run Chrome here, but make every request through HOST over an SSH tunnel: its `localhost` is `localhost`. See [Over SSH](ssh.md) |
 | `--ssh-arg ARG` | One more word for that ssh, repeatable: `--ssh-arg=-p --ssh-arg=2222` |
@@ -116,7 +118,7 @@ Noctiluca takes the mouse while it runs full-screen:
 | A field, a select, a slider | Gives it its widget: focused in reader mode, in a box over the page in the projection | |
 | A video's region | Plays or pauses it | |
 | Anywhere on the page | | Scrolls three rows a notch |
-| The header's `◀` `▶` `↻` | Back, forward, reload | |
+| The address row's `◀` `▶` `↻` | Back, forward, reload | |
 | The address row | Edits the address, as `Ctrl+L` does | |
 | A popup (a field's box, a list, the address bar) | The chords bound to quitting and to the address bar (`Ctrl+Q`, `Ctrl+L`, `F6` and what you rebound them to) work inside it, whatever it holds; plain keys are the popup's, and Esc closes it | From 0.1.1 |
 | A key in the status bar's second row (`f1 actions`, `r reader`, …) | Runs its action | |

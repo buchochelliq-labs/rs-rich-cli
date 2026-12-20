@@ -1452,13 +1452,18 @@ impl Widget for List {
         let lines: Vec<Vec<Segment>> = rows.into_iter().map(|(_, line)| line).collect();
         // The selection's bar, at the left edge of the selected item's
         // rows, in the column the theme keeps for it.
-        let edge = options
+        // A symbol that is the bar itself (`"▌ "`) takes the theme's bar
+        // too: its colour, where the theme has one.
+        let own_bar = options
             .symbol
-            .is_none()
+            .as_deref()
+            .is_some_and(|symbol| symbol.starts_with('▌'));
+        let edge = (options.symbol.is_none() || own_bar)
             .then(|| crate::widget::selection_bar(console))
             .flatten()
             .filter(|_| symbol > 0)
             .zip(cursor);
+        let edge_x = if own_bar { gutter + marker } else { gutter };
         match bar_rect {
             None => canvas.lines(&lines),
             Some(at) => {
@@ -1477,7 +1482,7 @@ impl Widget for List {
             let style = crate::widget::bar_on(&style, &highlight);
             let rows = count.min(lines.len().saturating_sub(top));
             for row in top..top + rows {
-                canvas.print(area.x + gutter, area.y + row as u16, "▌", Some(&style));
+                canvas.print(area.x + edge_x, area.y + row as u16, "▌", Some(&style));
             }
         }
         drop(options);
