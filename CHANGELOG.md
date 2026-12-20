@@ -228,6 +228,21 @@ fields, and the new rules are additions.
   longer than half the screen (a button whose label the page clips)
   goes under the text before it instead of moving the whole line to the
   left edge; a one-line text that long wraps in its box.
+- **What a clip hides is not drawn.** A box that hides its overflow
+  clips what is placed in it: a relative or sticky box too, and an
+  absolute one from its containing block upwards. Inside a box that
+  scrolls, a further box's edge proves nothing on that axis. A side
+  column a page collapses past the window's edge (a chat beside a
+  player, in a narrow window) is no longer squeezed into the last
+  column a letter a row: it is not shown, as in Chrome.
+- **A column past the window drops under the page.** What a page lays
+  out wholly to the right of the window, with no clip, is stacked under
+  what fits, at the left edge, as wide as Chrome made it.
+- **A table cell's paragraphs stay paragraphs.** Texts one under the
+  other in a cell are lines, with an empty line where the page left a
+  paragraph's margin; a thread laid out as a table has each comment's
+  header on its own line over its text. A table's row pushed down by a
+  longer row above it keeps the blank row over it.
 - **`captions` is off by default.** A picture's alt text stands in its
   box, wrapped, until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.
