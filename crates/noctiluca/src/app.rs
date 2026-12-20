@@ -276,6 +276,10 @@ pub struct Browser {
     /// The hints under way pick an element to send to the agent
     /// (`agent.send`), not one to use.
     pub(crate) agent_pick: Signal<bool>,
+    /// Hints that were under way when the page was replaced: the letters
+    /// their labels use, and how many of a label are still to come. They
+    /// are swallowed, so the rest of a label is never run as other keys.
+    hint_rest: Signal<Option<(String, usize)>>,
     /// The pixel view's tiler and pace ([`crate::pixel_view`]).
     pub(crate) screen: Signal<Rc<RefCell<crate::pixel_view::Screen>>>,
     /// The pixel view's tiles, as shown.
@@ -1656,6 +1660,7 @@ fn start_hints(b: Browser) {
         .into_iter()
         .zip(hintable)
         .collect();
+    b.hint_rest.set(None);
     b.hints.set(Some(Hints {
         labels,
         typed: String::new(),
@@ -1864,6 +1869,46 @@ fn serve_control(b: Browser, server: crate::control::socket::ControlServer) {
                 .unwrap_or_else(|_| Err("the browser did not answer in time".into()))
         });
     });
+}
+
+/// The page was replaced under the hints: their labels were for the
+/// page that went, so they end. A label being typed (or about to be:
+/// the keys may already be on their way) is not run as other keys: as
+/// many of its letters as are still to come are swallowed
+/// ([`hint_rest_key`]).
+fn end_hints_for_new_page(b: Browser) {
+    let Some(hints) = b.hints.get_untracked() else {
+        return;
+    };
+    b.hints.set(None);
+    b.agent_pick.set(false);
+    let length = hints.labels.first().map_or(0, |(l, _)| l.chars().count());
+    let rest = length.saturating_sub(hints.typed.chars().count());
+    if rest > 0 {
+        let letters: String = hints.labels.iter().flat_map(|(l, _)| l.chars()).collect();
+        b.hint_rest.set(Some((letters, rest)));
+    }
+    b.say("[warning]The page changed under the hints: they ended.[/]");
+}
+
+/// A key after hints ended with a label part typed: a letter of the
+/// labels is swallowed while the label is not complete. Any other key
+/// ends that, and goes on as usual. Whether the key was used.
+fn hint_rest_key(b: Browser, key: Key) -> bool {
+    let Some((letters, rest)) = b.hint_rest.get_untracked() else {
+        return false;
+    };
+    match key.code {
+        KeyCode::Char(c) if !key.modifiers.ctrl && !key.modifiers.alt && letters.contains(c) => {
+            b.hint_rest
+                .set((rest > 1).then_some((letters, rest - 1)));
+            true
+        }
+        _ => {
+            b.hint_rest.set(None);
+            false
+        }
+    }
 }
 
 /// A key while hints are under way: whether it was used.
@@ -2889,7 +2934,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 b.logs.update(HashMap::clear);
                 b.media_target.set(None);
                 b.scroll.set(0);
-                b.hints.set(None);
+                end_hints_for_new_page(b);
                 b.find_at.set(usize::MAX);
                 // Where the browser said the words are was of the document
                 // left (another tab's, at a switch): asked again for this.
@@ -4539,6 +4584,7 @@ pub fn app_with_presentation(
             reads: signal(0),
             read_only: signal(read_only),
             agent_pick: signal(false),
+            hint_rest: signal(None),
             screen: signal(crate::pixel_view::state()),
             screen_tiles: signal(Vec::new()),
             screen_cells: signal(Rc::default()),
@@ -4714,6 +4760,9 @@ pub fn app_with_presentation(
             .on_any_key(move |cx, key| {
                 if b.hints.with_untracked(Option::is_some) {
                     return hint_key(b, key, cx);
+                }
+                if hint_rest_key(b, key) {
+                    return true;
                 }
                 // In the pixel view a text field that was picked has the
                 // keyboard: every key goes to the page, but for those with
