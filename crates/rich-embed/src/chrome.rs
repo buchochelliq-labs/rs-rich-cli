@@ -4072,7 +4072,7 @@ mod tests {
             restarting: None,
             parked: Vec::new(),
             front: 0,
-            wanted: Arc::default(),
+            wanted: Arc::clone(&engine.wanted),
             newest: 0,
         };
         session.screencast().unwrap();

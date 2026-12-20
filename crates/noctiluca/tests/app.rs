@@ -1351,9 +1351,11 @@ fn the_pages_kept_loaded_are_bounded_and_the_rest_say_so() {
         assert_eq!(state.closed.len(), 1, "{:?}", state.closed);
         assert_eq!(state.background.len(), MAX_LIVE_TABS - 1);
     }
-    // The list says which tab has no page.
+    // The list says which tab has no page (once the app has heard which
+    // pages are loaded: the worker says so after it closed the page).
     driver.press("g l");
     wait_for(&mut driver, "Enter goes to it");
+    wait_for(&mut driver, "not loaded");
     let list = screen(&driver);
     assert_eq!(list.matches("not loaded").count(), 1, "{list}");
     let first = list.lines().find(|l| l.contains("second.html")).unwrap();
@@ -1362,7 +1364,11 @@ fn the_pages_kept_loaded_are_bounded_and_the_rest_say_so() {
     let opened = state.lock().unwrap().opened.len();
     driver.press("enter");
     wait_for(&mut driver, "You followed the link");
-    assert_eq!(state.lock().unwrap().opened.len(), opened + 1);
+    // (The tab's kept page shows at once; the worker opens the address
+    // in a moment.)
+    wait_engine(&state, "the address opened again", |s| {
+        s.opened.len() == opened + 1
+    });
 }
 
 #[test]
