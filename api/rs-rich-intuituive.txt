@@ -4013,6 +4013,7 @@ pub fn intuituive::Theme::border(self, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::border_focused(self, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::builtin() -> alloc::vec::Vec<(&'static str, intuituive::Theme)>
 pub fn intuituive::Theme::builtin_names() -> alloc::vec::Vec<&'static str>
+pub fn intuituive::Theme::chosen(&str) -> core::option::Option<intuituive::Theme>
 pub fn intuituive::Theme::dark() -> intuituive::Theme
 pub fn intuituive::Theme::for_colors(&self, core::option::Option<rich::color::ColorSystem>) -> intuituive::Theme
 pub fn intuituive::Theme::from_palette(intuituive::Palette) -> intuituive::Theme
@@ -4024,6 +4025,7 @@ pub fn intuituive::Theme::named(&str) -> core::option::Option<intuituive::Theme>
 pub fn intuituive::Theme::role(&self, intuituive::design::Role) -> rich::style::Style
 pub fn intuituive::Theme::style(self, &str, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::styles(self, alloc::vec::Vec<(alloc::string::String, rich::style::Style)>) -> intuituive::Theme
+pub fn intuituive::Theme::terminal_is_dark() -> core::option::Option<bool>
 pub fn intuituive::Theme::tide_dark() -> intuituive::Theme
 pub fn intuituive::Theme::tide_light() -> intuituive::Theme
 pub fn intuituive::Theme::title(self, rich::style::Style) -> intuituive::Theme
@@ -5368,6 +5370,7 @@ impl intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::context(self, usize) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::cursor(self, intuituive::Signal<core::option::Option<usize>>) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::decide(self, intuituive::Signal<alloc::vec::Vec<intuituive::widgets::Decision>>) -> intuituive::widgets::DiffOptions
+pub fn intuituive::widgets::DiffOptions::hunk_panels(self, bool) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::hunk_titles(self, bool) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::language(self, impl core::convert::Into<alloc::string::String>) -> intuituive::widgets::DiffOptions
 pub fn intuituive::widgets::DiffOptions::layout(self, rich_ext::diff::Layout) -> intuituive::widgets::DiffOptions
@@ -8549,6 +8552,7 @@ pub fn intuituive::Theme::border(self, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::border_focused(self, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::builtin() -> alloc::vec::Vec<(&'static str, intuituive::Theme)>
 pub fn intuituive::Theme::builtin_names() -> alloc::vec::Vec<&'static str>
+pub fn intuituive::Theme::chosen(&str) -> core::option::Option<intuituive::Theme>
 pub fn intuituive::Theme::dark() -> intuituive::Theme
 pub fn intuituive::Theme::for_colors(&self, core::option::Option<rich::color::ColorSystem>) -> intuituive::Theme
 pub fn intuituive::Theme::from_palette(intuituive::Palette) -> intuituive::Theme
@@ -8560,6 +8564,7 @@ pub fn intuituive::Theme::named(&str) -> core::option::Option<intuituive::Theme>
 pub fn intuituive::Theme::role(&self, intuituive::design::Role) -> rich::style::Style
 pub fn intuituive::Theme::style(self, &str, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::styles(self, alloc::vec::Vec<(alloc::string::String, rich::style::Style)>) -> intuituive::Theme
+pub fn intuituive::Theme::terminal_is_dark() -> core::option::Option<bool>
 pub fn intuituive::Theme::tide_dark() -> intuituive::Theme
 pub fn intuituive::Theme::tide_light() -> intuituive::Theme
 pub fn intuituive::Theme::title(self, rich::style::Style) -> intuituive::Theme

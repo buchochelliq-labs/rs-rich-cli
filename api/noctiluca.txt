@@ -267,6 +267,8 @@ pub fn noctiluca::config::Config::preset(&self) -> noctiluca::config::Preset
 pub fn noctiluca::config::Config::profile(&self) -> core::option::Option<&str>
 pub fn noctiluca::config::Config::search(&self) -> &str
 pub fn noctiluca::config::Config::send_to(&self) -> &noctiluca::config::SendTo
+pub fn noctiluca::config::Config::stylesheet(&self) -> core::option::Option<std::path::PathBuf>
+pub fn noctiluca::config::Config::theme(&self) -> core::option::Option<&str>
 pub fn noctiluca::config::Config::transparent(&self) -> bool
 pub fn noctiluca::config::Config::view(&self) -> noctiluca::config::View
 pub fn noctiluca::config::Config::warnings(&self) -> &[alloc::string::String]
