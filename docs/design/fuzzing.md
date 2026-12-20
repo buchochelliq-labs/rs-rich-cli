@@ -152,6 +152,10 @@ happens:
   `interact_dates`, `noctiluca_model` and `cli_files` findings below, in
   targets added on 2026-12-06 to 2026-12-08. Every finding below was fixed
   on 2026-12-20.
+- **Before the fixes landed** (2026-12-20, locally, the pinned nightly
+  and cargo-fuzz, CI's options): `interact_dates`, `noctiluca_model`,
+  `cli_files` and `vt` each ran 12 minutes from their seeds, the inputs
+  above among them, clean; `noctiluca_model` 15 minutes more.
 - **Starts again:** with the first clean scheduled run of `fuzz.yml` on
   `main` after that fix merges. Write the date here when it happens. If
   the fix merges on 2026-12-20 and the next night is clean, that is
