@@ -42,13 +42,15 @@ fn projected(page: &Page, columns: u16) -> Vec<String> {
         .collect()
 }
 
-/// The block view's text over a frame of one colour, `cols` x `rows`.
+/// The block view's text over a frame of the page's ground with ink in
+/// every cell, `cols` x `rows`: text is written where the frame shows
+/// the browser painted some.
 fn layer(page: &Page, cols: usize, rows: usize) -> Vec<TextRun> {
     let cells = vec![
         vec![
             ColorCell {
-                glyph: ' ',
-                fg: GROUND,
+                glyph: '▘',
+                fg: [0x1c, 0x24, 0x30],
                 bg: GROUND,
             };
             cols
@@ -217,6 +219,23 @@ fn the_block_view_draws_the_bar_and_the_meter_with_their_value_and_range() {
             "{word:?} in {rows:#?}"
         );
     }
+    // Where the frame is one flat colour the browser painted no text
+    // (it is hidden, or under something): none is written there. The
+    // bars are the page's state, and stay.
+    let flat = vec![
+        vec![
+            ColorCell {
+                glyph: ' ',
+                fg: GROUND,
+                bg: GROUND,
+            };
+            100
+        ];
+        37
+    ];
+    let unseen = rows_of(&text_layer(&page, &flat, 0.0, 100, 37), 100);
+    assert!(!unseen.iter().any(|r| r.contains("Ping")), "{unseen:#?}");
+    assert!(unseen.iter().any(|r| r.contains("0 of 10")), "{unseen:#?}");
     // As the page moves them, so do the bars: eight of ten cells lit, in
     // the colour of a meter in its best band.
     for indicator in &mut page.indicators {

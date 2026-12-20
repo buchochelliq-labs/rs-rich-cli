@@ -74,6 +74,16 @@ detection. Now:
   the page (icons, drawings) are cut from one capture, not one each. On
   a video site's results page every picture in view was there about two
   seconds after the results, where it had taken thirty and more.
+- **A picture the browser put off is asked for.** Where pictures are
+  capped the view reaches further down the page than the browser's own
+  viewport, and an `<img loading=lazy>` there was never fetched: one
+  within about three views is now made eager, once.
+- **In block characters, only text the browser painted is written.** A
+  box of the model's text whose place in the frame is one flat colour
+  (hidden text, text under something) is left out; and a box of type
+  smaller than a cell wraps as wide as the browser set it where there is
+  room beside it, and one the view's edge cuts keeps its lines rather
+  than wrap a word to a line.
 - **A picture is not cropped by the shape of the terminal's cells.** A
   region within a quarter of its picture's shape shows all of it, a
   little stretched (a gauge keeps the ends of its scale); a region of

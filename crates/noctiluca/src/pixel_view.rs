@@ -1221,7 +1221,15 @@ pub fn text_layer(
                 .any(|(from, to)| middle >= *from && middle < *to)
     };
     let mut boxes: Vec<Boxed> = Vec::new();
-    for text_box in text_boxes(page) {
+    // Where each box of text is in cells (column, row, width, height): a
+    // box wraps as wide as the room beside it allows.
+    let all_boxes = text_boxes(page);
+    let places: Vec<(usize, usize, usize, usize)> = all_boxes
+        .iter()
+        .filter_map(|b| placed(&b.rect))
+        .map(|(column, row, width, height, _, _)| (column, row, width, height))
+        .collect();
+    for text_box in all_boxes {
         let text = text_box.text();
         if text.trim().is_empty() || under_a_bar(&text_box.rect) {
             continue;
@@ -1229,6 +1237,12 @@ pub fn text_layer(
         let Some((column, row, width, height, middle, y)) = placed(&text_box.rect) else {
             continue;
         };
+        // Text the browser does not paint (hidden by its opacity, by a
+        // clip, under what covers it) leaves no ink in the frame where
+        // its box is: it is not written.
+        if !has_ink(cells, (column, row), (width, height)) {
+            continue;
+        }
         let first = text_box.runs.iter().find(|r| !r.text.trim().is_empty());
         let single = height == 1 && !text.trim().contains('\n');
         let lines = if text_box.code {
@@ -1238,7 +1252,24 @@ pub fn text_layer(
             // right where there is room, and is cut where there is none.
             vec![one_line(&text)]
         } else {
-            wrap(text.trim(), width.min(cols.saturating_sub(column)).max(1))
+            // The free cells to its right on its rows, short of the next
+            // box by one.
+            let beside = places
+                .iter()
+                .filter(|(c, r, _, h)| *c >= column + width && *r < row + height && r + h > row)
+                .map(|(c, _, _, _)| c.saturating_sub(column + width + 1))
+                .min()
+                .unwrap_or(cols.saturating_sub(column + width));
+            wrap(
+                text.trim(),
+                wrap_width(
+                    &text_box.rect,
+                    text.trim().chars().count(),
+                    width,
+                    beside,
+                    cols - column,
+                ),
+            )
         };
         boxes.push(Boxed {
             column,
@@ -1829,6 +1860,60 @@ fn other_row(y: f64, height: f64, middle: usize, rows: usize) -> Option<usize> {
         Some(middle + 1)
     } else {
         None
+    }
+}
+
+/// How different two colours of the frame are, squared, before the cells
+/// of a box count as holding ink: about eleven of 255 a channel.
+const INK: u32 = 400;
+
+/// Whether the frame's cells from `(column, row)`, `(width, height)`
+/// across and down, show anything but one flat colour: text painted
+/// there leaves its ink in them, however small. Cells the frame does not
+/// have (it is still coming) count as inked.
+fn has_ink(
+    cells: &[Vec<ColorCell>],
+    (column, row): (usize, usize),
+    (width, height): (usize, usize),
+) -> bool {
+    let mut first: Option<[u8; 3]> = None;
+    let mut seen = false;
+    for line in cells.iter().skip(row).take(height.max(1)) {
+        for cell in line.iter().skip(column).take(width.max(1)) {
+            seen = true;
+            let ground = *first.get_or_insert(cell.bg);
+            if distance(cell.fg, cell.bg) > INK
+                || distance(cell.bg, ground) > INK
+                || distance(cell.fg, ground) > INK
+            {
+                return true;
+            }
+        }
+    }
+    !seen
+}
+
+/// How many cells wide a box of `total` characters wraps: as many
+/// characters a line as the browser set (type smaller than a cell has
+/// more of them than the box has cells: a line then runs into the free
+/// cells `beside` it), never fewer than its own `width`. A box the
+/// view's edge cuts (`visible` cells of it show) keeps its lines, cut at
+/// the edge, when less than half of each would show; else it wraps to
+/// what shows.
+fn wrap_width(rect: &Rect, total: usize, width: usize, beside: usize, visible: usize) -> usize {
+    // Text that fills its box: its characters' area is the box's, a line
+    // 2.4 characters tall (as [`word_box`] has it).
+    let set = if total > 0 && rect.width > 0.0 && rect.height > 0.0 {
+        let character = (rect.width * rect.height / (2.4 * total as f64)).sqrt();
+        (rect.width / character).ceil() as usize
+    } else {
+        width
+    };
+    let wanted = set.clamp(width.max(1), (width + beside).max(1));
+    if visible * 2 >= wanted {
+        wanted.min(visible.max(1))
+    } else {
+        wanted
     }
 }
 
@@ -2444,6 +2529,44 @@ mod tests {
         // None within two rows: the label stays where it was.
         assert_eq!(written_word(&written, "light", &label(12, 0)), None);
         assert_eq!(written_word(&written, "", &label(4, 0)), None);
+    }
+
+    #[test]
+    fn a_box_with_one_flat_colour_in_the_frame_has_no_ink() {
+        let cell = |fg: [u8; 3], bg: [u8; 3]| ColorCell {
+            glyph: '▘', fg, bg
+        };
+        let flat = vec![vec![cell([0, 0, 0], [0, 0, 0]); 10]; 4];
+        assert!(!has_ink(&flat, (2, 1), (5, 2)));
+        // Faint type is ink: a few steps of grey in one cell.
+        let mut faint = flat.clone();
+        faint[2][4] = cell([30, 30, 30], [0, 0, 0]);
+        assert!(has_ink(&faint, (2, 1), (5, 2)));
+        assert!(!has_ink(&faint, (6, 0), (3, 1)), "not in that box");
+        // Two flat colours side by side are something painted too.
+        let mut edge = flat.clone();
+        edge[1][3] = cell([200, 200, 200], [200, 200, 200]);
+        assert!(has_ink(&edge, (2, 1), (5, 2)));
+        // The frame has not come that far yet: not hidden, just unseen.
+        assert!(has_ink(&flat, (0, 9), (4, 1)));
+    }
+
+    #[test]
+    fn a_box_wraps_as_wide_as_the_browser_set_it() {
+        // 300 characters of small type in 300 x 60 pixels (37 cells):
+        // about 60 to a line. With room beside it, it wraps there.
+        let small = Rect::new(0.0, 0.0, 300.0, 60.0);
+        assert_eq!(wrap_width(&small, 300, 37, 40, 80), 60);
+        // No room beside it: its own width.
+        assert_eq!(wrap_width(&small, 300, 37, 0, 80), 37);
+        // Type as large as a cell or larger: its own width, never less.
+        let large = Rect::new(0.0, 0.0, 320.0, 72.0);
+        assert_eq!(wrap_width(&large, 60, 40, 30, 80), 40);
+        // Cut by the view's edge with most of it showing: what shows.
+        assert_eq!(wrap_width(&large, 60, 40, 0, 30), 30);
+        // Only a sliver shows: its lines are kept and cut, not wrapped
+        // one word to a line.
+        assert_eq!(wrap_width(&large, 60, 40, 0, 3), 40);
     }
 
     #[test]

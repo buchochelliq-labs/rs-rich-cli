@@ -271,6 +271,10 @@ what a screen reader reads.
   where Chrome drew it, in its own colour on the colour the frame has
   under it. Lines closer together than a cell is tall are kept apart, so
   none is lost.
+- **Only what the browser painted is written.** A box of the page's
+  text is written where the frame shows ink in its place. Text the page
+  hides, or that lies under something else, leaves the frame one flat
+  colour there, and is left out.
 - **In block characters, a meter is a bar.** What the page states as a
   value in a range (`<meter>`, `<progress>`, `role=meter` or
   `role=progressbar` with its values) is drawn as a bar of cells on its

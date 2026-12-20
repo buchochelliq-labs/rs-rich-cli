@@ -290,12 +290,16 @@ fn without_graphics_the_view_is_block_characters_with_the_pages_text() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(state.lock().unwrap().screencast_scale, 0.25);
-    // A frame: the left half dark, the right half light.
-    let page = RgbImage::from_fn(200, 162, |x, _| {
-        if x < 100 {
-            Rgb([10, 20, 60])
-        } else {
-            Rgb([250, 250, 250])
+    // A frame: the left half dark, the right half light, with the ink
+    // of small type across it (a pixel in three, every third row): text
+    // is written only where the frame shows the browser painted some.
+    let page = RgbImage::from_fn(200, 162, |x, y| {
+        let ink = x % 3 == 0 && y % 3 == 0;
+        match (x < 100, ink) {
+            (true, false) => Rgb([10, 20, 60]),
+            (true, true) => Rgb([230, 230, 240]),
+            (false, false) => Rgb([250, 250, 250]),
+            (false, true) => Rgb([20, 20, 20]),
         }
     });
     let mut cast = frame(&page);
