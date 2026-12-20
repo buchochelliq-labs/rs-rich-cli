@@ -1000,18 +1000,44 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
 /// A text box's lines (a textarea, a code editor), one a row as Chrome
 /// draws them, each cut by characters to `width` cells; the first after
 /// the box's hint.
-fn editor_lines(control: &Control, index: usize, first: &[Span], width: usize) -> Vec<Line> {
+fn editor_lines(
+    control: &Control,
+    index: usize,
+    first: &[Span],
+    width: usize,
+    gutter: &[String],
+) -> Vec<Line> {
     let style = if control.disabled { "dim" } else { "" };
     let value = control.value.as_deref().unwrap_or_default();
+    // What stands before each line (its number), and as many cells
+    // before the rows a long line wraps onto.
+    let cells = gutter.iter().map(|g| cell_len(g)).max().unwrap_or(0);
+    let width = width.saturating_sub(cells).max(1);
     let mut lines = Vec::new();
     for (k, row) in value.split('\n').enumerate() {
         let lead = if k == 0 { first } else { &[] };
-        for mut line in wrap_chars(&Span::new(row, style), width, lead, &[]) {
+        for (n, mut line) in wrap_chars(&Span::new(row, style), width, lead, &[])
+            .into_iter()
+            .enumerate()
+        {
             for span in &mut line.spans {
                 span.control = Some(index);
             }
+            if cells > 0 {
+                let label = gutter.get(k).filter(|_| n == 0).map_or("", String::as_str);
+                let pad = " ".repeat(cells - cell_len(label));
+                line.spans
+                    .insert(0, Span::new(format!("{label}{pad}"), "bright_black"));
+            }
             lines.push(line);
         }
+    }
+    // A number past the value's last line: the empty line the value ends
+    // with, which its text does not say.
+    for label in gutter.iter().skip(value.split('\n').count()) {
+        lines.push(Line {
+            spans: vec![Span::new(label.clone(), "bright_black")],
+        });
     }
     lines
 }
@@ -1690,8 +1716,9 @@ struct Item {
     caption: Option<Vec<Span>>,
     /// A text box of several lines: its control and its hint, its lines
     /// wrapped once the box has its final columns (a snapped grid or a
-    /// source allocation can narrow it).
-    editor: Option<(usize, Vec<Span>)>,
+    /// source allocation can narrow it), and what stands before each
+    /// line (its number: [`gutter_rows`]), as wide as the gutter.
+    editor: Option<(usize, Vec<Span>, Vec<String>)>,
     /// The float it is in: an index into [`Page::floats`].
     float: Option<usize>,
     /// The group of one-row boxes Chrome put on one line that it is in.
@@ -2272,7 +2299,7 @@ fn project_part(
                         picture: None,
                     });
                 }
-                let lines = editor_lines(control, *index, &first, c1 - c0);
+                let lines = editor_lines(control, *index, &first, c1 - c0, &[]);
                 items.push(Item {
                     source: None,
                     anchor: None,
@@ -2297,7 +2324,7 @@ fn project_part(
                     one_line: false,
                     row: None,
                     caption: None,
-                    editor: Some((*index, first)),
+                    editor: Some((*index, first, Vec::new())),
                     float: None,
                     line: None,
                 });
@@ -2500,6 +2527,7 @@ fn project_part(
             overlaid.push((m, item));
         }
     }
+    gutter_rows(&mut items, page, ch);
     if adapt.on(Rule::FoldLabels) {
         fold_labels(&mut items, &texts, (cw, ch));
     }
@@ -3373,8 +3401,14 @@ fn project_part(
                 .flat_map(|row| wrap_chars(&Span::new(row, "cyan"), item.x1 - item.x0, &[], &[]))
                 .collect();
         }
-        if let Some((index, first)) = &item.editor {
-            item.lines = editor_lines(&page.controls[*index], *index, first, item.x1 - item.x0);
+        if let Some((index, first, gutter)) = &item.editor {
+            item.lines = editor_lines(
+                &page.controls[*index],
+                *index,
+                first,
+                item.x1 - item.x0,
+                gutter,
+            );
         }
         if let Some(node) = item.log {
             let log = page
@@ -4523,6 +4557,105 @@ fn snap_grid<T>(
         } else if *item_top >= old_bottom - 0.5 && *x0 < g1 && g0 < *x1 && grown != 0.0 {
             *item_top += grown;
             *item_bottom += grown;
+        }
+    }
+}
+
+/// A code sample's lines are consecutive rows, each line's number on its
+/// line. A box of several lines (an editor) draws its lines a row apart,
+/// whatever their pitch in pixels (22 on a page whose row is 18); the
+/// one-row boxes right beside it on its left that Chrome set at one even
+/// pitch along it (its line numbers) were placed by their pixels, drifted
+/// off their lines, and could be moved under a box in another column.
+/// They become part of the lines they were beside: the first before the
+/// line it was level with, each after it before the next line, and the
+/// box starts where the gutter did.
+fn gutter_rows(items: &mut [Item], page: &Page, ch: f64) {
+    /// A gutter starts at most this many cells left of its lines.
+    const GUTTER_CELLS: usize = 8;
+    let text = |item: &Item| -> String {
+        match &item.wrap {
+            Some((spans, _)) => spans.iter().map(|s| s.text.as_str()).collect(),
+            None => item.lines.first().map(Line::plain).unwrap_or_default(),
+        }
+    };
+    for c in 0..items.len() {
+        let Some((index, _, _)) = items[c].editor else {
+            continue;
+        };
+        let (top, bottom, x0) = (items[c].top, items[c].bottom, items[c].x0);
+        let mut beside: Vec<usize> = (0..items.len())
+            .filter(|&g| {
+                let item = &items[g];
+                g != c
+                    // (A text not wrapped yet has no line: its box is a row.)
+                    && item.lines.len() <= 1
+                    && item.media.is_none()
+                    && item.editor.is_none()
+                    && item.log.is_none()
+                    && item.x1 <= x0
+                    // Right beside it, not a column further left.
+                    && item.x0 + GUTTER_CELLS >= x0
+                    && item.top >= top - ch
+                    && item.top < bottom
+                    && item.bottom - item.top <= 1.5 * ch
+                    && !text(item).trim().is_empty()
+            })
+            .collect();
+        if beside.len() < 2 {
+            continue;
+        }
+        beside.sort_by(|&a, &b| items[a].top.total_cmp(&items[b].top));
+        let first = items[beside[0]].top;
+        let pitch = (items[beside[beside.len() - 1]].top - first) / (beside.len() - 1) as f64;
+        let even = beside
+            .windows(2)
+            .all(|w| (items[w[1]].top - items[w[0]].top - pitch).abs() <= 1.0);
+        let level = ((first - top) / pitch.max(1.0)).round().max(0.0) as usize;
+        let rows = page.controls[index]
+            .value
+            .as_deref()
+            .map_or(0, |v| v.split('\n').count());
+        if !even || pitch <= 0.5 * ch || pitch >= 2.5 * ch || level + beside.len() > rows + 1 {
+            continue;
+        }
+        let start = beside.iter().map(|&g| items[g].x0).min().unwrap_or(x0);
+        let mut gutter = vec![" ".repeat(x0 - start); level];
+        for &g in &beside {
+            let label = format!(
+                "{}{}",
+                " ".repeat(items[g].x0 - start),
+                text(&items[g]).trim()
+            );
+            let pad = (x0 - start).saturating_sub(cell_len(&label)).max(1);
+            gutter.push(format!("{label}{}", " ".repeat(pad)));
+            // Its text is in the line now: nothing of it is left to place.
+            items[g].wrap = None;
+            items[g].lines.clear();
+            items[g].one_line = false;
+        }
+        let cells = gutter.iter().map(|g| cell_len(g)).max().unwrap_or(0);
+        for label in &mut gutter {
+            let pad = cells - cell_len(label);
+            label.push_str(&" ".repeat(pad));
+        }
+        let left = beside
+            .iter()
+            .map(|&g| items[g].left)
+            .fold(items[c].left, f64::min);
+        let item = &mut items[c];
+        item.x0 = start;
+        item.source_x.0 = item.source_x.0.min(start);
+        item.left = left;
+        if let Some((index, first, _)) = item.editor.take() {
+            item.lines = editor_lines(
+                &page.controls[index],
+                index,
+                &first,
+                item.x1 - start,
+                &gutter,
+            );
+            item.editor = Some((index, first, gutter));
         }
     }
 }

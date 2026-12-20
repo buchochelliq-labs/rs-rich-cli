@@ -693,6 +693,30 @@ fn rows_blank_in_every_column_collapse_and_rows_beside_a_sidebar_stay() {
     );
 }
 
+#[test]
+fn a_side_columns_picture_is_capped_like_any_picture() {
+    // The fixture's side column holds a picture 320 pixels tall: 18 rows
+    // of 18 pixels. Capped, it takes 14, whether its column is in the
+    // flow, sticky or fixed.
+    use noctiluca::__private::adapt::MAX_PICTURE_ROWS;
+    for position in ["static", "sticky", "fixed"] {
+        let lines: Vec<String> = projection(
+            &beside_a_sidebar(position),
+            100,
+            (8.0, 18.0),
+            &Marks::default(),
+        )
+        .iter()
+        .map(Line::plain)
+        .collect();
+        let rows = lines.iter().filter(|l| l.contains('░')).count();
+        assert!(
+            (3..=MAX_PICTURE_ROWS).contains(&rows),
+            "{position}: {rows} rows: {lines:#?}"
+        );
+    }
+}
+
 /// A main column whose code takes fewer rows than its box (a tall line
 /// height), beside a sidebar (`position`) holding a table of contents
 /// and a tall picture, then a paragraph after the code.
@@ -2510,6 +2534,45 @@ fn a_code_editors_lines_stay_lines() {
     assert!(first < at("[ Run ]"), "{lines:#?}");
     assert!(at("[ Run ]") < at("[Reset]"), "{lines:#?}");
     assert!(at("[Reset]") < at("Syntax"), "{lines:#?}");
+}
+
+#[test]
+fn a_code_samples_lines_are_consecutive_rows_each_number_on_its_line() {
+    // The editor's lines are 22 pixels apart, a row is 18: placed by
+    // their pixels, the numbers drifted off their lines (`3` beside the
+    // fourth line) and left the third line without one.
+    // As the app lays a page out: with the source's relationships.
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/editor.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let lines: Vec<String> =
+        noctiluca::__private::layout::project_source(&source, 100, (8.0, 18.0), &Marks::default())
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect();
+    let first = lines
+        .iter()
+        .position(|l| l.contains("const items = [1, 4, 9];"))
+        .unwrap();
+    let code = ["const items", "", "const total", "console.log(total);"];
+    for (k, text) in code.iter().enumerate() {
+        let line = lines[first + k].trim_start();
+        let (number, rest) = line.split_once(' ').unwrap_or((line, ""));
+        assert_eq!(number, (k + 1).to_string(), "line {}: {lines:#?}", k + 1);
+        assert!(
+            rest.trim_start().starts_with(text),
+            "line {}: {lines:#?}",
+            k + 1
+        );
+    }
+    // No number is left on a row of its own under the code.
+    assert!(
+        !lines[first + code.len()..]
+            .iter()
+            .any(|l| matches!(l.trim(), "1" | "2" | "3" | "4")),
+        "{lines:#?}"
+    );
 }
 
 #[test]
