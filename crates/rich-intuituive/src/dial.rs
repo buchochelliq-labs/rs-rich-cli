@@ -208,10 +208,7 @@ impl Dial {
                 Dot::Track
             }
         };
-        let track_color = track
-            .color()
-            .cloned()
-            .unwrap_or_else(|| Color::parse("grey35").expect("a colour"));
+        let track_color = track.color().cloned().unwrap_or_else(Color::default_color);
         for row in 0..rows {
             for col in 0..width {
                 let (x0, y0) = (col * cw, row * ch);

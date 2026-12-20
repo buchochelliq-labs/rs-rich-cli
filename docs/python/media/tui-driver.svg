@@ -32,9 +32,10 @@
         font-family: arial;
     }
 
-    .tui-driver-r1 { fill: #c5c8c6;font-weight: bold }
+    .tui-driver-r1 { fill: #dbe1ec;font-weight: bold }
 .tui-driver-r2 { fill: #c5c8c6 }
-.tui-driver-r3 { fill: #292929 }
+.tui-driver-r3 { fill: #dbe1ec }
+.tui-driver-r4 { fill: #5cb6ff }
     </style>
 
     <defs>
@@ -57,11 +58,11 @@
             </g>
         
     <g transform="translate(9, 41)" clip-path="url(#tui-driver-clip-terminal)">
-    <rect fill="#c5c8c6" x="0" y="50.3" width="195.2" height="24.65" shape-rendering="crispEdges"/>
+    <rect fill="#0f131a" x="0" y="1.5" width="195.2" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="25.9" width="195.2" height="24.65" shape-rendering="crispEdges"/><rect fill="#1c3250" x="0" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/><rect fill="#1c3250" x="12.2" y="50.3" width="183" height="24.65" shape-rendering="crispEdges"/>
     <g class="tui-driver-matrix">
-    <text class="tui-driver-r1" x="0" y="20" textLength="195.2" clip-path="url(#tui-driver-line-0)">Name&#160;&#160;Size&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tui-driver-r2" x="390.4" y="20" textLength="12.2" clip-path="url(#tui-driver-line-0)">
-</text><text class="tui-driver-r2" x="0" y="44.4" textLength="195.2" clip-path="url(#tui-driver-line-1)">a.txt&#160;1K&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tui-driver-r2" x="390.4" y="44.4" textLength="12.2" clip-path="url(#tui-driver-line-1)">
-</text><text class="tui-driver-r3" x="0" y="68.8" textLength="195.2" clip-path="url(#tui-driver-line-2)">b.txt&#160;2K&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tui-driver-r2" x="390.4" y="68.8" textLength="12.2" clip-path="url(#tui-driver-line-2)">
+    <text class="tui-driver-r1" x="0" y="20" textLength="195.2" clip-path="url(#tui-driver-line-0)">&#160;&#160;Name&#160;&#160;Size&#160;&#160;&#160;&#160;</text><text class="tui-driver-r2" x="390.4" y="20" textLength="12.2" clip-path="url(#tui-driver-line-0)">
+</text><text class="tui-driver-r3" x="0" y="44.4" textLength="195.2" clip-path="url(#tui-driver-line-1)">&#160;&#160;a.txt&#160;1K&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tui-driver-r2" x="390.4" y="44.4" textLength="12.2" clip-path="url(#tui-driver-line-1)">
+</text><text class="tui-driver-r4" x="0" y="68.8" textLength="12.2" clip-path="url(#tui-driver-line-2)">▌</text><text class="tui-driver-r1" x="12.2" y="68.8" textLength="183" clip-path="url(#tui-driver-line-2)">&#160;b.txt&#160;2K&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tui-driver-r2" x="390.4" y="68.8" textLength="12.2" clip-path="url(#tui-driver-line-2)">
 </text>
     </g>
     </g>

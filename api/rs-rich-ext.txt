@@ -14342,6 +14342,7 @@ pub fn rich_ext::surface::Painter::set_color_system(&mut self, core::option::Opt
 pub fn rich_ext::surface::Painter::set_covered(&mut self, &[rich_ext::surface::Rect])
 pub fn rich_ext::surface::Painter::set_erase(&mut self, bool)
 pub fn rich_ext::surface::Painter::set_fixed(&mut self, &[rich_ext::surface::Rect])
+pub fn rich_ext::surface::Painter::set_ground(&mut self, core::option::Option<&rich::style::Style>)
 pub fn rich_ext::surface::Painter::set_scroll(&mut self, bool)
 pub fn rich_ext::surface::Painter::set_strategy(&mut self, rich_ext::surface::PaintStrategy)
 pub fn rich_ext::surface::Painter::starts_over(&self, &rich_ext::surface::Screen) -> bool

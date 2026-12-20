@@ -817,11 +817,11 @@ pub struct Label {
 }
 
 /// The style of a hint's label, as the projection draws it.
-const HINT: &str = "bold rgb(20,20,20) on rgb(255,214,10)";
+const HINT: &str = "bold black on yellow";
 /// The part of a hint's label already typed.
-const HINT_TYPED: &str = "bold rgb(150,120,0) on rgb(255,214,10)";
+const HINT_TYPED: &str = "dim black on yellow";
 /// Find's match.
-const FOUND: &str = "bold rgb(20,20,20) on rgb(255,160,40)";
+const FOUND: &str = "bold black on bright_yellow";
 /// Selected text.
 const SELECTED: &str = "reverse";
 
@@ -979,6 +979,10 @@ pub struct TextRun {
     pub bold: bool,
     /// Italic.
     pub italic: bool,
+    /// The terminal's own colour its text is in, by name, when it is one
+    /// (a meter's band: `green`, `yellow`, `red`, as the theme has them):
+    /// drawn in that, not in [`fg`](Self::fg).
+    pub ink: Option<&'static str>,
 }
 
 fn luma(c: [u8; 3]) -> u32 {
@@ -1357,7 +1361,7 @@ pub fn text_layer(
         lit: usize,
         len: usize,
         readout: String,
-        colour: Option<[u8; 3]>,
+        colour: Option<&'static str>,
     }
     let mut bars_drawn: Vec<Bar> = Vec::new();
     for indicator in &page.indicators {
@@ -1476,12 +1480,9 @@ pub fn text_layer(
             lit,
             len,
             readout,
-            colour: match crate::indicator::colour(indicator) {
-                "green" => Some([46, 160, 67]),
-                "yellow" => Some([210, 153, 34]),
-                "red" => Some([207, 34, 46]),
-                _ => None,
-            },
+            // A meter's band, in the terminal's own colour of that name.
+            colour: Some(crate::indicator::colour(indicator))
+                .filter(|name| matches!(*name, "green" | "yellow" | "red")),
         });
     }
     // The cells that hold a word's character, so two boxes side by side
@@ -1590,6 +1591,7 @@ pub fn text_layer(
                                 bg: ground,
                                 bold: false,
                                 italic: false,
+                                ink: None,
                             });
                             start = None;
                         }
@@ -1612,6 +1614,7 @@ pub fn text_layer(
                         bg: ground,
                         bold: false,
                         italic: false,
+                        ink: None,
                     });
                 }
             }
@@ -1694,6 +1697,7 @@ pub fn text_layer(
                         bg: ground,
                         bold: b.bold,
                         italic: b.italic,
+                        ink: None,
                     });
                 }
                 if more {
@@ -1729,7 +1733,12 @@ pub fn text_layer(
         let mix = |a: [u8; 3], b: [u8; 3], part: u16| {
             [0, 1, 2].map(|c| ((u16::from(a[c]) * part + u16::from(b[c]) * (4 - part)) / 4) as u8)
         };
-        let mut run = |row: usize, column: usize, text: String, fg: [u8; 3], bold: bool| {
+        let mut named = |row: usize,
+                         column: usize,
+                         text: String,
+                         fg: [u8; 3],
+                         bold: bool,
+                         ink: Option<&'static str>| {
             if !text.is_empty() && column < cols {
                 out.push(TextRun {
                     row,
@@ -1739,9 +1748,11 @@ pub fn text_layer(
                     bg: ground,
                     bold,
                     italic: false,
+                    ink,
                 });
             }
         };
+
         // The frame's picture of the bar and of its label, wiped on every
         // row of its box where no text is.
         let bar_at = if bar.label.is_empty() {
@@ -1755,25 +1766,27 @@ pub fn text_layer(
                 row == bar.row || (owners[column] == FREE && column >= bar.origin.min(bar_at))
             };
             for (start, end) in stretches(bar.wipe, last, mine) {
-                run(row, start, " ".repeat(end - start), ink, false);
+                named(row, start, " ".repeat(end - start), ink, false, None);
             }
         }
-        run(bar.row, bar.from, bar.label.clone(), ink, true);
-        run(
-            bar.row,
-            bar_at,
-            "━".repeat(bar.lit),
-            bar.colour.unwrap_or(ink),
-            false,
-        );
-        run(
+        named(bar.row, bar.from, bar.label.clone(), ink, true, None);
+        named(bar.row, bar_at, "━".repeat(bar.lit), ink, false, bar.colour);
+        named(
             bar.row,
             bar_at + bar.lit,
             "━".repeat(bar.len - bar.lit),
             mix(ink, ground, 1),
             false,
+            None,
         );
-        run(bar.row, bar_at + bar.len, bar.readout.clone(), ink, false);
+        named(
+            bar.row,
+            bar_at + bar.len,
+            bar.readout.clone(),
+            ink,
+            false,
+            None,
+        );
     }
     out
 }
@@ -2164,10 +2177,14 @@ pub fn view(b: Browser) -> Node {
                 if cells == 0 || run.column + cells > width {
                     continue;
                 }
+                let text_colour = run
+                    .ink
+                    .and_then(|name| rich::color::Color::parse(name).ok())
+                    .unwrap_or_else(|| {
+                        rich::color::Color::from_rgb(run.fg[0], run.fg[1], run.fg[2])
+                    });
                 let mut style = Style::from_color(
-                    Some(rich::color::Color::from_rgb(
-                        run.fg[0], run.fg[1], run.fg[2],
-                    )),
+                    Some(text_colour),
                     Some(rich::color::Color::from_rgb(
                         run.bg[0], run.bg[1], run.bg[2],
                     )),

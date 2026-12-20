@@ -1,4 +1,4 @@
- Block  Text  List  Table  Tabs  Scrollbar [bold black on cyan] Calendar [/] Popup  Borders  Custom
+ Block  Text  List  Table  Tabs  Scrollbar [bold underline] Calendar [/] Popup  Borders  Custom
 [blue]╭─[/][bold blue] Surrounding days [/][blue]───╮[/] [blue]╭─[/][bold blue] Sunday first [/][blue]───────╮[/] [blue]╭─[/][bold blue] Events [/][blue]───────────────────╮[/]
 [blue]│[/]     [bold]October 2026[/]     [blue]│[/] [blue]│[/]    [bold underline]November 2026[/]     [blue]│[/] [blue]│[/][bold green] 5 Oct[/] Harvest fair         [blue]│[/]
 [blue]│[/] [dim]Mo Tu We Th Fr Sa Su[/] [blue]│[/] [blue]│[/] [bold cyan]Su Mo Tu We Th Fr Sa[/] [blue]│[/] [blue]│[/][bold blue]16 Oct[/] Team offsite         [blue]│[/]

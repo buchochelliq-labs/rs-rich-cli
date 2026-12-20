@@ -248,8 +248,8 @@ fn the_block_view_draws_the_bar_and_the_meter_with_their_value_and_range() {
         (cells(lit[0]) + cells(lit[1])) * 8,
         "eight tenths lit"
     );
-    assert_eq!(lit[0].fg, [46, 160, 67], "green");
-    assert_ne!(lit[1].fg, lit[0].fg);
+    assert_eq!(lit[0].ink, Some("green"), "the terminal's green");
+    assert_eq!(lit[1].ink, None);
 }
 
 #[test]

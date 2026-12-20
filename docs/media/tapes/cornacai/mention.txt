@@ -30,5 +30,5 @@ dotfiles and keys among them. Start Cornacai in a project's directory, or give o
 ╭─ Prompt ───────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Greet by name in @src/main.rs                                                                               │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- ~  mode Ask       src/main.rs                                                                 demo-agent 1.0
+ ~  mode Ask      ▌src/main.rs                                                                 demo-agent 1.0
 Enter send · Alt+Enter new line · Shift+Tab mode · F1 help · Ctrl+Q quit · Ctrl+T shell · Ctrl+N new session

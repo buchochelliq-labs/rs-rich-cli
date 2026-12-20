@@ -41,9 +41,10 @@ fn a_palette_theme_puts_them_on_its_success_and_warning_colours() {
         .warning(rich::Color::parse("#ffa62b").unwrap())
         .dark(true);
     let shown = faces(Theme::from_palette(palette));
-    assert!(shown.contains("on #4ebf71]"), "{shown}");
-    // The warning colour as the palette generates it.
-    assert!(shown.contains("on #fea62b]"), "{shown}");
+    // Only the main action is solid: these are their colours as text, on
+    // the panel's ground. The warning colour is as the palette generates it.
+    assert!(shown.contains("[#8ad4a1 on #242f38]    Done"), "{shown}");
+    assert!(shown.contains("[#ffc473 on #242f38]  Careful"), "{shown}");
 }
 
 #[test]

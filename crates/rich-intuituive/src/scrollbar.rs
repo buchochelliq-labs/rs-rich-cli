@@ -309,14 +309,12 @@ impl Scrollbar {
                 .ok()
                 .or_else(|| Style::parse(fallback).ok())
         };
-        let track_style = style("scrollbar", "bright_black");
+        let track_style = style("scrollbar", "dim");
         let thumb_style = match hover {
-            true => {
-                style("scrollbar.thumb.hover", "").or_else(|| style("scrollbar.thumb", "white"))
-            }
-            false => style("scrollbar.thumb", "white"),
+            true => style("scrollbar.thumb.hover", "").or_else(|| style("scrollbar.thumb", "bold")),
+            false => style("scrollbar.thumb", "bold"),
         };
-        let arrow_style = style("scrollbar.arrow", "bright_black");
+        let arrow_style = style("scrollbar.arrow", "dim");
         // In text mode the bar is no text for a screen reader to read: its
         // line is kept, blank.
         if crate::a11y::text_mode() {

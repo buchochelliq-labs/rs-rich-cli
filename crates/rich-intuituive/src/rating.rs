@@ -154,7 +154,7 @@ impl Widget for Rating {
             canvas.print(0, 0, &format!("{number}/{}", self.out_of), None);
             return;
         }
-        let mut on = look(cx, &["rating.on", "warn"], "yellow");
+        let mut on = look(cx, &["rating.on", "warn"], "warning");
         let mut off = look(cx, &["rating.off", "muted"], "dim");
         if self.set.is_some() && cx.focused() {
             let focus = cx.style("control.focus", "reverse");

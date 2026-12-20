@@ -70,7 +70,7 @@ pub(crate) fn look(cx: &DrawCx, names: &[&str], fallback: &str) -> Style {
     names
         .iter()
         .find_map(|name| named_style(cx.console(), name))
-        .unwrap_or_else(|| Style::parse(fallback).unwrap_or_default())
+        .unwrap_or_else(|| crate::widget::fallback_style(cx.console(), fallback))
 }
 
 /// What lies over a control's text: dimmed while it is disabled, the focus
@@ -332,7 +332,6 @@ impl Widget for ButtonWidget {
             face = face.combine(&look(cx, &[&own, &shared], fallback));
         }
         let (width, height) = (canvas.width(), canvas.height());
-        canvas.fill(0, 0, width, height, Some(&face));
         let text_mode = crate::a11y::text_mode();
         let wrapped = self
             .wrap_label
@@ -340,6 +339,20 @@ impl Widget for ButtonWidget {
         let content_height = wrapped
             .as_ref()
             .map_or(1, |(_, lines)| lines.len().min(u16::MAX as usize) as u16);
+        // The design language's buttons are as tall as their label: a
+        // layout that gives one more rows gets the face on the label's
+        // rows, in the middle. (A theme that names edges, `button.light`
+        // and `button.shade`, draws the tall face they belong to.)
+        let edged = ["light", "shade"].iter().any(|part| {
+            named_style(cx.console(), &format!("{face_name}.{part}")).is_some()
+                || named_style(cx.console(), &format!("button.{part}")).is_some()
+        });
+        if crate::design::look().lifted && !edged {
+            let rows = content_height.min(height);
+            canvas.fill(0, (height - rows) / 2, width, rows, Some(&face));
+        } else {
+            canvas.fill(0, 0, width, height, Some(&face));
+        }
         if height >= content_height.saturating_add(2) && !text_mode {
             // The edges, in the colours the theme names: lit above and
             // shaded below, swapped while it is held.
@@ -714,7 +727,7 @@ impl Widget for Toggle {
         let style = match (self.switch, state) {
             (false, CheckState::Off) => None,
             (false, _) => Some(look(cx, &["checkbox.on", "accent"], "bold")),
-            (true, _) if on => Some(look(cx, &["switch.on", "good"], "green")),
+            (true, _) if on => Some(look(cx, &["switch.on", "good"], "success")),
             (true, _) => Some(look(cx, &["switch.off", "muted"], "dim")),
         };
         let (x, used) = if self.switch {
