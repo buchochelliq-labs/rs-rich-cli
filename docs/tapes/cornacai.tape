@@ -46,6 +46,7 @@ Sleep 800ms
 Screenshot permission
 Type "y"
 Wait /and the tests pass/
+Wait /1 Greeting by name\s[^…]/
 Sleep 1s
 Screenshot done
 Ctrl+Q

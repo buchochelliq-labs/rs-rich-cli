@@ -6,6 +6,12 @@
 # them refuses: the last one is refused that way.
 # A prompt takes no keys for half a second after it opens: the tape waits
 # longer than that before answering one.
+# A turn has ended when its tab's busy mark is gone: `1 perm please …`
+# while it runs, `1 perm please` once the agent has answered. The tape
+# waits on that, never on text that is on screen before the turn ends
+# (two `Wait` lines in a row look at every screen since the step before
+# the first, so the second cannot wait for a prompt box that was there
+# when Enter was pressed).
 Set Title "Cornacai · one prompt for every question"
 Set Size 120x40
 Set TypingDelay 20ms
@@ -31,6 +37,7 @@ Sleep 900ms
 Screenshot permission
 Type "y"
 Wait /128 tests pass/
+Wait /1 perm please\s[^…]/
 Sleep 300ms
 Type "permdiff"
 Enter
@@ -53,6 +60,7 @@ Sleep 900ms
 Screenshot command
 Enter
 Wait /Refused the command/
+Wait /1 perm please\s[^…]/
 Sleep 500ms
 Screenshot refused
 Ctrl+Q
