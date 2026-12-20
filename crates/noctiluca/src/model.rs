@@ -989,6 +989,11 @@ pub struct Page {
     /// Its floated boxes that text runs beside ([`Float`]).
     pub floats: Vec<Float>,
     #[doc(hidden)]
+    /// Its article: the blocks (first, end) of the box that holds what the
+    /// page is for, when it has one (an `<article>` or its main part, with
+    /// an article's worth of prose). The reader shows these alone.
+    pub article: Option<(usize, usize)>,
+    #[doc(hidden)]
     /// The grounds the page paints under its blocks, by the block's node:
     /// the saturated background colour of a bar, a button or a badge (a
     /// box at most [`MAX_GROUND_HEIGHT`] tall) the block is in, as red,
@@ -1673,6 +1678,90 @@ fn page_background(dom: &Dom) -> Option<String> {
         .map(|css| truncate(&clean(&css), 64))
 }
 
+/// How much a block says, for finding the article: its characters outside
+/// links, in paragraphs, headings, list items and quotes. A menu is all
+/// links; a card is a headline and a line; an article is paragraphs.
+fn prose(page: &Page, block: &Block) -> usize {
+    if !matches!(
+        block.kind,
+        BlockKind::Paragraph | BlockKind::Heading(_) | BlockKind::ListItem { .. }
+    ) || block.region.is_some()
+    {
+        return 0;
+    }
+    block
+        .runs
+        .iter()
+        .filter(|run| {
+            run.picture.is_none()
+                && !run
+                    .control
+                    .and_then(|c| page.controls.get(c))
+                    .is_some_and(|c| c.role == Role::Link)
+        })
+        .map(|run| run.text.chars().count())
+        .sum()
+}
+
+/// An article says at least this much (characters of prose): two or three
+/// paragraphs. A front page's cards say less each.
+const MIN_ARTICLE_PROSE: usize = 600;
+
+/// The page's article, for the reader ([`Page::article`]): the `<article>`
+/// (or `role=article`) that says the most, when it is an article's worth
+/// and most of what the page's main part says; else the main part
+/// (`<main>`, `role=main`) when it is an article's worth and not mostly
+/// links (a third of it prose at least); else none (a front page, a list, an app: the reader shows
+/// the whole page). A headline right before the article's box (an `<h1>`
+/// the page put outside it) is taken in.
+fn article(page: &Page, contents: &[(usize, usize, bool)]) -> Option<(usize, usize)> {
+    let said = |from: usize, end: usize| -> usize {
+        page.blocks[from..end].iter().map(|b| prose(page, b)).sum()
+    };
+    let links = |from: usize, end: usize| -> usize {
+        page.blocks[from..end]
+            .iter()
+            .flat_map(|b| &b.runs)
+            .filter(|run| run.control.is_some())
+            .map(|run| run.text.chars().count())
+            .sum()
+    };
+    let best = |main: bool| {
+        contents
+            .iter()
+            .filter(|c| c.2 == main)
+            .map(|&(from, end, _)| (said(from, end), from, end))
+            .max()
+    };
+    let whole = best(true);
+    let chosen = match (best(false), whole) {
+        // One article that is most of the main part's prose (not one
+        // card of many).
+        (Some((n, from, end)), main)
+            if n >= MIN_ARTICLE_PROSE && main.is_none_or(|(m, _, _)| 2 * n >= m) =>
+        {
+            Some((from, end))
+        }
+        (_, Some((n, from, end))) if n >= MIN_ARTICLE_PROSE && 3 * n >= links(from, end) => {
+            Some((from, end))
+        }
+        _ => None,
+    };
+    let (mut from, end) = chosen?;
+    // Its headline, when the page put it just outside.
+    let has_title = page.blocks[from..end]
+        .iter()
+        .any(|b| matches!(b.kind, BlockKind::Heading(1)));
+    if !has_title
+        && let Some(at) = page.blocks[from.saturating_sub(12)..from]
+            .iter()
+            .rposition(|b| matches!(b.kind, BlockKind::Heading(1)))
+    {
+        from = from.saturating_sub(12) + at;
+    }
+    Some((from, end))
+}
+
 /// A ground is a box at most this many CSS pixels tall (six rows): a bar,
 /// a button, a badge. A taller coloured box is a panel or the page, whose
 /// colour the terminal's own ground stands for.
@@ -2104,6 +2193,9 @@ struct Walker<'a> {
     last: Option<Rect>,
     /// A box in the line just ended: the next text keeps a space from it.
     gap: bool,
+    /// The boxes that say they hold the page's content: their blocks
+    /// (first, end) and whether one is the main part (else an article).
+    contents: Vec<(usize, usize, bool)>,
     marker: Option<String>,
     by_node: HashMap<NodeId, usize>,
     revisions: &'a mut Revisions,
@@ -2721,8 +2813,22 @@ impl Walker<'_> {
                     "inline-block" | "inline-flex" | "inline-grid"
                 );
             let before = atomic.then(|| self.mark());
+            // (A main part with no box of its own, `display: contents`,
+            // still holds the page's content.)
+            let content = match (name, role_attr.as_str()) {
+                ("ARTICLE", _) | (_, "article") => Some(false),
+                ("MAIN", _) | (_, "main") => Some(true),
+                _ => None,
+            };
+            let from = self.page.blocks.len();
             for &child in &dom.children[i] {
                 self.walk(child, &inner);
+            }
+            if let Some(main) = content {
+                self.flush(&inner);
+                if self.page.blocks.len() > from {
+                    self.contents.push((from, self.page.blocks.len(), main));
+                }
             }
             if let Some(before) = before
                 && self.apart(before)
@@ -2764,10 +2870,23 @@ impl Walker<'_> {
         if matches!(name, "UL" | "OL" | "MENU" | "DL") {
             inner.kind = BlockKind::Paragraph;
         }
+        // The page's main content, for the reader: what it says is its
+        // article or its main part, by the blocks it holds.
+        let content = match (name, role_attr.as_str()) {
+            ("ARTICLE", _) | (_, "article") => Some(false),
+            ("MAIN", _) | (_, "main") => Some(true),
+            _ => None,
+        };
+        let from = self.page.blocks.len();
         for &child in &dom.children[i] {
             self.walk(child, &inner);
         }
         self.flush(&inner);
+        if let Some(main) = content
+            && self.page.blocks.len() > from
+        {
+            self.contents.push((from, self.page.blocks.len(), main));
+        }
     }
 
     /// Whether a control on `backend` can be read: it was already, or the
@@ -4674,6 +4793,7 @@ fn build_parts(
         rect: None,
         last: None,
         gap: false,
+        contents: Vec::new(),
         marker: None,
         by_node: HashMap::new(),
         revisions,
@@ -4700,9 +4820,11 @@ fn build_parts(
         walker.walk(0, &top);
     }
     walker.flush(&top);
+    let contents = std::mem::take(&mut walker.contents);
     let mut page = walker.page;
     stack(&dom, &ax, &mut page);
     grounds(&dom, &mut page);
+    page.article = article(&page, &contents);
     // A landmark with a field or a live log in it is not only links: it
     // never collapses.
     for block in &page.blocks {
@@ -5049,6 +5171,170 @@ mod tests {
         assert_eq!(
             settled("INPUT", &[("type", "password")], "textbox", None),
             [Role::Password]
+        );
+    }
+
+    /// A page with a menu, then a main part holding `articles` articles
+    /// of `paragraphs` paragraphs each, then a footer.
+    fn site(articles: usize, paragraphs: usize) -> Page {
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let nav = f.el(body, "NAV", &[], "block");
+        for name in ["World", "Science", "Weather"] {
+            let link = f.el(nav, "A", &[("href", "/section")], "inline");
+            f.text(link, name);
+        }
+        let main = f.el(body, "MAIN", &[], "block");
+        let title = f.el(main, "H1", &[], "block");
+        f.text(title, "The glowing coast");
+        for a in 0..articles {
+            let article = f.el(main, "ARTICLE", &[], "block");
+            let heading = f.el(article, "H2", &[], "block");
+            let link = f.el(heading, "A", &[("href", "/story")], "inline");
+            f.text(link, &format!("Story {a}"));
+            for p in 0..paragraphs {
+                let paragraph = f.el(article, "P", &[], "block");
+                f.text(
+                    paragraph,
+                    &format!(
+                        "Paragraph {p} of story {a}: last night the bay lit up blue, and \
+                         every wave that broke left a line of light along the whole of \
+                         the beach, from the harbour wall to the point, until the tide \
+                         turned and carried the bloom back out to sea before sunrise."
+                    ),
+                );
+            }
+        }
+        let footer = f.el(body, "FOOTER", &[], "block");
+        let small = f.el(footer, "P", &[], "block");
+        f.text(small, "About this site");
+        f.page(Value::Null)
+    }
+
+    #[test]
+    fn the_article_is_the_box_that_holds_the_pages_prose() {
+        let text = |page: &Page, (from, end): (usize, usize)| -> String {
+            page.blocks[from..end]
+                .iter()
+                .flat_map(|b| b.runs.iter().map(|r| r.text.as_str()))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        // One article of several paragraphs: it, with the headline the
+        // page put just outside its box; not the menu, not the footer.
+        let page = site(1, 4);
+        let article = text(&page, page.article.expect("an article"));
+        assert!(article.starts_with("The glowing coast"), "{article}");
+        assert!(article.contains("Paragraph 3 of story 0"));
+        assert!(!article.contains("World") && !article.contains("About this site"));
+        // A front page: many cards, each an `<article>` of a line or two.
+        // None of them is the page's article, and its main part is not
+        // an article's worth of prose either.
+        assert_eq!(site(8, 0).article, None);
+        // Several articles of prose in one main part (a feed): the main
+        // part, since no one of them is most of it.
+        let page = site(3, 2);
+        let feed = text(&page, page.article.expect("the main part"));
+        assert!(
+            feed.contains("story 0") && feed.contains("story 2"),
+            "{feed}"
+        );
+        assert!(!feed.contains("About this site"));
+        // A page that says nothing of the kind has none.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let p = f.el(body, "P", &[], "block");
+        f.text(p, &"Words and words. ".repeat(80));
+        assert_eq!(f.page(Value::Null).article, None);
+    }
+
+    #[test]
+    fn the_reader_shows_the_article_alone_at_a_measure() {
+        use crate::layout::{Marks, Piece, READER_MEASURE, reader, reader_margin};
+        let page = site(1, 4);
+        let read = |marks: &Marks| -> Vec<String> {
+            reader(&page, 200, marks)
+                .into_iter()
+                .flat_map(|piece| match piece {
+                    Piece::Text(lines) => lines,
+                    _ => Vec::new(),
+                })
+                .map(|line| line.plain())
+                .collect()
+        };
+        let lines = read(&Marks::default());
+        // Its headline first, then its paragraphs; no menu, no footer.
+        assert_eq!(lines[0], "The glowing coast");
+        assert!(lines.iter().any(|l| l.contains("Paragraph 3 of story 0")));
+        assert!(!lines.iter().any(|l| l.contains("World")), "{lines:#?}");
+        assert!(!lines.iter().any(|l| l.contains("About this site")));
+        // In 200 columns its lines are still a reader's measure, and the
+        // view leaves the margin that centres them.
+        assert!(lines.iter().all(|l| l.chars().count() <= READER_MEASURE));
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.chars().count() > READER_MEASURE - 12)
+        );
+        assert_eq!(reader_margin(200), 60);
+        assert_eq!(reader_margin(80), 0);
+        // With the adaptations off, the whole page, in its source's order.
+        let whole = read(&Marks {
+            adapt: crate::adapt::Adapt::none(),
+            ..Marks::default()
+        });
+        assert!(whole.iter().any(|l| l.contains("World")));
+        assert!(whole.iter().any(|l| l.contains("About this site")));
+    }
+
+    #[test]
+    fn a_list_laid_out_as_a_table_reads_as_lines() {
+        use crate::layout::{Marks, Piece, reader};
+        // A rank, an arrow's empty cell and a title; then a row with only
+        // its last cell filled; then a spacer row.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let table = f.el(body, "TABLE", &[], "table");
+        for n in 1..=3 {
+            let row = f.el(table, "TR", &[], "table-row");
+            let rank = f.el(row, "TD", &[], "table-cell");
+            f.text(rank, &format!("{n}."));
+            f.el(row, "TD", &[], "table-cell");
+            let title = f.el(row, "TD", &[], "table-cell");
+            f.text(
+                title,
+                &format!("A story with a title of some length, number {n}"),
+            );
+            let row = f.el(table, "TR", &[], "table-row");
+            f.el(row, "TD", &[("colspan", "2")], "table-cell");
+            let sub = f.el(row, "TD", &[], "table-cell");
+            f.text(sub, &format!("{n}0 points by someone"));
+            let spacer = f.el(table, "TR", &[], "table-row");
+            f.el(spacer, "TD", &[], "table-cell");
+        }
+        let page = f.page(Value::Null);
+        let lines: Vec<String> = reader(&page, 60, &Marks::default())
+            .into_iter()
+            .flat_map(|piece| match piece {
+                Piece::Text(lines) => lines,
+                _ => Vec::new(),
+            })
+            .map(|line| line.plain())
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                "1. A story with a title of some length, number 1",
+                "   10 points by someone",
+                "2. A story with a title of some length, number 2",
+                "   20 points by someone",
+                "3. A story with a title of some length, number 3",
+                "   30 points by someone",
+            ],
+            "{lines:#?}"
         );
     }
 

@@ -610,6 +610,69 @@ fn table_lines(table: &Table, width: usize, page: &Page, marks: &Marks) -> Vec<L
     if columns == 0 {
         return lines;
     }
+    // A table with no header and no caption whose rows leave cells empty
+    // (a list laid out as a table: a rank, an arrow's cell, a title; then
+    // a row with only its last cell filled) is not a grid of data: ruled
+    // into columns, each title wraps in a third of the width beside two
+    // empty boxes. Its rows read as lines: a short first cell (the rank)
+    // in front, the other cells after it, wrapped to the whole width
+    // under it.
+    let empty = |cell: &crate::model::Cell| cell.text().trim().is_empty();
+    let headed = table.rows.iter().flatten().any(|cell| cell.header);
+    let ragged = table
+        .rows
+        .iter()
+        .filter(|row| row.iter().any(|c| !empty(c)))
+        .filter(|row| row.len() < columns || row.iter().any(empty))
+        .count();
+    let filled = table
+        .rows
+        .iter()
+        .filter(|row| row.iter().any(|c| !empty(c)))
+        .count();
+    if !headed && table.caption.is_empty() && columns > 1 && 2 * ragged >= filled.max(1) {
+        let lead = table
+            .rows
+            .iter()
+            .filter_map(|row| row.first())
+            .map(|cell| cell_len(cell.text().trim()))
+            .max()
+            .unwrap_or(0);
+        // A first column of labels a few cells wide hangs in front.
+        let hang = if (1..=6).contains(&lead) { lead + 1 } else { 0 };
+        for row in &table.rows {
+            if row.iter().all(empty) {
+                continue;
+            }
+            let first: Vec<Span> = match row.first().filter(|_| hang > 0) {
+                Some(cell) => {
+                    let text = cell.text().trim().to_string();
+                    let pad = hang.saturating_sub(cell_len(&text));
+                    vec![Span::new(
+                        format!("{text}{}", " ".repeat(pad)),
+                        "bright_black",
+                    )]
+                }
+                None => Vec::new(),
+            };
+            let indent = vec![Span::new(" ".repeat(hang), "")];
+            let mut content: Vec<Span> = Vec::new();
+            for cell in row.iter().skip(usize::from(hang > 0)) {
+                if empty(cell) {
+                    continue;
+                }
+                if !content.is_empty() {
+                    content.push(Span::new("  ", ""));
+                }
+                content.extend(spans(&cell.runs, "", page, marks));
+            }
+            if content.is_empty() && first.iter().all(|s| s.text.trim().is_empty()) {
+                continue;
+            }
+            lines.extend(wrap(&content, width, &first, &indent));
+        }
+        return lines;
+    }
     let mut widths = vec![1usize; columns];
     for row in &table.rows {
         for (c, cell) in row.iter().enumerate() {
@@ -669,12 +732,29 @@ fn table_lines(table: &Table, width: usize, page: &Page, marks: &Marks) -> Vec<L
     lines
 }
 
+/// The reader's measure: its lines are at most this many cells.
+pub const READER_MEASURE: usize = 80;
+
+/// The margin at the left of the reader's column in a view `width` cells
+/// wide: what centres its [measure](READER_MEASURE).
+pub fn reader_margin(width: u16) -> u16 {
+    (width.saturating_sub(READER_MEASURE as u16)) / 2
+}
+
+/// Whether the reader shows `page`'s article alone (it has one, and the
+/// adaptations are on), not the whole page.
+pub fn reads_article(page: &Page, marks: &Marks) -> bool {
+    page.article.is_some() && !marks.adapt.is_none()
+}
+
 /// The page in reader mode at `width` cells: pieces of text, media and
 /// controls, in reading order.
 pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
     #[cfg(test)]
     crate::app::TEST_READER_LAYOUTS.with(|n| n.set(n.get() + 1));
-    let width = width.max(10) as usize;
+    // A measure: lines a reader's eye can follow, centred in a wide
+    // terminal ([`reader_margin`] is the margin the view leaves).
+    let width = (width.max(10) as usize).min(READER_MEASURE);
     let mut pieces: Vec<Piece> = Vec::new();
     let mut text: Vec<Line> = Vec::new();
     let mut previous: Option<&BlockKind> = None;
@@ -686,9 +766,40 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
             pieces.push(Piece::Text(std::mem::take(text)));
         }
     };
-    let mut b = 0;
-    while b < page.blocks.len() {
+    // The article alone, when the page has one: not the site's menus, its
+    // sidebars and its footer around it. With the adaptations off (`a`),
+    // the whole page in its source's order, as before.
+    let (b, end) = match page.article.filter(|_| !marks.adapt.is_none()) {
+        Some((from, end)) => (from.min(page.blocks.len()), end.min(page.blocks.len())),
+        None => (0, page.blocks.len()),
+    };
+    let article = end - b < page.blocks.len();
+    // Its headline first: a page that puts the lead picture before the
+    // `<h1>` in its source (The Guardian) still opens on the headline.
+    let headline = (b..end.min(b + 8))
+        .find(|&i| matches!(page.blocks[i].kind, BlockKind::Heading(1)))
+        .filter(|&i| article && i > b);
+    let mut order: Vec<usize> = headline.into_iter().collect();
+    order.extend((b..end).filter(|i| Some(*i) != headline));
+    let mut at = 0;
+    while at < order.len() {
+        let b = order[at];
+        at += 1;
         let block = &page.blocks[b];
+        // A drawing with no name (an icon, a rule, a quote mark) says
+        // nothing in a column of text.
+        if let BlockKind::Media(m) = block.kind
+            && page.media[m].kind == MediaKind::Svg
+            && page.media[m].alt.trim().is_empty()
+            && page.media[m].text.trim().is_empty()
+        {
+            continue;
+        }
+        // Inside the article's box, a menu or a sidebar (related links,
+        // a share bar) is still not the article.
+        if article && block.region.is_some() {
+            continue;
+        }
         let tight = matches!(
             (previous, &block.kind),
             (Some(BlockKind::ListItem { .. }), BlockKind::ListItem { .. })
@@ -843,13 +954,15 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                 let mut group = vec![*index];
                 let control = &page.controls[*index];
                 if control.role == Role::Radio && control.group.is_some() {
-                    while let Some(BlockKind::Control(next)) =
-                        page.blocks.get(b + 1).map(|b| &b.kind)
+                    while let Some(BlockKind::Control(next)) = order
+                        .get(at)
+                        .and_then(|&n| page.blocks.get(n))
+                        .map(|b| &b.kind)
                     {
                         let other = &page.controls[*next];
                         if other.role == Role::Radio && other.group == control.group {
                             group.push(*next);
-                            b += 1;
+                            at += 1;
                         } else {
                             break;
                         }
@@ -859,7 +972,6 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
             }
         }
         previous = Some(&page.blocks[b].kind);
-        b += 1;
     }
     flush(&mut text, &mut pieces);
     pieces

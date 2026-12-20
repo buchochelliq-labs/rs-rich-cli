@@ -69,6 +69,7 @@ fn main() -> std::io::Result<()> {
             println!("float {float:?}");
         }
         println!("grounds {:?}", page.grounds);
+        println!("article {:?} of {} blocks", page.article, page.blocks.len());
         return Ok(());
     }
     let mut marks = Marks::default();

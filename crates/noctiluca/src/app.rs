@@ -3962,8 +3962,20 @@ pub fn app_with_presentation(
         // Built again on each switch: a view kept while hidden could miss
         // the pages opened meanwhile.
         let body = keyed(
-            move || b.view.get(),
-            move |view| match view {
+            // The reader's column is centred: its margin is part of what
+            // it is built from.
+            move || {
+                let view = b.view.get();
+                let margin = match view {
+                    View::Reader => layout::reader_margin(b.viewport.get().0.saturating_sub(2)),
+                    _ => 0,
+                };
+                (view, margin)
+            },
+            move |(view, margin)| match view {
+                View::Reader if margin > 0 => {
+                    row([label("").fixed(margin), reader_view(b).flex(1)])
+                }
                 View::Reader => reader_view(b),
                 View::Pixels => crate::pixel_view::view(b),
                 _ => projection_view(b),
