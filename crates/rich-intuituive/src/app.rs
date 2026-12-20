@@ -1641,6 +1641,25 @@ impl Ctx {
     }
 }
 
+/// `screen` as an SVG titled `title`, with `ground`'s colours as the
+/// terminal's own where the theme paints them.
+pub(crate) fn svg_of(screen: &Screen, ground: Option<&Style>, title: &str) -> String {
+    let mut theme = rich::terminal_theme::SVG_EXPORT_THEME;
+    if let Some(ground) = ground {
+        if let Some(rgb) = ground.bgcolor().and_then(rich::Color::get_truecolor) {
+            theme.background = rgb;
+        }
+        if let Some(rgb) = ground.color().and_then(rich::Color::get_truecolor) {
+            theme.foreground = rgb;
+        }
+    }
+    screen.to_svg(
+        &rich_ext::frame::SvgOptions::default()
+            .title(title)
+            .theme(&theme),
+    )
+}
+
 /// Why a theme file could not be used ([`Theme::with_config`],
 /// [`Theme::load`]): it could not be read (an `io::Error` is the
 /// [`source`](std::error::Error::source)), or it is not rich's theme format
@@ -1812,6 +1831,15 @@ impl Theme {
             title: style("bold"),
             styles: names
                 .iter()
+                .copied()
+                // The preset's own first: a later style of a name wins
+                // only where it is looked up through the console.
+                .chain(
+                    Theme::PRESET_PARTS
+                        .iter()
+                        .copied()
+                        .filter(|(part, _)| !names.iter().any(|(name, _)| name == part)),
+                )
                 .map(|(name, definition)| (name.to_string(), style(definition)))
                 .collect(),
             look: crate::design::Look::CLASSIC,
@@ -2024,6 +2052,40 @@ impl Theme {
     }
 
     // roles-guard: begin (the 16-colour presets are tables of colours)
+    // roles-guard: begin (the 16-colour presets are tables of colours)
+    /// What the built-in components' parts are drawn in by the presets:
+    /// the values their code fell back on before it named roles, so the
+    /// presets draw as they always did.
+    const PRESET_PARTS: [(&'static str, &'static str); 27] = [
+        ("selected.range", "on grey30"),
+        ("status_bar.gauge", "black on green"),
+        ("status_bar.gauge.rest", "white on bright_black"),
+        ("marker.selected", "on yellow"),
+        ("marker.visual", "on cyan"),
+        ("marker.unset", "on red"),
+        ("inspector.selected", "reverse magenta"),
+        ("inspector.cursor", "reverse yellow"),
+        ("inspector.flash", "on dark_green"),
+        ("completion", "on grey23"),
+        ("text_area.search", "black on yellow"),
+        ("text_area.search.current", "bold black on bright_yellow"),
+        ("progress.bar", "magenta"),
+        ("progress.track", "grey23"),
+        ("scrollbar", "bright_black"),
+        ("scrollbar.thumb", "white"),
+        ("scrollbar.arrow", "bright_black"),
+        ("tabs.divider", "bright_black"),
+        ("split.divider", "bright_black"),
+        ("menu.separator", "bright_black"),
+        ("key_hints.disabled", "bright_black"),
+        ("diff.cursor", "bold bright_cyan"),
+        ("steps.done", "green"),
+        ("steps.failed", "bold red"),
+        ("input.error", "red"),
+        ("panel.shadow", "grey35"),
+        ("shadow", "on grey15"),
+    ];
+
     /// For dark terminals: the 16-colour preset, the default before the
     /// design language's ([`tide_dark`](Self::tide_dark)).
     pub fn dark() -> Theme {
@@ -6002,7 +6064,7 @@ impl App {
             .title
             .clone()
             .unwrap_or_else(|| "intuiTUIve".to_string());
-        let svg = screen.to_svg(&rich_ext::frame::SvgOptions::default().title(&title));
+        let svg = svg_of(screen, self.painted_ground().as_ref(), &title);
         for path in std::mem::take(&mut self.screenshots) {
             let told = path.is_none();
             let path = path.unwrap_or_else(|| {
@@ -9855,9 +9917,35 @@ impl Driver {
         ))
     }
 
-    /// The frame as drawn, cell by cell.
+    /// The frame as drawn, cell by cell: what the app drew. The colours
+    /// its theme paints under every cell are not in it (see
+    /// [`ground`](Self::ground)).
     pub fn screen(&self) -> &Screen {
         &self.screen
+    }
+
+    /// The colours painted under every cell of the [screen](Self::screen):
+    /// the theme's page and text colours, for a full-screen app in a theme
+    /// that paints its ground (the design language's), else `None`, the
+    /// terminal's own. Something that draws the screen itself (a renderer
+    /// for a browser, a picture) puts these under each cell's style, as
+    /// the terminal output does.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    ///
+    /// let driver = App::new(|| label("hi")).theme(Theme::tide_dark()).driver(4, 1);
+    /// let ground = driver.ground().unwrap();
+    /// assert_eq!(ground.bgcolor().unwrap().name, "#0f131a");
+    /// assert!(App::new(|| label("hi")).theme(Theme::dark()).driver(4, 1).ground().is_none());
+    /// ```
+    pub fn ground(&self) -> Option<Style> {
+        self.app.painted_ground()
+    }
+
+    /// The screen as an SVG picture titled `title`, on the theme's ground.
+    pub fn to_svg(&self, title: &str) -> String {
+        svg_of(&self.screen, self.ground().as_ref(), title)
     }
 
     /// Where the last frame left the terminal's cursor: on the focused text

@@ -291,7 +291,7 @@ pub fn search_bar(search: TextSearch) -> Node {
     .theme_styles([
         ("search_bar.label", "bold"),
         ("search_bar.status", "dim"),
-        ("search_bar.error", "error"),
+        ("search_bar.error", "input.error"),
     ])
 }
 
