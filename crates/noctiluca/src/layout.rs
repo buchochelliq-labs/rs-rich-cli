@@ -1273,6 +1273,12 @@ fn picture_lines(
         alt
     };
     let first = (rows - alt.len().min(rows)) / 2;
+    // A small picture shown as its name ([`name_reads`]) is its name and
+    // nothing else: no placeholder's ground behind it.
+    let named = !alt.is_empty()
+        && matches!(media.kind, MediaKind::Image | MediaKind::Svg)
+        && name_reads(&media.alt, width, rows);
+    let fill = if named { " " } else { "░" };
     let mut lines: Vec<_> = (0..rows)
         .map(|r| {
             let label = r
@@ -1289,7 +1295,7 @@ fn picture_lines(
                     },
                     Span {
                         control,
-                        ..Span::new("░".repeat(pad), "bright_black")
+                        ..Span::new(fill.repeat(pad), "bright_black")
                     },
                 ],
             }
