@@ -1,4 +1,4 @@
- ◐  glow::Lamp - docs
+ ◐ ▌glow::Lamp - docs
  ◀ ▶ ↻  https://fixture.example/docs.html                                           READER + CELLS
          • new
          • shine

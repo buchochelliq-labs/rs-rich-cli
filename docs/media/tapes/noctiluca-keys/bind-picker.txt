@@ -1,4 +1,4 @@
- ◐  Reader fixture
+ ◐ ▌Reader fixture
  ◀ ▶ ↻  https://fixture.example/reader.html                                         READER + CELLS
      ╭─ Bind a key on this site: to what? ────────────────────────────────────────────────────╮    ┃
      │ ▸ link "open sea"                                                                      │    ┃

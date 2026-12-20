@@ -1,4 +1,4 @@
- ◐  Stream with log
+ ◐ ▌Stream with log
  ◀ ▶ ↻  file:///noctiluca/fixtures/stream-with-log.html                                   PROJECTION + SIXEL
        Lanternfish Lab
 
