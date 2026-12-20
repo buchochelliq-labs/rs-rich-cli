@@ -2775,11 +2775,11 @@ fn flat(picture: &Picture) -> bool {
         return false;
     }
     let rgba = picture.image().rgba();
-    let mut pixels = rgba.chunks_exact(4);
-    let Some(first) = pixels.next() else {
+    let pixels = rgba.as_chunks::<4>().0;
+    let Some(first) = pixels.first() else {
         return true;
     };
-    rgba.chunks_exact(4).all(|p| p[3] == 0) || pixels.all(|p| p == first)
+    pixels.iter().all(|p| p[3] == 0) || pixels.iter().all(|p| p == first)
 }
 
 impl StillRecovery {
