@@ -1,4 +1,4 @@
- Gauge │ Sparkline │ Bars │ Groups │ Chart │ Canvas
+ Gauge │ Sparkline │ Bars │ Groups │ Chart │▌Canvas
 Marker: Block   m changes it
 ╭─ World ──────────────────────────────────────────────────╮╭─ Shapes ─────────────────────────────╮
 │                ███  █████                                ││                                      │

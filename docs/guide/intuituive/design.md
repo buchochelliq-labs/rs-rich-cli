@@ -122,6 +122,11 @@ same way, and keep two cells at the left of every row for the bar, so
 nothing shifts when the selection moves. A list that does not have the
 focus shows `selection-blur`: the ground, without the bar.
 
+A selected tab is the same: the ground, with the bar in the first cell of
+its padding, so the titles do not move. A diff's hunks can be panels
+(`DiffOptions::hunk_panels`): the hunk under the cursor then has its
+border in the focus colour, as a focused panel does.
+
 **The focus is one treatment.** The focused panel's border and title take
 the `focus` colour; an unfocused panel has a quiet border and its title in
 text. A focused one-line field shows it on its underline, in the same

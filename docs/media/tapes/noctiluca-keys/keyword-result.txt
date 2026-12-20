@@ -1,5 +1,5 @@
- NOCTILUCA   READER + CELLS   ◀ ▶ ↻   glow::Lamp - docs
- https://fixture.example/docs.html
+ ◐  glow::Lamp - docs
+ ◀ ▶ ↻  https://fixture.example/docs.html                                           READER + CELLS
          • new
          • shine
 
@@ -27,4 +27,4 @@
 
 
  opening https://fixture.example/docs.html?q=shine
- f1 actions | f hints | o open | r reader | q quit
+ f1 actions · f hints · o open · r reader · q quit

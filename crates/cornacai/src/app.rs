@@ -5090,6 +5090,8 @@ fn tool_view(s: Session, i: usize, call: Signal<ToolCall>, open: Signal<bool>) -
             }
         }
     })
+    // The verb is the row's bold; what it acts on reads as text.
+    .theme_styles([("collapsible.title", "none")])
 }
 
 /// A hash of everything [`detail_rows`] shows of `call`: its arguments,

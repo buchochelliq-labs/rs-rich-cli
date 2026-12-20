@@ -118,7 +118,7 @@ Noctiluca takes the mouse while it runs full-screen:
 | A field, a select, a slider | Gives it its widget: focused in reader mode, in a box over the page in the projection | |
 | A video's region | Plays or pauses it | |
 | Anywhere on the page | | Scrolls three rows a notch |
-| The header's `◀` `▶` `↻` | Back, forward, reload | |
+| The address row's `◀` `▶` `↻` | Back, forward, reload | |
 | The address row | Edits the address, as `Ctrl+L` does | |
 | A popup (a field's box, a list, the address bar) | The chords bound to quitting and to the address bar (`Ctrl+Q`, `Ctrl+L`, `F6` and what you rebound them to) work inside it, whatever it holds; plain keys are the popup's, and Esc closes it | From 0.1.1 |
 | A key in the status bar's second row (`f1 actions`, `r reader`, …) | Runs its action | |

@@ -1,5 +1,5 @@
- NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Reader fixture
- file:///noctiluca/fixtures/reader.html
+ ◐  Reader fixture
+ ◀ ▶ ↻  file:///noctiluca/fixtures/reader.html                                      READER + CELLS
          Plankton                                                                                  ┃
                                                                                                    ┃
          Tiny drifters of the open sea, with light of their own.                                   ┃
@@ -26,5 +26,5 @@
          ▀▀▀▀▀                                                                                     ┃
                                                                                                    │
          image: A glowing wave                                                                     │
- reader | row 1/28
- f1 actions | f hints | o open | r reader | q quit
+ reader · row 1/28
+ f1 actions · f hints · o open · r reader · q quit

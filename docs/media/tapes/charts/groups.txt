@@ -1,4 +1,4 @@
- Gauge │ Sparkline │ Bars │ Groups │ Chart │ Canvas
+ Gauge │ Sparkline │ Bars │▌Groups │ Chart │ Canvas
 Revenue by quarter, in millions:   ■ Fern   ■ Moss   ■ Reed
 ╭─ Vertical ───────────────────────────────────────────────╮╭─ Horizontal ─────────────────────────╮
 │                                                          ││ Fern █████████████████▏         8.2M │

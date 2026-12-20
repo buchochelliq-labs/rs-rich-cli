@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + CELLS   ◀ ▶ ↻   Form fixture
- https://fixture.example/form.html
+ ◐  Form fixture
+ ◀ ▶ ↻  https://fixture.example/form.html                                       PROJECTION + CELLS
  Sign up
 
       Name [Ada_]                  Secret [••••••••]        [ ] Send news
@@ -11,7 +11,7 @@
 
  [Schedule remote update]
                ╭─ The "Mirror" select ──────────────────────────────────────────────╮
-               │ Mirror First mirror                                              ▾ │
+               │ Mirror    First mirror                                           ▾ │
                │                                                                    │
                │                                                                    │
                ╰────────────────────────────────────────────────────────────────────╯
@@ -26,5 +26,5 @@
 
 
 
- projection | row 1/10
- f1 actions | f hints | o open | r reader | q quit
+ projection · row 1/10
+ f1 actions · f hints · o open · r reader · q quit

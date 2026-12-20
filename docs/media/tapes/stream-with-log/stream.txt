@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + SIXEL   ◀ ▶ ↻   Stream with log
- file:///noctiluca/fixtures/stream-with-log.html
+ ◐  Stream with log
+ ◀ ▶ ↻  file:///noctiluca/fixtures/stream-with-log.html                                   PROJECTION + SIXEL
        Lanternfish Lab
 
        Live: the bay glows tonight
@@ -28,5 +28,5 @@
 
 
 
- projection | media PLAYING <time> muted | row 1/24
- f1 actions | f hints | o open | r reader | p play/pause | [/] seek | alt+m mute | q quit
+ projection · media PLAYING <time> muted · row 1/24
+ f1 actions · f hints · o open · r reader · p play/pause · [/] seek · alt+m mute · q quit

@@ -1,4 +1,4 @@
- 1 tools please                         ╭─ Shell ──────────────────────────────╮
+▌1 tools please                         ╭─ Shell ──────────────────────────────╮
 ❯ tools please                         ││ $ echo hello from the shell          │
 ▸ Thinking                             ┃│ hello from the shell                 │
   First I need to find where the progra┃│ $                                    │

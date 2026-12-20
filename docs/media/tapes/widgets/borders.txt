@@ -1,4 +1,4 @@
- Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom
+ Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup ▌Borders  Custom
 ╭─ Top left ───────────────────────────┬─ Top right ───────────────────────────╮
 │Four panes share their borders.       │The lines join where they meet.        │
 │                                      │                                       │

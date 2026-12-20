@@ -1,4 +1,4 @@
- 1 tools please    2 Session 2    3 Session 3    4 Session 4    5 markdown
+ 1 tools please    2 Session 2    3 Session 3    4 Session 4   ▌5 markdown
                                                                                                                                                                                                        ┃
 ❯ markdown                                                                                                                                                                                             ┃
 ▸ Thinking                                                                                                                                                                                             ┃
@@ -11,8 +11,6 @@ the docs (https://example.com/docs/getting-started).                            
                                                                                                                                                                                                        ┃
 Summary table                                                                                                                                                                                          ┃
                                                                                                                                                                                                        ┃
-                                                                                                                                                                                                       ┃
-                                                                                                                                                                                                       ┃
  Crate        Version    Status    Notes                                                                                                                                                               ┃
  ──────────────────────────────────────────────────────────────────────────────────────────────────                                                                                                    ┃
  rs-rich        0.1.0   ✅ ready   Golden fixtures pass                                                                                                                                                ┃
@@ -21,7 +19,6 @@ Summary table                                                                   
  cornacai       0.1.0  ❌ blocked  Never recorded against a real agent                                                                                                                                 ┃
                                                                                                                                                                                                        ┃
 Steps                                                                                                                                                                                                  ┃
-                                                                                                                                                                                                       ┃
                                                                                                                                                                                                        ┃
  1 Run the tests:                                                                                                                                                                                      ┃
                                                                                                                                                                                                        ┃
@@ -33,25 +30,28 @@ Steps                                                                           
        • nested deeper: fix every warning, do not allow them                                                                                                                                           ┃
  3 Tag the release                                                                                                                                                                                     ┃
                                                                                                                                                                                                        ┃
-                                                                                                                                                                                                       ┃
  • [x] changelog written                                                                                                                                                                               ┃
  • [ ] crates published                                                                                                                                                                                ┃
  • [ ] docs deployed                                                                                                                                                                                   ┃
                                                                                                                                                                                                        ┃
-                                                                                                                                                                                                       │
-▌ Note A quote that runs long enough to wrap at eighty columns so that we can see how continuation                                                                                                     │
-▌ lines of a block quote are drawn in the transcript.                                                                                                                                                  │
-                                                                                                                                                                                                       │
-Code                                                                                                                                                                                                   │
-                                                                                                                                                                                                       │
-                                                                                                                                                                                                       │
- /// A long line follows to check how code blocks handle overflow in a narrow terminal window                                                                                                          │
+▌ Note A quote that runs long enough to wrap at eighty columns so that we can see how continuation                                                                                                     ┃
+▌ lines of a block quote are drawn in the transcript.                                                                                                                                                  ┃
+                                                                                                                                                                                                       ┃
+Code                                                                                                                                                                                                   ┃
+                                                                                                                                                                                                       ┃
+                                                                                                                                                                                                       ┃
+ /// A long line follows to check how code blocks handle overflow in a narrow terminal window                                                                                                          ┃
  without wrapping badly.                                                                                                                                                                               │
  pub fn render<'a>(console: &'a Console, renderable: &dyn Renderable, options: &ConsoleOptions) ->                                                                                                     │
  impl Iterator<Item = Segment> + 'a {                                                                                                                                                                  │
      let mut out = Vec::new();                                                                                                                                                                         │
      for (i, line) in renderable.lines(options).enumerate() {                                                                                                                                          │
          if i % 2 == 0 { out.push(line); }                                                                                                                                                             │
+     }                                                                                                                                                                                                 │
+     out.into_iter()                                                                                                                                                                                   │
+ }                                                                                                                                                                                                     │
+                                                                                                                                                                                                       │
+                                                                                                                                                                                                       │
 ↑ reading back · End returns to the latest
 ╭─ Prompt ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Ask the agent…   @ a file   / a command   ? the keys                                                                                                                                                  │

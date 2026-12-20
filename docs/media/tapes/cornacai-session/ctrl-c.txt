@@ -1,4 +1,4 @@
- 1 tools please
+▌1 tools please
  }                                                                                                                     │
                                                                                                                        │
                                                                                                                        │
@@ -20,7 +20,7 @@
                     │   y  Quit  Ctrl+C again does too                                             │                   │
 Term : A definition-│ ▌ n  Stay                                                                    │                   │
                     │                                                                              │                   │
-Final paragraph with│ ↑↓ choose   enter confirm   esc deny                                         │                   │
+Final paragraph with│ ↑↓ choose   enter confirm   esc deny                                         │                   ┃
                     ╰──────────────────────────────────────────────────────────────────────────────╯                   ┃
 ❯ slow                                                                                                                 ┃
 ▸ Run Long computation                                                                                   0.0 s ✗ failed┃

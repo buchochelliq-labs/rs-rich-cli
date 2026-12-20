@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + CELLS   ◀ ▶ ↻
-
+ ◐  Noctiluca
+ ◀ ▶ ↻                                                                                              PROJECTION + CELLS
 
                 °
    _   _  ___   ____ _____ ___ _    _   _  ____    _      ▀▀▀▀▀▀▀▀▀
@@ -32,5 +32,5 @@
 
 
 
- projection | row 1/1
- f1 actions | f hints | o open | r reader | q quit
+ projection · row 1/1
+ f1 actions · f hints · o open · r reader · q quit

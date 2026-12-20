@@ -1,4 +1,4 @@
- Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom
+ Block  Text  List  Table  Tabs  Scrollbar ▌Calendar  Popup  Borders  Custom
 ╭─ Surrounding days ───╮ ╭─ Sunday first ───────╮ ╭─ Events ───────────────────╮
 │     October 2026     │ │    November 2026     │ │  5 Oct Harvest fair        │
 │ Mo Tu We Th Fr Sa Su │ │ Su Mo Tu We Th Fr Sa │ │ 16 Oct Team offsite        │

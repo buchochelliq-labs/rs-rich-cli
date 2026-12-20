@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + CELLS   ◀ ▶ ↻
-
+ ◐  Noctiluca
+ ◀ ▶ ↻                                                                                              PROJECTION + CELLS
       ╭─ About Noctiluca ────────────────────────────────────────────────────────────────────────────────────────╮
       │Noctiluca 0.1.1                                                                                          ┃│
    _  │Browser: (replayed)
@@ -32,5 +32,5 @@
       │ H.264 (MP4)    no              video/mp4; codecs="avc1.42E01E"                                          ││
       │ H.265 (MP4)    no              video/mp4; codecs="hev1.1.6.L93.B0"                                      ││
       ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- projection | row 1/1
- f1 actions | f hints | o open | r reader | q quit
+ projection · row 1/1
+ f1 actions · f hints · o open · r reader · q quit

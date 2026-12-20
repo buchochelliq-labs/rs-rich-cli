@@ -1,4 +1,4 @@
- Tasks   Projects   Timesheet   Calendar                                                           next [none]
+▌Tasks   Projects   Timesheet   Calendar                                                           next [none]
   ID Active Age P Project Tag    Due Description                                                         Urg
 • 2  2h     10d   work    next   5d  Write the quarterly report                                          27.14
   3         5d    work    review -1d Review pull requests [1]                                            12.11

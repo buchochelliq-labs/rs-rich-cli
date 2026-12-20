@@ -1,4 +1,4 @@
- 1 Greeting by name …
+▌1 Greeting by name …
 The workspace is your home directory: the agent's reads and writes through Cornacai reach every file under it,
 dotfiles and keys among them. Start Cornacai in a project's directory, or give one with --cwd.
 
@@ -6,24 +6,24 @@ dotfiles and keys among them. Start Cornacai in a project's directory, or give o
   with @src/main.rs
 ▸ Thinking
   The program prints a fixed greeting; the name can come from the first argument.
-
-Th╭─ Review the edit · +2 −1 ──────────────────────────────────────────────────────────────────────────────╮
-  │ The agent wants to change src/main.rs                                                                  │
-ma│ ▌── Hunk 1 · lines 2-3 ─────────────────────────────────────────────────────────────────────────────── │
-  │ ▌1 1   fn main() {                                                                                     │
-  │ ▌2   -     println!("Hello");                                                                          │
- l│ ▌  2 +     let name = std::env::args().nth(1).unwrap_or("world".into());                               │
-  │ ▌  3 +     println!("Hello, {name}!");                                                                 │
-  │ ▌3 4   }                                                                                               │
+  ╭─ Review the edit · +2 −1 ──────────────────────────────────────────────────────────────────────────────╮
+Th│ The agent wants to change src/main.rs                                                                  │
+  │ ╭─ Hunk 1 · lines 2-3 ───────────────────────────────────────────────────────────────────────────────╮ │
+ma│ │ 1 1   fn main() {                                                                                  │ │
+  │ │ 2   -     println!("Hello");                                                                       │ │
+  │ │   2 +     let name = std::env::args().nth(1).unwrap_or("world".into());                            │ │
+ l│ │   3 +     println!("Hello, {name}!");                                                              │ │
+  │ │ 3 4   }                                                                                            │ │
+  │ ╰────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
   │                                                                                                        │
 ▸ │                                                                                                        │ ⠋
   │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
   │ hunk 1 of 1 · 0 of 1 decided                                                                           │
   │ Nothing accepted yet: a accepts this hunk, A all                                                       │
-  │ [ ] hunk  a accept  r reject  A R all  y write  n refuse                                               │
-  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-
-Plan 1/3 · Take the name from the arguments · F6 folds it
+  │ [ ] hunk   a accept   r reject   A R all   y write   n refuse                                          │
+Pl╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ✓ Read src/main.rs
  ▸ Take the name from the arguments
  ○ Run the tests

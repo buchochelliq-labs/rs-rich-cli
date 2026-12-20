@@ -48,6 +48,44 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   merge for it: CI's `public API and SemVer` job checks each crate
   against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
 
+### Cornacai and Noctiluca on the theme system
+
+Both apps draw in the design language's roles: no colour and no reverse
+video is written in their chrome, and a guard test in each crate
+(`tests/roles_guard.rs`, over `intuituive::testing::colour_literals`)
+keeps it so. A page's own colours in Noctiluca are content, and stay the
+page's.
+
+- **A theme and a stylesheet for each app.** `[look] theme` and
+  `[look] stylesheet` in `cornacai/config.toml` and
+  `noctiluca/config.toml`, `--theme NAME` and `--stylesheet FILE` on both
+  command lines. A theme is `auto` (the default), `tide-dark`,
+  `tide-light`, `dark`, `light`, `mono`, or a palette theme (`nord`,
+  `gruvbox`, …). `auto` is `tide-light` where the terminal says its
+  background is light (the `COLORFGBG` variable) and `tide-dark`
+  otherwise; the terminal is not asked.
+- **Cornacai.** The session tabs are the theme's tabs: the selected one a
+  tinted ground under a bar, where it was a reverse-video block. The
+  review of an edit draws each hunk as a panel with its border all round,
+  the one under the cursor in the focus colour. The keys of a prompt and
+  of the review are key hints in the accent, said once. The status bar is
+  a surface. An answer's Markdown has one row between its blocks.
+- **Noctiluca.** The header is a tab strip (the browser's mark and the
+  page's title as the tab in front) over an address row: back, forward
+  and reload, the address, and at the right edge a quiet chip with the
+  view and how pictures reach the terminal. The buttons moved to the
+  address row with them. The status row's parts are `·` apart, and the
+  key row is key hints in the accent. In the reader, a form's labels keep
+  one column and each field starts right after its label, where a label
+  and its field stood a third of the width apart.
+- **rs-rich-intuituive** (additive): `Theme::chosen` (a theme by the name
+  a user gave, `auto` included), `Theme::terminal_is_dark`,
+  `DiffOptions::hunk_panels`, and `testing::colour_literals` (the colour
+  guard's scan, for an app's own guard). A selected tab has the selection
+  bar in a theme that draws one, in the first cell of its padding. The
+  Markdown view drops a block's blank first rows (a heading's line above,
+  a table's blank top edge), so the gaps between blocks are even.
+
 ### intuiTUIve: a design language and a default theme, "Tide"
 
 Part of the 0.1.1 overhaul. An app that sets no theme looks different

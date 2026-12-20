@@ -1,4 +1,4 @@
- Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom
+ Block  Text  List  Table  Tabs  Scrollbar  Calendar ▌Popup  Borders  Custom
 ╭─ Behind ─────────────────────────────────────────────────────────────────────╮
 │ This panel sits under the pop-up. Press p to open it: a box of 60% by 20% of │
 │ the screen, centred, with a shadow over what is below.                       │

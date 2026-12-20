@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + CELLS   ◀ ▶ ↻   The glowing coast - Fixture News
- https://fixture.example/article.html
+ ◐  The glowing coast - Fixture News
+ ◀ ▶ ↻  https://fixture.example/article.html                                    PROJECTION + CELLS
  Fixture News
  World Science
 
@@ -27,4 +27,4 @@
 
 
  opening https://fixture.example/article.html
- f1 actions | f hints | o open | r reader | q quit
+ f1 actions · f hints · o open · r reader · q quit
