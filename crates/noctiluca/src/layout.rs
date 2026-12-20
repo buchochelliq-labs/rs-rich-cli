@@ -3712,6 +3712,8 @@ fn project_part(
     let mut skyline = vec![0usize; columns];
     // Under each column's last box: where Chrome ended it, in pixels.
     let mut under = vec![f64::NEG_INFINITY; columns];
+    // Whether the box each column's skyline ends with is a picture's.
+    let mut pictured = vec![false; columns];
     // Each cell holds its grapheme (a character and any zero-width marks
     // after it); an empty string is the second cell of a wide character.
     let mut grid: Vec<Vec<Option<(String, usize)>>> = Vec::new();
@@ -4053,6 +4055,19 @@ fn project_part(
                 .and_modify(|row| *row = (*row).min(y))
                 .or_insert(y);
         }
+        // Stacked pictures keep one blank row between them: Chrome sets
+        // them a few pixels apart, or touching, which rounds to no row,
+        // and as cells two pictures with nothing between them are one
+        // block.
+        if collapse
+            && float.is_none()
+            // (Not a badge on a line, nor a strip of small avatars, whose
+            // pitch is two rows already.)
+            && media.is_some_and(|(_, rows, _)| rows >= NAMED_PICTURE_ROWS)
+            && (x0..x1).any(|c| pictured[c] && skyline[c] == y)
+        {
+            y += 1;
+        }
         let rectangle = Region {
             row: y,
             column: x0,
@@ -4149,6 +4164,10 @@ fn project_part(
                 skyline[c] = y + lines.len();
                 if !lines.is_empty() {
                     under[c] = bottom;
+                    // (Its last row is the picture's, not a caption's.)
+                    pictured[c] = media.is_some_and(|(_, rows, _)| {
+                        rows >= NAMED_PICTURE_ROWS && rows == lines.len()
+                    });
                 }
             }
         }

@@ -694,6 +694,43 @@ fn rows_blank_in_every_column_collapse_and_rows_beside_a_sidebar_stay() {
 }
 
 #[test]
+fn stacked_pictures_keep_one_blank_row_between_them() {
+    // Three panels' pictures one under another: 4 pixels apart, 10 apart
+    // and touching. Each rounds to no row; as cells they ran into one
+    // grey block.
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new("file:///noctiluca/panels.html", "Panels", 800.0, 700.0);
+    let body = p.body();
+    let mut y = 20.0;
+    for (name, gap) in [("a", 4.0), ("b", 10.0), ("c", 0.0), ("d", 0.0)] {
+        p.image(
+            body,
+            &format!("{name}.png"),
+            "",
+            Rect::new(40.0, y, 320.0, 90.0),
+        );
+        y += 90.0 + gap;
+    }
+    // A picture beside another is on its rows, not a row under.
+    p.image(body, "e.png", "", Rect::new(400.0, 20.0, 320.0, 90.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let boxed: Vec<bool> = lines.iter().map(|l| l.contains('░')).collect();
+    let first = boxed.iter().position(|b| *b).unwrap();
+    let expected = [
+        true, true, true, true, true, false, true, true, true, true, true, false, true, true, true,
+        true, true, false, true, true, true, true, true,
+    ];
+    assert_eq!(&boxed[first..], &expected[..], "{lines:#?}");
+    let wide = lines[first].matches('░').count();
+    assert_eq!(wide, 80, "two pictures side by side: {lines:#?}");
+}
+
+#[test]
 fn a_side_columns_picture_is_capped_like_any_picture() {
     // The fixture's side column holds a picture 320 pixels tall: 18 rows
     // of 18 pixels. Capped, it takes 14, whether its column is in the
