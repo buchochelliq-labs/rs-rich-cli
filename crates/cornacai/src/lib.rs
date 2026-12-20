@@ -201,6 +201,7 @@ mod prompt;
 mod session;
 mod store;
 mod terminals;
+mod welcome;
 
 pub use app::{Handle, Launch, Options, app};
 

@@ -93,6 +93,12 @@ pub(crate) struct Options {
     /// [`Node::submit_on`], [`Node::newline_on`].
     pub submit_keys: Option<Vec<Key>>,
     pub newline_keys: Option<Vec<Key>>,
+    /// Keys left to the nodes above while the text is empty:
+    /// [`Node::pass_when_empty`].
+    pub pass_when_empty: Vec<Key>,
+    /// Rows above and below the caret's row the completion pop-up keeps
+    /// clear: [`Node::completion_clearance`].
+    pub popup_clearance: u16,
     /// Its height follows its rows: [`Node::grow`].
     pub grow: bool,
 }
@@ -1164,8 +1170,12 @@ impl TextArea {
             .min(canvas.width() as usize) as u16;
         let (x, y) = cx.to_screen(column, row);
         let (ax, _) = cx.to_screen(0, row);
+        // Kept clear of the rows around the caret's, when asked: a panel's
+        // border stays in view.
+        let clear = self.options.popup_clearance;
+        let top = y.saturating_sub(clear);
         cx.float(Some(crate::float::Float {
-            anchor: Rect::new(ax, y, canvas.width(), 1),
+            anchor: Rect::new(ax, top, canvas.width(), (y - top) + 1 + clear),
             x: x.saturating_sub(1),
             width: width.min(u16::MAX as usize) as u16,
             lines,
@@ -1452,6 +1462,10 @@ impl Widget for TextArea {
         }
         match event {
             WidgetEvent::Key(key) => {
+                // An empty editor has nothing these keys would move in.
+                if self.options.pass_when_empty.contains(key) && self.buffer.text().is_empty() {
+                    return Used::No;
+                }
                 let used = self.key(cx, *key);
                 self.tell_mode();
                 if !used {
@@ -1777,6 +1791,62 @@ impl Node {
     pub fn newline_on(self, keys: &str) -> Node {
         let keys = crate::node::parse_keys(keys);
         self.text_area_options(|options| options.newline_keys = Some(keys))
+    }
+
+    /// For a [`text_area`] or an [`input`](crate::input): while its text
+    /// is empty, leave `keys` to the nodes above instead of taking them
+    /// as editing keys that would do nothing: Home and End scrolling the
+    /// conversation above an empty prompt, and moving in its line once
+    /// something is typed.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    ///
+    /// let app = App::new(|| {
+    ///     let (draft, said) = (signal(String::new()), signal(""));
+    ///     column([text_area(draft).pass_when_empty("home").autofocus(), text!("{said}")])
+    ///         .on_key("home", move |_| said.set("top"))
+    /// });
+    /// let mut driver = app.driver(20, 3);
+    /// driver.type_text("x");
+    /// driver.press("home");
+    /// assert_eq!(driver.screen().plain()[2].trim_end(), "");
+    /// driver.press("delete home");
+    /// assert_eq!(driver.screen().plain()[2].trim_end(), "top");
+    /// ```
+    ///
+    /// # Panics
+    /// On a name that is not a key, as [`on_key`](Node::on_key) does.
+    pub fn pass_when_empty(self, keys: &str) -> Node {
+        let keys = crate::node::parse_keys(keys);
+        self.text_area_options(|options| options.pass_when_empty = keys)
+    }
+
+    /// For a [`text_area`] or an [`input`](crate::input): keep the
+    /// completion pop-up `rows` clear of the caret's row, above and below,
+    /// so it does not cover what frames the editor: `1` leaves the border
+    /// of a one-row prompt in a panel in view. `0` by default: the pop-up
+    /// touches the caret's row.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    /// use intuituive::complete::Completion;
+    ///
+    /// let app = App::new(|| {
+    ///     let prompt = signal(String::new());
+    ///     let area = text_area(prompt)
+    ///         .complete_at('/', |query| vec![Completion::new(0..query.len(), "help")])
+    ///         .completion_clearance(1);
+    ///     column([area.fixed(1), label("below").fixed(1)])
+    /// });
+    /// let mut driver = app.driver(20, 4);
+    /// driver.type_text("/h");
+    /// let screen = driver.screen().plain();
+    /// assert_eq!(screen[1].trim_end(), "below");
+    /// assert_eq!(screen[2].trim_end(), " help");
+    /// ```
+    pub fn completion_clearance(self, rows: u16) -> Node {
+        self.text_area_options(|options| options.popup_clearance = rows)
     }
 
     fn text_area_options(self, f: impl FnOnce(&mut Options)) -> Node {

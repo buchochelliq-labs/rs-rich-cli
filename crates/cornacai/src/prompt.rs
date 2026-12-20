@@ -117,14 +117,14 @@ pub(crate) fn modal() -> ModalOptions {
 /// A prompt box's width: most of a narrow terminal, and no wider than
 /// `most` columns on a wide one.
 pub(crate) fn width(most: u16) -> Size {
-    let (columns, _) = rich_intuituive::viewport().get_untracked();
+    let (columns, _) = crate::app::screen_size_untracked();
     Size::Fixed(most.min(columns.saturating_sub(4)).max(20).min(columns))
 }
 
 /// A prompt box's height for content `rows` tall: no taller than leaves
 /// the prompt editor and the status rows below it clear.
 pub(crate) fn height(rows: usize) -> Size {
-    let (_, screen) = rich_intuituive::viewport().get_untracked();
+    let (_, screen) = crate::app::screen_size_untracked();
     let most = screen.saturating_sub(8).max(screen.min(10));
     Size::Fixed(rows.min(usize::from(most)).max(8) as u16)
 }

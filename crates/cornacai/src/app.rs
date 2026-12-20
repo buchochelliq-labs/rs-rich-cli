@@ -29,7 +29,8 @@ use rich_intuituive::complete::history_session;
 use rich_intuituive::files::path_completer;
 use rich_intuituive::prelude::*;
 use rich_intuituive::widgets::{
-    Decision, DiffOptions, KeyHintsOptions, accepted_text, diff_view_with, key_hints_with, tabs,
+    Decision, DiffOptions, KeyHintsOptions, accepted_text, diff_view_with, key_hints_with, seg,
+    seg_gauge, status_bar, tabs,
 };
 use rich_intuituive::{
     Driver, Origin, Status, StepState, collapsible_with, markdown, scroll_virtual_with, steps,
@@ -42,7 +43,7 @@ use crate::clean::{clean, markup, reveal, reveal_line};
 use crate::mention::prompt_request;
 use crate::prompt::{self, Choice, Prompt};
 use crate::session::{Entry, Queued, Session, Turn};
-use crate::store::{SessionStore, StoredSession, ago, now};
+use crate::store::{Kept, SessionStore, StoredSession, ago, now};
 use crate::terminals::AgentTerminals;
 
 /// How Cornacai reaches its agent.
@@ -161,6 +162,9 @@ pub(crate) const CANCEL_GRACE: Duration = Duration::from_secs(10);
 /// sign-in) takes no key after it opens: what was being typed for the
 /// prompt editor when it popped up does not answer it.
 pub const PROMPT_GUARD: Duration = Duration::from_millis(500);
+
+/// The smallest terminal Cornacai draws itself in, in columns and rows.
+pub(crate) const MIN_SIZE: (u16, u16) = (50, 12);
 
 /// The most updates kept for sessions not open yet.
 const MAX_ORPHANS: usize = 1000;
@@ -501,6 +505,9 @@ pub(crate) struct Hub {
     agent_said: Mutex<std::collections::VecDeque<String>>,
     /// Whether the agent has answered `initialize`.
     answered: AtomicBool,
+    /// Where the prompts typed in this workspace are kept, when sessions
+    /// are: beside the session store.
+    history: Option<PathBuf>,
 }
 
 /// The most of the agent's stderr lines kept, and quoted by a failure.
@@ -614,12 +621,101 @@ impl Hub {
         };
     }
 
+    /// The history of the prompts typed in this workspace: kept in a file
+    /// when sessions are, else for this run.
+    fn history(&self) -> rich_intuituive::complete::InputHistory {
+        match &self.history {
+            Some(path) => {
+                if let Some(dir) = path.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                rich_intuituive::complete::history_file(path).limit(500)
+            }
+            None => history_session(),
+        }
+    }
+
     fn stored(&self) -> Vec<StoredSession> {
         self.store
             .as_ref()
             .map(|store| store.sessions_of(&self.agent_key, &self.cwd))
             .unwrap_or_default()
     }
+}
+
+/// Keeps `s`'s conversation beside the session store, so the session can
+/// be shown again after Cornacai quits, whether or not the agent can
+/// replay it. Nothing without a store, or before the session has an id.
+fn keep_conversation(hub: &Hub, s: Session) {
+    let Some(store) = &hub.store else {
+        return;
+    };
+    let Some(id) = s.id.get_untracked().or_else(|| s.previous.get_untracked()) else {
+        return;
+    };
+    let entries: Vec<Kept> = s.entries.with_untracked(|entries| {
+        entries
+            .iter()
+            .filter_map(|entry| {
+                let (kind, text) = match entry {
+                    Entry::User { text, .. } => ("user", text.clone()),
+                    Entry::Agent { doc, .. } => ("agent", doc.get_untracked()),
+                    Entry::Thought { doc, .. } => ("thought", doc.get_untracked()),
+                    Entry::Tool { call, .. } => (
+                        "tool",
+                        call.with_untracked(|c| {
+                            let cwd = hub.cwd.clone();
+                            format!("{} {}", tool_verb(&c.kind), tool_target(c, &cwd))
+                        }),
+                    ),
+                    Entry::Notice(_) | Entry::Reads(_) | Entry::Kept(_) => return None,
+                };
+                Some(Kept {
+                    kind: kind.to_string(),
+                    text,
+                })
+            })
+            .collect()
+    });
+    let _held = hub.store_lock.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = store.keep_conversation(&hub.agent_key, id.as_str(), &entries);
+}
+
+/// Fills `s` with the conversation Cornacai kept for session `id`, when
+/// it kept one: shown as it was, marked as a record the agent does not
+/// hold. Whether anything was shown.
+fn show_kept(hub: &Hub, s: Session, id: &str) -> bool {
+    let Some(store) = &hub.store else {
+        return false;
+    };
+    let kept = store.conversation(&hub.agent_key, id);
+    if kept.is_empty() {
+        return false;
+    }
+    for entry in kept {
+        let text = clean(&entry.text);
+        s.push(match entry.kind.as_str() {
+            "user" => Entry::User {
+                text,
+                mentions: Vec::new(),
+            },
+            "agent" => Entry::Agent {
+                message_id: None,
+                doc: signal(text),
+            },
+            "thought" => Entry::Thought {
+                message_id: None,
+                doc: signal(text),
+                open: signal(false),
+            },
+            _ => Entry::Kept(text),
+        });
+    }
+    s.notice(
+        "[yellow]Shown from Cornacai's own record of this session.[/] The agent starts a new \
+         session below it, and does not remember what is above.",
+    );
+    true
 }
 
 /// A title for the store: the first line of `text`, at most 60
@@ -693,6 +789,10 @@ pub(crate) struct Ui {
     /// Updates for a session whose id has not come back yet.
     pub orphans: Signal<Vec<SessionNotification>>,
     pub shell_open: Signal<bool>,
+    /// Whether the open shell pane takes the whole screen.
+    pub shell_zoom: Signal<bool>,
+    /// The shell pane's share of the width, in percent.
+    pub shell_share: Signal<u16>,
     /// The connection to the agent, as every tab shows it.
     pub link: Signal<Link>,
     pub next_key: Signal<u64>,
@@ -710,6 +810,8 @@ impl Ui {
             logs: signal(Vec::new()),
             orphans: signal(Vec::new()),
             shell_open: signal(false),
+            shell_zoom: signal(false),
+            shell_share: signal(40),
             link: signal(Link::Starting),
             next_key: signal(1),
         }
@@ -757,6 +859,7 @@ impl Ui {
     /// if it comes, finds nothing to end.
     fn abandon_turn(&self, s: Session) -> bool {
         let running = s.turn.get_untracked() != Turn::Idle;
+        s.stop_open_calls("the agent stopped");
         s.turn.set(Turn::Idle);
         s.turn_id.update(|t| *t += 1);
         s.busy.set(false);
@@ -1493,7 +1596,21 @@ impl Ui {
     }
 }
 
+/// The terminal's size in columns and rows, subscribing to it.
+pub(crate) fn screen_size() -> (u16, u16) {
+    VIEWPORT.with(|v| v.get().map_or((0, 0), |v| v.get()))
+}
+
+/// The terminal's size in columns and rows, as it is now.
+pub(crate) fn screen_size_untracked() -> (u16, u16) {
+    VIEWPORT.with(|v| v.get().map_or((0, 0), |v| v.get_untracked()))
+}
+
 thread_local! {
+    /// The terminal's size, taken once as the view is built: entries are
+    /// built, and prompts opened, where the app's scope is not at hand.
+    static VIEWPORT: std::cell::Cell<Option<rich_intuituive::Memo<(u16, u16)>>> =
+        const { std::cell::Cell::new(None) };
     /// The workspace, on the app's thread (the views and prompts read it).
     static CWD: RefCell<PathBuf> = RefCell::new(PathBuf::new());
     /// The prompts open for the agent, on the app's thread.
@@ -1770,6 +1887,16 @@ pub fn app(options: Options) -> (App, Handle) {
             timeout,
         },
     };
+    // The prompts typed in a workspace are kept for it, beside the store.
+    let history = store.as_ref().and_then(|store| {
+        let dir = store.path().parent()?.join("history");
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in cwd.to_string_lossy().bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        Some(dir.join(format!("{hash:016x}.txt")))
+    });
     let hub = Arc::new(Hub {
         connection: Mutex::new(None),
         generation: AtomicU64::new(0),
@@ -1788,6 +1915,7 @@ pub fn app(options: Options) -> (App, Handle) {
         can_load: AtomicBool::new(false),
         agent_said: Mutex::new(std::collections::VecDeque::new()),
         answered: AtomicBool::new(false),
+        history,
     });
     CWD.with(|c| *c.borrow_mut() = cwd);
     let out = Rc::new(RefCell::new(None));
@@ -2593,8 +2721,317 @@ fn ask_sign_in(
     });
 }
 
+/// A tab's title: its number, its name cut to [`TAB_CELLS`], and a mark
+/// while it works. The mark has its place whether it shows or not, so
+/// the strip keeps its width when a turn starts and ends.
+fn tab_title(i: usize, title: &str, busy: bool) -> String {
+    let mark = if busy { "…" } else { " " };
+    format!("{} {} {mark}", i + 1, markup(&cut_cells(title, TAB_CELLS)))
+}
+
+/// The most cells of a session's title a tab shows.
+const TAB_CELLS: usize = 24;
+
+/// `text` cut to `cells` characters, ending in `…` when cut.
+fn cut_cells(text: &str, cells: usize) -> String {
+    if text.chars().count() <= cells {
+        return text.to_string();
+    }
+    let mut cut: String = text.chars().take(cells.saturating_sub(1)).collect();
+    cut.push('…');
+    cut
+}
+
+/// The session shown, subscribing to which it is.
+fn shown(ui: Ui) -> Session {
+    let at = ui.active.get();
+    ui.sessions
+        .with(|sessions| sessions[at.min(sessions.len() - 1)])
+}
+
+/// The workspace as the status bar names it: under the home directory as
+/// `~/…`, and only its last two directories when it is deep.
+pub(crate) fn workspace_name(cwd: &Path) -> String {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
+    let (prefix, rest) = match home.as_deref().and_then(|h| cwd.strip_prefix(h).ok()) {
+        Some(rest) => ("~", rest.to_path_buf()),
+        None => ("", cwd.to_path_buf()),
+    };
+    let parts: Vec<String> = rest
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
+    let shown = match parts.len() {
+        0 => String::new(),
+        1 | 2 => parts.join("/"),
+        n => format!("…/{}", parts[n - 2..].join("/")),
+    };
+    match (prefix, shown.is_empty()) {
+        ("~", true) => "~".to_string(),
+        ("~", false) => format!("~/{shown}"),
+        (_, true) => "/".to_string(),
+        (_, false) if parts.len() > 2 => shown,
+        (_, false) => format!("/{shown}"),
+    }
+}
+
+/// A token count in a few characters: `812`, `48k`, `1.2M`.
+fn tokens(n: u64) -> String {
+    match n {
+        0..1_000 => n.to_string(),
+        1_000..1_000_000 => format!("{}k", n / 1_000),
+        _ => format!("{:.1}M", n as f64 / 1_000_000.0),
+    }
+}
+
+/// A cost as the status bar says it: `$0.42`, or the amount and its unit.
+fn cost_words(cost: &rich_acp::Cost) -> String {
+    match cost.currency.to_ascii_uppercase().as_str() {
+        "USD" => format!("${:.2}", cost.amount),
+        "EUR" => format!("€{:.2}", cost.amount),
+        "GBP" => format!("£{:.2}", cost.amount),
+        _ => format!("{:.2} {}", cost.amount, clean(&cost.currency)),
+    }
+}
+
+/// The share of the context in use, from 0 to 1.
+fn context_share(usage: &rich_acp::UsageUpdate) -> f64 {
+    if usage.size == 0 {
+        return 0.0;
+    }
+    (usage.used as f64 / usage.size as f64).clamp(0.0, 1.0)
+}
+
+/// The status bar: the workspace and the mode on the left; the agent,
+/// the context in use and the cost so far on the right, from the agent's
+/// own `usage_update`.
+fn status_row(ui: Ui, cwd: &Path) -> Node {
+    let workspace = markup(&cut_cells(&workspace_name(cwd), 40));
+    let mode = seg(move || {
+        let s = shown(ui);
+        match s.mode_name() {
+            Some(mode) => format!(" [dim]mode[/] {} ", markup(&mode)),
+            None => String::new(),
+        }
+    })
+    // A mode other than the first and plan mode may stop the agent
+    // asking: it shows in the warning style.
+    .style_with(move || {
+        let s = shown(ui);
+        match s.mode.get() {
+            Some(id) if !s.usual_mode(&id) => "b yellow".to_string(),
+            _ => String::new(),
+        }
+    });
+    let agent = seg(move || match ui.link.get() {
+        Link::Lost(_) => {
+            " [b red]the agent disconnected[/] [dim](Ctrl+R restarts it)[/] ".to_string()
+        }
+        _ => format!(" {} ", markup(&ui.agent.get())),
+    });
+    let context = seg_gauge(
+        move || {
+            shown(ui)
+                .usage
+                .with(|u| u.as_ref().map_or(0.0, context_share))
+        },
+        move || {
+            shown(ui).usage.with(|u| match u {
+                Some(u) => format!("{:.0}% context", context_share(u) * 100.0),
+                None => String::new(),
+            })
+        },
+    )
+    .width(14)
+    .when(move || {
+        shown(ui)
+            .usage
+            .with(|u| u.as_ref().is_some_and(|u| u.size > 0))
+    });
+    let used = seg(move || {
+        shown(ui).usage.with(|u| match u {
+            Some(u) if u.size > 0 => {
+                format!(" [dim]{} of {}[/] ", tokens(u.used), tokens(u.size))
+            }
+            _ => String::new(),
+        })
+    });
+    let cost = seg(move || {
+        shown(ui)
+            .usage
+            .with(|u| match u.as_ref().and_then(|u| u.cost.as_ref()) {
+                Some(cost) => format!(" {} ", markup(&cost_words(cost))),
+                None => String::new(),
+            })
+    });
+    status_bar(
+        [seg(move || format!(" {workspace} ")), mode],
+        [agent, context, used, cost],
+    )
+    .name("status")
+}
+
+/// A hint's place in the queue for the row's room: sending, cancelling,
+/// help and quitting always show; the rest by how often they are wanted;
+/// what is rarely wanted is in the help (F1) alone.
+fn hint_priority(what: &str) -> u8 {
+    match what {
+        "send" | "cancel" => 0,
+        "help" => 1,
+        "quit" => 2,
+        "new line" => 3,
+        "mode" => 4,
+        "shell" | "zoom the shell" => 5,
+        "new session" => 6,
+        "tab" => 7,
+        "close tab" => 8,
+        "reopen" => 9,
+        _ => u8::MAX,
+    }
+}
+
+/// The help: every key that works now, from the bindings (and so from a
+/// user's `keys.toml`).
+fn help(cx: &mut Ctx) {
+    cx.help_with(rich_intuituive::HelpOptions::new().title("Cornacai · keys"));
+}
+
+/// The first Ctrl+C: it cancels the turn that is running; with none, it
+/// asks before quitting. Never quits by itself.
+fn interrupt(hub: &Arc<Hub>, ui: Ui, cx: &mut Ctx) {
+    let s = ui.current();
+    if s.turn.get_untracked() != Turn::Idle {
+        return cancel(hub, ui, s, cx);
+    }
+    let working = ui
+        .all()
+        .iter()
+        .filter(|s| s.turn.get_untracked() != Turn::Idle)
+        .count();
+    let hub = hub.clone();
+    cx.modal_with(prompt::width(80), Size::Auto, prompt::modal(), move || {
+        let what = match working {
+            0 => "Each conversation is kept: Ctrl+O reopens one the next time.".to_string(),
+            1 => "[b yellow]A turn is running in another tab:[/] quitting stops the agent."
+                .to_string(),
+            n => format!(
+                "[b yellow]{n} turns are running in other tabs:[/] quitting stops the agent."
+            ),
+        };
+        prompt::prompt(
+            Prompt {
+                title: "Quit Cornacai?".to_string(),
+                body: vec![label(what).auto()],
+                fills: false,
+                choices: vec![
+                    Choice::grant("y", "Quit", "Ctrl+C again does too"),
+                    Choice::safe("n", "Stay", ""),
+                ],
+                more_keys: String::new(),
+            },
+            {
+                let hub = hub.clone();
+                move |cx, choice| {
+                    cx.pop();
+                    if choice == Some(0) {
+                        for s in ui.all() {
+                            keep_conversation(&hub, s);
+                        }
+                        cx.quit();
+                    }
+                }
+            },
+        )
+        .on_key("ctrl+c", {
+            let hub = hub.clone();
+            move |cx| {
+                for s in ui.all() {
+                    keep_conversation(&hub, s);
+                }
+                cx.quit()
+            }
+        })
+    });
+}
+
+/// Alt+W: closes the tab shown. Its conversation is kept, and its session
+/// can be reopened (Ctrl+O); a turn running in it is cancelled first, so
+/// that is asked about. The last tab stays.
+fn close_tab(
+    hub: &Arc<Hub>,
+    ui: Ui,
+    cx: &mut Ctx,
+    focus_prompt: impl Fn(&mut Ctx) + Clone + 'static,
+) {
+    if ui.sessions.with_untracked(Vec::len) < 2 {
+        ui.current()
+            .notice("[dim]The last tab stays open: Ctrl+Q quits.[/]");
+        return;
+    }
+    let s = ui.current();
+    let close = {
+        let hub = hub.clone();
+        move |cx: &mut Ctx| {
+            if let Some(id) = s.id.get_untracked() {
+                if s.turn.get_untracked() != Turn::Idle
+                    && let Some((_, connection)) = hub.current()
+                {
+                    let _ = connection.cancel(&id);
+                }
+                invalidate_dialogs(|d| d.session == id, "its tab was closed");
+            }
+            keep_conversation(&hub, s);
+            let at = ui.active.get_untracked();
+            ui.sessions
+                .update(|all| all.retain(|other| other.key != s.key));
+            let left = ui.sessions.with_untracked(Vec::len);
+            ui.active.set(at.min(left - 1));
+            let _ = cx.after(Duration::ZERO, focus_prompt.clone());
+        }
+    };
+    if s.turn.get_untracked() == Turn::Idle {
+        return close(cx);
+    }
+    cx.modal_with(prompt::width(80), Size::Auto, prompt::modal(), move || {
+        let close = close.clone();
+        prompt::prompt(
+            Prompt {
+                title: "Close this tab?".to_string(),
+                body: vec![
+                    label(
+                        "[b yellow]A turn is running in it:[/] closing the tab asks the agent \
+                         to cancel it.",
+                    )
+                    .auto(),
+                ],
+                fills: false,
+                choices: vec![
+                    Choice::grant("y", "Close it", "the turn is cancelled"),
+                    Choice::safe("n", "Keep it open", ""),
+                ],
+                more_keys: String::new(),
+            },
+            move |cx, choice| {
+                cx.pop();
+                if choice == Some(0) {
+                    close(cx);
+                }
+            },
+        )
+    });
+}
+
+/// The shell pane's share of the width, in percent: its bounds and step.
+const SHELL_SHARE: (u16, u16, u16) = (20, 80, 10);
+
 /// The whole screen.
 fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
+    VIEWPORT.with(|v| v.set(Some(rich_intuituive::viewport())));
     let prompts: Rc<RefCell<HashMap<u64, u64>>> = Rc::default();
     let shell_id = Rc::new(RefCell::new(None::<u64>));
     let focus_prompt = {
@@ -2606,25 +3043,24 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             }
         }
     };
-    // intuiTUIve's tab strip, drawn as the line was by hand: each title
-    // padded, no divider, the selected one reversed; clicks select, and
-    // the keys stay the screen's (the prompt keeps the focus).
+    // intuiTUIve's tab strip: each title padded, no divider, the selected
+    // one reversed; titles are cut to share the width when there are many
+    // (each ends in `…` then); clicks select, and the keys stay the
+    // screen's (the prompt keeps the focus).
     let strip = tabs(
         move || {
             ui.sessions.with(|sessions| {
                 sessions
                     .iter()
                     .enumerate()
-                    .map(|(i, session)| {
-                        let busy = if session.busy.get() { " …" } else { "" };
-                        format!("{} {}{busy}", i + 1, markup(&session.title.get()))
-                    })
+                    .map(|(i, session)| tab_title(i, &session.title.get(), session.busy.get()))
                     .collect()
             })
         },
         ui.active,
     )
     .divider("")
+    .fit()
     .theme_styles([
         ("tabs.selected", "reverse"),
         ("tabs.selected.blur", "reverse"),
@@ -2637,15 +3073,8 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             let _ = cx.after(Duration::ZERO, focus_prompt.clone());
         }
     })
-    .auto();
-    let agent = text(move || match ui.link.get() {
-        Link::Lost(_) => {
-            "  [dim]·[/] [b red]the agent disconnected[/] [dim](Ctrl+R restarts it)[/]".to_string()
-        }
-        _ => format!("  [dim]·[/] [b]{}[/]", markup(&ui.agent.get())),
-    })
     .flex(1);
-    let tabs = row([strip, agent]).fixed(1);
+    let tabs = row([strip]).fixed(1);
     let views = {
         let (hub, prompts) = (hub.clone(), prompts.clone());
         switch(
@@ -2664,25 +3093,54 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
         .flex(1)
     };
     // The keys that work now, from the bindings' descriptions: they follow
-    // a user's keymap (`keys.toml`).
+    // a user's keymap (`keys.toml`). When they do not all fit, sending,
+    // help and quitting keep their place.
     let hints = key_hints_with(
-        KeyHintsOptions::new().format(|keys, what| format!("{} {what}", say_keys(keys))),
-    )
-    .theme_styles([("key_hints.hint", "dim")]);
-    let main = column([tabs, views, hints]).flex(2);
+        KeyHintsOptions::new()
+            .keys_as(say_keys)
+            .priority(hint_priority),
+    );
+    let status = status_row(ui, &hub.cwd).fixed(1);
+    // The shell pane takes the whole screen while it is zoomed.
+    let zoomed = ui.shell_zoom;
+    let main = column([tabs, views, status, hints])
+        .flex(1)
+        .shown_when(move || !(ui.shell_open.get() && zoomed.get()));
     let has_shell = shell.is_some();
     let screen = match shell {
         Some(build) => {
             let pane = build()
-                .release_keys("ctrl+t ctrl+q alt+n alt+p")
+                .release_keys("ctrl+t ctrl+q alt+n alt+p alt+z alt+- alt+= f1")
                 .node()
                 .panel("Shell");
             *shell_id.borrow_mut() = Some(pane.id());
-            row([main, pane.flex(1).shown_when(move || ui.shell_open.get())])
+            let share = ui.shell_share;
+            let pane = pane
+                .size_with(move || {
+                    if zoomed.get() {
+                        Size::Flex(1)
+                    } else {
+                        Size::Percent(share.get())
+                    }
+                })
+                .shown_when(move || ui.shell_open.get());
+            row([main, pane])
         }
         None => row([main]),
     };
-    let mut screen = screen;
+    // Too small to hold a prompt and a line of the conversation: say so,
+    // rather than draw fragments. The keys still work (Ctrl+Q quits).
+    let small = || {
+        let (columns, rows) = screen_size();
+        (columns, rows) != (0, 0) && (columns < MIN_SIZE.0 || rows < MIN_SIZE.1)
+    };
+    let notice = label(format!(
+        "[b]Cornacai[/] needs {} columns and {} rows.\nMake the terminal larger; Ctrl+Q quits.",
+        MIN_SIZE.0, MIN_SIZE.1
+    ))
+    .flex(1)
+    .shown_when(small);
+    let mut screen = column([notice, screen.flex(1).shown_when(move || !small())]);
     for n in 1..=9usize {
         let focus_prompt = focus_prompt.clone();
         screen = screen.on_key(&format!("alt+{n}"), move |cx| {
@@ -2692,8 +3150,82 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             }
         });
     }
+    let resize = move |by: i32| {
+        move |_: &mut Ctx| {
+            let (least, most, step) = SHELL_SHARE;
+            ui.shell_share.update(|share| {
+                let next = i32::from(*share) + by * i32::from(step);
+                *share = next.clamp(i32::from(least), i32::from(most)) as u16;
+            });
+        }
+    };
     screen
-        .bind_id("session.new", "ctrl+n", "new", {
+        .bind_id("help.show", "f1", "help", help)
+        .bind_id("app.quit", "ctrl+q", "quit", {
+            let hub = hub.clone();
+            move |cx| {
+                for s in ui.all() {
+                    keep_conversation(&hub, s);
+                }
+                cx.quit()
+            }
+        })
+        .bind_id(
+            "app.interrupt",
+            "ctrl+c",
+            "cancel the turn, or ask to quit",
+            {
+                let hub = hub.clone();
+                move |cx| interrupt(&hub, ui, cx)
+            },
+        )
+        .bind_id("shell.toggle", "ctrl+t", "shell", {
+            let focus_prompt = focus_prompt.clone();
+            let shell_id = shell_id.clone();
+            move |cx| {
+                if !has_shell {
+                    ui.current()
+                        .notice("[yellow]No shell pane:[/] no shell is configured.");
+                    return;
+                }
+                let open = !ui.shell_open.get_untracked();
+                ui.shell_open.set(open);
+                match (*shell_id.borrow(), open) {
+                    (Some(id), true) => {
+                        let _ = cx.after(Duration::ZERO, move |cx| cx.focus_within(id));
+                    }
+                    _ => {
+                        ui.shell_zoom.set(false);
+                        focus_prompt(cx)
+                    }
+                }
+            }
+        })
+        .bind_when(move || ui.shell_open.get(), "alt+z", "zoom the shell", {
+            let shell_id = shell_id.clone();
+            move |cx| {
+                ui.shell_zoom.update(|z| *z = !*z);
+                if let Some(id) = *shell_id.borrow() {
+                    let _ = cx.after(Duration::ZERO, move |cx| cx.focus_within(id));
+                }
+            }
+        })
+        .binding_id("shell.zoom")
+        .bind_when(
+            move || ui.shell_open.get() && !ui.shell_zoom.get(),
+            "alt+=",
+            "widen the shell",
+            resize(1),
+        )
+        .binding_id("shell.widen")
+        .bind_when(
+            move || ui.shell_open.get() && !ui.shell_zoom.get(),
+            "alt+-",
+            "narrow the shell",
+            resize(-1),
+        )
+        .binding_id("shell.narrow")
+        .bind_id("session.new", "ctrl+n", "new session", {
             let hub = hub.clone();
             let focus_prompt = focus_prompt.clone();
             move |cx| {
@@ -2711,15 +3243,6 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
                     open_session(&hub, &proxy, ui, generation, session, Open::New)
                 });
                 let _ = cx.after(Duration::ZERO, focus_prompt.clone());
-            }
-        })
-        .bind_id("session.reopen", "ctrl+o", "reopen", {
-            let hub = hub.clone();
-            let focus_prompt = focus_prompt.clone();
-            move |cx| {
-                if ready(ui) {
-                    reopen_list(cx, ui, &hub, focus_prompt.clone());
-                }
             }
         })
         .bind_id("tab.next", "alt+n", "tab", {
@@ -2741,25 +3264,21 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             }
         })
         .unlisted()
-        .bind_id("shell.toggle", "ctrl+t", "shell", {
+        .bind_id("tab.close", "alt+w", "close tab", {
+            let hub = hub.clone();
+            let focus_prompt = focus_prompt.clone();
+            move |cx| close_tab(&hub, ui, cx, focus_prompt.clone())
+        })
+        .bind_id("session.reopen", "ctrl+o", "reopen", {
+            let hub = hub.clone();
             let focus_prompt = focus_prompt.clone();
             move |cx| {
-                if !has_shell {
-                    ui.current()
-                        .notice("[yellow]No shell pane:[/] no shell is configured.");
-                    return;
-                }
-                let open = !ui.shell_open.get_untracked();
-                ui.shell_open.set(open);
-                match (*shell_id.borrow(), open) {
-                    (Some(id), true) => {
-                        let _ = cx.after(Duration::ZERO, move |cx| cx.focus_within(id));
-                    }
-                    _ => focus_prompt(cx),
+                if ready(ui) {
+                    reopen_list(cx, ui, &hub, focus_prompt.clone());
                 }
             }
         })
-        .bind_id("log.show", "f2", "log", move |cx| {
+        .bind_id("log.show", "f2", "agent log", move |cx| {
             cx.modal(Size::Percent(90), Size::Percent(80), move || {
                 scroll(text(move || {
                     let logs = ui.logs.get();
@@ -2774,20 +3293,17 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
                 .on_key("escape f2 q", |cx| cx.pop())
             })
         })
-        .bind_id("app.quit", "ctrl+q", "quit", |cx| cx.quit())
-        // Last, so the hints row drops them first when narrow: the
-        // prompt's title and the notices name them where they help.
-        .bind_id("activity.show", "f3", "activity", move |cx| {
+        .bind_id("activity.show", "f3", "tool activity", move |cx| {
             activity(cx, ui.current())
         })
-        .bind_id("tool.inspect", "f4", "inspect", move |cx| {
+        .bind_id("tool.inspect", "f4", "inspect a tool call", move |cx| {
             let s = ui.current();
             match s.selected.get_untracked().or_else(|| last_tool(s)) {
                 Some(i) => inspect(cx, s, i),
                 None => s.notice("[dim]No tool call to inspect yet.[/]"),
             }
         })
-        .bind_id("agent.restart", "ctrl+r", "restart agent", move |cx| {
+        .bind_id("agent.restart", "ctrl+r", "restart the agent", move |cx| {
             restart(cx, &hub, ui)
         })
 }
@@ -2852,6 +3368,117 @@ fn say_keys(keys: &str) -> String {
     out
 }
 
+/// The rows a page of the conversation scrolls: what it shows, less a few
+/// kept for context.
+fn page_rows() -> u64 {
+    let (_, rows) = screen_size_untracked();
+    u64::from(rows.saturating_sub(10).max(3))
+}
+
+/// Scrolls `s`'s conversation `rows` up (negative) or down, from the
+/// keyboard, whatever has the focus. Going up leaves the end; `End` or
+/// Alt+L follows it again.
+fn scroll_by(s: Session, rows: i64) {
+    if rows < 0 {
+        s.follow.set(false);
+        s.offset
+            .update(|offset| *offset = offset.saturating_sub(rows.unsigned_abs()));
+    } else if !s.follow.get_untracked() {
+        s.offset
+            .update(|offset| *offset = offset.saturating_add(rows as u64));
+    }
+}
+
+/// The most rows of a plan shown step by step.
+const PLAN_ROWS: usize = 8;
+
+/// Whether `s`'s plan is shown step by step: as the user set it (F6),
+/// else while a turn runs on it in a terminal tall enough to spare the
+/// rows. A finished plan folds to its line.
+fn plan_open(s: Session) -> bool {
+    if let Some(pinned) = s.plan_pin.get() {
+        return pinned;
+    }
+    let (_, rows) = screen_size();
+    let done = s.plan_line().is_none_or(|(done, total, _)| done == total);
+    s.turn.get() != Turn::Idle && !done && rows >= 30
+}
+
+/// The plan: one line (how far it is, and the step in hand), or its steps
+/// as intuiTUIve's checklist while it is open.
+fn plan_view(s: Session) -> Node {
+    let line = text(move || {
+        let Some((done, total, step)) = s.plan_line() else {
+            return String::new();
+        };
+        let fold = if plan_open(s) { "folds" } else { "opens" };
+        if done == total {
+            format!("[b]Plan[/] [green]✓[/] {done}/{total} done [dim]· F6 {fold} it[/]")
+        } else {
+            format!(
+                "[b]Plan[/] {done}/{total} [dim]·[/] {} [dim]· F6 {fold} it[/]",
+                markup(&step)
+            )
+        }
+    })
+    .fixed(1);
+    let list = steps(
+        move || {
+            s.plan
+                .with(|p| p.iter().map(|e| markup(&e.content)).collect())
+        },
+        move |i| {
+            s.plan.with(|p| {
+                p.get(i)
+                    .map_or(StepState::Pending, |e| step_state(&e.status))
+            })
+        },
+    )
+    .padding(0, 1)
+    .size_with(move || Size::Fixed(s.plan.with(Vec::len).min(PLAN_ROWS) as u16))
+    .shown_when(move || plan_open(s));
+    column([line, list])
+        .auto()
+        .shown_when(move || s.plan.with(|p| !p.is_empty()))
+}
+
+/// The slash commands of `commands` that match `query` (what is typed
+/// after the `/`), best first: a name starting with it, then one holding
+/// it, then one holding its letters in order.
+fn slash_candidates(
+    commands: &[rich_acp::AvailableCommand],
+    query: &str,
+) -> Vec<rich_intuituive::complete::Completion> {
+    let wanted = query.to_lowercase();
+    let mut hits: Vec<(u8, &rich_acp::AvailableCommand)> = commands
+        .iter()
+        .filter_map(|command| {
+            let name = command.name.to_lowercase();
+            let rank = if name.starts_with(&wanted) {
+                0
+            } else if name.contains(&wanted) {
+                1
+            } else {
+                let mut letters = name.chars();
+                wanted
+                    .chars()
+                    .all(|c| letters.any(|n| n == c))
+                    .then_some(2)?
+            };
+            Some((rank, command))
+        })
+        .collect();
+    hits.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.name.cmp(&b.1.name)));
+    hits.into_iter()
+        .take(12)
+        .map(|(_, command)| {
+            let about = clean(&command.description).replace('\n', " ");
+            rich_intuituive::complete::Completion::new(0..query.len(), clean(&command.name))
+                .detail(cut_cells(&about, 60))
+        })
+        .collect()
+}
+
 /// One session's conversation, plan and prompt.
 fn session_view(
     hub: Arc<Hub>,
@@ -2867,40 +3494,33 @@ fn session_view(
     // across tab switches.
     let transcript = scroll_virtual_with(
         move || s.entries.with(Vec::len),
-        |_| 3,
+        // A tool call and a notice are a line; an answer is a guess.
+        move |i| {
+            s.entries.with_untracked(|entries| match entries.get(i) {
+                Some(Entry::Tool { .. } | Entry::Notice(_) | Entry::Reads(_) | Entry::Kept(_)) => 1,
+                _ => 3,
+            })
+        },
         move |i| entry_view(s, i),
         s.offset,
     )
     .follow_end_with(s.follow)
     .reveal_item(s.reveal)
-    .flex(1);
+    .flex(1)
+    .shown_when(move || s.entries.with(|e| !e.is_empty()));
+    // Nothing said yet: what Cornacai is connected to, and what to do.
+    let welcome = crate::welcome::welcome(ui, s, &cwd)
+        .flex(1)
+        .shown_when(move || s.entries.with(Vec::is_empty));
     // Away from the end: what has arrived below, and the way back.
     let below = text(move || match s.unseen() {
-        0 => "[dim]↑ reading back · Alt+L returns to the latest[/]".to_string(),
-        1 => "[b yellow]↓ 1 new entry below[/] [dim]· Alt+L jumps to the latest[/]".to_string(),
-        n => format!("[b yellow]↓ {n} new entries below[/] [dim]· Alt+L jumps to the latest[/]"),
+        0 => "[dim]↑ reading back · End returns to the latest[/]".to_string(),
+        1 => "[b yellow]↓ 1 new entry below[/] [dim]· End jumps to the latest[/]".to_string(),
+        n => format!("[b yellow]↓ {n} new entries below[/] [dim]· End jumps to the latest[/]"),
     })
     .fixed(1)
     .shown_when(move || !s.follow.get());
-    // The plan as intuiTUIve's checklist: done, current, pending.
-    let plan = column([
-        label("[b]Plan[/]"),
-        steps(
-            move || {
-                s.plan
-                    .with(|p| p.iter().map(|e| markup(&e.content)).collect())
-            },
-            move |i| {
-                s.plan.with(|p| {
-                    p.get(i)
-                        .map_or(StepState::Pending, |e| step_state(&e.status))
-                })
-            },
-        )
-        .padding(0, 1),
-    ])
-    .auto()
-    .shown_when(move || s.plan.with(|p| !p.is_empty()));
+    let plan = plan_view(s);
     let walk = rich_intuituive::files::listing::walk(&cwd)
         .skip_dir(".git")
         .skip_dir("target")
@@ -2909,38 +3529,55 @@ fn session_view(
     let prompt = text_area(s.prompt)
         // A queued prompt taken back to edit goes on from its end.
         .caret(rich_intuituive::Caret::End)
-        .grow(1, 6)
+        .grow(1, 8)
         .submit_on("enter")
-        .placeholder("Ask the agent…  @ names a file")
+        .newline_on("shift+enter alt+enter ctrl+j")
+        .placeholder("Ask the agent…   @ a file   / a command   ? the keys")
         .complete_at('@', path_completer(walk))
-        .history(history_session())
+        // The agent's own commands, as it advertised them.
+        .complete_at('/', move |query| {
+            s.commands
+                .with_untracked(|commands| slash_candidates(commands, query))
+        })
+        // The list stays clear of the box's border.
+        .completion_clearance(1)
+        .history(hub.history())
+        // A shell's editing keys: Ctrl+A/E, Ctrl+K/U/W, Alt+B/F, Ctrl+Y.
+        .emacs_keys()
+        // These are the screen's: tabs and sessions (Ctrl+N), the turn
+        // (Ctrl+C), and the conversation's scrolling.
+        .rebind_key("up", "up")
+        .rebind_key("down", "down")
+        .rebind_key("copy", "")
+        .rebind_key("delete", "delete")
+        .rebind_key("page-up", "")
+        .rebind_key("page-down", "")
+        .rebind_key("top", "")
+        .rebind_key("bottom", "")
         // Shift+Tab is the mode's key, as in other agents' prompts.
         .rebind_key("outdent", "")
+        // With nothing typed there is no line to move in: these scroll
+        // the conversation.
+        .pass_when_empty("home end ctrl+u ctrl+d")
         .on_submit(move |text, cx| send(&send_hub, ui, s, text, cx))
-        // The text area's own keys, listed for the hints row: it takes
-        // them before these bindings would run.
+        // The text area's own keys, listed for the hints row and the help:
+        // it takes them before these bindings would run.
         .bind("enter", "send", |_| {})
-        .bind("alt+enter", "line", |_| {})
+        .bind("alt+enter shift+enter ctrl+j", "new line", |_| {})
+        .listed_as("alt+enter")
         .autofocus();
     prompts.borrow_mut().insert(s.key, prompt.id());
-    let prompt = prompt.panel_with(move || {
-        let status = prompt_status(ui.link.get(), s);
-        // A mode other than the first and plan mode may stop the agent
-        // asking: it shows in the warning style.
-        let style = match s.mode.get() {
-            Some(id) if !s.usual_mode(&id) => "b yellow",
-            _ => "none",
-        };
-        match s.mode_name() {
-            Some(mode) if s.modes.with(|m| m.len() > 1) => format!(
-                "{status} [dim]· mode[/] [{style}]{}[/] [dim]({})[/]",
-                markup(&mode),
-                mode_hint(s)
-            ),
-            Some(mode) => format!("{status} [dim]· mode[/] [{style}]{}[/]", markup(&mode)),
-            None => status,
-        }
-    });
+    // `?` alone in an empty prompt opens the help, as F1 does.
+    watch(
+        move || s.prompt.with(|p| p == "?"),
+        move |asked, _| {
+            if asked {
+                s.prompt.set(String::new());
+                let _ = rich_intuituive::after(Duration::ZERO, help);
+            }
+        },
+    );
+    let prompt = prompt.panel_with(move || prompt_status(ui.link.get(), s));
     // The follow-ups waiting, and whether they wait for the user.
     let queued = text(move || {
         let items = s.queue.with(|q| {
@@ -2972,19 +3609,19 @@ fn session_view(
     let mode_hub = hub.clone();
     let queue_hub = hub.clone();
     let list_hub = hub.clone();
-    column([transcript, below, plan, queued, prompt.auto()])
-        .bind("alt+q", "queue", move |cx| enqueue(&queue_hub, ui, s, cx))
-        .binding_id("prompt.queue")
-        // Named where it helps: the busy prompt's title and notice.
-        .unlisted()
-        .bind("f5", "queued", move |cx| queue_list(cx, &list_hub, ui, s))
-        .binding_id("queue.show")
-        .unlisted()
-        .bind("alt+l", "latest", move |_| s.follow.set(true))
-        .binding_id("transcript.latest")
-        .unlisted()
-        // One hint for the pair, `Shift+Tab/Alt+M mode`, when the agent
-        // has modes to change between.
+    column([welcome, transcript, below, plan, queued, prompt.auto()])
+        .bind_when(
+            move || s.turn.get_untracked() != Turn::Idle,
+            "escape",
+            "cancel",
+            {
+                let hub = hub.clone();
+                move |cx| cancel(&hub, ui, s, cx)
+            },
+        )
+        .binding_id("turn.cancel")
+        // One hint, `Shift+Tab mode`, when the agent has modes to change
+        // between; Alt+M, which lists them, is in the help.
         .bind_when(
             move || s.modes.with(|m| m.len() > 1),
             "shift+tab",
@@ -2992,24 +3629,68 @@ fn session_view(
             move |cx| next_mode(&mode_hub, s, cx),
         )
         .binding_id("mode.next")
-        .listed_as("shift+tab alt+m")
         .bind_when(
             move || s.modes.with(|m| m.len() > 1),
             "alt+m",
-            "choose a mode",
+            "choose a mode from the list",
             {
                 let hub = hub.clone();
                 move |cx| choose_mode(&hub, s, cx)
             },
         )
         .binding_id("mode.choose")
-        .bind_when(
-            move || s.turn.get_untracked() != Turn::Idle,
-            "escape",
-            "cancel",
-            move |cx| cancel(&hub, ui, s, cx),
+        // The conversation scrolls from the keyboard while the prompt has
+        // the focus.
+        .bind("pageup", "scroll the conversation", move |_| {
+            scroll_by(s, -(page_rows() as i64))
+        })
+        .binding_id("transcript.page_up")
+        .listed_as("pageup pagedown")
+        .bind_hidden("pagedown", "page down", move |_| {
+            scroll_by(s, page_rows() as i64)
+        })
+        .binding_id("transcript.page_down")
+        .bind(
+            "ctrl+u",
+            "scroll half a page (with the prompt empty)",
+            move |_| scroll_by(s, -((page_rows() / 2).max(1) as i64)),
         )
-        .binding_id("turn.cancel")
+        .binding_id("transcript.half_up")
+        .listed_as("ctrl+u ctrl+d")
+        .bind_hidden("ctrl+d", "half a page down", move |_| {
+            scroll_by(s, (page_rows() / 2).max(1) as i64)
+        })
+        .binding_id("transcript.half_down")
+        .bind(
+            "ctrl+home home",
+            "the start of the conversation",
+            move |_| {
+                s.follow.set(false);
+                s.offset.set(0);
+            },
+        )
+        .binding_id("transcript.start")
+        .bind(
+            "ctrl+end end alt+l",
+            "the latest of the conversation",
+            move |_| s.follow.set(true),
+        )
+        .binding_id("transcript.latest")
+        .bind("f6", "open or fold the plan", move |_| {
+            let open = plan_open(s);
+            s.plan_pin.set(Some(!open));
+        })
+        .binding_id("plan.toggle")
+        .bind(
+            "alt+q",
+            "queue the prompt, or resume the queue",
+            move |cx| enqueue(&queue_hub, ui, s, cx),
+        )
+        .binding_id("prompt.queue")
+        .bind("f5", "the queued prompts", move |cx| {
+            queue_list(cx, &list_hub, ui, s)
+        })
+        .binding_id("queue.show")
 }
 
 /// The prompt box's title: whether a prompt can be sent, and if not, why
@@ -3027,7 +3708,7 @@ fn prompt_status(link: Link, s: Session) -> String {
     match (s.id.get(), s.turn.get(), s.busy.get()) {
         (None, ..) => "[dim]waiting for the agent…[/]".to_string(),
         (Some(_), Turn::Running, _) => {
-            "[yellow]the agent is working[/] [dim](Esc cancels · Alt+Q queues)[/]".to_string()
+            "[yellow]the agent is working[/] [dim](Esc cancels · Enter queues)[/]".to_string()
         }
         (Some(_), Turn::Cancelling, _) => {
             "[yellow]cancelling…[/] [dim](until the agent ends the turn)[/]".to_string()
@@ -3110,16 +3791,11 @@ fn send(hub: &Arc<Hub>, ui: Ui, s: Session, text: &str, cx: &mut Ctx) {
         }
     }
     if s.busy.get_untracked() {
-        let what = match s.turn.get_untracked() {
-            Turn::Cancelling | Turn::Stalled => {
-                "[yellow]The turn is still ending:[/] the agent has not answered the cancel yet."
-            }
-            _ => {
-                "[yellow]The agent is still working:[/] Alt+Q queues this prompt for after the \
-                  turn, Esc cancels the turn."
-            }
-        };
-        s.notice(what);
+        // The agent is working: the prompt waits its turn, in view above
+        // the prompt box.
+        let links = prompt_request(SessionId::from(""), &text, &hub.cwd).prompt[1..].to_vec();
+        s.queue.update(|q| q.push(Queued { text, links }));
+        s.prompt.set(String::new());
         return;
     }
     let Some(id) = s.id.get_untracked() else {
@@ -3206,6 +3882,14 @@ fn end_turn(
     let asked_to_cancel = s.turn.get_untracked() != Turn::Running;
     s.busy.set(false);
     s.turn.set(Turn::Idle);
+    // A call still open when its turn ends no longer runs: its spinner
+    // stops, and its card says why.
+    s.stop_open_calls(match &result {
+        Ok(done) if done.stop_reason == StopReason::Cancelled => "the turn was cancelled",
+        Ok(_) => "the turn ended",
+        Err(_) => "the turn failed",
+    });
+    keep_conversation(hub, s);
     match &result {
         Ok(done) if done.stop_reason == StopReason::EndTurn => {}
         Ok(done) if done.stop_reason == StopReason::Cancelled => {
@@ -3226,8 +3910,8 @@ fn end_turn(
             s.notice("[dim]The turn was cancelled.[/]")
         }
         Ok(done) => s.notice(format!(
-            "[yellow]The turn ended:[/] {}",
-            markup(done.stop_reason.as_str())
+            "[yellow]The turn ended early:[/] {}",
+            stop_words(&done.stop_reason)
         )),
         Err(e @ rich_acp::Error::Io(_)) => s.notice(format!(
             "[red]The prompt may not have reached the agent:[/] {}. It is not sent again; \
@@ -3240,6 +3924,16 @@ fn end_turn(
         )),
     }
     dispatch_next(hub, proxy, s);
+}
+
+/// Why a turn ended other than normally, in words.
+fn stop_words(reason: &StopReason) -> String {
+    match reason.as_str() {
+        "max_tokens" => "the answer reached the agent's length limit.".to_string(),
+        "max_turn_requests" => "the agent reached its limit of steps for one turn.".to_string(),
+        "refusal" => "the agent declined to go on.".to_string(),
+        other => format!("{}.", markup(other)),
+    }
 }
 
 /// Sends `s`'s next queued prompt, if the session is open and idle under
@@ -3405,24 +4099,6 @@ fn first_line(text: &str) -> String {
     reveal(&cut)
 }
 
-/// The title's word on modes: the keys, and plan mode's name when the
-/// agent offers one and it is not the current mode.
-fn mode_hint(s: Session) -> String {
-    let current = s.mode.get();
-    s.modes.with(|modes| {
-        let plan = modes
-            .iter()
-            .find(|m| crate::session::is_plan(m) && current.as_deref() != Some(m.id.0.as_str()));
-        match plan {
-            Some(plan) => format!(
-                "Shift+Tab, Alt+M · {} mode too",
-                markup(&crate::session::mode_name(modes, &plan.id.0))
-            ),
-            None => "Shift+Tab, Alt+M".to_string(),
-        }
-    })
-}
-
 /// Shift+Tab: the next of the modes it steps through (the session's
 /// first, plan mode, and those picked with Alt+M), in the agent's order,
 /// round to the first. A mode never picked is not stepped into: it may
@@ -3542,12 +4218,7 @@ fn reopen_list(
     hub: &Arc<Hub>,
     focus_prompt: impl Fn(&mut Ctx) + Clone + 'static,
 ) {
-    if !hub.can_load.load(Ordering::SeqCst) {
-        ui.current().notice(
-            "[yellow]This agent cannot reopen sessions:[/] it does not offer session/load.",
-        );
-        return;
-    }
+    let can_load = hub.can_load.load(Ordering::SeqCst);
     if hub.store.is_none() {
         ui.current()
             .notice("[yellow]No session store:[/] Cornacai keeps no sessions in this run.");
@@ -3595,9 +4266,25 @@ fn reopen_list(
             ui.active.set(ui.sessions.with_untracked(Vec::len) - 1);
             let proxy = cx.proxy();
             let generation = hub.generation();
-            thread::spawn(move || {
-                open_session(&hub, &proxy, ui, generation, session, Open::Load(id))
-            });
+            // An agent that cannot replay the session: Cornacai's own
+            // record of it, over a new session.
+            let open = if can_load {
+                Open::Load(id)
+            } else {
+                if !show_kept(&hub, session, id.as_str()) {
+                    session.notice(
+                        "[yellow]This agent cannot reopen sessions[/] (it does not offer \
+                         session/load), and Cornacai kept no record of this one: a new \
+                         session is open instead.",
+                    );
+                }
+                if !chosen.title.is_empty() {
+                    session.title.set(chosen.title.clone());
+                }
+                Open::New
+            };
+            let hub = hub.clone();
+            thread::spawn(move || open_session(&hub, &proxy, ui, generation, session, open));
         }
         let _ = cx.after(Duration::ZERO, focus_prompt.clone());
     });
@@ -3712,12 +4399,13 @@ fn activity(cx: &mut Ctx, s: Session) {
                     .iter()
                     .map(|(_, call)| {
                         let (mark, _) = status_of(&call.status);
+                        let cwd = CWD.with(|c| c.borrow().clone());
                         let mut row = format!(
-                            "{mark} [dim]{}[/] {}",
-                            markup(call.kind.as_str()),
-                            markup(&call.title.replace('\n', " "))
+                            "{mark} [b]{}[/] {}",
+                            tool_verb(&call.kind),
+                            markup(&tool_target(call, &cwd))
                         );
-                        let line = summary(call);
+                        let line = summary(call, s.took(&call.tool_call_id.0));
                         if !line.is_empty() {
                             row.push_str(&format!(" [dim]· {}[/]", markup(&line)));
                         }
@@ -3973,6 +4661,38 @@ fn step_state(status: &PlanEntryStatus) -> StepState {
     }
 }
 
+/// The widest a conversation's prose is drawn, in columns: past it a
+/// line is too long to read back, however wide the terminal.
+const MEASURE: u16 = 100;
+
+/// `node` no wider than [`MEASURE`], at the left of the room.
+fn measured(node: Node) -> Node {
+    let wide = || screen_size().0 > MEASURE + 4;
+    row([
+        node.size_with(move || {
+            if wide() {
+                Size::Fixed(MEASURE)
+            } else {
+                Size::Flex(1)
+            }
+        }),
+        label("").size_with(move || {
+            if wide() {
+                Size::Flex(1)
+            } else {
+                Size::Fixed(0)
+            }
+        }),
+    ])
+    .auto()
+}
+
+/// `node` with one blank row above it: the gap between two blocks of a
+/// conversation.
+fn spaced(node: Node) -> Node {
+    column([label("").fixed(1), node.auto()]).auto()
+}
+
 /// Entry `i` of `s`'s conversation.
 fn entry_view(s: Session, i: usize) -> Node {
     let Some(entry) = s.entries.with_untracked(|e| e.get(i).cloned()) else {
@@ -3991,11 +4711,11 @@ fn entry_view(s: Session, i: usize) -> Node {
                         .join(", ")
                 ));
             }
-            label(shown).padding(1, 0)
+            spaced(measured(label(shown)))
         }
-        Entry::Agent { doc, .. } => markdown(doc)
-            .source_filter(crate::links::safe_links)
-            .padding(1, 0),
+        Entry::Agent { doc, .. } => spaced(measured(
+            markdown(doc).source_filter(crate::links::safe_links),
+        )),
         Entry::Thought { doc, open, .. } => collapsible_with(
             || "[dim i]Thinking[/]".to_string(),
             open,
@@ -4003,9 +4723,13 @@ fn entry_view(s: Session, i: usize) -> Node {
                 .source_filter(crate::links::safe_links)
                 .style("dim"),
         )
-        .summary(move || doc.with(|d| last_line(d, 60))),
+        .summary(move || {
+            let width = usize::from(screen_size().0.min(MEASURE));
+            doc.with(|d| last_line(d, width.saturating_sub(8).max(20)))
+        }),
         Entry::Tool { call, open } => tool_view(s, i, call, open),
         Entry::Notice(markup) => label(markup).style("dim"),
+        Entry::Kept(line) => label(format!("  [dim]{}[/]", markup(&line))),
         Entry::Reads(reads) => {
             const SHOWN: usize = 8;
             let mut line = format!(
@@ -4035,12 +4759,214 @@ fn last_line(text: &str, width: usize) -> String {
     reveal(&cut)
 }
 
-/// A tool call: a folded card, its title and status following updates.
+/// The verb a tool call's card starts with, from its kind.
+pub(crate) fn tool_verb(kind: &ToolKind) -> &'static str {
+    match kind {
+        ToolKind::Read => "Read",
+        ToolKind::Edit => "Edit",
+        ToolKind::Delete => "Delete",
+        ToolKind::Move => "Move",
+        ToolKind::Search => "Search",
+        ToolKind::Execute => "Run",
+        ToolKind::Think => "Think",
+        ToolKind::Fetch => "Fetch",
+        ToolKind::SwitchMode => "Switch mode",
+        _ => "Tool",
+    }
+}
+
+/// What a tool call acts on, after its verb: the command it runs, else
+/// the agent's title without the verb it repeats ("Read src/main.rs",
+/// "Reading src/main.rs" and "`src/main.rs`" all give `src/main.rs`),
+/// else its first file. Plain text, on one line.
+pub(crate) fn tool_target(call: &ToolCall, cwd: &Path) -> String {
+    let command = call
+        .raw_input
+        .as_ref()
+        .and_then(|input| input.get("command"))
+        .and_then(|c| c.as_str())
+        .filter(|c| !c.trim().is_empty());
+    if let (ToolKind::Execute, Some(command)) = (&call.kind, command) {
+        return reveal(&clean(command.lines().next().unwrap_or("")));
+    }
+    // A change names its files itself.
+    let changed: Vec<String> = call
+        .content
+        .iter()
+        .filter_map(|content| match content {
+            ToolCallContent::Diff(diff) => Some(reveal(&display(&diff.path, cwd))),
+            _ => None,
+        })
+        .collect();
+    match changed.as_slice() {
+        [] => {}
+        [one] => return one.clone(),
+        [first, rest @ ..] => return format!("{first} and {} more", rest.len()),
+    }
+    let title = clean(&call.title).replace(['\n', '`'], " ");
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let verb = tool_verb(&call.kind).to_lowercase();
+    let stem = verb.trim_end_matches('e');
+    let rest = match title.split_once(' ') {
+        Some((first, rest)) => {
+            let first = first.to_lowercase();
+            let first = first.trim_end_matches(':');
+            let repeats = first == verb
+                || first == format!("{stem}ing")
+                || first == format!("{verb}ning")
+                || first == format!("{verb}s")
+                || (call.kind == ToolKind::Execute && matches!(first, "execute" | "executing"));
+            if repeats {
+                rest.to_string()
+            } else {
+                title.clone()
+            }
+        }
+        None if title.to_lowercase() == verb => String::new(),
+        None => title.clone(),
+    };
+    if !rest.trim().is_empty() {
+        return reveal(rest.trim());
+    }
+    match call.locations.first() {
+        Some(location) => reveal(&display(&location.path, cwd)),
+        None => String::new(),
+    }
+}
+
+/// A duration in a few characters: `0.4 s`, `12 s`, `3m 05s`.
+fn duration_words(took: Duration) -> String {
+    let secs = took.as_secs_f64();
+    if secs < 10.0 {
+        format!("{secs:.1} s")
+    } else if secs < 60.0 {
+        format!("{secs:.0} s")
+    } else {
+        format!("{}m {:02}s", took.as_secs() / 60, took.as_secs() % 60)
+    }
+}
+
+/// `n` and a noun, singular for one.
+fn count_of(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// A tool call's text output, joined.
+fn output_of(call: &ToolCall) -> Option<String> {
+    let parts: Vec<&str> = call
+        .content
+        .iter()
+        .filter_map(|content| match content {
+            ToolCallContent::Content(wrapped) => wrapped.content.as_text(),
+            _ => None,
+        })
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("\n"))
+}
+
+/// The exit status a tool call's raw output carries, if it names one.
+fn exit_code(call: &ToolCall) -> Option<i64> {
+    let output = call.raw_output.as_ref()?;
+    ["exit_code", "exitCode", "exit_status", "exitStatus", "code"]
+        .iter()
+        .find_map(|key| output.get(key).and_then(serde_json::Value::as_i64))
+}
+
+/// A closed tool call's one line (plain text): what came of it, by kind.
+/// A read says how many lines, a search how many matches, a command its
+/// exit status and how long it took, an edit the size of its change.
+/// `took` is how long the call ran, once it has ended.
+fn summary(call: &ToolCall, took: Option<Duration>) -> String {
+    let ended = matches!(
+        call.status,
+        ToolCallStatus::Completed | ToolCallStatus::Failed
+    );
+    let mut parts: Vec<String> = Vec::new();
+    let diffs: Vec<&rich_acp::Diff> = call
+        .content
+        .iter()
+        .filter_map(|content| match content {
+            ToolCallContent::Diff(diff) => Some(diff),
+            _ => None,
+        })
+        .collect();
+    let output = output_of(call);
+    let lines = |text: &str| text.lines().filter(|l| !l.trim().is_empty()).count();
+    if !diffs.is_empty() {
+        // The size of the change, from its hunks; the header names the file.
+        let (mut added, mut removed) = (0, 0);
+        for diff in &diffs {
+            let (a, r) = diff_size(diff.old_text.as_deref().unwrap_or(""), &diff.new_text);
+            added += a;
+            removed += r;
+        }
+        if diffs.iter().all(|d| d.old_text.is_none()) {
+            parts.push("new file".to_string());
+        }
+        parts.push(format!("+{added} −{removed}"));
+    } else {
+        match (&call.kind, &output) {
+            (ToolKind::Read, Some(text)) => {
+                parts.push(count_of(text.lines().count(), "line", "lines"))
+            }
+            (ToolKind::Search, Some(text)) => parts.push(match lines(text) {
+                0 => "no matches".to_string(),
+                n => count_of(n, "match", "matches"),
+            }),
+            (ToolKind::Search, None) if ended => parts.push("no matches".to_string()),
+            (ToolKind::Execute, _) => {
+                if let Some(code) = exit_code(call) {
+                    parts.push(format!("exit {code}"));
+                }
+                if let Some(text) = &output {
+                    parts.push(count_of(text.lines().count(), "line", "lines"));
+                }
+            }
+            (ToolKind::Think | ToolKind::SwitchMode, _) => {}
+            (_, Some(text)) => parts.push(count_of(text.lines().count(), "line", "lines")),
+            _ => {}
+        }
+    }
+    // How long it took: always for a command, else when it was long.
+    if let Some(took) = took
+        && (call.kind == ToolKind::Execute || took >= Duration::from_secs(1))
+    {
+        parts.push(duration_words(took));
+    }
+    parts.join(" · ")
+}
+
+/// A tool call: one folded line (its verb, what it acts on, and what came
+/// of it), its title and status following updates.
 fn tool_view(s: Session, i: usize, call: Signal<ToolCall>, open: Signal<bool>) -> Node {
     // Built again only when its content changes: a status or title update
     // leaves the body as it is.
     let body =
         rich_intuituive::keyed(move || call.with(fingerprint), move |_| tool_body(s, call)).auto();
+    let id = call.with_untracked(|c| c.tool_call_id.0.clone());
+    let result = {
+        let id = id.clone();
+        move || {
+            let line = call.with(|c| summary(c, s.took(&id)));
+            let stopped = call.with(|c| {
+                matches!(
+                    c.status,
+                    ToolCallStatus::Pending | ToolCallStatus::InProgress
+                )
+            });
+            let mut parts = Vec::new();
+            if !line.is_empty() {
+                parts.push(line);
+            }
+            if let Some(why) = s.stopped_why(&id).filter(|_| stopped) {
+                parts.push(format!("stopped: {why}"));
+            }
+            if let Some(why) = s.asks.with(|a| a.unasked.get(&id).cloned()) {
+                parts.push(why);
+            }
+            parts.join(" · ")
+        }
+    };
     collapsible_with(
         move || {
             let mark = if s.selected.get() == Some(i) {
@@ -4048,31 +4974,50 @@ fn tool_view(s: Session, i: usize, call: Signal<ToolCall>, open: Signal<bool>) -
             } else {
                 ""
             };
+            let cwd = CWD.with(|c| c.borrow().clone());
+            // The header keeps to its share of the row, so what came of
+            // the call still fits at its right.
+            let room = usize::from(screen_size().0.clamp(40, 400)) * 6 / 10;
             call.with(|c| {
                 format!(
-                    "{mark}[dim]{}[/] {}",
-                    markup(c.kind.as_str()),
-                    markup(&c.title.replace('\n', " "))
+                    "{mark}[b]{}[/] {}",
+                    tool_verb(&c.kind),
+                    markup(&cut_cells(&tool_target(c, &cwd), room))
                 )
             })
         },
         open,
         body,
     )
-    .status(move || match call.with(|c| c.status.clone()) {
-        ToolCallStatus::Pending => Status::Markup("[dim]pending[/]".into()),
-        ToolCallStatus::InProgress => Status::Spinner("dots"),
-        ToolCallStatus::Completed => Status::Markup("[green]✓[/]".into()),
-        ToolCallStatus::Failed => Status::Markup("[red]✗ failed[/]".into()),
-        _ => Status::None,
-    })
-    .summary(move || {
-        let line = call.with(summary);
-        let id = call.with(|c| c.tool_call_id.0.clone());
-        match s.asks.with(|a| a.unasked.get(&id).cloned()) {
-            Some(why) if line.is_empty() => why,
-            Some(why) => format!("{line} · {why}"),
-            None => line,
+    // One line a call: what came of it sits at the right, before its mark.
+    .status({
+        let id = id.clone();
+        move || {
+            let stopped = s.stopped_why(&id).is_some();
+            // What the header leaves of the row, less the mark's cells.
+            let columns = usize::from(screen_size().0.clamp(40, 400));
+            let cwd = CWD.with(|c| c.borrow().clone());
+            let header = call.with(|c| {
+                tool_verb(&c.kind).chars().count() + tool_target(c, &cwd).chars().count()
+            });
+            let room = columns
+                .saturating_sub(header.min(columns * 6 / 10) + 20)
+                .max(columns * 3 / 10);
+            let result = markup(&cut_cells(&result(), room));
+            let with = |mark: &str| match result.as_str() {
+                "" => mark.to_string(),
+                result => format!("[dim]{result}[/] {mark}"),
+            };
+            match call.with(|c| c.status.clone()) {
+                ToolCallStatus::Pending | ToolCallStatus::InProgress if stopped => {
+                    Status::Markup(with("[dim]■[/]"))
+                }
+                ToolCallStatus::Pending => Status::Markup(with("[dim]pending[/]")),
+                ToolCallStatus::InProgress => Status::Spinner("dots"),
+                ToolCallStatus::Completed => Status::Markup(with("[green]✓[/]")),
+                ToolCallStatus::Failed => Status::Markup(with("[red]✗ failed[/]")),
+                _ => Status::Markup(with("")),
+            }
         }
     })
 }
@@ -4163,39 +5108,6 @@ fn rough_size(old: &str, new: &str) -> (usize, usize) {
         .take_while(|(a, b)| a == b)
         .count();
     (new.len() - head - tail, old.len() - head - tail)
-}
-
-/// A closed tool call's one line (plain text): its file and the size of
-/// its change, or its output's last line.
-fn summary(call: &ToolCall) -> String {
-    let cwd = CWD.with(|c| c.borrow().clone());
-    for content in call.content.iter().rev() {
-        match content {
-            ToolCallContent::Diff(diff) => {
-                let (added, removed) =
-                    diff_size(diff.old_text.as_deref().unwrap_or(""), &diff.new_text);
-                let what = if diff.old_text.is_none() {
-                    "new file"
-                } else {
-                    "diff"
-                };
-                return format!(
-                    "{what} {} (+{added} −{removed})",
-                    reveal(&display(&diff.path, &cwd))
-                );
-            }
-            ToolCallContent::Content(wrapped) => {
-                if let Some(text) = wrapped.content.as_text() {
-                    return last_line(text, 70);
-                }
-            }
-            _ => {}
-        }
-    }
-    match call.locations.first() {
-        Some(location) => reveal(&display(&location.path, &cwd)),
-        None => String::new(),
-    }
 }
 
 /// `text` with its first letter in capitals.

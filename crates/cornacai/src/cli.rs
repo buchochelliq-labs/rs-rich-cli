@@ -56,6 +56,7 @@ struct Args {
     no_read: bool,
     no_write: bool,
     no_terminal: bool,
+    no_color: bool,
     pty: bool,
     resume: Option<String>,
 }
@@ -91,6 +92,7 @@ fn parse(args: &[String]) -> Result<Run, String> {
             "--no-read" => parsed.no_read = true,
             "--no-write" => parsed.no_write = true,
             "--no-terminal" => parsed.no_terminal = true,
+            "--no-color" => parsed.no_color = true,
             "--" => {
                 parsed.agent = Some(it.by_ref().cloned().collect());
                 break;
@@ -283,7 +285,25 @@ fn start(args: Args) -> Result<(), String> {
         Some(dir) => app.keymap_file(dir.join("keys.toml")),
         None => app,
     };
+    // `NO_COLOR` (any value but the empty one) or `--no-color`: attributes
+    // only (bold, dim, reverse, underline), no colour sequence at all.
+    let app = if args.no_color || no_color_env() {
+        app.console(
+            rich_intuituive::rich::Console::builder()
+                .color_system(None)
+                .force_terminal(true)
+                .build(),
+        )
+    } else {
+        app
+    };
     app.title("Cornacai").run().map_err(|e| e.to_string())
+}
+
+/// Whether the environment asks for no colour: `NO_COLOR` set to anything
+/// but the empty string (<https://no-color.org>).
+fn no_color_env() -> bool {
+    std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty())
 }
 
 /// The agent to start: the one given, the configured one (a marketplace

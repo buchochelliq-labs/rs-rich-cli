@@ -290,6 +290,102 @@ impl SessionStore {
     }
 }
 
+/// One entry of a conversation as Cornacai keeps it beside the store:
+/// who spoke (`user`, `agent`, `thought`, `tool`, `notice`) and the text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Kept {
+    /// `user`, `agent`, `thought`, `tool` or `notice`.
+    pub kind: String,
+    /// The text: a prompt, an answer's Markdown, a tool call's line.
+    pub text: String,
+}
+
+/// The most of a conversation kept, in bytes of text: its end.
+const KEPT_BYTES: usize = 4 << 20;
+
+/// A stable name for a file from `agent` and `id` (FNV-1a, 64 bits): an
+/// agent's session id is not a file name.
+fn kept_name(agent: &str, id: &str) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in agent.bytes().chain([0]).chain(id.bytes()) {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}.jsonl")
+}
+
+impl SessionStore {
+    /// Where the conversation of session `id` of `agent` is kept: a file
+    /// in `conversations/` beside the store.
+    fn conversation_path(&self, agent: &str, id: &str) -> Option<PathBuf> {
+        let dir = self.path.parent()?.join("conversations");
+        Some(dir.join(kept_name(agent, id)))
+    }
+
+    /// Keeps `entries` as the conversation of session `id` of `agent`,
+    /// replacing what was kept: one JSON object a line, readable by the
+    /// user only. A conversation larger than 4 MiB keeps its end.
+    pub(crate) fn keep_conversation(
+        &self,
+        agent: &str,
+        id: &str,
+        entries: &[Kept],
+    ) -> io::Result<()> {
+        use std::io::Write;
+        if !storable_id(id) || entries.is_empty() {
+            return Ok(());
+        }
+        let Some(path) = self.conversation_path(agent, id) else {
+            return Ok(());
+        };
+        if let Some(dir) = path.parent() {
+            private_dir(dir)?;
+        }
+        let mut lines: Vec<String> = Vec::new();
+        let mut bytes = 0;
+        for entry in entries.iter().rev() {
+            bytes += entry.text.len();
+            if bytes > KEPT_BYTES && !lines.is_empty() {
+                break;
+            }
+            lines.push(
+                serde_json::json!({"v": SCHEMA, "kind": entry.kind, "text": entry.text})
+                    .to_string(),
+            );
+        }
+        lines.reverse();
+        let mut aside = path.as_os_str().to_owned();
+        aside.push(format!(".{}", std::process::id()));
+        let aside = PathBuf::from(aside);
+        let mut file = private_file(&aside, true)?;
+        file.write_all(lines.join("\n").as_bytes())?;
+        file.write_all(b"\n")?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&aside, &path)
+    }
+
+    /// The conversation kept for session `id` of `agent`: empty when none
+    /// is. Lines that do not read are skipped.
+    pub(crate) fn conversation(&self, agent: &str, id: &str) -> Vec<Kept> {
+        let Some(path) = self.conversation_path(agent, id) else {
+            return Vec::new();
+        };
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return Vec::new();
+        };
+        text.lines()
+            .filter_map(|line| {
+                let value: serde_json::Value = serde_json::from_str(line).ok()?;
+                Some(Kept {
+                    kind: value.get("kind")?.as_str()?.to_string(),
+                    text: value.get("text")?.as_str()?.to_string(),
+                })
+            })
+            .collect()
+    }
+}
+
 /// Opens `path` for writing (emptied when `truncate`), made, and kept,
 /// readable and writable by the user only on Unix.
 fn private_file(path: &Path, truncate: bool) -> io::Result<std::fs::File> {

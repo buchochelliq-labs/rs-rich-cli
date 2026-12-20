@@ -857,7 +857,8 @@ enum HintPart {
 }
 
 /// A hint's parts and its cells.
-type HintPieces = (Vec<(String, HintPart)>, usize);
+/// A hint's parts, its width in cells and its priority for the row.
+type HintPieces = (Vec<(String, HintPart)>, usize, u8);
 
 impl KeyHints {
     /// Each hint's parts, in order.
@@ -869,6 +870,14 @@ impl KeyHints {
                 .filter(|hint| options.disabled || !hint.disabled)
                 .map(|hint| {
                     let keys = options.say(&hint.keys);
+                    let keys = match &options.keys_as {
+                        Some(say) => say(&keys),
+                        None => keys,
+                    };
+                    let priority = options
+                        .priority
+                        .as_ref()
+                        .map_or(0, |priority| priority(&hint.description));
                     let parts = match (&options.format, hint.disabled) {
                         (Some(format), disabled) => {
                             let part = if disabled {
@@ -891,8 +900,9 @@ impl KeyHints {
                         .iter()
                         .map(|(text, _)| rich::cells::cell_len(text))
                         .sum();
-                    (parts, cells)
+                    (parts, cells, priority)
                 })
+                .filter(|(_, _, priority)| options.priority.is_none() || *priority != u8::MAX)
                 .collect()
         })
     }
@@ -927,7 +937,7 @@ impl KeyHints {
             *used += cells;
         };
         if let Some((true, _)) = expanded {
-            for (parts, cells) in &pieces {
+            for (parts, cells, _) in &pieces {
                 let row = rows.last_mut().expect("a row");
                 let gap = if row.is_empty() { 0 } else { between };
                 if !row.is_empty() && used + gap + cells > width {
@@ -939,7 +949,7 @@ impl KeyHints {
             }
             return rows;
         }
-        let total: usize = pieces.iter().map(|(_, cells)| cells).sum::<usize>()
+        let total: usize = pieces.iter().map(|(_, cells, _)| cells).sum::<usize>()
             + between * pieces.len().saturating_sub(1);
         // Room kept for "more" when they do not all fit.
         let more = match &expanded {
@@ -951,10 +961,34 @@ impl KeyHints {
             None => width,
         };
         let row = &mut rows[0];
-        for (parts, cells) in &pieces {
-            let gap = if row.is_empty() { 0 } else { between };
-            if used + gap + cells > room {
-                break;
+        // With priorities and too little room, the room goes to the lowest
+        // numbers first; those that got it are shown in their order.
+        let kept: Option<Vec<bool>> =
+            (self.options.priority.is_some() && total > room).then(|| {
+                let mut order: Vec<usize> = (0..pieces.len()).collect();
+                order.sort_by_key(|&i| (pieces[i].2, i));
+                let mut kept = vec![false; pieces.len()];
+                let mut taken = 0;
+                for i in order {
+                    let gap = if taken == 0 { 0 } else { between };
+                    if taken + gap + pieces[i].1 > room {
+                        break;
+                    }
+                    taken += gap + pieces[i].1;
+                    kept[i] = true;
+                }
+                kept
+            });
+        for (i, (parts, cells, _)) in pieces.iter().enumerate() {
+            match &kept {
+                Some(kept) if !kept[i] => continue,
+                Some(_) => {}
+                None => {
+                    let gap = if row.is_empty() { 0 } else { between };
+                    if used + gap + cells > room {
+                        break;
+                    }
+                }
             }
             place(row, &mut used, parts, *cells);
         }
