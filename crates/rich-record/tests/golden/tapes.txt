@@ -705,50 +705,308 @@ video fps=None kitty=false repeat=None audio=false
 15: Wait { pattern: Pattern::text("merge.rs: 2 conflicts (1 with a base)"), timeout: None }
 16: Sleep(1.5s)
 17: Screenshot("conflicts")
+== cornacai-prompts.tape
+size 120x40
+title Some("Cornacai · one prompt for every question")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 14 }
+mask Mask { pattern: "\\d+\\.\\d s", replacement: "0.0 s", line: 15 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(20ms)
+12: Timeout(40s)
+16: Hide
+17: Exec("sh $REPO/docs/tapes/fixtures/cornacai/scripted.sh $REPO")
+18: Type("export HOME=$PWD XDG_CONFIG_HOME=$PWD/config XDG_STATE_HOME=$PWD/state; cd project; clear")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+21: Show
+22: Type("cornacai -- python3 ../agent.py")
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::regex("Scripted Agent 0.9.1"), timeout: None }
+25: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
+26: Sleep(500ms)
+27: Type("perm please")
+28: Key { key: Enter, count: 1 }
+29: Wait { pattern: Pattern::regex("wants to run a command"), timeout: None }
+30: Sleep(900ms)
+31: Screenshot("permission")
+32: Type("y")
+33: Wait { pattern: Pattern::regex("128 tests pass"), timeout: None }
+34: Sleep(300ms)
+35: Type("permdiff")
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::regex("wants to change a file"), timeout: None }
+38: Sleep(900ms)
+39: Screenshot("permission-diff")
+40: Type("n")
+41: Sleep(500ms)
+42: Type("read files")
+43: Key { key: Enter, count: 1 }
+44: Wait { pattern: Pattern::regex("secret-looking file"), timeout: None }
+45: Sleep(900ms)
+46: Screenshot("secret-read")
+47: Type("n")
+48: Sleep(800ms)
+49: Type("term")
+50: Key { key: Enter, count: 1 }
+51: Wait { pattern: Pattern::regex("wants to run a command"), timeout: None }
+52: Sleep(900ms)
+53: Screenshot("command")
+54: Key { key: Enter, count: 1 }
+55: Wait { pattern: Pattern::regex("Refused the command"), timeout: None }
+56: Sleep(500ms)
+57: Screenshot("refused")
+58: Key { key: Ctrl('Q'), count: 1 }
+59: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== cornacai-review.tape
+size 120x40
+title Some("Cornacai · reviewing an edit hunk by hunk")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 11 }
+mask Mask { pattern: "\\d+\\.\\d s", replacement: "0.0 s", line: 12 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(20ms)
+9: Timeout(40s)
+13: Hide
+14: Exec("sh $REPO/docs/tapes/fixtures/cornacai/scripted.sh $REPO")
+15: Type("export HOME=$PWD XDG_CONFIG_HOME=$PWD/config XDG_STATE_HOME=$PWD/state; cd project; clear")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Show
+19: Type("cornacai -- python3 ../agent.py")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("Scripted Agent 0.9.1"), timeout: None }
+22: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
+23: Sleep(500ms)
+24: Type("edit the lib")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("Review the edit"), timeout: None }
+27: Sleep(900ms)
+28: Screenshot("open")
+29: Type("a")
+30: Sleep(300ms)
+31: Type("]")
+32: Sleep(200ms)
+33: Type("r")
+34: Sleep(300ms)
+35: Screenshot("partial")
+36: Type("y")
+37: Wait { pattern: Pattern::regex("1 of 3 hunks"), timeout: None }
+38: Sleep(500ms)
+39: Screenshot("written")
+40: Type("edit again")
+41: Key { key: Enter, count: 1 }
+42: Wait { pattern: Pattern::regex("Review the edit"), timeout: None }
+43: Sleep(900ms)
+44: Type("y")
+45: Wait { pattern: Pattern::regex("Nothing is accepted yet"), timeout: None }
+46: Sleep(900ms)
+47: Screenshot("nothing-accepted")
+48: Type("n")
+49: Wait { pattern: Pattern::regex("Rejected the write"), timeout: None }
+50: Sleep(300ms)
+51: Key { key: Ctrl('Q'), count: 1 }
+52: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== cornacai-session.tape
+size 120x40
+title Some("Cornacai · a session: welcome, tools, help, commands")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 12 }
+mask Mask { pattern: "\\d+\\.\\d s", replacement: "0.0 s", line: 13 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(20ms)
+10: Timeout(40s)
+14: Hide
+15: Exec("sh $REPO/docs/tapes/fixtures/cornacai/scripted.sh $REPO")
+16: Type("export HOME=$PWD XDG_CONFIG_HOME=$PWD/config XDG_STATE_HOME=$PWD/state; cd project; clear")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+19: Show
+20: Type("cornacai -- python3 ../agent.py")
+21: Key { key: Enter, count: 1 }
+22: Wait { pattern: Pattern::regex("Scripted Agent 0.9.1"), timeout: None }
+23: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
+24: Sleep(500ms)
+25: Screenshot("welcome")
+26: Type("tools please")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("I used what I know"), timeout: None }
+29: Wait { pattern: Pattern::regex("─ Prompt ─"), timeout: None }
+30: Sleep(500ms)
+31: Screenshot("tools")
+32: Type("?")
+33: Wait { pattern: Pattern::regex("Cornacai · keys"), timeout: None }
+34: Sleep(300ms)
+35: Screenshot("help")
+36: Key { key: Escape, count: 1 }
+37: Sleep(300ms)
+38: Type("/")
+39: Wait { pattern: Pattern::regex("Summarise the conversation"), timeout: None }
+40: Sleep(300ms)
+41: Screenshot("slash")
+42: Key { key: Escape, count: 1 }
+43: Key { key: Ctrl('U'), count: 1 }
+44: Paste("first pasted line\nsecond pasted line")
+45: Sleep(400ms)
+46: Screenshot("paste")
+47: Key { key: Ctrl('A'), count: 1 }
+48: Key { key: Ctrl('K'), count: 1 }
+49: Key { key: Up, count: 1 }
+50: Key { key: Ctrl('A'), count: 1 }
+51: Key { key: Ctrl('K'), count: 1 }
+52: Type("markdown")
+53: Key { key: Enter, count: 1 }
+54: Wait { pattern: Pattern::regex("the agent is working"), timeout: None }
+55: Wait { pattern: Pattern::regex("─ Prompt ─"), timeout: None }
+56: Sleep(500ms)
+57: Key { key: PageUp, count: 1 }
+58: Sleep(200ms)
+59: Key { key: Home, count: 1 }
+60: Sleep(400ms)
+61: Screenshot("scrolled")
+62: Key { key: End, count: 1 }
+63: Sleep(200ms)
+64: Type("slow")
+65: Key { key: Enter, count: 1 }
+66: Wait { pattern: Pattern::regex("the agent is working"), timeout: None }
+67: Type("and then this")
+68: Key { key: Enter, count: 1 }
+69: Wait { pattern: Pattern::regex("1\\. and then this"), timeout: None }
+70: Sleep(200ms)
+71: Screenshot("queued")
+72: Key { key: Ctrl('C'), count: 1 }
+73: Wait { pattern: Pattern::regex("The turn was cancelled"), timeout: None }
+74: Sleep(300ms)
+75: Key { key: Ctrl('C'), count: 1 }
+76: Wait { pattern: Pattern::regex("Quit Cornacai"), timeout: None }
+77: Sleep(900ms)
+78: Screenshot("ctrl-c")
+79: Type("y")
+80: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== cornacai-sizes.tape
+size 80x24
+title Some("Cornacai · sizes, the shell pane and tabs")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 11 }
+mask Mask { pattern: "\\d+\\.\\d s", replacement: "0.0 s", line: 12 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(20ms)
+9: Timeout(40s)
+13: Hide
+14: Exec("sh $REPO/docs/tapes/fixtures/cornacai/scripted.sh $REPO")
+15: Type("export HOME=$PWD XDG_CONFIG_HOME=$PWD/config XDG_STATE_HOME=$PWD/state; cd project; clear")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Show
+19: Type("PS1='$ ' cornacai --shell sh -- python3 ../agent.py")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("Scripted Agent 0.9.1"), timeout: None }
+22: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
+23: Sleep(500ms)
+24: Type("tools please")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("I used what I know"), timeout: None }
+27: Wait { pattern: Pattern::regex("─ Prompt ─"), timeout: None }
+28: Sleep(500ms)
+29: Screenshot("tools-80x24")
+30: Key { key: Ctrl('T'), count: 1 }
+31: Wait { pattern: Pattern::regex("─ Shell ─"), timeout: None }
+32: Sleep(500ms)
+33: Type("echo hello from the shell")
+34: Key { key: Enter, count: 1 }
+35: Sleep(500ms)
+36: Screenshot("shell-80x24")
+37: Key { key: Alt('z'), count: 1 }
+38: Sleep(400ms)
+39: Screenshot("shell-zoomed")
+40: Key { key: Alt('z'), count: 1 }
+41: Sleep(200ms)
+42: Key { key: Ctrl('T'), count: 1 }
+43: Sleep(300ms)
+44: Key { key: Ctrl('N'), count: 1 }
+45: Wait { pattern: Pattern::regex("2 Session 2"), timeout: None }
+46: Key { key: Ctrl('N'), count: 1 }
+47: Wait { pattern: Pattern::regex("3 Session 3"), timeout: None }
+48: Key { key: Ctrl('N'), count: 1 }
+49: Wait { pattern: Pattern::regex("4 Session 4"), timeout: None }
+50: Key { key: Ctrl('N'), count: 1 }
+51: Wait { pattern: Pattern::regex("5 Session 5"), timeout: None }
+52: Sleep(500ms)
+53: Screenshot("tabs-80x24")
+54: Resize { columns: 200, rows: 60 }
+55: Sleep(500ms)
+56: Type("markdown")
+57: Key { key: Enter, count: 1 }
+58: Wait { pattern: Pattern::regex("the agent is working"), timeout: None }
+59: Wait { pattern: Pattern::regex("─ Prompt ─"), timeout: None }
+60: Sleep(500ms)
+61: Key { key: Home, count: 1 }
+62: Sleep(500ms)
+63: Screenshot("wide-200x60")
+64: Resize { columns: 40, rows: 10 }
+65: Sleep(500ms)
+66: Screenshot("too-small")
+67: Resize { columns: 80, rows: 24 }
+68: Sleep(300ms)
+69: Key { key: Ctrl('Q'), count: 1 }
+70: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
 == cornacai.tape
 size 110x34
 title Some("Cornacai · a session with a coding agent")
 shell Bash
 env []
-mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 16 }
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 17 }
+mask Mask { pattern: "\\d+\\.\\d s", replacement: "0.0 s", line: 18 }
 look window=None caption=None keys=None font=None
 outputs []
 video fps=None kitty=false repeat=None audio=false
-15: TypingDelay(40ms)
-17: Hide
-18: Exec("sh $REPO/docs/tapes/fixtures/cornacai/setup.sh $REPO")
-19: Type("export CORNACAI_FAKE_AGENT=$PWD/demo.jsonl XDG_CONFIG_HOME=$PWD/config; clear")
-20: Key { key: Enter, count: 1 }
-21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
-22: Show
-23: Type("cornacai")
-24: Key { key: Enter, count: 1 }
-25: Wait { pattern: Pattern::regex("demo-agent 1.0"), timeout: None }
-26: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
-27: Sleep(500ms)
-28: Type("Greet by name in @src/ma")
-29: Wait { pattern: Pattern::regex("src\\/main.rs"), timeout: None }
-30: Sleep(800ms)
-31: Screenshot("mention")
-32: Key { key: Enter, count: 1 }
-33: Type("please")
-34: Sleep(300ms)
-35: Key { key: Enter, count: 1 }
-36: Wait { pattern: Pattern::regex("Review the edit"), timeout: None }
-37: Sleep(800ms)
-38: Screenshot("review")
-39: Type("A")
-40: Sleep(300ms)
-41: Type("y")
-42: Wait { pattern: Pattern::regex("The agent asks to run"), timeout: None }
-43: Sleep(800ms)
-44: Screenshot("permission")
-45: Type("1")
-46: Wait { pattern: Pattern::regex("and the tests pass"), timeout: None }
-47: Sleep(1s)
-48: Screenshot("done")
-49: Key { key: Ctrl('Q'), count: 1 }
-50: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: TypingDelay(40ms)
+19: Hide
+20: Exec("sh $REPO/docs/tapes/fixtures/cornacai/setup.sh $REPO")
+21: Type("export CORNACAI_FAKE_AGENT=$PWD/demo.jsonl XDG_CONFIG_HOME=$PWD/config HOME=$PWD; clear")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+24: Show
+25: Type("cornacai")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("demo-agent 1.0"), timeout: None }
+28: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
+29: Sleep(500ms)
+30: Type("Greet by name in @src/ma")
+31: Wait { pattern: Pattern::regex("src\\/main.rs"), timeout: None }
+32: Sleep(800ms)
+33: Screenshot("mention")
+34: Key { key: Enter, count: 1 }
+35: Type("please")
+36: Sleep(300ms)
+37: Key { key: Enter, count: 1 }
+38: Wait { pattern: Pattern::regex("Review the edit"), timeout: None }
+39: Sleep(800ms)
+40: Screenshot("review")
+41: Type("a")
+42: Sleep(300ms)
+43: Type("y")
+44: Wait { pattern: Pattern::regex("wants to run a command"), timeout: None }
+45: Sleep(800ms)
+46: Screenshot("permission")
+47: Type("y")
+48: Wait { pattern: Pattern::regex("and the tests pass"), timeout: None }
+49: Sleep(1s)
+50: Screenshot("done")
+51: Key { key: Ctrl('Q'), count: 1 }
+52: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
 == csv.tape
 size 90x22
 title Some("csv · csvlens on intuiTUIve")

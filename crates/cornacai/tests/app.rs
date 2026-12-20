@@ -122,6 +122,11 @@ fn a_reply_streams_in_as_markdown_with_its_plan_and_title() {
     assert!(text.contains("▸ Thinking"), "{text}");
     assert!(text.contains("The user wants a short plan."), "{text}");
     // The plan, and the title the agent gave the session.
+    // A plan whose turn has ended is one line; F6 opens its steps.
+    assert!(text.contains("Plan 1/2 · Run the tests"), "{text}");
+    driver.press("f6");
+    driver.settle();
+    let text = screen(&driver);
     assert!(text.contains("✓ Read the code"), "{text}");
     assert!(text.contains("▸ Run the tests"), "{text}");
     // It is intuiTUIve's steps checklist: a screen reader hears each
@@ -146,24 +151,27 @@ fn a_permission_prompt_offers_the_agents_options_and_sends_the_choice() {
     let (mut driver, handle) = start("permission.jsonl", &dir);
     wait_for(&mut driver, "Prompt", WAIT);
     send(&mut driver, "Fix the config");
-    wait_for(&mut driver, "The agent asks to edit", WAIT);
+    wait_for(&mut driver, "The agent wants to edit a file", WAIT);
     let text = screen(&driver);
     assert!(
         text.contains("“Editing config.json” (the agent's words)"),
         "{text}"
     );
     assert!(text.contains("file config.json:3"), "{text}");
-    assert!(text.contains("1 Allow once"), "{text}");
-    assert!(text.contains("2 Always allow edits"), "{text}");
-    assert!(text.contains("3 Reject"), "{text}");
+    // The options as a list, each with its key; no row of buttons.
+    assert!(text.contains("y  Allow once"), "{text}");
+    assert!(text.contains("a  Always allow edits"), "{text}");
+    assert!(text.contains("n  Reject"), "{text}");
+    assert_eq!(text.matches("Allow once").count(), 1, "{text}");
+    // Its place in the list still answers.
     answer(&mut driver, "2");
     wait_for(&mut driver, "The config is fixed.", WAIT);
     let text = screen(&driver);
-    assert!(!text.contains("The agent asks to edit"), "{text}");
+    assert!(!text.contains("The agent wants to edit"), "{text}");
     // The tool call's card: done, its output's last line as the summary.
-    assert!(text.contains("edit Editing config.json"), "{text}");
+    assert!(text.contains("▸ Edit config.json"), "{text}");
     assert!(text.contains("✓"), "{text}");
-    assert!(text.contains("Set debug to true."), "{text}");
+    assert!(text.contains("1 line ✓"), "{text}");
     finish(&mut driver, &handle);
 }
 
@@ -173,13 +181,11 @@ fn a_permission_prompt_says_what_will_happen_why_and_what_each_option_means() {
     let (mut driver, handle) = start("permission_why.jsonl", &dir);
     wait_for(&mut driver, "Prompt", WAIT);
     send(&mut driver, "Is the fix right?");
-    wait_for(&mut driver, "The agent asks to run", WAIT);
+    wait_for(&mut driver, "The agent wants to run a command", WAIT);
     let text = screen(&driver);
-    // What will happen leads, in words, with where it runs.
-    assert!(
-        text.contains("Run `cargo test --all` in the workspace"),
-        "{text}"
-    );
+    // What will happen leads: where it runs, then the command, once.
+    assert!(text.contains("In the workspace"), "{text}");
+    assert_eq!(text.matches("$ cargo test --all").count(), 1, "{text}");
     // Why: the agent's last paragraph before the call, as its words.
     assert!(text.contains("Why, in the agent's words:"), "{text}");
     assert!(
@@ -190,16 +196,16 @@ fn a_permission_prompt_says_what_will_happen_why_and_what_each_option_means() {
     assert!(!text.contains("│ First I read the parser."), "{text}");
     // What each option means.
     assert!(
-        text.contains("allow it this time; the agent asks again"),
+        text.contains("this once; it asks again next time"),
         "{text}"
     );
-    assert!(text.contains("usually for this session"), "{text}");
-    assert!(text.contains("refuse this time"), "{text}");
-    // The technical detail comes after, the command in full.
-    let lead = text.find("Run `cargo test --all`").unwrap();
-    let detail = text.find("$ cargo test --all").unwrap();
-    assert!(lead < detail, "{text}");
-    answer(&mut driver, "1");
+    assert!(text.contains("without asking from now on"), "{text}");
+    assert!(text.contains("may try another way"), "{text}");
+    // The keys are said once, when the prompt takes them.
+    driver.advance(PROMPT_GUARD);
+    let text = screen(&driver);
+    assert_eq!(text.matches("confirm").count(), 1, "{text}");
+    answer(&mut driver, "y");
     send(&mut driver, "Read the docs");
     // No message before the call: its input's description stands in.
     wait_for(&mut driver, "Fetch https://example.com/guide", WAIT);
@@ -221,7 +227,7 @@ fn a_change_in_a_permission_prompt_is_shown_as_a_diff_to_accept_or_reject() {
     send(&mut driver, "Tidy the files");
     // The diff, its size in words, and the actions by name, once it takes
     // keys.
-    wait_for(&mut driver, "Review the change", WAIT);
+    wait_for(&mut driver, "The agent wants to change a file", WAIT);
     assert!(screen(&driver).contains("Keys in a moment"));
     driver.advance(PROMPT_GUARD);
     let text = screen(&driver);
@@ -232,15 +238,9 @@ fn a_change_in_a_permission_prompt_is_shown_as_a_diff_to_accept_or_reject() {
     assert!(text.contains("+ BETA"), "{text}");
     assert!(text.contains("+ gamma"), "{text}");
     assert!(text.contains("- beta"), "{text}");
-    assert!(text.contains("y accept the change"), "{text}");
-    assert!(text.contains("x or Esc reject it"), "{text}");
-    assert!(
-        text.contains("accept this change; the agent asks again"),
-        "{text}"
-    );
-    // A hunk key: the change is taken or left whole.
-    answer(&mut driver, "a");
-    wait_for(&mut driver, "taken or left whole", WAIT);
+    assert!(text.contains("tab the diff"), "{text}");
+    assert!(text.contains("accept this change; it asks again"), "{text}");
+    // The same keys as every prompt: `y` accepts it once.
     driver.press("y");
     wait_for(&mut driver, "Edit c.txt", WAIT);
     // The diff is against the file as it is, and says it is not what the
@@ -251,7 +251,7 @@ fn a_change_in_a_permission_prompt_is_shown_as_a_diff_to_accept_or_reject() {
         WAIT,
     );
     assert!(screen(&driver).contains("- changed meanwhile"));
-    answer(&mut driver, "x");
+    answer(&mut driver, "n");
     wait_for(&mut driver, "Edit d.txt", WAIT);
     assert!(screen(&driver).contains("a change to a file that is not on disk"));
     answer(&mut driver, "2");
@@ -260,20 +260,18 @@ fn a_change_in_a_permission_prompt_is_shown_as_a_diff_to_accept_or_reject() {
     // Changes applied without a prompt say why: the mode, or the
     // "always" chosen.
     assert!(
-        text.contains("diff a.txt (+1 −1) · applied without asking, in Accept edits mode"),
+        text.contains("+1 −1 · applied without asking, in Accept edi"),
         "{text}"
     );
     assert!(
-        text.contains(
-            "diff e.txt (+1 −1) · applied without asking: you chose “Yes, allow all edits during"
-        ),
+        text.contains("+1 −1 · applied without asking: you chose"),
         "{text}"
     );
     // Those asked about say nothing of the kind.
     for asked in ["b.txt", "c.txt", "d.txt"] {
         let line = text
             .lines()
-            .find(|l| l.contains(&format!("diff {asked} (")))
+            .find(|l| l.contains(&format!("Edit {asked}")))
             .unwrap_or_else(|| panic!("{asked}: {text}"));
         assert!(!line.contains("applied"), "{asked}: {text}");
     }
@@ -285,11 +283,12 @@ fn modes_show_by_name_and_change_with_shift_tab_or_the_picker() {
     let dir = workspace("modes");
     let (mut driver, handle) = start("modes.jsonl", &dir);
     // The mode by name, its keys, and plan mode named in the hints.
-    wait_for(&mut driver, "mode Manual (Shift+Tab, Alt+M", WAIT);
+    wait_for(&mut driver, "mode Manual", WAIT);
     let text = screen(&driver);
-    assert!(text.contains("Shift+Tab, Alt+M · Plan mode too"), "{text}");
-    // The hints row lists the pair as one hint.
-    assert!(text.contains("Shift+Tab/Alt+M mode"), "{text}");
+    // The mode is in the status bar; the hints row names its key once.
+    assert_eq!(text.matches("Shift+Tab").count(), 1, "{text}");
+    assert!(text.contains("Shift+Tab mode"), "{text}");
+    assert!(!text.contains("Alt+M"), "{text}");
     // Shift+Tab steps into plan mode, not into a mode never picked; the
     // agent refuses: a notice, and the mode stays.
     driver.press("shift+tab");
@@ -313,7 +312,10 @@ fn modes_show_by_name_and_change_with_shift_tab_or_the_picker() {
     assert!(screen(&driver).contains("Now in Accept edits mode."));
     // A mode other than the first and plan mode shows as a warning.
     let styled = rich_intuituive::testing::styled(&driver);
-    assert!(styled.contains("[bold yellow]Accept edits[/]"), "{styled}");
+    assert!(
+        styled.contains("[bold yellow] Accept edits [/]"),
+        "{styled}"
+    );
     // Picked once, it is in Shift+Tab's round: the next is plan mode.
     driver.press("shift+tab");
     wait_for(&mut driver, "mode Plan", WAIT);
@@ -375,8 +377,8 @@ fn an_edit_is_reviewed_as_a_diff_then_written_or_refused() {
     assert!(text.contains("Wrote hello.txt"), "{text}");
     assert!(text.contains("Rejected the write to notes.txt"), "{text}");
     // The tool call's card, closed: its diff's file as its summary.
-    assert!(text.contains("▸ edit Edit hello.txt"), "{text}");
-    assert!(text.contains("  diff hello.txt"), "{text}");
+    assert!(text.contains("▸ Edit hello.txt"), "{text}");
+    assert!(text.contains("+1 −1"), "{text}");
     assert!(!text.contains("failed"), "{text}");
     assert_eq!(
         std::fs::read_to_string(dir.join("notes.txt")).unwrap(),
@@ -412,8 +414,9 @@ fn a_hunk_by_hunk_review_writes_only_what_was_accepted() {
     wait_for(&mut driver, "Prompt", WAIT);
     send(&mut driver, "Number the list");
     wait_for(&mut driver, "Review the edit", WAIT);
-    // Accept the first hunk, reject the second, then write.
-    answer(&mut driver, "n a n r y");
+    // The first hunk is under the cursor as the review opens: accept
+    // it, reject the second, then write.
+    answer(&mut driver, "a ] r y");
     wait_for(&mut driver, "1 of 2 hunks", WAIT);
     assert_eq!(
         std::fs::read_to_string(dir.join("list.txt")).unwrap(),
@@ -493,7 +496,7 @@ fn a_command_prompt_shows_its_environment() {
 /// Writing before any hunk is decided writes nothing: no hunk was
 /// accepted, so the write is refused and the file is left alone.
 #[test]
-fn writing_before_deciding_any_hunk_refuses_the_write() {
+fn writing_with_nothing_accepted_asks_before_it_refuses() {
     let dir = workspace("undecided");
     let old = "one\ntwo\n";
     std::fs::write(dir.join("a.txt"), old).unwrap();
@@ -516,7 +519,20 @@ fn writing_before_deciding_any_hunk_refuses_the_write() {
     wait_for(&mut driver, "Prompt", WAIT);
     send(&mut driver, "Shout the second line");
     wait_for(&mut driver, "Review the edit", WAIT);
+    // The review says what `y` would do before it is pressed.
+    assert!(screen(&driver).contains("Nothing accepted yet"));
     answer(&mut driver, "y");
+    // Asked, not refused without a word; going back has the focus.
+    wait_for(&mut driver, "Nothing is accepted yet", WAIT);
+    answer(&mut driver, "enter");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("Review the edit"), "{text}");
+    assert!(!text.contains("Nothing is accepted yet"), "{text}");
+    assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), old);
+    driver.press("y");
+    wait_for(&mut driver, "Nothing is accepted yet", WAIT);
+    answer(&mut driver, "n");
     wait_for(&mut driver, "Rejected the write to a.txt", WAIT);
     assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), old);
     finish(&mut driver, &handle);
@@ -646,12 +662,12 @@ fn a_command_is_asked_about_then_runs_and_its_output_shows_in_its_card() {
     driver.settle();
     // Open the card: the command and its output.
     let text = screen(&driver);
-    assert!(text.contains("▸ execute Run the tests"), "{text}");
+    assert!(text.contains("▸ Run echo tests passed"), "{text}");
     assert!(text.contains("Refused the command rm -rf build"), "{text}");
-    assert!(driver.click_text("execute Run the tests"));
+    assert!(driver.click_text("Run echo tests passed"));
     driver.settle();
     let text = screen(&driver);
-    assert!(text.contains("▾ execute Run the tests"), "{text}");
+    assert!(text.contains("▾ Run echo tests passed"), "{text}");
     assert!(text.contains("tests passed"), "{text}");
 }
 
@@ -681,14 +697,15 @@ fn the_docs_tape_replays() {
     driver.press("enter");
     wait_for(&mut driver, "Review the edit", WAIT);
     answer(&mut driver, "A y");
-    wait_for(&mut driver, "The agent asks to run", WAIT);
+    wait_for(&mut driver, "The agent wants to run a command", WAIT);
     assert!(screen(&driver).contains("$ cargo test"));
     assert!(screen(&driver).contains("│ Now the tests, to check both greetings."));
-    answer(&mut driver, "1");
+    answer(&mut driver, "y");
     wait_for(&mut driver, "and the tests pass.", WAIT);
     let text = screen(&driver);
     assert!(text.contains("1 Greeting by name"), "{text}");
-    assert!(text.contains("✓ Run the tests"), "{text}");
+    assert!(text.contains("Plan ✓ 3/3 done"), "{text}");
+    assert!(text.contains("▸ Run cargo test"), "{text}");
     assert!(
         std::fs::read_to_string(dir.join("src/main.rs"))
             .unwrap()
@@ -711,7 +728,7 @@ fn a_session_is_reopened_with_its_history_replayed_then_goes_on() {
     assert!(text.contains("1 Greeting"), "{text}");
     assert!(text.contains("❯ What does main do?"), "{text}");
     assert!(text.contains("It prints a greeting."), "{text}");
-    assert!(text.contains("read Read main.rs"), "{text}");
+    assert!(text.contains("▸ Read main.rs"), "{text}");
     assert!(text.contains("mode Code"), "{text}");
     send(&mut driver, "And now?");
     wait_for(&mut driver, "Now it greets by name.", WAIT);
@@ -758,8 +775,11 @@ fn resuming_with_an_agent_that_cannot_load_opens_a_new_session() {
     let (mut driver, handle) = start_with(options);
     wait_for(&mut driver, "cannot reopen a session", WAIT);
     wait_for(&mut driver, "Prompt", WAIT);
+    // Ctrl+O still lists the sessions: one the agent cannot replay is
+    // shown from Cornacai's own record, when it kept one.
     driver.press("ctrl+o");
-    wait_for(&mut driver, "cannot reopen sessions", WAIT);
+    wait_for(&mut driver, "Reopen a session", WAIT);
+    driver.press("escape");
     finish(&mut driver, &handle);
 }
 
@@ -769,9 +789,10 @@ fn signing_in_with_the_agents_method_then_the_failed_step_runs_again() {
     let (mut driver, handle) = start("signin.jsonl", &dir);
     wait_for(&mut driver, "The agent asks you to sign in", WAIT);
     let text = screen(&driver);
-    assert!(text.contains("1 Log in with the browser"), "{text}");
+    assert!(text.contains("1  Log in with the browser"), "{text}");
     assert!(text.contains("Opens a page to sign in"), "{text}");
-    assert!(text.contains("2 Use an API key"), "{text}");
+    assert!(text.contains("2  Use an API key"), "{text}");
+    assert!(text.contains("n  Not now"), "{text}");
     // A terminal sign-in is not offered when there is no command to run it
     // with (a replay has none).
     assert!(!text.contains("Log in from a terminal"), "{text}");
@@ -808,8 +829,8 @@ fn a_terminal_sign_in_runs_the_agents_command_in_the_terminal_then_retries() {
     let (mut driver, handle) = start_with(options);
     wait_for(&mut driver, "The agent asks you to sign in", WAIT);
     let text = screen(&driver);
-    assert!(text.contains("1 Claude Subscription"), "{text}");
-    assert!(text.contains("2 Anthropic Console"), "{text}");
+    assert!(text.contains("1  Claude Subscription"), "{text}");
+    assert!(text.contains("2  Anthropic Console"), "{text}");
     assert!(text.contains("in this terminal"), "{text}");
     // The exact command, before the terminal is handed over.
     assert!(
@@ -885,7 +906,7 @@ fn with_the_pty_setting_a_command_runs_on_a_terminal() {
     answer(&mut driver, "y");
     finish(&mut driver, &handle);
     driver.settle();
-    assert!(driver.click_text("execute Check the terminal"));
+    assert!(driver.click_text("▸ Run"));
     driver.settle();
     let text = screen(&driver);
     assert!(text.contains("on a terminal"), "{text}");
@@ -897,7 +918,7 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     let dir = workspace("tabline");
     let (app, handle) = app(replay("sessions.jsonl", &dir));
     // A user's keymap moves a binding: the hints row follows it.
-    let mut driver = app.keymap([("session.new", "ctrl+j")]).driver(110, 30);
+    let mut driver = app.keymap([("session.new", "ctrl+g")]).driver(110, 30);
     wait_for(&mut driver, "Prompt", WAIT);
     let rows = |driver: &Driver| -> Vec<String> {
         rich_intuituive::testing::styled(driver)
@@ -906,21 +927,29 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
             .collect()
     };
     let shown = rows(&driver);
-    assert_eq!(
-        shown[0],
-        "[reverse] 1 Session 1 [/]  [dim]·[/] [bold]the agent[/]"
+    assert!(
+        shown[0].starts_with("[reverse] 1 Session 1   [/]"),
+        "{}",
+        shown[0]
     );
+    // Help and quit keep their place whatever the width; the keymap's key
+    // shows.
+    let hints = screen(&driver);
+    let hints = hints.lines().last().unwrap().trim_end().to_string();
     assert_eq!(
-        shown[29],
-        "[dim]Enter send · Alt+Enter line · Ctrl+J new · Ctrl+O reopen · Alt+N/P tab · \
-         Ctrl+T shell · F2 log · Ctrl+Q quit[/]"
+        hints,
+        "Enter send · Alt+Enter new line · F1 help · Ctrl+Q quit · Ctrl+T shell · \
+         Ctrl+G new session · Alt+N/P tab",
+        "{}",
+        screen(&driver)
     );
-    driver.press("ctrl+j");
+    driver.press("ctrl+g");
     wait_for(&mut driver, "2 Session 2", WAIT);
     wait_for(&mut driver, "Prompt", WAIT);
-    assert_eq!(
-        rows(&driver)[0],
-        " 1 Session 1 [reverse] 2 Session 2 [/]  [dim]·[/] [bold]the agent[/]"
+    assert!(
+        rows(&driver)[0].starts_with(" 1 Session 1   [reverse] 2 Session 2   [/]"),
+        "{}",
+        rows(&driver)[0]
     );
     send(&mut driver, "Second");
     wait_for(&mut driver, "Answer from two.", WAIT);
@@ -928,7 +957,7 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     assert!(driver.click_text("1 Session 1"));
     driver.settle();
     assert!(!screen(&driver).contains("Answer from two."));
-    assert!(rows(&driver)[0].starts_with("[reverse] 1 Session 1 [/]"));
+    assert!(rows(&driver)[0].starts_with("[reverse] 1 Session 1   [/]"));
     send(&mut driver, "First");
     wait_for(&mut driver, "Answer from one.", WAIT);
     finish(&mut driver, &handle);
@@ -987,19 +1016,21 @@ fn an_ignored_cancel_stalls_without_a_second_prompt_and_a_restart_recovers() {
     let text = screen(&driver);
     assert!(text.contains("the agent has not stopped"), "{text}");
     assert!(text.contains("Ctrl+R restarts the agent"), "{text}");
-    // No second prompt starts: the draft stays (and the transcript's
-    // quiet step would fail on one).
+    // No second prompt starts: what is sent now waits in the queue (the
+    // transcript's quiet step would fail on a prompt).
     send(&mut driver, "And now?");
-    wait_for(&mut driver, "The turn is still ending", WAIT);
-    assert!(screen(&driver).contains("And now?"));
+    wait_for(&mut driver, "1. And now?", WAIT);
     // Restarting asks first, and says what it affects.
     driver.press("ctrl+r");
     wait_for(&mut driver, "Restart the agent?", WAIT);
     let text = screen(&driver);
     assert!(text.contains("this tab uses it"), "{text}");
     assert!(text.contains("(cancelling: interrupted)"), "{text}");
-    assert!(text.contains("Each tab's session is reopened"), "{text}");
-    driver.press("y");
+    assert!(text.contains("Each tab's session is"), "{text}");
+    // The same prompt as every question: keeping it running has the focus.
+    let bar = text.lines().find(|l| l.contains("▌")).unwrap_or("");
+    assert!(bar.contains("n  Keep it running"), "{text}");
+    answer(&mut driver, "y");
     wait_for(&mut driver, "Reconnected:", WAIT);
     wait_for(&mut driver, "stubborn 2", WAIT);
     let text = screen(&driver);
@@ -1013,8 +1044,10 @@ fn an_ignored_cancel_stalls_without_a_second_prompt_and_a_restart_recovers() {
     assert!(!text.contains("REPLAYED history"), "{text}");
     assert!(!text.contains("LATE from the old agent"), "{text}");
     assert!(!text.contains("before the cancel took effect"), "{text}");
-    // The draft kept through it all is sent to the reopened session.
-    driver.press("enter");
+    // What was queued through it all waits for the user (the restart
+    // paused the queue), then goes to the reopened session.
+    assert!(text.contains("Queued, paused"), "{text}");
+    driver.press("alt+q");
     wait_for(&mut driver, "Fresh answer.", WAIT);
     wait_for(&mut driver, "╭─ Prompt", WAIT);
     finish(&mut driver, &handle);
@@ -1087,13 +1120,13 @@ fn a_permission_prompt_open_when_the_agent_goes_asks_nothing_more() {
     let (mut driver, handle) = start("permission_disconnect.jsonl", &dir);
     wait_for(&mut driver, "Prompt", WAIT);
     send(&mut driver, "Edit it");
-    wait_for(&mut driver, "1 Allow once", WAIT);
+    wait_for(&mut driver, "y  Allow once", WAIT);
     wait_for(&mut driver, "This no longer asks anything", WAIT);
     assert!(screen(&driver).contains("the agent disconnected"));
     // Choosing sends nothing (the transcript is over); Esc closes it.
-    answer(&mut driver, "1");
+    answer(&mut driver, "y");
     driver.settle();
-    assert!(!screen(&driver).contains("1 Allow once"));
+    assert!(!screen(&driver).contains("y  Allow once"));
     wait_for(&mut driver, "The agent disconnected during this turn", WAIT);
     finish(&mut driver, &handle);
 }
@@ -1132,7 +1165,7 @@ fn reading_back_keeps_its_place_and_the_activity_list_goes_to_a_call() {
     driver.wheel(10, 10, -3);
     wait_for(
         &mut driver,
-        "↑ reading back · Alt+L returns to the latest",
+        "↑ reading back · End returns to the latest",
         WAIT,
     );
     // The activity list counts the calls by status, live, and goes to the
@@ -1152,27 +1185,21 @@ fn reading_back_keeps_its_place_and_the_activity_list_goes_to_a_call() {
     driver.press("2");
     driver.settle();
     driver.press("enter");
-    wait_for(&mut driver, "▶ execute Slow tests", WAIT);
-    let top = |driver: &Driver| {
-        driver
-            .screen()
-            .plain()
-            .iter()
-            .skip(1)
-            .find(|l| !l.trim().is_empty())
-            .cloned()
-            .unwrap_or_default()
-    };
-    assert!(top(&driver).contains("Slow tests"), "{}", screen(&driver));
-    // The rest arrives: the call finishes, new entries are counted, and
-    // the view and the selection stay where they were.
-    wait_for(&mut driver, "↓ 4 new entries below", WAIT);
-    wait_for(&mut driver, "slow finished", WAIT);
+    wait_for(&mut driver, "▶ Run", WAIT);
+    // The call is in view and selected.
+    assert!(
+        screen(&driver).contains("Slow tests"),
+        "{}",
+        screen(&driver)
+    );
+    // PageUp scrolls the conversation while the prompt has the focus: the
+    // reader leaves the end, and what arrives after is counted, not shown.
+    driver.press("pageup");
+    wait_for(&mut driver, "new entries below", WAIT);
     let text = screen(&driver);
-    assert!(top(&driver).contains("▶ execute Slow tests"), "{text}");
     assert!(!text.contains("Batch two."), "{text}");
-    // Alt+L follows the end again.
-    driver.press("alt+l");
+    // End follows the end again.
+    driver.press("end");
     wait_for(&mut driver, "Batch two.", WAIT);
     assert!(!screen(&driver).contains("new entries below"));
     // F4 shows the selected call whole.
@@ -1245,7 +1272,7 @@ fn a_long_conversation_shows_its_end() {
     wait_for(&mut driver, "Prompt", WAIT);
     send(&mut driver, "Read everything");
     wait_for(&mut driver, "Call 2500", Duration::from_secs(30));
-    assert!(screen(&driver).contains("result 2500"));
+    assert!(screen(&driver).contains("1 line ✓"));
     finish(&mut driver, &handle);
 }
 
@@ -1268,10 +1295,9 @@ fn queued_follow_ups_are_edited_then_sent_in_order_to_their_session() {
     driver.press("alt+1");
     send(&mut driver, "A");
     wait_for(&mut driver, "Working on A", WAIT);
-    // Enter while busy does not queue: it says how to.
+    // Enter while the agent works queues the prompt, in view.
     send(&mut driver, "B");
-    wait_for(&mut driver, "Alt+Q queues this prompt", WAIT);
-    driver.press("alt+q");
+    wait_for(&mut driver, "1. B", WAIT);
     queue(&mut driver, "C");
     queue(&mut driver, "D");
     wait_for(&mut driver, "3. D", WAIT);
@@ -1541,4 +1567,690 @@ fn a_huge_answer_is_cut_and_the_app_goes_on() {
         "{:?}",
         started.elapsed()
     );
+}
+
+// One prompt for every question: the safe choice has the focus.
+
+/// A session whose turn makes the agent's requests `middle`, each
+/// followed by what the client must answer.
+fn asked(name: &str, middle: &[String]) -> (Driver, Handle, PathBuf) {
+    let dir = workspace(name);
+    let (mut driver, handle) =
+        start_with(Options::new(Launch::replay(turn(middle), Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    (driver, handle, dir)
+}
+
+#[test]
+fn enter_on_a_permission_prompt_rejects_by_default() {
+    let request = serde_json::json!({"agent": {"jsonrpc": "2.0", "id": 9,
+        "method": "session/request_permission", "params": {"sessionId": "s",
+        "toolCall": {"toolCallId": "t1", "title": "rm -rf build", "kind": "execute",
+            "rawInput": {"command": "rm -rf build"}},
+        "options": [
+            {"optionId": "once", "name": "Allow once", "kind": "allow_once"},
+            {"optionId": "always", "name": "Always allow", "kind": "allow_always"},
+            {"optionId": "no", "name": "Reject", "kind": "reject_once"}]}}});
+    let (mut driver, handle, _dir) = asked(
+        "focus-permission",
+        &[
+            request.to_string(),
+            r#"{"client": {"id": 9, "result": {"outcome": {"outcome": "selected", "optionId": "no"}}}}"#
+                .into(),
+        ],
+    );
+    wait_for(&mut driver, "The agent wants to run a command", WAIT);
+    // The bar is on the refusal, and Enter takes it.
+    let text = screen(&driver);
+    let bar = text.lines().find(|l| l.contains("▌")).unwrap_or("");
+    assert!(bar.contains("n  Reject"), "{text}");
+    answer(&mut driver, "enter");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_permission_with_no_way_to_refuse_answers_nothing_by_default() {
+    let request = serde_json::json!({"agent": {"jsonrpc": "2.0", "id": 9,
+        "method": "session/request_permission", "params": {"sessionId": "s",
+        "toolCall": {"toolCallId": "t1", "title": "Deploy", "kind": "other"},
+        "options": [{"optionId": "go", "name": "Go ahead", "kind": "allow_once"}]}}});
+    let (mut driver, handle, _dir) = asked(
+        "focus-permission-all",
+        &[
+            request.to_string(),
+            r#"{"client": {"id": 9, "result": {"outcome": {"outcome": "cancelled"}}}}"#.into(),
+        ],
+    );
+    wait_for(&mut driver, "The agent wants to use a tool", WAIT);
+    assert!(screen(&driver).contains("n  Answer nothing"));
+    answer(&mut driver, "enter");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn enter_on_a_command_prompt_refuses_by_default() {
+    let request = serde_json::json!({"agent": {"jsonrpc": "2.0", "id": 9,
+        "method": "terminal/create",
+        "params": {"sessionId": "s", "command": "touch", "args": ["ran"]}}});
+    let (mut driver, handle, dir) = asked(
+        "focus-command",
+        &[
+            request.to_string(),
+            r#"{"client": {"id": 9, "error": {"code": -32800}}}"#.into(),
+        ],
+    );
+    wait_for(&mut driver, "The agent wants to run a command", WAIT);
+    let text = screen(&driver);
+    // The command runs in the workspace, by name.
+    assert!(text.contains("In the workspace"), "{text}");
+    let bar = text.lines().find(|l| l.contains("▌")).unwrap_or("");
+    assert!(bar.contains("n  Refuse"), "{text}");
+    answer(&mut driver, "enter");
+    finish(&mut driver, &handle);
+    assert!(!dir.join("ran").exists());
+}
+
+#[test]
+fn enter_on_a_secret_read_prompt_refuses_by_default() {
+    let dir = workspace("focus-read");
+    std::fs::write(dir.join(".env"), "TOKEN=1\n").unwrap();
+    let request = serde_json::json!({"agent": {"jsonrpc": "2.0", "id": 9,
+        "method": "fs/read_text_file",
+        "params": {"sessionId": "s", "path": "$WORKSPACE/.env"}}});
+    let transcript = turn(&[
+        request.to_string(),
+        r#"{"client": {"id": 9, "error": {}}}"#.into(),
+    ]);
+    let (mut driver, handle) =
+        start_with(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "read a secret-looking file", WAIT);
+    let text = screen(&driver);
+    let bar = text.lines().find(|l| l.contains("▌")).unwrap_or("");
+    assert!(bar.contains("n  Refuse"), "{text}");
+    answer(&mut driver, "enter");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn enter_on_the_sign_in_prompt_signs_in_with_nothing() {
+    let dir = workspace("focus-signin");
+    let (mut driver, handle) = start("signin_refused.jsonl", &dir);
+    wait_for(&mut driver, "The agent asks you to sign in", WAIT);
+    let text = screen(&driver);
+    let bar = text.lines().find(|l| l.contains("▌")).unwrap_or("");
+    assert!(bar.contains("n  Not now"), "{text}");
+    answer(&mut driver, "enter");
+    wait_for(&mut driver, "Not signed in", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn the_review_opens_on_its_first_hunk_and_y_can_write_every_hunk() {
+    let dir = workspace("focus-review");
+    std::fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
+    let request = serde_json::json!({"agent": {"jsonrpc": "2.0", "id": 9,
+        "method": "fs/write_text_file",
+        "params": {"sessionId": "s", "path": "$WORKSPACE/a.txt", "content": "one\nTWO\n"}}});
+    let transcript = turn(&[
+        request.to_string(),
+        r#"{"client": {"id": 9, "result": {}}}"#.into(),
+    ]);
+    let (mut driver, handle) =
+        start_with(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "Review the edit · +1 −1", WAIT);
+    // A hunk is selected as it opens, headed as a panel.
+    let text = screen(&driver);
+    assert!(text.contains("▌── Hunk 1 · line 2"), "{text}");
+    // Nothing accepted: `y` asks, and its `y` writes every hunk.
+    answer(&mut driver, "y");
+    wait_for(&mut driver, "Nothing is accepted yet", WAIT);
+    answer(&mut driver, "y");
+    finish(&mut driver, &handle);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("a.txt")).unwrap(),
+        "one\nTWO\n"
+    );
+}
+
+#[test]
+fn a_accepts_the_hunk_the_review_opens_on() {
+    let dir = workspace("focus-accept");
+    std::fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
+    let request = serde_json::json!({"agent": {"jsonrpc": "2.0", "id": 9,
+        "method": "fs/write_text_file",
+        "params": {"sessionId": "s", "path": "$WORKSPACE/a.txt", "content": "one\nTWO\n"}}});
+    let transcript = turn(&[
+        request.to_string(),
+        r#"{"client": {"id": 9, "result": {}}}"#.into(),
+    ]);
+    let (mut driver, handle) =
+        start_with(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "Review the edit", WAIT);
+    answer(&mut driver, "a");
+    wait_for(&mut driver, "y writes 1 of 1 hunk", WAIT);
+    driver.press("y");
+    finish(&mut driver, &handle);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("a.txt")).unwrap(),
+        "one\nTWO\n"
+    );
+}
+
+// Help, hints, the welcome, the status bar, scrolling, Ctrl+C, tool cards,
+// editing, tabs and sizes: the overhaul's behaviour.
+
+/// One `session/update` for session `s`, as a transcript line.
+fn update(update: serde_json::Value) -> String {
+    serde_json::json!({"agent": {"jsonrpc": "2.0", "method": "session/update",
+        "params": {"sessionId": "s", "update": update}}})
+    .to_string()
+}
+
+/// A transcript whose session is `s` and that never gets a prompt.
+fn idle() -> Transcript {
+    Transcript::parse(
+        &[
+            r#"{"client": {"method": "initialize"}}"#,
+            r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1, "agentInfo": {"name": "quiet", "version": "1"}}}}"#,
+            r#"{"client": {"method": "session/new"}}"#,
+            r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}}}"#,
+        ]
+        .join("\n"),
+    )
+    .unwrap()
+}
+
+#[test]
+fn an_empty_session_says_what_to_do_and_help_opens_from_the_prompt() {
+    let dir = workspace("welcome");
+    let (mut driver, _handle) = start_with(Options::new(Launch::replay(idle(), Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    let text = screen(&driver);
+    assert!(
+        text.contains(concat!("Cornacai ", env!("CARGO_PKG_VERSION"))),
+        "{text}"
+    );
+    assert!(text.contains("send what you typed to the agent"), "{text}");
+    assert!(text.contains("? or f1   every key"), "{text}");
+    // `?` in the empty prompt opens the help, made from the bindings; it is
+    // not typed.
+    driver.type_text("?");
+    wait_for(&mut driver, "Cornacai · keys", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("quit"), "{text}");
+    // No key is listed twice.
+    assert_eq!(text.matches("ctrl+q").count(), 1, "{text}");
+    assert_eq!(text.matches("new session").count(), 1, "{text}");
+    driver.press("escape");
+    driver.settle();
+    assert!(!screen(&driver).contains("Cornacai · keys"));
+    // F1 does too; and a `?` after other text is only a character.
+    driver.press("f1");
+    wait_for(&mut driver, "Cornacai · keys", WAIT);
+    driver.press("escape");
+    driver.type_text("why?");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("│why?"), "{text}");
+    assert!(!text.contains("Cornacai · keys"), "{text}");
+}
+
+#[test]
+fn the_hints_row_keeps_help_and_quit_at_every_width() {
+    for columns in [80u16, 90, 100, 110] {
+        let dir = workspace(&format!("hints-{columns}"));
+        let (app, _handle) = app(replay("modes.jsonl", &dir).shell_command(vec!["sh".into()]));
+        let mut driver = app.driver(columns, 24);
+        wait_for(&mut driver, "Prompt", WAIT);
+        let text = screen(&driver);
+        let hints = text.lines().last().unwrap();
+        assert!(hints.contains("Enter send"), "{columns}: {hints}");
+        assert!(hints.contains("F1 help"), "{columns}: {hints}");
+        assert!(hints.contains("Ctrl+Q quit"), "{columns}: {hints}");
+        // Each key once.
+        assert_eq!(hints.matches("Shift+Tab").count(), 1, "{columns}: {hints}");
+    }
+}
+
+#[test]
+fn the_status_bar_shows_the_agents_context_use_and_cost() {
+    let transcript = turn(&[
+        update(
+            serde_json::json!({"sessionUpdate": "usage_update", "used": 48000,
+            "size": 200000, "cost": {"amount": 0.42, "currency": "USD"}}),
+        ),
+        update(serde_json::json!({"sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": "Counted."}})),
+    ]);
+    let dir = workspace("usage");
+    let (mut driver, handle) =
+        start_with(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    assert!(!screen(&driver).contains("context"));
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "Counted.", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    let text = screen(&driver);
+    let status = text.lines().rev().nth(1).unwrap();
+    assert!(status.contains("24% context"), "{text}");
+    assert!(status.contains("48k of 200k"), "{text}");
+    assert!(status.contains("$0.42"), "{text}");
+    assert!(status.contains("the agent"), "{text}");
+}
+
+#[test]
+fn ctrl_c_asks_before_quitting_and_cancels_a_running_turn() {
+    let dir = workspace("ctrl-c");
+    let (mut driver, handle) = start("cancel.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    // Idle: a question, with staying in focus. It never quits by itself.
+    driver.press("ctrl+c");
+    wait_for(&mut driver, "Quit Cornacai?", WAIT);
+    let text = screen(&driver);
+    let bar = text.lines().find(|l| l.contains("▌")).unwrap_or("");
+    assert!(bar.contains("n  Stay"), "{text}");
+    answer(&mut driver, "enter");
+    driver.settle();
+    assert!(!driver.is_done());
+    assert!(!screen(&driver).contains("Quit Cornacai?"));
+    // A turn running: Ctrl+C cancels it, as Esc does.
+    send(&mut driver, "Do it");
+    wait_for(&mut driver, "the agent is working", WAIT);
+    driver.press("ctrl+c");
+    wait_for(&mut driver, "The turn was cancelled.", WAIT);
+    assert!(!driver.is_done());
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_call_left_open_when_its_turn_ends_stops_spinning() {
+    let transcript = turn(&[
+        update(
+            serde_json::json!({"sessionUpdate": "tool_call", "toolCallId": "t1",
+            "title": "Read src/main.rs", "kind": "read", "status": "completed",
+            "content": [{"type": "content", "content": {"type": "text", "text": "a\nb\nc"}}]}),
+        ),
+        update(
+            serde_json::json!({"sessionUpdate": "tool_call", "toolCallId": "t2",
+            "title": "Searching for `main`", "kind": "search", "status": "completed",
+            "content": [{"type": "content", "content": {"type": "text", "text": "x:1\ny:2"}}]}),
+        ),
+        update(
+            serde_json::json!({"sessionUpdate": "tool_call", "toolCallId": "t3",
+            "title": "cargo build", "kind": "execute", "status": "in_progress",
+            "rawInput": {"command": "cargo build"}}),
+        ),
+    ]);
+    let dir = workspace("open-call");
+    let (mut driver, handle) =
+        start_with(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "stopped: the turn ended", WAIT);
+    finish(&mut driver, &handle);
+    let text = screen(&driver);
+    // One verb and what it acts on; what came of it, not its last line.
+    let line = |what: &str| {
+        text.lines()
+            .find(|l| l.contains(what))
+            .unwrap_or("")
+            .to_string()
+    };
+    assert!(line("▸ Read src/main.rs").contains("3 lines ✓"), "{text}");
+    assert!(line("▸ Search for main").contains("2 matches ✓"), "{text}");
+    assert!(line("▸ Run cargo build").contains("■"), "{text}");
+    assert!(!text.contains("Read Read"), "{text}");
+}
+
+#[test]
+fn a_slash_lists_the_agents_commands_and_the_prompt_edits_like_a_shell() {
+    let transcript = Transcript::parse(
+        &[
+            r#"{"client": {"method": "initialize"}}"#.to_string(),
+            r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#.into(),
+            r#"{"client": {"method": "session/new"}}"#.into(),
+            r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}}}"#.into(),
+            update(
+                serde_json::json!({"sessionUpdate": "available_commands_update",
+                "availableCommands": [
+                    {"name": "compact", "description": "Summarise the conversation"},
+                    {"name": "review", "description": "Review the current changes"},
+                    {"name": "init", "description": "Write an AGENTS.md"}]}),
+            ),
+        ]
+        .join("\n"),
+    )
+    .unwrap();
+    let dir = workspace("slash");
+    let (mut driver, _handle) =
+        start_with(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+    wait_for(&mut driver, "one of the agent's commands", WAIT);
+    driver.type_text("/");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("compact"), "{text}");
+    assert!(text.contains("Summarise the conversation"), "{text}");
+    assert!(text.contains("review"), "{text}");
+    // Letters in order are enough: `rvw` finds `review`.
+    driver.type_text("rvw");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("Review the current changes"), "{text}");
+    assert!(!text.contains("Summarise the conversation"), "{text}");
+    // The list stays clear of the prompt's border.
+    assert!(text.contains("╭─ Prompt ─"), "{text}");
+    driver.press("enter");
+    driver.settle();
+    assert!(screen(&driver).contains("│/review"), "{}", screen(&driver));
+    // A shell's keys: to the line's start, kill to its end, and back.
+    driver.press("ctrl+u");
+    driver.type_text("one two three");
+    driver.press("ctrl+a");
+    driver.type_text("zero ");
+    driver.press("ctrl+e ctrl+w");
+    driver.settle();
+    assert!(
+        screen(&driver).contains("│zero one two "),
+        "{}",
+        screen(&driver)
+    );
+    driver.press("ctrl+a ctrl+k");
+    driver.settle();
+    assert!(
+        screen(&driver).contains("│Ask the agent…"),
+        "{}",
+        screen(&driver)
+    );
+    // Alt+Enter and Ctrl+J add a line.
+    driver.type_text("a");
+    driver.press("alt+enter");
+    driver.type_text("b");
+    driver.press("ctrl+j");
+    driver.type_text("c");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(
+        text.contains("│a ") && text.contains("│b ") && text.contains("│c "),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_paste_of_several_lines_stays_one_draft() {
+    let dir = workspace("paste");
+    let (mut driver, _handle) = start_with(Options::new(Launch::replay(idle(), Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.event(rich_intuituive::interact::Event::Paste(
+        "first line\nsecond line\n? third".into(),
+    ));
+    driver.settle();
+    let text = screen(&driver);
+    // Nothing is sent, and the `?` in it opens nothing.
+    assert!(text.contains("│first line"), "{text}");
+    assert!(text.contains("│second line"), "{text}");
+    assert!(text.contains("│? third"), "{text}");
+    assert!(!text.contains("Cornacai · keys"), "{text}");
+}
+
+#[test]
+fn a_tab_closes_and_the_last_one_stays() {
+    let dir = workspace("close-tab");
+    let (mut driver, _handle) = start("sessions.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "2 Session 2", WAIT);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("alt+w");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(!text.contains("2 Session 2"), "{text}");
+    assert!(text.contains("1 Session 1"), "{text}");
+    driver.press("alt+w");
+    wait_for(&mut driver, "The last tab stays open", WAIT);
+}
+
+#[test]
+fn a_tab_keeps_its_width_while_its_turn_runs() {
+    let dir = workspace("tab-width");
+    let (app, _handle) = app(replay("sessions.jsonl", &dir));
+    let mut driver = app.driver(80, 24);
+    wait_for(&mut driver, "Prompt", WAIT);
+    let styled = |driver: &Driver| {
+        rich_intuituive::testing::styled(driver)
+            .lines()
+            .next()
+            .unwrap()
+            .to_string()
+    };
+    // The busy mark has its cell whether it shows or not.
+    assert!(styled(&driver).starts_with("[reverse] 1 Session 1   [/]"));
+    send(&mut driver, "First");
+    wait_for(&mut driver, "the agent is working", WAIT);
+    assert!(styled(&driver).starts_with("[reverse] 1 Session 1 … [/]"));
+}
+
+#[test]
+fn the_shell_pane_zooms_and_resizes() {
+    let dir = workspace("shell-zoom");
+    let options = replay("stream.jsonl", &dir).shell_command(vec!["sh".into()]);
+    let (app, _handle) = app(options);
+    let mut driver = app.driver(120, 30);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+t");
+    wait_for(&mut driver, "─ Shell ─", WAIT);
+    let column = |driver: &Driver| {
+        screen(driver)
+            .lines()
+            .find_map(|l| l.find("─ Shell ─"))
+            .unwrap()
+    };
+    let at = column(&driver);
+    // Alt+= widens the pane: its border moves left.
+    driver.press("alt+=");
+    driver.settle();
+    assert!(column(&driver) < at, "{}", screen(&driver));
+    // Alt+Z gives it the whole screen, and back.
+    driver.press("alt+z");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(!text.contains("─ Prompt ─"), "{text}");
+    assert!(
+        text.lines().next().unwrap().starts_with("╭─ Shell ─"),
+        "{text}"
+    );
+    driver.press("alt+z");
+    driver.settle();
+    assert!(screen(&driver).contains("─ Prompt ─"));
+    driver.press("ctrl+t");
+    driver.settle();
+    assert!(!screen(&driver).contains("─ Shell ─"));
+}
+
+#[test]
+fn a_terminal_too_small_says_so_and_comes_back() {
+    let dir = workspace("small");
+    let (app, _handle) = app(Options::new(Launch::replay(idle(), Some(WAIT)), &dir));
+    let mut driver = app.driver(100, 30);
+    wait_for(&mut driver, "Prompt", WAIT);
+    for (columns, rows) in [(40, 10), (20, 5)] {
+        driver.resize(columns, rows);
+        driver.settle();
+        let text = screen(&driver);
+        assert!(text.contains("needs 50"), "{columns}x{rows}: {text}");
+        assert!(!text.contains("Prompt"), "{columns}x{rows}: {text}");
+    }
+    driver.resize(100, 30);
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("─ Prompt ─"), "{text}");
+    assert!(!text.contains("needs 50"), "{text}");
+}
+
+#[test]
+fn prose_keeps_a_measure_on_a_wide_terminal() {
+    let words = "word ".repeat(120);
+    let transcript = turn(&[update(
+        serde_json::json!({"sessionUpdate": "agent_message_chunk",
+        "content": {"type": "text", "text": words}}),
+    )]);
+    let dir = workspace("measure");
+    let (app, handle) = app(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+    let mut driver = app.driver(200, 40);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "word word", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    let widest = screen(&driver)
+        .lines()
+        .filter(|l| l.starts_with("word"))
+        .map(|l| l.trim_end_matches(['│', '┃', ' ']).chars().count())
+        .max()
+        .unwrap();
+    assert!((80..=100).contains(&widest), "{widest}");
+}
+
+#[test]
+fn with_no_colour_only_attributes_are_drawn() {
+    let dir = workspace("no-colour");
+    let (app, handle) = app(replay("permission.jsonl", &dir));
+    let console = rich_intuituive::rich::Console::builder()
+        .color_system(None)
+        .force_terminal(true)
+        .build();
+    let mut driver = app.console(console).driver(100, 30);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Fix the config");
+    wait_for(&mut driver, "The agent wants to edit a file", WAIT);
+    answer(&mut driver, "2");
+    wait_for(&mut driver, "The config is fixed.", WAIT);
+    finish(&mut driver, &handle);
+    let output = driver.finish();
+    // No colour sequence at all: no 38/48 (extended), no 30-37, 40-47,
+    // 90-97 or 100-107 parameter.
+    let mut rest = output.as_str();
+    while let Some(at) = rest.find("\x1b[") {
+        rest = &rest[at + 2..];
+        let end = rest.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(0);
+        if rest[end..].starts_with('m') {
+            for code in rest[..end].split(';').filter_map(|p| p.parse::<u16>().ok()) {
+                assert!(
+                    !matches!(code, 30..=38 | 40..=48 | 90..=97 | 100..=107),
+                    "a colour sequence: {:?}",
+                    &rest[..end]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_conversation_is_kept_and_shown_again_when_the_agent_cannot_replay_it() {
+    let dir = workspace("kept");
+    let store = dir.join("state").join("sessions.jsonl");
+    std::fs::create_dir_all(store.parent().unwrap()).unwrap();
+    let transcript = |answer: &str| {
+        Transcript::parse(
+            &[
+                r#"{"client": {"method": "initialize"}}"#.to_string(),
+                r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#
+                    .into(),
+                r#"{"client": {"method": "session/new"}}"#.into(),
+                r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "kept-1"}}}"#
+                    .into(),
+                r#"{"client": {"method": "session/prompt"}}"#.into(),
+                serde_json::json!({"agent": {"jsonrpc": "2.0", "method": "session/update",
+                    "params": {"sessionId": "kept-1", "update": {
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": {"type": "text", "text": answer}}}}})
+                .to_string(),
+                r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}"#
+                    .into(),
+            ]
+            .join("\n"),
+        )
+        .unwrap()
+    };
+    {
+        let options = Options::new(
+            Launch::replay(transcript("The answer was 42."), Some(WAIT)),
+            &dir,
+        )
+        .session_file(&store)
+        .keep_conversations(true);
+        let (mut driver, handle) = start_with(options);
+        wait_for(&mut driver, "Prompt", WAIT);
+        send(&mut driver, "What was it?");
+        wait_for(&mut driver, "The answer was 42.", WAIT);
+        finish(&mut driver, &handle);
+    }
+    // A new run, with an agent that offers no session/load: Ctrl+O shows
+    // the conversation from Cornacai's own record, over a new session.
+    let again = Transcript::parse(
+        &[
+            r#"{"client": {"method": "initialize"}}"#,
+            r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#,
+            r#"{"client": {"method": "session/new"}}"#,
+            r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "fresh-1"}}}"#,
+            r#"{"client": {"method": "session/new"}}"#,
+            r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"sessionId": "fresh-2"}}}"#,
+        ]
+        .join("\n"),
+    )
+    .unwrap();
+    let options = Options::new(Launch::replay(again, Some(WAIT)), &dir)
+        .session_file(&store)
+        .keep_conversations(true);
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    assert!(!screen(&driver).contains("The answer was 42."));
+    driver.press("ctrl+o");
+    wait_for(&mut driver, "Reopen a session", WAIT);
+    // The newest is the session just opened; the kept one is below it.
+    driver.press("down enter");
+    wait_for(&mut driver, "The answer was 42.", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("❯ What was it?"), "{text}");
+    assert!(text.contains("Cornacai's own record"), "{text}");
+    finish(&mut driver, &handle);
+    // The record is the user's alone.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let kept = std::fs::read_dir(store.parent().unwrap().join("conversations"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        assert_eq!(kept.metadata().unwrap().permissions().mode() & 0o077, 0);
+    }
+}
+
+#[test]
+fn nothing_of_a_conversation_is_written_unless_asked() {
+    let dir = workspace("unkept");
+    let store = dir.join("state").join("sessions.jsonl");
+    std::fs::create_dir_all(store.parent().unwrap()).unwrap();
+    let transcript = turn(&[update(
+        serde_json::json!({"sessionUpdate": "agent_message_chunk",
+        "content": {"type": "text", "text": "Said."}}),
+    )]);
+    let options = Options::new(Launch::replay(transcript, Some(WAIT)), &dir).session_file(&store);
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "A private question");
+    wait_for(&mut driver, "Said.", WAIT);
+    finish(&mut driver, &handle);
+    driver.press("ctrl+q");
+    let state = store.parent().unwrap();
+    assert!(!state.join("conversations").exists());
+    assert!(!state.join("history").exists());
 }

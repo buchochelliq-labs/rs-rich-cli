@@ -1,4 +1,6 @@
- 1 Session 1   · demo-agent 1.0
+ 1 Session 1
+The workspace is your home directory: the agent's reads and writes through Cornacai reach every file under it,
+dotfiles and keys among them. Start Cornacai in a project's directory, or give one with --cwd.
 
 
 
@@ -25,10 +27,8 @@
 
 
 
-
-
-
-╭─ Prompt · mode Ask (Shift+Tab, Alt+M · Plan mode too) ─────────────────────────────────────────────────────╮
+╭─ Prompt ───────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Greet by name in @src/main.rs                                                                               │
-╰───────────────── src/main.rs  ─────────────────────────────────────────────────────────────────────────────╯
-Enter send · Alt+Enter line · Shift+Tab/Alt+M mode · Alt+M choose a mode · Ctrl+N new · Ctrl+O reopen
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~  mode Ask       src/main.rs                                                                 demo-agent 1.0
+Enter send · Alt+Enter new line · Shift+Tab mode · F1 help · Ctrl+Q quit · Ctrl+T shell · Ctrl+N new session

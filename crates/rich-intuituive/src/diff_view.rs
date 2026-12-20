@@ -46,6 +46,18 @@ pub enum Decision {
     Rejected,
 }
 
+/// A hunk's title for [`DiffOptions::hunk_titles`]: its number and the
+/// lines of the new text it covers (`Hunk 2 · lines 14-19`), or where its
+/// lines were removed.
+fn hunk_title(hunk: usize, new: std::ops::Range<usize>) -> String {
+    let n = hunk + 1;
+    match new.len() {
+        0 => format!("Hunk {n} · after line {}", new.start),
+        1 => format!("Hunk {n} · line {}", new.start + 1),
+        _ => format!("Hunk {n} · lines {}-{}", new.start + 1, new.end),
+    }
+}
+
 /// What a diff view calls when the last pending hunk is decided.
 type Done = Rc<dyn Fn(&[Decision], &mut Ctx)>;
 
@@ -69,6 +81,8 @@ pub struct DiffOptions {
     cursor: Option<Signal<Option<usize>>>,
     on_done: Option<Done>,
     reveal: Option<Reveal>,
+    hunk_titles: bool,
+    step_keys: Option<(String, String)>,
 }
 
 impl Default for DiffOptions {
@@ -88,6 +102,7 @@ impl std::fmt::Debug for DiffOptions {
             .field("decisions", &self.decisions.is_some())
             .field("on_done", &self.on_done.is_some())
             .field("reveal", &self.reveal.is_some())
+            .field("hunk_titles", &self.hunk_titles)
             .finish_non_exhaustive()
     }
 }
@@ -106,7 +121,55 @@ impl DiffOptions {
             cursor: None,
             on_done: None,
             reveal: None,
+            hunk_titles: false,
+            step_keys: None,
         }
+    }
+
+    /// The keys that move the hunk cursor to the next and the previous
+    /// hunk, as [`on_key`](crate::Node::on_key) names them, in place of
+    /// `] n` and `[ p`: for a screen where `n` or `p` means something
+    /// else (a dialog whose `n` answers no).
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    /// use intuituive::widgets::{DiffOptions, diff_view_with};
+    ///
+    /// let app = App::new(|| {
+    ///     let said = signal("");
+    ///     let (old, new) = (signal("a\n".to_string()), signal("A\n".to_string()));
+    ///     let diff = diff_view_with(old, new, DiffOptions::new().step_keys("]", "["));
+    ///     column([diff.flex(1), text!("{said}").fixed(1)]).on_key("n", move |_| said.set("no"))
+    /// });
+    /// let mut driver = app.driver(20, 5);
+    /// driver.press("n");
+    /// assert_eq!(driver.screen().plain()[4].trim_end(), "no");
+    /// ```
+    pub fn step_keys(mut self, next: &str, previous: &str) -> DiffOptions {
+        self.step_keys = Some((next.to_string(), previous.to_string()));
+        self
+    }
+
+    /// Head each hunk with a titled rule across the view (`── Hunk 2 ·
+    /// lines 14-19 ────`) in place of its `@@` header: a hunk reads as a
+    /// panel of its own, and the one under the cursor takes the cursor's
+    /// style. Off by default.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    /// use intuituive::widgets::{DiffOptions, diff_view_with};
+    ///
+    /// let app = App::new(|| {
+    ///     let (old, new) = (signal("a\nb\n".to_string()), signal("a\nB\n".to_string()));
+    ///     diff_view_with(old, new, DiffOptions::new().hunk_titles(true))
+    /// });
+    /// let mut driver = app.driver(30, 5);
+    /// driver.settle();
+    /// assert!(driver.screen().plain()[0].starts_with(" ── Hunk 1 · line 2 ──"));
+    /// ```
+    pub fn hunk_titles(mut self, on: bool) -> DiffOptions {
+        self.hunk_titles = on;
+        self
     }
 
     /// Unified (removed lines above the added ones) or side by side.
@@ -944,20 +1007,35 @@ impl DiffWidget {
                 let change = &model.changes[hunk];
                 let mut text = Text::new("");
                 let style = if marked { &looks.cursor } else { &looks.hunk };
-                text.append(
-                    &hunk_header(change.old.clone(), change.new.clone()),
-                    Some(style.clone().into()),
-                );
+                let titled = self.core.options.hunk_titles;
+                let head = if titled {
+                    format!("── {} ", hunk_title(hunk, change.new.clone()))
+                } else {
+                    hunk_header(change.old.clone(), change.new.clone())
+                };
+                let mut used = head.chars().count();
+                text.append(&head, Some(style.clone().into()));
                 if self.core.options.decisions.is_some() {
-                    match decisions.get(hunk).copied().unwrap_or_default() {
-                        Decision::Accepted => {
-                            text.append("  ✓ accepted", Some(looks.good.clone().into()))
-                        }
-                        Decision::Rejected => {
-                            text.append("  ✗ rejected", Some(looks.bad.clone().into()))
-                        }
-                        Decision::Pending => {}
+                    let (word, look) = match decisions.get(hunk).copied().unwrap_or_default() {
+                        Decision::Accepted => ("✓ accepted", Some(&looks.good)),
+                        Decision::Rejected => ("✗ rejected", Some(&looks.bad)),
+                        Decision::Pending => ("", None),
+                    };
+                    if let Some(look) = look {
+                        let word = if titled {
+                            format!("{word} ")
+                        } else {
+                            format!("  {word}")
+                        };
+                        used += word.chars().count();
+                        text.append(&word, Some(look.clone().into()));
                     }
+                }
+                if titled {
+                    text.append(
+                        &"─".repeat(rest.saturating_sub(used)),
+                        Some(style.clone().into()),
+                    );
                 }
                 out.extend(one_line(console, text, rest, false));
             }
@@ -1341,6 +1419,10 @@ pub fn diff_view(old: Signal<String>, new: Signal<String>) -> Node {
 /// ```
 pub fn diff_view_with(old: Signal<String>, new: Signal<String>, options: DiffOptions) -> Node {
     let decide = options.decisions.is_some();
+    let (next_keys, previous_keys) = options
+        .step_keys
+        .clone()
+        .unwrap_or_else(|| ("] n".to_string(), "[ p".to_string()));
     let core = Rc::new(Core {
         old,
         new,
@@ -1363,11 +1445,13 @@ pub fn diff_view_with(old: Signal<String>, new: Signal<String>, options: DiffOpt
     let mut node = Node::from_widget(Box::new(widget), "diff_view").focusable();
     let c = core.clone();
     node = node
-        .bind_in("diff", "] n", "Next hunk", move |_| c.step(true))
+        .bind_in("diff", &next_keys, "Next hunk", move |_| c.step(true))
         .binding_id("diff.next");
     let c = core.clone();
     node = node
-        .bind_in("diff", "[ p", "Previous hunk", move |_| c.step(false))
+        .bind_in("diff", &previous_keys, "Previous hunk", move |_| {
+            c.step(false)
+        })
         .binding_id("diff.previous");
     let c = core.clone();
     node = node

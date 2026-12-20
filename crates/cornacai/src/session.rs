@@ -10,10 +10,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use rich_acp::{
-    ContentBlock, ContentChunk, PlanEntry, SessionId, SessionMode, SessionUpdate, ToolCall,
-    ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolKind,
+    AvailableCommand, ContentBlock, ContentChunk, PlanEntry, PlanEntryStatus, SessionId,
+    SessionMode, SessionUpdate, ToolCall, ToolCallContent, ToolCallStatus, ToolCallUpdate,
+    ToolKind, UsageUpdate,
 };
 use rich_intuituive::prelude::*;
 
@@ -68,6 +70,9 @@ pub(crate) enum Entry {
     /// Files the agent read through Cornacai, one after another: each as
     /// console markup, already escaped.
     Reads(Vec<String>),
+    /// A line of a conversation shown from Cornacai's own record (a tool
+    /// call's header): plain text.
+    Kept(String),
 }
 
 /// Where a session's prompt turn is. A turn ends only when the agent
@@ -166,6 +171,21 @@ pub(crate) struct Session {
     /// Why the queue waits for the user, when it does: a turn that did
     /// not end normally, or the agent gone.
     pub(crate) paused: Signal<Option<String>>,
+    /// The context's use and the cost so far, as the agent last said
+    /// (`usage_update`).
+    pub(crate) usage: Signal<Option<UsageUpdate>>,
+    /// The slash commands the agent offers (`available_commands_update`).
+    pub(crate) commands: Signal<Vec<AvailableCommand>>,
+    /// Whether the plan is shown step by step or on one line, once the
+    /// user has said (F6); `None`: as Cornacai sees fit.
+    pub(crate) plan_pin: Signal<Option<bool>>,
+    /// The tool calls that were still open when their turn ended, was
+    /// cancelled, or the agent went: they no longer run, whatever their
+    /// last status says. By tool call id, with why.
+    pub(crate) stopped: Signal<HashMap<String, &'static str>>,
+    /// When each tool call was first seen and when it ended, for its
+    /// duration.
+    pub(crate) timing: Signal<HashMap<String, (Instant, Option<Instant>)>>,
 }
 
 /// What the user was asked in a session, and what they chose.
@@ -214,6 +234,11 @@ impl Session {
             asking: signal(HashSet::new()),
             queue: signal(Vec::new()),
             paused: signal(None),
+            usage: signal(None),
+            commands: signal(Vec::new()),
+            plan_pin: signal(None),
+            stopped: signal(HashMap::new()),
+            timing: signal(HashMap::new()),
         }
         .watched()
     }
@@ -285,6 +310,7 @@ impl Session {
             }
             SessionUpdate::ToolCall(call) => {
                 let id = call.tool_call_id.0.clone();
+                self.clock(&id, &call.status);
                 if let Some(slot) = self.tool(&id) {
                     slot.set(call);
                 } else {
@@ -297,7 +323,11 @@ impl Session {
             }
             SessionUpdate::ToolCallUpdate(update) => {
                 self.update_tool(&update);
-                self.note_unasked(&update.tool_call_id.0);
+                let id = &update.tool_call_id.0;
+                if let Some(call) = self.tool(id) {
+                    self.clock(id, &call.with_untracked(|c| c.status.clone()));
+                }
+                self.note_unasked(id);
             }
             SessionUpdate::Plan(plan) => self.plan.set(plan.entries),
             SessionUpdate::CurrentModeUpdate(mode) => {
@@ -308,8 +338,101 @@ impl Session {
                     self.title.set(title_of(title));
                 }
             }
+            SessionUpdate::UsageUpdate(usage) => self.usage.set(Some(usage)),
+            SessionUpdate::AvailableCommandsUpdate(update) => {
+                self.commands.set(update.available_commands);
+            }
             _ => {}
         }
+    }
+
+    /// Notes when tool call `id` was first seen, and when it ended.
+    fn clock(&self, id: &str, status: &ToolCallStatus) {
+        let ended = matches!(status, ToolCallStatus::Completed | ToolCallStatus::Failed);
+        let known = self.timing.with_untracked(|t| t.get(id).copied());
+        match known {
+            None => {
+                let now = Instant::now();
+                self.timing.update(|t| {
+                    t.insert(id.to_string(), (now, ended.then_some(now)));
+                });
+            }
+            Some((start, None)) if ended => {
+                let now = Instant::now();
+                self.timing.update(|t| {
+                    t.insert(id.to_string(), (start, Some(now)));
+                });
+            }
+            Some(_) => {}
+        }
+    }
+
+    /// How long tool call `id` took, once it has ended.
+    pub(crate) fn took(&self, id: &str) -> Option<Duration> {
+        self.timing.with(|t| match t.get(id) {
+            Some((start, Some(end))) => Some(end.duration_since(*start)),
+            _ => None,
+        })
+    }
+
+    /// The turn is over (it ended, was cancelled, or the agent went):
+    /// every tool call still pending or running stopped with it, `why`.
+    /// Its spinner stops, and its card says so.
+    pub(crate) fn stop_open_calls(&self, why: &'static str) {
+        let open: Vec<String> = self.entries.with_untracked(|entries| {
+            entries
+                .iter()
+                .filter_map(|entry| match entry {
+                    Entry::Tool { call, .. } => call.with_untracked(|c| {
+                        matches!(
+                            c.status,
+                            ToolCallStatus::Pending | ToolCallStatus::InProgress
+                        )
+                        .then(|| c.tool_call_id.0.clone())
+                    }),
+                    _ => None,
+                })
+                .collect()
+        });
+        let fresh: Vec<String> = self
+            .stopped
+            .with_untracked(|s| open.into_iter().filter(|id| !s.contains_key(id)).collect());
+        if !fresh.is_empty() {
+            self.stopped.update(|s| {
+                for id in fresh {
+                    s.insert(id, why);
+                }
+            });
+        }
+    }
+
+    /// Why tool call `id` no longer runs though its status says it does,
+    /// if so (subscribing).
+    pub(crate) fn stopped_why(&self, id: &str) -> Option<&'static str> {
+        self.stopped.with(|s| s.get(id).copied())
+    }
+
+    /// The plan's steps done and in all, and the step to show on one
+    /// line: the one in progress, else the first not done, else the last.
+    pub(crate) fn plan_line(&self) -> Option<(usize, usize, String)> {
+        self.plan.with(|plan| {
+            let total = plan.len();
+            if total == 0 {
+                return None;
+            }
+            let done = plan
+                .iter()
+                .filter(|e| e.status == PlanEntryStatus::Completed)
+                .count();
+            let step = plan
+                .iter()
+                .find(|e| e.status == PlanEntryStatus::InProgress)
+                .or_else(|| plan.iter().find(|e| e.status != PlanEntryStatus::Completed))
+                .or(plan.last())
+                .map(|e| clean(&e.content).replace('\n', " "))
+                .unwrap_or_default();
+            Some((done, total, step))
+        })
     }
 
     /// Patch the tool call `update` names, or add it if it is new.

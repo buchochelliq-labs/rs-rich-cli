@@ -128,6 +128,7 @@ fractions allowed, followed by `ms` or `s`, at most `3600s`.
 | Command | What it does |
 |---|---|
 | `Type "text"` | Type into the terminal, a character at a time, `TypingDelay` apart |
+| `Paste "text"` | Paste the text at once, between the bracketed-paste marks when the program asked for them (mode 2004), else as it is; `\n` is a line break, `\t` a tab, `\\` a backslash |
 | a key, with an optional count | Press it (and, when the program hears releases, let it go); `Down 3` presses Down three times |
 | `KeyDown KEY`, `KeyUp KEY` | Hold a key (a name or one character) down; let it go. A held key autorepeats while the steps after it run; every key still held is let go when the tape ends |
 | `Hold KEY 2s` | Hold a key for a while, then let it go |

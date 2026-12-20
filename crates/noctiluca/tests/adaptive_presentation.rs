@@ -69,6 +69,15 @@ fn figure(alt: &str, caption: &str) -> Page {
     p.text(c, caption, Rect::new(0., 180., 400., 54.));
     build(&p.snapshot(), &mut Revisions::new())
 }
+/// The default rules with `captions` on: the rule these tests are about
+/// is off unless asked for.
+fn captions() -> Marks {
+    Marks {
+        adapt: Adapt::default().with(noctiluca::__private::adapt::Rule::Captions, true),
+        ..Marks::default()
+    }
+}
+
 #[test]
 fn figure_caption_must_retain_distinct_alt_meaning() {
     for (alt, caption, equivalent) in [
@@ -79,13 +88,16 @@ fn figure_caption_must_retain_distinct_alt_meaning() {
     ] {
         let p = figure(alt, caption);
         assert_eq!(p.media[0].captioned, equivalent, "{alt} / {caption}");
-        let lines = project(&p, 80, (8., 18.), &Marks::default()).lines;
+        let lines = project(&p, 80, (8., 18.), &captions()).lines;
         let text = lines
             .iter()
             .map(|l| l.plain())
             .collect::<Vec<_>>()
             .join("\n");
         assert_eq!(text.contains("Image:"), !equivalent, "{text}");
+        // The rule is off unless asked for: no line of ours by default.
+        let plain = project(&p, 80, (8., 18.), &Marks::default()).lines;
+        assert!(!plain.iter().any(|l| l.plain().contains("Image:")));
         assert!(!p.media[0].alt.is_empty());
         let off = Marks {
             adapt: Adapt::none(),
@@ -540,7 +552,7 @@ fn caption_equivalence_uses_visible_rendered_descendant_text() {
                     rich_art::Raster::from(image::DynamicImage::new_rgba8(40, 20)),
                 ));
             }
-            let projection = project(&page, 80, (8., 18.), &Marks::default());
+            let projection = project(&page, 80, (8., 18.), &captions());
             let text = projection
                 .lines
                 .iter()
@@ -616,13 +628,15 @@ fn adapted_source_width_floor_tracks_views_and_adaptation_without_changing_termi
         .driver(40, 50);
         wait(&mut d, |d| d.find_text("Lanternfish").is_some());
         let width = || state.lock().unwrap().viewport_width;
-        wait(&mut d, |_| width() == if adapted { 640. } else { 320. });
+        // The page has every column but the scroll bar's: 39 of 40. The
+        // pixel view has them all.
+        wait(&mut d, |_| width() == if adapted { 640. } else { 312. });
         assert_eq!(d.screen().area().width, 40);
         if adapted {
             for (keys, expected) in [
-                ("a", 320.),
+                ("a", 312.),
                 ("a", 640.),
-                ("r", 320.),
+                ("r", 312.),
                 ("r", 640.),
                 ("alt+x", 320.),
                 ("alt+x", 640.),
@@ -634,7 +648,7 @@ fn adapted_source_width_floor_tracks_views_and_adaptation_without_changing_termi
         for w in [80, 120, 160, 40] {
             d.resize(w, 50);
             wait(&mut d, |_| {
-                width() == f64::from(if adapted { w.max(80) } else { w }) * 8.
+                width() == f64::from(if adapted { (w - 1).max(80) } else { w - 1 }) * 8.
             });
             assert_eq!(d.screen().area().width, w);
         }

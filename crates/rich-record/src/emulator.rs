@@ -664,6 +664,12 @@ impl Terminal {
         KeyboardFlags::from_bits(self.stack().last().copied().unwrap_or(0))
     }
 
+    /// Whether the program asked for pastes to be bracketed (mode 2004).
+    #[cfg(feature = "record")]
+    pub(crate) fn bracketed_paste(&self) -> bool {
+        self.parser.screen().bracketed_paste()
+    }
+
     fn stack(&self) -> &Vec<u8> {
         if self.parser.screen().alternate_screen() {
             &self.keyboard.alternate

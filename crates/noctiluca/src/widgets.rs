@@ -519,10 +519,29 @@ fn commit(browser: Browser, web: &Rc<WebControl>, node: NodeId, password: bool, 
     };
     let web = web.clone();
     let revision = control.state_revision;
+    // A search box has one thing to say: Enter applies what was typed and
+    // then presses Enter in the field, which the page takes as a search
+    // (its form's submit, or its own key handler). Another field only
+    // takes its value: a form of several fields is sent with its button,
+    // not when the first field is filled.
+    let search = control.role == Role::SearchBox;
     browser.act(control.binding(&page), intent, move |result, cx| {
         let mut draft = web.draft.borrow_mut();
         match result {
-            Ok(()) => draft.accept(value, revision),
+            Ok(()) => {
+                draft.accept(value, revision);
+                if search
+                    && let Ok(enter) = rich_intuituive::interact::keymap::try_keys("enter")
+                    && let Some(&enter) = enter.first()
+                {
+                    browser.send(crate::tab::Command::Key(enter));
+                    // Its box, when it was opened from a hint, has done
+                    // its work: the page it searched is under it.
+                    if FIELD_POPUP.with(|open| open.replace(false)) {
+                        cx.pop();
+                    }
+                }
+            }
             Err(Refusal::Conflict { remote }) => draft.reject("conflict", Some(remote)),
             Err(other) => {
                 browser.refused(&other, cx);
@@ -533,6 +552,12 @@ fn commit(browser: Browser, web: &Rc<WebControl>, node: NodeId, password: bool, 
         drop(draft);
         web.status.set(status);
     });
+}
+
+thread_local! {
+    /// Whether a field's box is open over the page (a hint on a field
+    /// opens one in the projection): a search box's Enter closes it.
+    pub(crate) static FIELD_POPUP: Cell<bool> = const { Cell::new(false) };
 }
 
 /// How a hint or a reason names a control.

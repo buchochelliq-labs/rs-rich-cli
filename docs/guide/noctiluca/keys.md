@@ -118,6 +118,7 @@ Noctiluca takes the mouse while it runs full-screen:
 | Anywhere on the page | | Scrolls three rows a notch |
 | The header's `◀` `▶` `↻` | Back, forward, reload | |
 | The address row | Edits the address, as `Ctrl+L` does | |
+| A popup (a field's box, a list, the address bar) | The chords bound to quitting and to the address bar (`Ctrl+Q`, `Ctrl+L`, `F6` and what you rebound them to) work inside it, whatever it holds; plain keys are the popup's, and Esc closes it | From 0.1.1 |
 | A key in the status bar's second row (`f1 actions`, `r reader`, …) | Runs its action | |
 | A row of a list (bookmarks, site keys, the binding picker) | Selects it; a click on the selected row chooses it, as Enter does | Moves the selection |
 | An action in `F1`'s list | Runs it | Moves the selection |

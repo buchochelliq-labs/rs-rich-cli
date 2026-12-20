@@ -1,30 +1,30 @@
  NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Reader fixture
  https://fixture.example/reader.html
-Plankton                                                                                           ┃
+         Plankton                                                                                  ┃
                                                                                                    ┃
-Tiny drifters of the open sea, with light of their own.                                            ┃
+         Tiny drifters of the open sea, with light of their own.                                   ┃
                                                                                                    ┃
-Kinds               ╭─ Actions ────────────────────────────────────────────────╮                   ┃
+         Kinds      ╭─ Actions ────────────────────────────────────────────────╮                   ┃
                     │? Action ›                                                │                   ┃
-• Dinoflagellates   │❯  link "the second page" [site fixture.example]        n │                   ┃
-  ◦ Noctiluca       │   Open an address, a keyword or a search               o │                   ┃
-  ◦ Pyrocystis      │   Open in a new tab (One tab for now: tabs come with … O │                   ┃
-• Copepods          │   Edit this page's address                        ctrl+l │                   ┃
-1. Bloom            │   Link hints: follow a link or use a control           f │                   ┃
-2. Glow             │   Back (Nothing to go back to.)                        H │                   ┃
+         • Dinoflage│❯  link "the second page" [site fixture.example]        n │                   ┃
+           ◦ Noctilu│   Open an address, a keyword or a search               o │                   ┃
+           ◦ Pyrocys│   Open in a new tab (One tab for now: tabs come with … O │                   ┃
+         • Copepods │   Edit this page's address                        ctrl+l │                   ┃
+         1. Bloom   │   Link hints: follow a link or use a control           f │                   ┃
+         2. Glow    │   Back (Nothing to go back to.)                        H │                   ┃
                     │   Forward                                              L │                   ┃
-│ The sea was on fir│   Reload                                               R │                   ┃
+         │ The sea w│   Reload                                               R │                   ┃
                     │   Next tab (One tab for now: tabs come with rs-rich… g/t │                   ┃
-▏glow = touch * 0.1 │   Previous tab (One tab for now: tabs come with rs-… g/T │                   ┃
-▏sleep()            │   Find in page                                         / │                   ┃
+         ▏glow = tou│   Previous tab (One tab for now: tabs come with rs-… g/T │                   ┃
+         ▏sleep()   │   Find in page                                         / │                   ┃
                     │   Next match (Find something first.)                   n │                   ┃
-Sizes               │   Previous match (Find something first.)               N │                   ┃
-Name      │ Size    │   Scroll down                                        j/↓ │                   ┃
-──────────┼─────    │  43/43 · ↑↓ move · enter run · esc close                 │                   ┃
-Noctiluca │ 1 mm    ╰──────────────────────────────────────────────────────────╯                   ┃
-Copepod   │ 2 mm                                                                                   ┃
+         Sizes      │   Previous match (Find something first.)               N │                   ┃
+         Name      ││   Scroll down                                        j/↓ │                   ┃
+         ──────────┼│  42/42 · ↑↓ move · enter run · esc close                 │                   ┃
+         Noctiluca │╰──────────────────────────────────────────────────────────╯                   ┃
+         Copepod   │ 2 mm                                                                          ┃
+         ▀▀▀▀▀                                                                                     ┃
                                                                                                    │
-image: A glowing wave                                                                              │
-▀▀▀▀▀                                                                                              │
- reader | row 1/29
+         image: A glowing wave                                                                     │
+ reader | row 1/28
  f1 actions | f hints | o open | r reader | q quit

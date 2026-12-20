@@ -61,6 +61,11 @@ const MAX_OPTIONS: usize = 500;
 const SNAPSHOT_OVERFLOW_X: usize = 15;
 /// Optional appended fact; older snapshots have no clip-margin proof.
 const SNAPSHOT_OVERFLOW_CLIP_MARGIN: usize = 16;
+/// `float`'s place in [`SNAPSHOT_STYLES`](crate::cdp::SNAPSHOT_STYLES).
+/// A snapshot saved before it was read has no such style: no float.
+const SNAPSHOT_FLOAT: usize = 17;
+/// The most floats a page's text is run beside.
+const MAX_FLOATS: usize = 200;
 
 /// A run of text with one style.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -296,7 +301,9 @@ pub enum Role {
     CheckBox,
     Switch,
     Radio,
-    /// A select, or any combo box.
+    /// A `<select>`. A combo box the user types in is a [`Role::TextBox`]
+    /// or a [`Role::SearchBox`], and one the page draws itself a
+    /// [`Role::Button`] ([`settle_role`]).
     ComboBox,
     ListBox,
     Slider,
@@ -318,6 +325,10 @@ impl Role {
             "radio" | "menuitemradio" => Role::Radio,
             "combobox" | "comboBoxMenuButton" | "comboBoxSelect" => Role::ComboBox,
             "listbox" => Role::ListBox,
+            // A suggestion under an editable combo box, an item of a
+            // page-made list: chosen with a click, as a menu's item is.
+            // (A `<select>`'s own options are never walked.)
+            "option" => Role::MenuItem,
             "slider" => Role::Slider,
             "spinbutton" => Role::SpinButton,
             "tab" => Role::Tab,
@@ -808,6 +819,25 @@ pub struct Grid {
     pub items: Vec<Rect>,
 }
 
+/// A float: a box the page floats left or right (`float`), tall enough
+/// for text to run beside it (an encyclopedia's infobox, a thumbnail in an
+/// article). Chrome runs the lines of the paragraphs after it beside it;
+/// the projection runs them beside it too, by its own rows.
+#[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
+pub struct Float {
+    /// The floated box's node.
+    pub node: NodeId,
+    /// Its box, in CSS pixels of the document.
+    pub rect: Rect,
+    /// Whether it floats right (else left).
+    pub right: bool,
+}
+
+/// A float is at least this many CSS pixels tall (three rows): a floated
+/// icon or label is part of its line.
+const MIN_FLOAT_HEIGHT: f64 = 54.0;
+
 /// A shelf: a box that scrolls sideways (`overflow-x: auto` or `scroll`,
 /// wider inside than out) over three or more alike items side by side,
 /// a shop's "Customers also viewed", a row of videos. The projection
@@ -955,6 +985,20 @@ pub struct Page {
     #[doc(hidden)]
     /// Its boxes that scroll sideways over alike items ([`Shelf`]).
     pub shelves: Vec<Shelf>,
+    #[doc(hidden)]
+    /// Its floated boxes that text runs beside ([`Float`]).
+    pub floats: Vec<Float>,
+    #[doc(hidden)]
+    /// Its article: the blocks (first, end) of the box that holds what the
+    /// page is for, when it has one (an `<article>` or its main part, with
+    /// an article's worth of prose). The reader shows these alone.
+    pub article: Option<(usize, usize)>,
+    #[doc(hidden)]
+    /// The grounds the page paints under its blocks, by the block's node:
+    /// the saturated background colour of a bar, a button or a badge (a
+    /// box six rows tall at most) the block is in, as red,
+    /// green and blue. A block not here stands on the page's own ground.
+    pub grounds: HashMap<NodeId, [u8; 3]>,
     #[doc(hidden)]
     /// Its fixed and sticky boxes ([`Stack::layer`]).
     pub layers: Vec<Layer>,
@@ -1651,6 +1695,148 @@ fn page_background(dom: &Dom) -> Option<String> {
         .map(|css| truncate(&clean(&css), 64))
 }
 
+/// How much a block says, for finding the article: its characters outside
+/// links, in paragraphs, headings, list items and quotes. A menu is all
+/// links; a card is a headline and a line; an article is paragraphs.
+fn prose(page: &Page, block: &Block) -> usize {
+    if !matches!(
+        block.kind,
+        BlockKind::Paragraph | BlockKind::Heading(_) | BlockKind::ListItem { .. }
+    ) || block.region.is_some()
+    {
+        return 0;
+    }
+    block
+        .runs
+        .iter()
+        .filter(|run| {
+            run.picture.is_none()
+                && !run
+                    .control
+                    .and_then(|c| page.controls.get(c))
+                    .is_some_and(|c| c.role == Role::Link)
+        })
+        .map(|run| run.text.chars().count())
+        .sum()
+}
+
+/// An article says at least this much (characters of prose): two or three
+/// paragraphs. A front page's cards say less each.
+const MIN_ARTICLE_PROSE: usize = 600;
+/// One of an article's paragraphs says at least this much; an article has
+/// three such or more.
+const MIN_PARAGRAPH_PROSE: usize = 180;
+
+/// The page's article, for the reader ([`Page::article`]): the `<article>`
+/// (or `role=article`) that says the most, when it is an article's worth
+/// and most of what the page's main part says; else the main part
+/// (`<main>`, `role=main`) when it is an article's worth and not mostly
+/// links (a third of it prose at least); else none (a front page, a list, an app: the reader shows
+/// the whole page). A headline right before the article's box (an `<h1>`
+/// the page put outside it) is taken in.
+fn article(page: &Page, contents: &[(usize, usize, bool)]) -> Option<(usize, usize)> {
+    let said = |from: usize, end: usize| -> usize {
+        page.blocks[from..end].iter().map(|b| prose(page, b)).sum()
+    };
+    let links = |from: usize, end: usize| -> usize {
+        page.blocks[from..end]
+            .iter()
+            .flat_map(|b| &b.runs)
+            .filter(|run| run.control.is_some())
+            .map(|run| run.text.chars().count())
+            .sum()
+    };
+    // An article has paragraphs: a few blocks of some length each. A
+    // page of results (a title and two lines of description apiece) says
+    // as much in all, in pieces.
+    let paragraphs = |from: usize, end: usize| -> usize {
+        page.blocks[from..end]
+            .iter()
+            .filter(|b| prose(page, b) >= MIN_PARAGRAPH_PROSE)
+            .count()
+    };
+    let best = |main: bool| {
+        contents
+            .iter()
+            .filter(|c| c.2 == main)
+            .filter(|&&(from, end, _)| paragraphs(from, end) >= 3)
+            .map(|&(from, end, _)| (said(from, end), from, end))
+            .max()
+    };
+    let whole = best(true);
+    let chosen = match (best(false), whole) {
+        // One article that is most of the main part's prose (not one
+        // card of many).
+        (Some((n, from, end)), main)
+            if n >= MIN_ARTICLE_PROSE && main.is_none_or(|(m, _, _)| 2 * n >= m) =>
+        {
+            Some((from, end))
+        }
+        (_, Some((n, from, end))) if n >= MIN_ARTICLE_PROSE && 3 * n >= links(from, end) => {
+            Some((from, end))
+        }
+        _ => None,
+    };
+    let (mut from, end) = chosen?;
+    // Its headline, when the page put it just outside.
+    let has_title = page.blocks[from..end]
+        .iter()
+        .any(|b| matches!(b.kind, BlockKind::Heading(1)));
+    if !has_title
+        && let Some(at) = page.blocks[from.saturating_sub(12)..from]
+            .iter()
+            .rposition(|b| matches!(b.kind, BlockKind::Heading(1)))
+    {
+        from = from.saturating_sub(12) + at;
+    }
+    Some((from, end))
+}
+
+/// A ground is a box at most this many CSS pixels tall (six rows): a bar,
+/// a button, a badge. A taller coloured box is a panel or the page, whose
+/// colour the terminal's own ground stands for.
+const MAX_GROUND_HEIGHT: f64 = 108.0;
+
+/// Each block's [ground](Page::grounds): the nearest box around it (itself
+/// first) that paints an opaque background. A saturated colour on a short
+/// box is its ground; any other opaque box (a white card in a coloured
+/// band, the page) ends the search with none.
+fn grounds(dom: &Dom, page: &mut Page) {
+    let index: HashMap<NodeId, usize> = dom
+        .backend
+        .iter()
+        .enumerate()
+        .map(|(i, &node)| (node, i))
+        .collect();
+    let mut found = HashMap::new();
+    for block in &page.blocks {
+        let Some(&start) = index.get(&block.node) else {
+            continue;
+        };
+        let mut at = Some(start);
+        // A few boxes up: a bar's cell, its row, the bar.
+        for _ in 0..8 {
+            let Some(i) = at else { break };
+            if dom.is_element(i) && dom.layout[i].is_some() {
+                let css = dom.style(i, 3).trim().to_ascii_lowercase();
+                if fully_opaque_color(&css) {
+                    if let Some((r, g, b)) = crate::adapt::rgb_of(&css)
+                        && (r.max(g).max(b) - r.min(g).min(b)) / 255.0 >= crate::adapt::MIN_CHROMA
+                        && dom
+                            .rect(i)
+                            .is_some_and(|rect| rect.height <= MAX_GROUND_HEIGHT)
+                    {
+                        found.insert(block.node, [r as u8, g as u8, b as u8]);
+                    }
+                    break;
+                }
+            }
+            at = usize::try_from(dom.parent[i]).ok();
+        }
+    }
+    page.grounds = found;
+}
+
 /// Whether a computed colour paints anything: not `transparent`, not an
 /// alpha of 0, not empty.
 fn opaque(css: &str) -> bool {
@@ -2035,6 +2221,11 @@ struct Walker<'a> {
     rect: Option<Rect>,
     /// The box of the last text in [`runs`](Self::runs).
     last: Option<Rect>,
+    /// A box in the line just ended: the next text keeps a space from it.
+    gap: bool,
+    /// The boxes that say they hold the page's content: their blocks
+    /// (first, end) and whether one is the main part (else an article).
+    contents: Vec<(usize, usize, bool)>,
     marker: Option<String>,
     by_node: HashMap<NodeId, usize>,
     revisions: &'a mut Revisions,
@@ -2043,7 +2234,86 @@ struct Walker<'a> {
 }
 
 impl Walker<'_> {
+    /// Where the text gathered so far ends: how many runs, and the bytes
+    /// of the last.
+    fn mark(&self) -> (usize, usize) {
+        (
+            self.runs.len(),
+            self.runs.last().map_or(0, |r| r.text.len()),
+        )
+    }
+
+    /// The text added since `mark` was taken is a box in the line: when it
+    /// is three characters or more, a space goes in front of it unless
+    /// there is one, and whether it was is returned (then one goes after
+    /// it too, [`Walker::gap`]).
+    fn apart(&mut self, mark: (usize, usize)) -> bool {
+        let (count, bytes) = mark;
+        // A block inside the box ended the text gathered before it (the
+        // runs were flushed into a block, and what is here now is new):
+        // nothing in this line to keep apart from.
+        if self.runs.len() < count
+            || count
+                .checked_sub(1)
+                .and_then(|last| self.runs.get(last))
+                .is_some_and(|r| r.text.len() < bytes || !r.text.is_char_boundary(bytes))
+        {
+            return false;
+        }
+        // Where the added text starts: in the run that was last, or in
+        // the first run after it.
+        let (run, at) = match count.checked_sub(1) {
+            Some(last) if self.runs[last].text.len() > bytes => (last, bytes),
+            _ => (count, 0),
+        };
+        let Some(first) = self.runs.get(run) else {
+            return false;
+        };
+        let added: usize = first.text[at..].chars().count()
+            + self.runs[run + 1..]
+                .iter()
+                .map(|r| r.text.chars().count())
+                .sum::<usize>();
+        let words: String = std::iter::once(&first.text[at..])
+            .chain(self.runs[run + 1..].iter().map(|r| r.text.as_str()))
+            .collect();
+        if added < 3 || words.trim().chars().count() < 3 {
+            return false;
+        }
+        let ends = if at > 0 {
+            first.text[..at].ends_with(char::is_whitespace)
+        } else {
+            run.checked_sub(1)
+                .and_then(|r| self.runs.get(r))
+                .is_none_or(|r| r.text.is_empty() || r.text.ends_with(char::is_whitespace))
+        };
+        if !ends && !first.text[at..].starts_with(char::is_whitespace) {
+            let index = self.runs[run].text[..at].chars().count();
+            self.runs[run].text.insert(at, ' ');
+            if let Some(source) = &mut self.source
+                && let Some(origins) = source.runs.get_mut(run)
+            {
+                origins.insert(index.min(origins.len()), None);
+            }
+        }
+        true
+    }
+
     fn push(&mut self, run: Run, rect: Option<Rect>, node: usize) {
+        // After a box in the line, a space (see [`Walker::apart`]).
+        if std::mem::take(&mut self.gap)
+            && !run.text.starts_with(char::is_whitespace)
+            && !run.text.is_empty()
+            && self
+                .runs
+                .last()
+                .is_some_and(|r| !r.text.is_empty() && !r.text.ends_with(char::is_whitespace))
+        {
+            self.runs.push(Run::plain(" "));
+            if let Some(source) = &mut self.source {
+                source.runs.push(vec![None]);
+            }
+        }
         // A box with no area (Chrome gives some text, an empty inline or
         // an icon's pseudo-element one at the page's origin) says nothing
         // about where the text is: in the union it would stretch the block
@@ -2123,6 +2393,7 @@ impl Walker<'_> {
         let mut origins = self.source.as_mut().map(|s| std::mem::take(&mut s.runs));
         let rect = self.rect.take();
         self.last = None;
+        self.gap = false;
         if !context.pre {
             tidy_origins(&mut runs, origins.as_mut());
         }
@@ -2312,8 +2583,32 @@ impl Walker<'_> {
         if laid_out && dom.shows(i) && background_picture(dom, i).is_some() {
             self.media(i, MediaKind::Image, context);
         }
+        // A float text runs beside: in the page's flow (not in a fixed or
+        // sticky box, where the bar's own layout holds), narrower than the
+        // box it floats in, and tall enough to have lines beside it.
+        if laid_out
+            && dom.shows(i)
+            && let side @ ("left" | "right") = dom.style(i, SNAPSHOT_FLOAT)
+            && let Some(rect) = dom.rect(i).filter(|r| !r.is_empty())
+            && rect.height >= MIN_FLOAT_HEIGHT
+            && usize::try_from(dom.parent[i])
+                .ok()
+                .and_then(|p| dom.rect(p))
+                .is_some_and(|parent| rect.width <= 0.7 * parent.width)
+            && self.page.floats.len() < MAX_FLOATS
+        {
+            self.page.floats.push(Float {
+                node: backend,
+                rect,
+                right: side == "right",
+            });
+        }
         // Controls: an interactive role in the AX tree, or a form element.
-        let role = self.ax.role(backend).or_else(|| dom_role(dom, i));
+        let role = self
+            .ax
+            .role(backend)
+            .or_else(|| dom_role(dom, i))
+            .and_then(|role| settle_role(dom, i, role));
         // Past the controls' limit, an element is read as what it holds.
         if let Some(role) = role.filter(|_| self.room_for_control(backend)) {
             // Transparent until hovered: on the page's lists, not drawn.
@@ -2547,8 +2842,39 @@ impl Walker<'_> {
                 .then(|| property(node, "level").and_then(Value::as_u64).unwrap_or(2) as u8)
         });
         if !is_block && heading.is_none() && !matches!(name, "LI" | "PRE" | "BLOCKQUOTE") {
+            // A box in the line (`inline-block`: a headline's kicker, a
+            // tag, a badge) stands apart from the words around it by its
+            // margin or padding, with no space in the source: it keeps a
+            // space on both sides, or `Ukraine war briefing` runs into the
+            // headline after it. Not a letter or two (letters set one a
+            // box, to animate them).
+            let atomic = laid_out
+                && matches!(
+                    dom.style(i, 0),
+                    "inline-block" | "inline-flex" | "inline-grid"
+                );
+            let before = atomic.then(|| self.mark());
+            // (A main part with no box of its own, `display: contents`,
+            // still holds the page's content.)
+            let content = match (name, role_attr.as_str()) {
+                ("ARTICLE", _) | (_, "article") => Some(false),
+                ("MAIN", _) | (_, "main") => Some(true),
+                _ => None,
+            };
+            let from = self.page.blocks.len();
             for &child in &dom.children[i] {
                 self.walk(child, &inner);
+            }
+            if let Some(main) = content {
+                self.flush(&inner);
+                if self.page.blocks.len() > from {
+                    self.contents.push((from, self.page.blocks.len(), main));
+                }
+            }
+            if let Some(before) = before
+                && self.apart(before)
+            {
+                self.gap = true;
             }
             return;
         }
@@ -2585,10 +2911,23 @@ impl Walker<'_> {
         if matches!(name, "UL" | "OL" | "MENU" | "DL") {
             inner.kind = BlockKind::Paragraph;
         }
+        // The page's main content, for the reader: what it says is its
+        // article or its main part, by the blocks it holds.
+        let content = match (name, role_attr.as_str()) {
+            ("ARTICLE", _) | (_, "article") => Some(false),
+            ("MAIN", _) | (_, "main") => Some(true),
+            _ => None,
+        };
+        let from = self.page.blocks.len();
         for &child in &dom.children[i] {
             self.walk(child, &inner);
         }
         self.flush(&inner);
+        if let Some(main) = content
+            && self.page.blocks.len() > from
+        {
+            self.contents.push((from, self.page.blocks.len(), main));
+        }
     }
 
     /// Whether a control on `backend` can be read: it was already, or the
@@ -3021,6 +3360,39 @@ impl Walker<'_> {
         let has_entries = dom.children[root]
             .iter()
             .any(|&c| dom.is_element(c) && dom.layout[c].is_some());
+        // A log's entries run down it. A live region whose entries stand
+        // side by side is a carousel (the pattern's `aria-live="polite"`
+        // on a row of cards: a news front's highlights): its cards are the
+        // page's blocks and pictures, and a shelf when it scrolls, never
+        // one log's lines of run-on text. A box that says it is a log is
+        // one.
+        if kind != LogKind::Log {
+            // Its entries' boxes: those of the one box that holds them,
+            // when it has one (the region's list).
+            let boxes_in = |parent: usize| -> Vec<(usize, Rect)> {
+                dom.children[parent]
+                    .iter()
+                    .filter(|&&c| dom.is_element(c) && dom.layout[c].is_some() && dom.shows(c))
+                    .filter_map(|&c| Some((c, dom.rect(c).filter(|r| !r.is_empty())?)))
+                    .collect()
+            };
+            let mut boxes = boxes_in(root);
+            for _ in 0..4 {
+                let [(only, _)] = boxes.as_slice() else { break };
+                boxes = boxes_in(*only);
+            }
+            let boxes: Vec<Rect> = boxes.into_iter().map(|(_, r)| r).collect();
+            let beside = boxes
+                .windows(2)
+                .filter(|pair| {
+                    pair[1].x >= pair[0].right() - 1.0
+                        && (pair[1].y - pair[0].y).abs() < pair[0].height / 2.0
+                })
+                .count();
+            if beside > 0 && 2 * beside >= boxes.len().saturating_sub(1) {
+                return None;
+            }
+        }
         (has_entries && !has_text).then_some(kind)
     }
 
@@ -3380,6 +3752,9 @@ impl Walker<'_> {
         // Blocks the cell made (its paragraphs, a control) fold back into
         // its text.
         let made: Vec<Block> = self.page.blocks.drain(blocks..).collect();
+        // An article or main part inside the cell named blocks that are
+        // gone now: its range goes with them.
+        self.contents.retain(|&(from, _, _)| from < blocks);
         let mut runs = Vec::new();
         for (index, block) in made.into_iter().enumerate() {
             let original = self
@@ -3472,7 +3847,7 @@ fn pending_box(dom: &Dom, i: usize) -> Option<Rect> {
 
 /// Whether table `i` lays a page out rather than holding data: it says
 /// so (`role="presentation"` or `"none"`), or a table is nested in it, as
-/// browsers' accessibility trees judge. Its contents are then read as the
+/// browsers' accessibility trees judge, or it holds a picture. Its contents are then read as the
 /// blocks they are, so a page built of tables (Hacker News) keeps its text.
 fn layout_table(dom: &Dom, i: usize) -> bool {
     let role = dom.attr(i, "role").unwrap_or_default();
@@ -3482,6 +3857,17 @@ fn layout_table(dom: &Dom, i: usize) -> bool {
     let mut stack: Vec<usize> = dom.children[i].clone();
     while let Some(n) = stack.pop() {
         if dom.name[n] == "TABLE" {
+            return true;
+        }
+        // A table with a picture in it (an encyclopedia's infobox: a
+        // photograph over rows of facts) is a layout of boxes too: read
+        // as data, its picture would be a cell's few words of alt text.
+        // An icon in a cell (a flag, a tick) is still data.
+        if matches!(dom.name[n].as_str(), "IMG" | "VIDEO" | "PICTURE")
+            && dom
+                .rect(n)
+                .is_some_and(|r| r.height >= MIN_FLOAT_HEIGHT && r.width >= 80.0)
+        {
             return true;
         }
         stack.extend(dom.children[n].iter().copied());
@@ -3775,6 +4161,75 @@ fn words_of(text: &str) -> Vec<String> {
         words.push(word);
     }
     words
+}
+
+/// The role a control is used through, from the one the accessibility
+/// tree gives it and the element it is on.
+///
+/// The tree says `combobox` for three different things: a `<select>`, a
+/// text box with suggestions (`<input role="combobox">`: every
+/// autocomplete search box), and a button the page opens a list of its own
+/// from. Only the first has options to choose among here; the second is
+/// typed in, the third clicked. A `listbox` that is not a `<select>` is
+/// the page's own list: `None`, so it is read as what it holds, its
+/// options controls of their own.
+fn settle_role(dom: &Dom, i: usize, role: Role) -> Option<Role> {
+    let name = dom.name[i].as_str();
+    match role {
+        Role::ComboBox | Role::ListBox if name == "SELECT" => Some(role),
+        Role::ComboBox if matches!(name, "INPUT" | "TEXTAREA") => {
+            // What the element is: a text box, or a search box when it
+            // says so (its type, or a `search` landmark around it).
+            match dom_role(dom, i)? {
+                Role::TextBox if searches(dom, i) => Some(Role::SearchBox),
+                other => Some(other),
+            }
+        }
+        // A plain text box in a search form is a search box too.
+        Role::TextBox if name == "INPUT" && in_search(dom, i) => Some(Role::SearchBox),
+        Role::ComboBox if editable(dom, i) => Some(Role::TextBox),
+        Role::ComboBox => Some(Role::Button),
+        Role::ListBox => None,
+        other => Some(other),
+    }
+}
+
+/// Whether the user can type in element `i` (`contenteditable`).
+fn editable(dom: &Dom, i: usize) -> bool {
+    dom.attr(i, "contenteditable")
+        .is_some_and(|v| !v.eq_ignore_ascii_case("false"))
+}
+
+/// Whether the combo box on input `i` is a search box: it is in a search
+/// form, or it says so by its name (`q`, `search`, `search_query`) or by
+/// its label or placeholder (`Search`, `Search the site`).
+fn searches(dom: &Dom, i: usize) -> bool {
+    let named = dom.attr(i, "name").is_some_and(|name| {
+        let name = name.to_ascii_lowercase();
+        name == "q" || name.contains("search") || name.contains("query")
+    });
+    let labelled = ["aria-label", "placeholder", "title"].iter().any(|a| {
+        dom.attr(i, a)
+            .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("search"))
+    });
+    in_search(dom, i) || named || labelled
+}
+
+/// Whether element `i` is inside a search form (`role="search"`, or a
+/// `<search>` element).
+fn in_search(dom: &Dom, i: usize) -> bool {
+    let mut at = dom.parent[i];
+    while let Ok(p) = usize::try_from(at) {
+        if dom.name[p] == "SEARCH"
+            || dom
+                .attr(p, "role")
+                .is_some_and(|r| r.eq_ignore_ascii_case("search"))
+        {
+            return true;
+        }
+        at = dom.parent[p];
+    }
+    false
 }
 
 /// A form element's role when the AX tree has none for it.
@@ -4398,6 +4853,8 @@ fn build_parts(
         runs: Vec::new(),
         rect: None,
         last: None,
+        gap: false,
+        contents: Vec::new(),
         marker: None,
         by_node: HashMap::new(),
         revisions,
@@ -4424,8 +4881,11 @@ fn build_parts(
         walker.walk(0, &top);
     }
     walker.flush(&top);
+    let contents = std::mem::take(&mut walker.contents);
     let mut page = walker.page;
     stack(&dom, &ax, &mut page);
+    grounds(&dom, &mut page);
+    page.article = article(&page, &contents);
     // A landmark with a field or a live log in it is not only links: it
     // never collapses.
     for block in &page.blocks {
@@ -4745,6 +5205,400 @@ mod tests {
             };
             build(&snapshot, &mut Revisions::new())
         }
+    }
+
+    /// The role of the one element `name` with `attrs` that the
+    /// accessibility tree calls `ax_role`, inside `around` (an element's
+    /// name and attributes) when given.
+    fn settled(
+        name: &str,
+        attrs: &[(&str, &str)],
+        ax_role: &str,
+        around: Option<(&str, &[(&str, &str)])>,
+    ) -> Vec<Role> {
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let parent = match around {
+            Some((name, attrs)) => f.el(body, name, attrs, "block"),
+            None => body,
+        };
+        let node = f.el(parent, name, attrs, "inline-block");
+        if !matches!(name, "INPUT" | "TEXTAREA" | "SELECT") {
+            f.text(node, "Sort by");
+        }
+        let page = f.page(json!({"nodes": [{
+            "backendDOMNodeId": 100 + node,
+            "role": {"value": ax_role},
+            "name": {"value": "Search"},
+        }]}));
+        page.controls.iter().map(|c| c.role.clone()).collect()
+    }
+
+    /// A block's text, its runs joined.
+    fn texts(runs: &[Run]) -> String {
+        runs.iter().map(|r| r.text.as_str()).collect()
+    }
+
+    #[test]
+    fn a_box_in_a_line_keeps_a_space_and_a_block_inside_one_is_no_trouble() {
+        // A kicker set as a box in the line, right against the headline.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let heading = f.el(body, "H3", &[], "block");
+        let kicker = f.el(heading, "DIV", &[], "inline-block");
+        f.text(kicker, "War briefing");
+        let title = f.el(heading, "SPAN", &[], "inline");
+        f.text(title, "Talks resume");
+        let page = f.page(Value::Null);
+        assert_eq!(texts(&page.blocks[0].runs), "War briefing Talks resume");
+        // Letters set one a box are a word, not letters apart.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let p = f.el(body, "P", &[], "block");
+        for letter in ["G", "l", "o", "w"] {
+            let span = f.el(p, "SPAN", &[], "inline-block");
+            f.text(span, letter);
+        }
+        assert_eq!(texts(&f.page(Value::Null).blocks[0].runs), "Glow");
+        // A block inside such a box ends the line gathered before it: the
+        // text before is a block of its own, and nothing is indexed past
+        // it (a real page of this shape stopped the reader's thread).
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let p = f.el(body, "DIV", &[], "block");
+        f.text(p, "Before the box");
+        let inline = f.el(p, "SPAN", &[], "inline-block");
+        let inner = f.el(inline, "DIV", &[], "block");
+        f.text(inner, "A block in it");
+        f.text(inline, "and after");
+        let page = f.page(Value::Null);
+        let all: Vec<String> = page.blocks.iter().map(|b| texts(&b.runs)).collect();
+        assert_eq!(all.concat().matches("A block in it").count(), 1, "{all:?}");
+        assert!(all.iter().any(|t| t.contains("Before the box")), "{all:?}");
+    }
+
+    #[test]
+    fn a_combo_box_is_what_its_element_is_used_as() {
+        // An autocomplete search box (a video site's, a docs site's, every site
+        // search): a text box with suggestions, typed in.
+        assert_eq!(
+            settled("INPUT", &[("role", "combobox")], "combobox", None),
+            [Role::TextBox]
+        );
+        assert_eq!(
+            settled("INPUT", &[("type", "text")], "combobox", None),
+            [Role::TextBox]
+        );
+        // … a search box when its type or its form says so.
+        assert_eq!(
+            settled("INPUT", &[("type", "search")], "combobox", None),
+            [Role::SearchBox]
+        );
+        assert_eq!(
+            settled(
+                "INPUT",
+                &[("name", "q")],
+                "combobox",
+                Some(("FORM", &[("role", "search")]))
+            ),
+            [Role::SearchBox]
+        );
+        assert_eq!(
+            settled("INPUT", &[], "combobox", Some(("SEARCH", &[]))),
+            [Role::SearchBox]
+        );
+        // … or its name or its placeholder does (`search_query`).
+        assert_eq!(
+            settled("INPUT", &[("name", "search_query")], "combobox", None),
+            [Role::SearchBox]
+        );
+        assert_eq!(
+            settled(
+                "INPUT",
+                &[("placeholder", "Search the docs")],
+                "combobox",
+                None
+            ),
+            [Role::SearchBox]
+        );
+        // A plain text box in a search form is one as well.
+        assert_eq!(
+            settled(
+                "INPUT",
+                &[],
+                "textbox",
+                Some(("FORM", &[("role", "search")]))
+            ),
+            [Role::SearchBox]
+        );
+        assert_eq!(settled("TEXTAREA", &[], "combobox", None), [Role::TextBox]);
+        // An editable box the page made its combo box.
+        assert_eq!(
+            settled("DIV", &[("contenteditable", "true")], "combobox", None),
+            [Role::TextBox]
+        );
+        // A button that opens the page's own list: clicked.
+        assert_eq!(
+            settled("DIV", &[("role", "combobox")], "combobox", None),
+            [Role::Button]
+        );
+        assert_eq!(
+            settled("BUTTON", &[], "comboBoxMenuButton", None),
+            [Role::Button]
+        );
+        // A real select keeps its options.
+        assert_eq!(settled("SELECT", &[], "combobox", None), [Role::ComboBox]);
+        assert_eq!(
+            settled("SELECT", &[], "comboBoxSelect", None),
+            [Role::ComboBox]
+        );
+        assert_eq!(
+            settled("SELECT", &[("multiple", "")], "listbox", None),
+            [Role::ListBox]
+        );
+        // The page's own list is read as what it holds; each of its
+        // options (a suggestion) is chosen with a click.
+        assert_eq!(settled("UL", &[("role", "listbox")], "listbox", None), []);
+        assert_eq!(
+            settled("LI", &[("role", "option")], "option", None),
+            [Role::MenuItem]
+        );
+        // The plain roles are unchanged.
+        assert_eq!(settled("INPUT", &[], "textbox", None), [Role::TextBox]);
+        assert_eq!(
+            settled("INPUT", &[("type", "search")], "searchbox", None),
+            [Role::SearchBox]
+        );
+        assert_eq!(
+            settled("INPUT", &[("type", "password")], "textbox", None),
+            [Role::Password]
+        );
+    }
+
+    /// A page with a menu, then a main part holding `articles` articles
+    /// of `paragraphs` paragraphs each, then a footer.
+    fn site(articles: usize, paragraphs: usize) -> Page {
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let nav = f.el(body, "NAV", &[], "block");
+        for name in ["World", "Science", "Weather"] {
+            let link = f.el(nav, "A", &[("href", "/section")], "inline");
+            f.text(link, name);
+        }
+        let main = f.el(body, "MAIN", &[], "block");
+        let title = f.el(main, "H1", &[], "block");
+        f.text(title, "The glowing coast");
+        for a in 0..articles {
+            let article = f.el(main, "ARTICLE", &[], "block");
+            let heading = f.el(article, "H2", &[], "block");
+            let link = f.el(heading, "A", &[("href", "/story")], "inline");
+            f.text(link, &format!("Story {a}"));
+            for p in 0..paragraphs {
+                let paragraph = f.el(article, "P", &[], "block");
+                f.text(
+                    paragraph,
+                    &format!(
+                        "Paragraph {p} of story {a}: last night the bay lit up blue, and \
+                         every wave that broke left a line of light along the whole of \
+                         the beach, from the harbour wall to the point, until the tide \
+                         turned and carried the bloom back out to sea before sunrise."
+                    ),
+                );
+            }
+        }
+        let footer = f.el(body, "FOOTER", &[], "block");
+        let small = f.el(footer, "P", &[], "block");
+        f.text(small, "About this site");
+        f.page(Value::Null)
+    }
+
+    #[test]
+    fn the_article_is_the_box_that_holds_the_pages_prose() {
+        let text = |page: &Page, (from, end): (usize, usize)| -> String {
+            page.blocks[from..end]
+                .iter()
+                .flat_map(|b| b.runs.iter().map(|r| r.text.as_str()))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        // One article of several paragraphs: it, with the headline the
+        // page put just outside its box; not the menu, not the footer.
+        let page = site(1, 4);
+        let article = text(&page, page.article.expect("an article"));
+        assert!(article.starts_with("The glowing coast"), "{article}");
+        assert!(article.contains("Paragraph 3 of story 0"));
+        assert!(!article.contains("World") && !article.contains("About this site"));
+        // A front page: many cards, each an `<article>` of a line or two.
+        // None of them is the page's article, and its main part is not
+        // an article's worth of prose either.
+        assert_eq!(site(8, 0).article, None);
+        // Several articles of prose in one main part (a feed): the main
+        // part, since no one of them is most of it.
+        let page = site(3, 2);
+        let feed = text(&page, page.article.expect("the main part"));
+        assert!(
+            feed.contains("story 0") && feed.contains("story 2"),
+            "{feed}"
+        );
+        assert!(!feed.contains("About this site"));
+        // A page that says nothing of the kind has none.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let p = f.el(body, "P", &[], "block");
+        f.text(p, &"Words and words. ".repeat(80));
+        assert_eq!(f.page(Value::Null).article, None);
+    }
+
+    #[test]
+    fn the_reader_shows_the_article_alone_at_a_measure() {
+        use crate::layout::{Marks, Piece, READER_MEASURE, reader, reader_margin};
+        let page = site(1, 4);
+        let read = |marks: &Marks| -> Vec<String> {
+            reader(&page, 200, marks)
+                .into_iter()
+                .flat_map(|piece| match piece {
+                    Piece::Text(lines) => lines,
+                    _ => Vec::new(),
+                })
+                .map(|line| line.plain())
+                .collect()
+        };
+        let lines = read(&Marks::default());
+        // Its headline first, then its paragraphs; no menu, no footer.
+        assert_eq!(lines[0], "The glowing coast");
+        assert!(lines.iter().any(|l| l.contains("Paragraph 3 of story 0")));
+        assert!(!lines.iter().any(|l| l.contains("World")), "{lines:#?}");
+        assert!(!lines.iter().any(|l| l.contains("About this site")));
+        // In 200 columns its lines are still a reader's measure, and the
+        // view leaves the margin that centres them.
+        assert!(lines.iter().all(|l| l.chars().count() <= READER_MEASURE));
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.chars().count() > READER_MEASURE - 12)
+        );
+        assert_eq!(reader_margin(200), 60);
+        assert_eq!(reader_margin(80), 0);
+        // With the adaptations off, the whole page, in its source's order.
+        let whole = read(&Marks {
+            adapt: crate::adapt::Adapt::none(),
+            ..Marks::default()
+        });
+        assert!(whole.iter().any(|l| l.contains("World")));
+        assert!(whole.iter().any(|l| l.contains("About this site")));
+    }
+
+    #[test]
+    fn a_list_laid_out_as_a_table_reads_as_lines() {
+        use crate::layout::{Marks, Piece, reader};
+        // A rank, an arrow's empty cell and a title; then a row with only
+        // its last cell filled; then a spacer row.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let table = f.el(body, "TABLE", &[], "table");
+        for n in 1..=3 {
+            let row = f.el(table, "TR", &[], "table-row");
+            let rank = f.el(row, "TD", &[], "table-cell");
+            f.text(rank, &format!("{n}."));
+            f.el(row, "TD", &[], "table-cell");
+            let title = f.el(row, "TD", &[], "table-cell");
+            f.text(
+                title,
+                &format!("A story with a title of some length, number {n}"),
+            );
+            let row = f.el(table, "TR", &[], "table-row");
+            f.el(row, "TD", &[("colspan", "2")], "table-cell");
+            let sub = f.el(row, "TD", &[], "table-cell");
+            f.text(sub, &format!("{n}0 points by someone"));
+            let spacer = f.el(table, "TR", &[], "table-row");
+            f.el(spacer, "TD", &[], "table-cell");
+        }
+        let page = f.page(Value::Null);
+        let lines: Vec<String> = reader(&page, 60, &Marks::default())
+            .into_iter()
+            .flat_map(|piece| match piece {
+                Piece::Text(lines) => lines,
+                _ => Vec::new(),
+            })
+            .map(|line| line.plain())
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                "1. A story with a title of some length, number 1",
+                "   10 points by someone",
+                "2. A story with a title of some length, number 2",
+                "   20 points by someone",
+                "3. A story with a title of some length, number 3",
+                "   30 points by someone",
+            ],
+            "{lines:#?}"
+        );
+    }
+
+    #[test]
+    fn a_link_in_the_hanging_column_stays_a_control() {
+        use crate::layout::{Marks, Piece, reader};
+        // A headerless ragged table whose first column is a short link.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let table = f.el(body, "TABLE", &[], "table");
+        for n in 1..=2 {
+            let row = f.el(table, "TR", &[], "table-row");
+            let first = f.el(row, "TD", &[], "table-cell");
+            let link = f.el(first, "A", &[("href", "/go")], "inline");
+            f.text(link, "Go");
+            f.el(row, "TD", &[], "table-cell");
+            let title = f.el(row, "TD", &[], "table-cell");
+            f.text(title, &format!("A place worth going to, number {n}"));
+        }
+        let page = f.page(Value::Null);
+        let lines: Vec<_> = reader(&page, 60, &Marks::default())
+            .into_iter()
+            .flat_map(|piece| match piece {
+                Piece::Text(lines) => lines,
+                _ => Vec::new(),
+            })
+            .collect();
+        assert_eq!(lines[0].plain(), "Go A place worth going to, number 1");
+        for line in &lines {
+            let go = line
+                .spans
+                .iter()
+                .find(|s| s.text == "Go")
+                .expect("the link");
+            assert!(go.control.is_some(), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn an_article_inside_a_table_cell_names_no_blocks() {
+        // The cell's blocks fold into its text, so the article's range
+        // goes with them: the page reads, and has no article.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let table = f.el(body, "TABLE", &[], "table");
+        let row = f.el(table, "TR", &[], "table-row");
+        let cell = f.el(row, "TD", &[], "table-cell");
+        let article = f.el(cell, "ARTICLE", &[], "block");
+        for n in 0..3 {
+            let p = f.el(article, "P", &[], "block");
+            f.text(
+                p,
+                &format!("Paragraph {n}. {}", "Words and words. ".repeat(20)),
+            );
+        }
+        let page = f.page(Value::Null);
+        assert_eq!(page.article, None);
     }
 
     fn clip_style(f: &mut Fake, node: i64, at: usize, value: &str) {

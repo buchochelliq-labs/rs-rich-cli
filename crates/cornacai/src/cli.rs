@@ -29,6 +29,10 @@ Options:
   --no-terminal     do not let the agent run commands through Cornacai
   --pty             run the agent's commands on a PTY (else as configured;
                     pipes when a PTY cannot be opened)
+  --no-color        draw with attributes only, no colour (as NO_COLOR does)
+  --keep-conversations
+                    keep each conversation and the prompts typed on disk,
+                    beside the session file (else as configured; off)
   --resume ID       reopen session ID (session/load) instead of a new one
   --sessions        list the sessions kept to reopen, newest first
   --agents          list the agents Cornacai knows, and which are installed
@@ -56,6 +60,8 @@ struct Args {
     no_read: bool,
     no_write: bool,
     no_terminal: bool,
+    no_color: bool,
+    keep_conversations: bool,
     pty: bool,
     resume: Option<String>,
 }
@@ -91,6 +97,8 @@ fn parse(args: &[String]) -> Result<Run, String> {
             "--no-read" => parsed.no_read = true,
             "--no-write" => parsed.no_write = true,
             "--no-terminal" => parsed.no_terminal = true,
+            "--no-color" => parsed.no_color = true,
+            "--keep-conversations" => parsed.keep_conversations = true,
             "--" => {
                 parsed.agent = Some(it.by_ref().cloned().collect());
                 break;
@@ -272,7 +280,9 @@ fn start(args: Args) -> Result<(), String> {
         {
             notices.push(format!("[yellow]{}[/]", crate::clean::markup(&moved)));
         }
-        options = options.session_file(path);
+        options = options
+            .session_file(path)
+            .keep_conversations(args.keep_conversations || config.keep_conversations);
     }
     if let Some(id) = args.resume {
         options = options.resume(id);
@@ -283,7 +293,25 @@ fn start(args: Args) -> Result<(), String> {
         Some(dir) => app.keymap_file(dir.join("keys.toml")),
         None => app,
     };
+    // `NO_COLOR` (any value but the empty one) or `--no-color`: attributes
+    // only (bold, dim, reverse, underline), no colour sequence at all.
+    let app = if args.no_color || no_color_env() {
+        app.console(
+            rich_intuituive::rich::Console::builder()
+                .color_system(None)
+                .force_terminal(true)
+                .build(),
+        )
+    } else {
+        app
+    };
     app.title("Cornacai").run().map_err(|e| e.to_string())
+}
+
+/// Whether the environment asks for no colour: `NO_COLOR` set to anything
+/// but the empty string (<https://no-color.org>).
+fn no_color_env() -> bool {
+    std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty())
 }
 
 /// The agent to start: the one given, the configured one (a marketplace

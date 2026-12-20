@@ -1,34 +1,34 @@
- 1 Greeting by name …   · demo-agent 1.0
+ 1 Greeting by name …
+The workspace is your home directory: the agent's reads and writes through Cornacai reach every file under it,
+dotfiles and keys among them. Start Cornacai in a project's directory, or give one with --cwd.
 
 ❯ Greet by name in @src/main.rs please
-  wit╭─ Review the edit ───────────────────────────────────────────────────────────────────────────────╮
-     │ The agent wants to change src/main.rs · Greeting by name                                        │
-▸ Thi│  @@ -2 +2,2 @@                                                                                  │
-  The│  1 1   fn main() {                                                                              │
-     │  2   -     println!("Hello");                                                                   │
-The c│    2 +     let name = std::env::args().nth(1).unwrap_or("world".into());                        │
-     │    3 +     println!("Hello, {name}!");                                                          │
-main │  3 4   }                                                                                        │
-     │                                                                                                 │
-     │                                                                                                 │
- let │                                                                                                 │
-     │                                                                                                 │
-     │                                                                                                 │
-     │                                                                                                 │
-     │                                                                                                 │
-▸ edi│                                                                                                 │     ⠋
-  dif│                                                                                                 │
-     │                                                                                                 │
-     │                                                                                                 │
-     │                                                                                                 │
-     │                                                                                                 │
-     │                                                                                                 │
-     │                                                                                                 │
-Plan │                                                                                                 │
- ✓ Re│ 1 hunks · 0 of 1 decided                                                                        │
- ▸ Ta│ n/p next or previous hunk · a/r accept or reject it · A/R all of them · ←→ long lines · y write │
- ○ Ru│ what is accepted · x or Esc reject the write                                                    │
-╭─ th╰─────────────────────────────────────────────────────────────────────────────────────────────────╯─────╮
-│Ask the agent…  @ names a file                                                                              │
+  with @src/main.rs
+▸ Thinking
+  The program prints a fixed greeting; the name can come from the first argument.
+
+Th╭─ Review the edit · +2 −1 ──────────────────────────────────────────────────────────────────────────────╮
+  │ The agent wants to change src/main.rs                                                                  │
+ma│ ▌── Hunk 1 · lines 2-3 ─────────────────────────────────────────────────────────────────────────────── │
+  │ ▌1 1   fn main() {                                                                                     │
+  │ ▌2   -     println!("Hello");                                                                          │
+ l│ ▌  2 +     let name = std::env::args().nth(1).unwrap_or("world".into());                               │
+  │ ▌  3 +     println!("Hello, {name}!");                                                                 │
+  │ ▌3 4   }                                                                                               │
+  │                                                                                                        │
+▸ │                                                                                                        │ ⠋
+  │                                                                                                        │
+  │ hunk 1 of 1 · 0 of 1 decided                                                                           │
+  │ Nothing accepted yet: a accepts this hunk, A all                                                       │
+  │ [ ] hunk  a accept  r reject  A R all  y write  n refuse                                               │
+  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+Plan 1/3 · Take the name from the arguments · F6 folds it
+ ✓ Read src/main.rs
+ ▸ Take the name from the arguments
+ ○ Run the tests
+╭─ the agent is working (Esc cancels · Enter queues) ────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                        │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-]/n Next hunk · [/p Previous hunk · Enter Open or fold the unchanged lines · a Accept the hunk
+ ~  mode Ask                                                                                   demo-agent 1.0
+

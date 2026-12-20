@@ -1,0 +1,40 @@
+ 1 perm please …
+
+❯ perm please
+
+I need to run the test-suite to check that the change did not break anything.
+▸ Run cargo test --workspace --all-features -- --nocapture                                              1 line · 0.0 s ✓
+
+All 128 tests pass.
+
+❯ permdiff
+
+The greeting should take a name.
+▸ Edit src/main.rs                                                                                       +2 −1 · 0.0 s ✓
+            ╭─ The agent wants to run a command ───────────────────────────────────────────────────────────╮
+Answered: {"│ In the workspace                                                                             │
+            │                                                                                              │
+❯ read files│   $ LC_ALL=C PATH=/usr/bin:/bin sh -c 'ls -la; printf '\''\033[31mred text\033[0m\n'\'';     │
+Read through│   sleep 1; echo done'                                                                        │
+Refused the │                                                                                              │
+            │ It sets variables that change which program runs or what it does: PATH                       │
+Read main.rs│ 64.0 KiB of its output kept (the agent's limit; at most 16 MiB)                              │
+            │                                                                                              │
+❯ term      │   y  Run it  this once; the agent asks again next time                                       │
+            │ ▌ n  Refuse  the agent is told, and may try another way                                      │
+Listing the │                                                                                              │
+▸ Run ls -la│ ↑↓ choose   enter confirm   esc deny                                                         │           ⠋
+            ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+╭─ the agent is working (Esc cancels · Enter queues) ──────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                             Scripted Agent 0.9.1  24% context   48k of 200k  $0.42
+

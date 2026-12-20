@@ -922,6 +922,17 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
                     held.pause(&mut session, left(typing)).map_err(io)?;
                 }
             }
+            Step::Paste(text) => {
+                in_time()?;
+                // As a terminal pastes: marked, when the program asked.
+                let bytes = if session.bracketed_paste() {
+                    format!("\x1b[200~{text}\x1b[201~")
+                } else {
+                    text.clone()
+                };
+                session.send(&bytes, None).map_err(io)?;
+                held.pause(&mut session, left(typing)).map_err(io)?;
+            }
             Step::Key { key, count } => {
                 let key = Press::Key(*key);
                 for _ in 0..*count {

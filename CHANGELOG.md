@@ -105,6 +105,87 @@ Kitty's shared-memory transmission for cheaper video frames.
   merge for it: CI's `public API and SemVer` job checks each crate
   against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
 
+### Noctiluca: the projection overhaul
+
+From an audit of 0.1.0 on real sites: the default view gave a poor first
+impression on most front pages. Not breaking: `Page` gains hidden
+fields, and the new rules are additions.
+
+- **Search boxes take typing.** An accessibility `combobox` is read by
+  what its element is: a text or search box on an input (YouTube's search
+  box was a select with no options, and trapped the keyboard), a text box
+  on an editable element, a button on anything else, a select only on a
+  `<select>`. A page-made list box is read as what it holds, and an
+  `option` is a control chosen with a click.
+- **Popups keep the leaving keys.** The chords bound to quitting and to
+  the address bar work inside every popup.
+- **Grids Chrome fitted stay.** `snap-grids` no longer makes a designed
+  arrangement into equal columns (BBC News's lead at 120 columns moved
+  its picture left and dropped its side column 18 rows). Alike cards
+  flow into fewer columns only under 24 cells each.
+- **Nothing cut at the right.** The page's text has every column but the
+  scroll bar's, in Chrome's layout and in the projection.
+- **Whole words.** New rule `whole-words`, on: a box narrower than its
+  longest word takes cells from what is at its right; a one-word label
+  that cannot fit is shortened with `…`, never broken.
+- **Carousels are cards.** A live region whose entries stand side by side
+  is not a log: its cards are blocks and pictures, and a shelf when it
+  scrolls (The Guardian's highlights were six lines of run-on text).
+- **Floats.** New rule `floats`, on: the snapshot reads `float`, a float
+  is placed whole, and text runs beside it by the terminal's rows and
+  goes on at the whole width under it. A table with a picture in it is
+  read as the boxes it lays out (an infobox's photograph is a picture).
+- **Spacing.** A box the page set apart from the one above it keeps a
+  blank row when the rows above it grew; what is under a capped picture
+  moves up across the page, by rows.
+- **Blocks pack upwards.** `collapse-gaps` no longer carries Chrome's
+  pixels over as blank rows: under the box above it a box starts on the
+  next row, one blank row on when the page set it apart, two when it
+  starts a band of its own. A card whose summary sits at its bottom
+  beside a tall picture had eight blank rows in it; a column whose
+  neighbour ended sooner started fifteen rows down.
+- **Rows stay level.** Boxes the page started at one height, side by
+  side (a grid's row of cards, a lead's headline and its picture, a
+  sidebar and the paragraph beside it), start on one row, under the
+  lowest of what is above their columns.
+- **A search box searches.** Enter in a search box sets its value and
+  presses Enter in the page, for a box a script submits and not a form.
+  A field's editor opens over a dimmed page.
+- **Reader pictures.** In reader mode a picture's name stands under it,
+  as a caption. The status row offers reader mode only on a page with an
+  article: three paragraphs of prose or more.
+- **A link under the pointer.** A link the page draws as plain text (a
+  headline) keeps that look; under the pointer it takes the link colour
+  and an underline. Its hint and a click use it as before.
+- **A small picture's name.** Where pictures are cells, a picture under
+  three rows with a name (a masthead's logo) shows its name, when the
+  name reads in its box. In Kitty, Sixel and iTerm2 it is drawn.
+- **`captions` is off by default.** A picture's alt text stands in its
+  box, wrapped, until the picture is drawn over it. The rule still adds
+  the `Image: …` line when switched on.
+- **Links.** Only a link in running text is underlined; a link that is
+  its whole block keeps its block's weight and the page's colour. A box
+  in a line (`inline-block`: a headline's kicker) keeps a space from the
+  words around it.
+- **Page grounds.** `page-colors` keeps the saturated ground of a bar or
+  a button (six rows tall at most), with black or white text on it,
+  whichever reads: 4.5 to 1 at least, tested over the colour cube.
+- **Colour scheme.** Pages are asked for the terminal's
+  (`prefers-color-scheme`).
+- **Reader mode.** The model finds the page's article (its `<article>`,
+  else its main part, by how much prose each holds); the reader shows it
+  alone, headline first, in an 80-cell column centred in a wide window,
+  and the status row says when a page has one. A table with no header
+  whose rows leave cells empty reads as lines (Hacker News).
+- **For work on the layout:** the `capture` example takes real addresses,
+  and a new `project` example prints a saved snapshot's layout as text.
+- **Tests:** an encyclopedia fixture and snapshot (`infobox.html`) for
+  floats; role mapping, grids, floats, links, grounds, the article and
+  the reader's measure.
+- **Not done from the audit's list for this part:** tabs, history and
+  session restore; the three-row chrome; a heading hierarchy; Twitch
+  chat's badges as glyphs; fixtures for Reddit, Google and Speedtest.
+
 ### Plan: the 1.0 dates moved (2026-12-20)
 
 - The maintainer put an overhaul of Noctiluca and Cornacai before 1.0,
@@ -115,6 +196,72 @@ Kitty's shared-memory transmission for cheaper video frames.
   January), `1.0.0-rc.1` from about 23 December to about 20 January, and
   1.0.0 from about 6 January to about 3 February 2027
   ([the plan](docs/plans/1.0.0.md), decision 16).
+
+### Cornacai: behaviour and structure, from its audit
+
+What Cornacai does and how its screens are built; its move onto the new
+theme is a separate change. Nothing in a public API is removed or changed.
+
+- **One prompt for every question.** A permission, a command, a read of a
+  secret-looking file, a write with nothing accepted, a sign-in, a restart
+  and quitting ask the same way: the options as a list with the selection
+  bar (no row of buttons), `y` once, `a` always, `n` or Esc deny, the
+  arrows and Enter choose, the keys said once, the screen behind dimmed.
+  **The choice that grants nothing has the focus**, so Enter never allows
+  a command or a read by default (the command and secret-read prompts
+  used to open on the allowing button). An agent that offers no refusal
+  gets *Answer nothing*.
+- **The write review** opens on its first hunk, `a` accepts it, `]` and
+  `[` move between hunks, a partial accept writes what was accepted, and
+  `y` with nothing accepted asks (write every hunk, go back, refuse)
+  instead of refusing without a word. Hunks are headed as panels, and
+  the size of a change is counted from its hunks (a three-line change
+  read `+37 −36`).
+- **Help and hints.** F1, and `?` in an empty prompt, open a help made
+  from the bindings; no key is listed twice; at 80 to 110 columns the
+  hints row keeps sending, help and quitting.
+- **A welcome and a status bar.** An empty session says what it is
+  connected to and what to press. A status bar shows the workspace, the
+  mode, the agent, and the context in use and the cost from the agent's
+  `usage_update`, which was parsed and dropped.
+- **Scrolling and Ctrl+C.** PageUp, PageDown, Ctrl+Home and Ctrl+End (and
+  Home, End, Ctrl+U and Ctrl+D with nothing typed) scroll the
+  conversation while the prompt has the focus. Ctrl+C cancels the running
+  turn, and with none running asks before quitting; it quit at once.
+  With `keep_conversations` (off by default, as the privacy promise
+  says), each conversation is kept beside the session store and shown
+  again on Ctrl+O when the agent cannot replay it.
+- **Tool calls and the plan.** A call is one line: a verb and what it
+  acts on, then what came of it (lines read, matches, exit status, lines
+  of output, how long it took, the change's size). A call open when its
+  turn ends, is cancelled, or the agent goes stops spinning and says
+  why. The plan is one line, opened by F6 or while a turn runs in a tall
+  terminal; at 80x24 the conversation keeps 14 rows.
+- **The prompt.** `/` lists the agent's advertised commands with what
+  each does, filtered fuzzily; the `@` list keeps clear of the border; a
+  shell's editing keys (Ctrl+A/E/K/U/W/Y, Alt+B/F/D); Ctrl+J adds a line;
+  the history is the workspace's; Enter while the agent works queues the
+  prompt, in view.
+- **The shell pane and tabs.** Alt+Z gives the shell the whole screen,
+  Alt+= and Alt+- resize it; Alt+W closes a tab; titles are cut to share
+  the row and keep their width while a turn runs.
+- **Sizes and colour.** A notice below 50x12; `NO_COLOR` and
+  `--no-color` draw with attributes only; prose keeps to about 100
+  columns.
+- **cornacai** (additive): `Options::keep_conversations`; the
+  `sessions.keep_conversations` setting; `--no-color` and
+  `--keep-conversations`.
+- **rs-rich-intuituive** (additive): `DiffOptions::hunk_titles` and
+  `step_keys`; `KeyHintsOptions::priority` and `keys_as`;
+  `Node::pass_when_empty` and `Node::completion_clearance`.
+- **rs-rich-record** (additive): a `Paste` step, bracketed when the
+  program asked for it.
+- Tapes: `cornacai-prompts`, `cornacai-review`, `cornacai-session` and
+  `cornacai-sizes`, against a scripted ACP agent
+  (`crates/cornacai/tests/agents/scripted_agent.py`).
+- Left for later: switching the model and listing the agent's sessions
+  (rs-rich-acp first), checkpoints, images, MCP management, and copy,
+  search, export and notifications.
 
 ## 0.1.0 — published 2026-12-09
 

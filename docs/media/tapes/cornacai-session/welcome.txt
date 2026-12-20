@@ -1,0 +1,40 @@
+ 1 Session 1
+
+
+
+
+
+
+
+
+
+
+
+
+                                      Cornacai 0.1.1
+                                      Scripted Agent 0.9.1 · mode Ask
+                                      in ~/project
+
+                                      enter       send what you typed to the agent
+                                      @           name a file of the workspace
+                                      /           one of the agent's commands
+                                      shift+tab   change the mode
+                                      ctrl+t      a shell beside the conversation
+                                      ? or f1     every key
+
+
+
+
+
+
+
+
+
+
+
+
+╭─ Prompt ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                                                               Scripted Agent 0.9.1
+Enter send · Alt+Enter new line · Shift+Tab mode · F1 help · Ctrl+Q quit · Ctrl+T shell · Ctrl+N new session
