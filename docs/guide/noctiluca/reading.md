@@ -202,7 +202,11 @@ WezTerm, foot, Ghostty, xterm; see
 [the mouse to the pixel](../intuituive/input.md#to-the-pixel)) it lands
 on the exact pixel; elsewhere, on the middle of the cell.
 Backspace takes back a letter, and Esc puts the hints away. A letter that
-starts no label puts them away too, and says so.
+starts no label puts them away too, and says so. If the page is replaced
+while hints are up (a reload, a script going to another page), the hints
+end, since their labels were for the page that went, and the status line
+says so; the rest of a label you were typing is swallowed rather than run
+as other keys.
 
 | Labels on the page | A control used from the projection |
 |---|---|
@@ -214,8 +218,9 @@ Press `/`, type, and press Enter. Find looks in the text Noctiluca shows
 in the current view, without regard to case. It highlights every match,
 scrolls to the first, and the status line says "match 1 of 3". `n` goes
 to the next match and `N` to the previous one, round and round. `/` opens
-with your last search, so Enter on it searches again. An empty search
-clears it.
+with your last search selected: Enter on it searches again, typing
+replaces it, and an arrow key keeps it to edit. An empty search clears
+it.
 
 ![Two matches of "bloom" highlighted, the first current](../../media/tapes/noctiluca-reading/find.png)
 

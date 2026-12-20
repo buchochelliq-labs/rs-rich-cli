@@ -28,6 +28,7 @@ and gives each the stock widget for it:
 | A combo box the page draws itself (a button that opens its own list) | A button: using it opens the page's list |
 | A slider (a range input) | A slider with the page's minimum, maximum and step, and its number |
 | A text field, a search box, a password field, a number field | A one-line text field |
+| A rich text editor: an editable box with no role (`contenteditable`, as ProseMirror's), or the textarea an editor types into out of sight (CodeMirror's) | A one-line text field; the hidden textarea's on the editor's last line |
 
 Disabled controls and disabled options stay in view, marked, and cannot be
 used. A control's label is its accessible name: what a screen reader
@@ -135,8 +136,17 @@ Clicking a mixed check box ticks it, on the page as here.
 
 ## Selects and sliders
 
-A select lists the page's options. Enter opens it. Choosing an
-option sets it on the page's own element and fires `input` and `change`.
+A select lists the page's options. A page can do anything when its
+select changes (a sort control reloads the page), so moving through
+the options sends nothing: `↑` and `↓`, or a letter, show another option,
+and the line beside says `● Enter applies · Esc puts it back`. Enter
+applies the option shown; Esc puts the page's back. This is the rule of
+Chrome's open option list (and of a select on macOS), not of its closed
+select on Windows and Linux, which applies each arrow at once. With
+nothing to apply, Enter (or Space, or a click) opens the list, and
+choosing in it applies at once. Applying an option sets it on the page's
+own element and fires `input` and `change`. A select's box over the
+projection closes when the page is replaced under it.
 Two options with the same value stay apart, since each is the page's own
 element. A disabled option is shown as one ("disabled on the page") and
 cannot be chosen.
@@ -154,9 +164,15 @@ means the same thing. A disabled or read-only control, a stale target or a
 changed value refuses the action with a reason ("The "Send" button is
 disabled."), and nothing is sent.
 
+A rich text editor's box is a field too. What you type in it is a draft;
+Enter sets it in the editor (as typing would) and does nothing else: the
+form is posted only by its own button.
+
 ## Not supported yet
 
-- **Multi-line text.** A text area is edited in a one-line field.
+- **Multi-line text.** A text area, or a rich text editor, is edited in
+  a one-line field. Formatting is the editor's own: its toolbar's
+  buttons are controls of their own.
 - **Choosing a file** to upload.
 - **Custom widgets** that do not say what they are in the accessibility
   tree read as text, not as controls.
