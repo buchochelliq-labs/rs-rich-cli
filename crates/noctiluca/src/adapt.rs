@@ -19,9 +19,10 @@ use crate::model::Media;
 /// A terminal adaptation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Rule {
-    /// A spacer or tracking pixel (under [`DECORATIVE_PX`] a side), and an
+    /// A spacer or tracking pixel (under [`DECORATIVE_PX`] a side), an
     /// icon-sized picture marked `alt=""`, `aria-hidden` or
-    /// `role=presentation`, is not a media region.
+    /// `role=presentation`, and a nameless icon inside a link or a button
+    /// that has words of its own, is not a media region.
     DecorativeImages,
     /// An image at most two rows tall in a line of text stays in its line.
     InlinePictures,
@@ -403,6 +404,9 @@ pub const DECORATIVE_PX: f64 = 8.0;
 /// A marked picture at most this many CSS pixels tall (under a terminal
 /// row) is an icon; an 18 px comment avatar is not.
 pub const ICON_PX: f64 = 16.0;
+/// A drawing with no name at most this many CSS pixels a side, inside a
+/// link or a button that has words of its own, is an icon beside them.
+pub const WORD_ICON_PX: f64 = 32.0;
 /// The most rows a picture takes when pictures are capped.
 pub const MAX_PICTURE_ROWS: usize = 14;
 /// Below this many columns a terminal is narrow: navigation collapses.
@@ -432,6 +436,13 @@ pub fn decorative(media: &Media) -> bool {
             media.rect.height,
             media.empty_alt || media.aria_hidden,
         )
+}
+
+/// Whether the page's media `index` is decoration: [`decorative`] by its
+/// size and marks, or an icon beside its own words
+/// ([`Page::word_icons`](crate::model::Page)).
+pub fn decoration(page: &crate::model::Page, index: usize) -> bool {
+    page.media.get(index).is_some_and(decorative) || page.word_icons.binary_search(&index).is_ok()
 }
 
 /// [`decorative`] from a picture's size and whether it is marked

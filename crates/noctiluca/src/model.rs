@@ -989,6 +989,13 @@ pub struct Page {
     /// Its floated boxes that text runs beside ([`Float`]).
     pub floats: Vec<Float>,
     #[doc(hidden)]
+    /// Its icons beside their own words (indexes into
+    /// [`media`](Self::media), ascending): a drawing with no name, of
+    /// icon size, inside a link or a button that has words of its own.
+    /// It says nothing the words do not: decoration
+    /// ([`Rule::DecorativeImages`](crate::adapt::Rule)).
+    pub word_icons: Vec<usize>,
+    #[doc(hidden)]
     /// Its article: the blocks (first, end) of the box that holds what the
     /// page is for, when it has one (an `<article>` or its main part, with
     /// an article's worth of prose). The reader shows these alone.
@@ -2238,6 +2245,9 @@ struct Walker<'a> {
     revisions: &'a mut Revisions,
     /// Scroll boxes the page appends entries to: live logs too.
     appended: &'a HashSet<NodeId>,
+    /// Each drawing with no name, of icon size, that is inside a control:
+    /// its index in the page's media, and the control's.
+    icons: Vec<(usize, usize)>,
 }
 
 impl Walker<'_> {
@@ -2999,6 +3009,14 @@ impl Walker<'_> {
         self.flush(context);
         let index = self.page.media.len();
         let role = dom.attr(i, "role").unwrap_or_default().to_ascii_lowercase();
+        let rect = dom.rect(i).unwrap_or_default();
+        if let (MediaKind::Svg, Some(control), true) =
+            (kind, context.control, alt.is_empty() && text.is_empty())
+            && rect.width <= crate::adapt::WORD_ICON_PX
+            && rect.height <= crate::adapt::WORD_ICON_PX
+        {
+            self.icons.push((index, control));
+        }
         self.page.media.push(Media {
             node: backend,
             kind,
@@ -4866,6 +4884,7 @@ fn build_parts(
         by_node: HashMap::new(),
         revisions,
         appended,
+        icons: Vec::new(),
     };
     let top = Context {
         kind: BlockKind::Paragraph,
@@ -4889,7 +4908,22 @@ fn build_parts(
     }
     walker.flush(&top);
     let contents = std::mem::take(&mut walker.contents);
+    let icons = std::mem::take(&mut walker.icons);
     let mut page = walker.page;
+    // An icon inside a link or a button that has words of its own (text
+    // of the page, beside the icon or under it) is decoration.
+    let worded: HashSet<usize> = page
+        .blocks
+        .iter()
+        .flat_map(|b| &b.runs)
+        .filter(|r| r.picture.is_none() && !r.text.trim().is_empty())
+        .filter_map(|r| r.control)
+        .collect();
+    page.word_icons = icons
+        .into_iter()
+        .filter(|(_, control)| worded.contains(control))
+        .map(|(media, _)| media)
+        .collect();
     stack(&dom, &ax, &mut page);
     grounds(&dom, &mut page);
     page.article = article(&page, &contents);
