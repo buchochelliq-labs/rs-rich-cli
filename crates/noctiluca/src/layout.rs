@@ -2974,7 +2974,9 @@ fn project_part(
             && item.wrap.is_some()
             && on_a_line(n, item)
             && need_of(item) > item.x1 - item.x0
-            && need_of(item) < columns
+            // (Short: a line of more than half the screen that Chrome
+            // clipped to its box is a paragraph, and wraps in its box.)
+            && need_of(item) <= columns / 2
     };
     let mut faces: Vec<usize> = (0..items.len())
         .filter(|&n| (one_row.contains(&n) && on_a_line(n, &items[n])) || short_text(n, &items[n]))
@@ -3034,7 +3036,24 @@ fn project_part(
         // first, packed a cell apart, into cells nothing on its row
         // claims (a header's links Chrome put flush with the right
         // edge); only with no such room does it go onto more rows.
-        let packed = reach + row.iter().map(|&m| 1 + drawn_len(&items[m])).sum::<usize>();
+        // A box after the face whose words are longer than half the
+        // screen is text that wraps, not a face that needs its cells on
+        // this row (a button whose label is a list Chrome clips to its
+        // box): it counts for its box, and goes under the face if it must.
+        // Counted in full, it moved the whole run to the left edge, out
+        // of its column, where packing then lifted it over the rows above.
+        let packed = reach
+            + row
+                .iter()
+                .map(|&m| {
+                    let (it, drawn) = (&items[m], drawn_len(&items[m]));
+                    1 + if drawn > columns / 2 {
+                        it.x1 - it.x0
+                    } else {
+                        drawn
+                    }
+                })
+                .sum::<usize>();
         // Whether two boxes share a terminal row: boxes whose pixels
         // overlap can round to rows apart (a search icon's tall box beside
         // a line of links).

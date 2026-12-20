@@ -3027,3 +3027,69 @@ fn a_nameless_icon_beside_its_own_words_takes_no_cells() {
         "{lines:#?}"
     );
 }
+
+#[test]
+fn a_long_label_after_a_short_text_does_not_move_its_row_to_the_left_edge() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // In the right half of the page: a paragraph, and under it a short
+    // text in a box a little narrower than its cells, followed on its
+    // line by a button whose label is a long list Chrome clips to its
+    // box. The left half is empty at those rows. The short text stays in
+    // its column, under the paragraph: the label goes under it, cut. The
+    // run used to move left by the label's whole length, to the page's
+    // edge, where packing lifted it above the paragraph.
+    let mut p = PageBuilder::new("file:///noctiluca/fixtures/run.html", "Run", 960.0, 600.0);
+    let body = p.body();
+    let above = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(520.0, 0.0, 440.0, 18.0)),
+    );
+    p.text(
+        above,
+        "The paragraph above.",
+        Rect::new(520.0, 0.0, 160.0, 18.0),
+    );
+    let count = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(600.0, 36.0, 56.0, 18.0)),
+    );
+    p.text(count, "9 chapters", Rect::new(600.0, 36.0, 56.0, 18.0));
+    let button = p.element(
+        body,
+        "BUTTON",
+        &[],
+        &[],
+        Some(Rect::new(660.0, 36.0, 232.0, 18.0)),
+    );
+    let label = (1..=9)
+        .map(|n| format!("Feature {n}"))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    p.text(button, &label, Rect::new(660.0, 36.0, 232.0, 18.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let find = |t: &str| {
+        lines
+            .iter()
+            .enumerate()
+            .find_map(|(row, l)| l.find(t).map(|at| (row, l[..at].chars().count())))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    let (above_row, _) = find("The paragraph above.");
+    let (row, column) = find("9 chapters");
+    assert!(column >= 70, "{lines:#?}");
+    assert!(row > above_row, "{lines:#?}");
+    let (label_row, label_column) = find("[Feature 1 ");
+    assert!(label_column >= 70 && label_row >= row, "{lines:#?}");
+    assert!(lines.iter().all(|l| l.chars().count() <= 120), "{lines:#?}");
+}
