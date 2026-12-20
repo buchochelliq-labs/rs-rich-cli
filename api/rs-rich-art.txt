@@ -175,6 +175,29 @@ impl core::marker::Unpin for rich_art::cells::CellGlyphs
 impl core::marker::UnsafeUnpin for rich_art::cells::CellGlyphs
 impl core::panic::unwind_safe::RefUnwindSafe for rich_art::cells::CellGlyphs
 impl core::panic::unwind_safe::UnwindSafe for rich_art::cells::CellGlyphs
+#[non_exhaustive] pub enum rich_art::cells::Pooling
+pub rich_art::cells::Pooling::Marks
+pub rich_art::cells::Pooling::Mean
+impl core::clone::Clone for rich_art::cells::Pooling
+pub fn rich_art::cells::Pooling::clone(&self) -> rich_art::cells::Pooling
+impl core::cmp::Eq for rich_art::cells::Pooling
+impl core::cmp::PartialEq for rich_art::cells::Pooling
+pub fn rich_art::cells::Pooling::eq(&self, &rich_art::cells::Pooling) -> bool
+impl core::default::Default for rich_art::cells::Pooling
+pub fn rich_art::cells::Pooling::default() -> rich_art::cells::Pooling
+impl core::fmt::Debug for rich_art::cells::Pooling
+pub fn rich_art::cells::Pooling::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_art::cells::Pooling
+pub fn rich_art::cells::Pooling::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_art::cells::Pooling
+impl core::marker::StructuralPartialEq for rich_art::cells::Pooling
+impl core::marker::Freeze for rich_art::cells::Pooling
+impl core::marker::Send for rich_art::cells::Pooling
+impl core::marker::Sync for rich_art::cells::Pooling
+impl core::marker::Unpin for rich_art::cells::Pooling
+impl core::marker::UnsafeUnpin for rich_art::cells::Pooling
+impl core::panic::unwind_safe::RefUnwindSafe for rich_art::cells::Pooling
+impl core::panic::unwind_safe::UnwindSafe for rich_art::cells::Pooling
 pub struct rich_art::cells::ColorCell
 pub rich_art::cells::ColorCell::bg: [u8; 3]
 pub rich_art::cells::ColorCell::fg: [u8; 3]
@@ -198,6 +221,7 @@ impl core::marker::UnsafeUnpin for rich_art::cells::ColorCell
 impl core::panic::unwind_safe::RefUnwindSafe for rich_art::cells::ColorCell
 impl core::panic::unwind_safe::UnwindSafe for rich_art::cells::ColorCell
 pub fn rich_art::cells::color_cells(&rich_art::Raster, usize, usize, rich_art::cells::CellGlyphs) -> alloc::vec::Vec<alloc::vec::Vec<rich_art::cells::ColorCell>>
+pub fn rich_art::cells::color_cells_with(&rich_art::Raster, usize, usize, rich_art::cells::CellGlyphs, rich_art::cells::Pooling) -> alloc::vec::Vec<alloc::vec::Vec<rich_art::cells::ColorCell>>
 pub mod rich_art::decode
 #[non_exhaustive] pub enum rich_art::decode::DecodeError
 pub rich_art::decode::DecodeError::Format(alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>)
