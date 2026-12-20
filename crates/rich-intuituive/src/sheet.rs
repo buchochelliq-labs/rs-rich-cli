@@ -313,6 +313,8 @@ pub(crate) struct Layout {
     pub max: Option<u16>,
     /// Top, right, bottom, left.
     pub padding: [u16; 4],
+    /// Whether a rule set the padding (`padding: 0` too).
+    pub padding_set: bool,
     /// Room kept round the node's border, the same way round.
     pub margin: [u16; 4],
     /// `visibility: hidden`: its room is kept, and nothing in it drawn.
@@ -600,6 +602,7 @@ impl Stylesheet {
             out.min = d.min.or(out.min);
             out.max = d.max.or(out.max);
             out.padding = d.padding.unwrap_or(out.padding);
+            out.padding_set |= d.padding.is_some();
             out.margin = d.margin.unwrap_or(out.margin);
             out.invisible = d.visible.map_or(out.invisible, |visible| !visible);
             if let Some(paint) = &d.scrollbar_color {
@@ -920,7 +923,12 @@ impl<'a> Parser<'a> {
         Parser {
             text,
             at: 0,
-            vars: HashMap::new(),
+            // The spacing scale, which a sheet's own `$name: value;` of
+            // the same name replaces.
+            vars: crate::design::space::TOKENS
+                .iter()
+                .map(|(name, value)| (name.to_string(), value.to_string()))
+                .collect(),
             budget: text.len().saturating_mul(4).max(MIN_EXPANSION),
             spent: Cell::new(0),
             warnings: RefCell::new(Vec::new()),

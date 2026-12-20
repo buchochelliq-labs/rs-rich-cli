@@ -32,9 +32,10 @@
         font-family: arial;
     }
 
-    .tui-counter-r1 { fill: #c5c8c6;font-weight: bold }
-.tui-counter-r2 { fill: #c5c8c6 }
-.tui-counter-r3 { fill: #868887 }
+    .tui-counter-r1 { fill: #dbe1ec;font-weight: bold }
+.tui-counter-r2 { fill: #dbe1ec }
+.tui-counter-r3 { fill: #c5c8c6 }
+.tui-counter-r4 { fill: #898e98 }
     </style>
 
     <defs>
@@ -54,10 +55,10 @@
             </g>
         
     <g transform="translate(9, 41)" clip-path="url(#tui-counter-clip-terminal)">
-    
+    <rect fill="#0f131a" x="0" y="1.5" width="73.2" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="73.2" y="1.5" width="292.8" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="25.9" width="244" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="244" y="25.9" width="122" height="24.65" shape-rendering="crispEdges"/>
     <g class="tui-counter-matrix">
-    <text class="tui-counter-r1" x="0" y="20" textLength="73.2" clip-path="url(#tui-counter-line-0)">Count:</text><text class="tui-counter-r2" x="73.2" y="20" textLength="24.4" clip-path="url(#tui-counter-line-0)">&#160;2</text><text class="tui-counter-r2" x="390.4" y="20" textLength="12.2" clip-path="url(#tui-counter-line-0)">
-</text><text class="tui-counter-r3" x="0" y="44.4" textLength="244" clip-path="url(#tui-counter-line-1)">+&#160;adds&#160;one&#160;·&#160;q&#160;quits</text><text class="tui-counter-r2" x="390.4" y="44.4" textLength="12.2" clip-path="url(#tui-counter-line-1)">
+    <text class="tui-counter-r1" x="0" y="20" textLength="73.2" clip-path="url(#tui-counter-line-0)">Count:</text><text class="tui-counter-r2" x="73.2" y="20" textLength="292.8" clip-path="url(#tui-counter-line-0)">&#160;2&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="tui-counter-r3" x="390.4" y="20" textLength="12.2" clip-path="url(#tui-counter-line-0)">
+</text><text class="tui-counter-r4" x="0" y="44.4" textLength="244" clip-path="url(#tui-counter-line-1)">+&#160;adds&#160;one&#160;·&#160;q&#160;quits</text><text class="tui-counter-r3" x="390.4" y="44.4" textLength="12.2" clip-path="url(#tui-counter-line-1)">
 </text>
     </g>
     </g>

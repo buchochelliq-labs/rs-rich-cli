@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import io
+import os
 import threading
 
 import pytest
 
 from rs_rich.console import Console
+
+# The tui tests assert the cells of the 16-colour `dark` preset, the default
+# look before 0.1.1. A headless driver draws an app that sets no theme in the
+# theme this names (as the Rust suites' .cargo/config.toml does); the design
+# language's own themes are tested in crates/rich-intuituive/tests/tide_theme.rs.
+os.environ.setdefault("INTUITUIVE_TEST_THEME", "dark")
 
 # Rich, the reference, on a modern terminal on every platform. On Windows,
 # Rich 15.0.0 asks the console handle for virtual terminal processing and,

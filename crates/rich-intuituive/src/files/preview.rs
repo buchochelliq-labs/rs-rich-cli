@@ -280,7 +280,7 @@ fn run_previewer(
             Ok(dir) => Some(dir),
             Err(error) => {
                 return Some(Preview::Note(format!(
-                    "[red]{}",
+                    "[error]{}",
                     escape(&error.to_string())
                 )));
             }
@@ -316,7 +316,7 @@ fn run_previewer(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
         Err(error) => {
             return Some(Preview::Note(format!(
-                "[red]{}",
+                "[error]{}",
                 escape(&error.to_string())
             )));
         }
@@ -340,7 +340,7 @@ fn run_previewer(
             .find(|l| !l.trim().is_empty())
             .map_or_else(|| ran.status.to_string(), str::to_string);
         return Some(Preview::Note(format!(
-            "[red]{}: {}",
+            "[error]{}: {}",
             escape(&argv[0]),
             escape(&why)
         )));
@@ -350,7 +350,7 @@ fn run_previewer(
             Ok(dir) => dir,
             Err(error) => {
                 return Some(Preview::Note(format!(
-                    "[red]{}",
+                    "[error]{}",
                     escape(&error.to_string())
                 )));
             }
@@ -360,9 +360,9 @@ fn run_previewer(
         return Some(match crate::state::write_atomic(&image, &bytes) {
             Ok(()) => Preview::Image {
                 path: image,
-                note: format!("[yellow]{mime}[/] by {}, {size}", escape(&argv[0])),
+                note: format!("[warning]{mime}[/] by {}, {size}", escape(&argv[0])),
             },
-            Err(error) => Preview::Note(format!("[red]{}", escape(&error.to_string()))),
+            Err(error) => Preview::Note(format!("[error]{}", escape(&error.to_string()))),
         });
     }
     let text = String::from_utf8_lossy(&bytes);
@@ -560,10 +560,10 @@ const HEAD: u64 = 256 * 1024;
 pub fn load_preview(path: &Path, settings: &PreviewSettings, previewers: &[Previewer]) -> Preview {
     let meta = match std::fs::metadata(path) {
         Ok(meta) => meta,
-        Err(error) => return Preview::Note(format!("[red]{}", escape(&error.to_string()))),
+        Err(error) => return Preview::Note(format!("[error]{}", escape(&error.to_string()))),
     };
     if let Some(kind) = special_kind(&meta) {
-        return Preview::Note(format!("[yellow]{kind}"));
+        return Preview::Note(format!("[warning]{kind}"));
     }
     let mime = filetype::mime_for(path).unwrap_or("application/octet-stream");
     for previewer in previewers {
@@ -579,7 +579,7 @@ pub fn load_preview(path: &Path, settings: &PreviewSettings, previewers: &[Previ
     let mut head = Vec::new();
     let read = open_regular(path).and_then(|file| file.take(HEAD).read_to_end(&mut head));
     if let Err(error) = read {
-        return Preview::Note(format!("[red]{}", escape(&error.to_string())));
+        return Preview::Note(format!("[error]{}", escape(&error.to_string())));
     }
     if head.is_empty() {
         return Preview::Nothing;
@@ -588,7 +588,7 @@ pub fn load_preview(path: &Path, settings: &PreviewSettings, previewers: &[Previ
     if mime.starts_with("image/") {
         return Preview::Image {
             path: path.to_path_buf(),
-            note: format!("[yellow]{mime}[/], {size}"),
+            note: format!("[warning]{mime}[/], {size}"),
         };
     }
     #[cfg(feature = "archive")]
@@ -695,13 +695,13 @@ fn archive_preview(path: &Path) -> Option<Preview> {
         Ok(listing) => listing,
         Err(error) => {
             return Some(Preview::Note(format!(
-                "[red]{}",
+                "[error]{}",
                 escape(&error.to_string())
             )));
         }
     };
-    let size_style = Style::parse("bright_black").ok();
-    let dir_style = Style::parse("blue").ok();
+    let size_style = Style::parse("dim").ok();
+    let dir_style = Style::parse("bold").ok();
     let mut lines: Vec<Vec<Segment>> = listing
         .entries
         .iter()
@@ -1091,7 +1091,7 @@ fn image_pane(state: Signal<Preview>) -> Node {
     text(move || {
         state.with(|p| match p {
             Preview::Image { note, .. } => {
-                format!("{note}\n[bright_black]Images are drawn with the `art` feature.")
+                format!("{note}\n[muted]Images are drawn with the `art` feature.")
             }
             _ => String::new(),
         })
@@ -1142,7 +1142,7 @@ mod tests {
         // A failure says why; a missing program is left to the others.
         let failing = Previewer::command("*", &["sh", "-c", "echo no pages >&2; exit 1", "sh"]);
         let said = failing.preview(&path, "application/pdf", &PreviewSettings::default());
-        assert_eq!(said, Some(Preview::Note("[red]sh: no pages".into())));
+        assert_eq!(said, Some(Preview::Note("[error]sh: no pages".into())));
         let missing = Previewer::command("*", &["intuituive-no-such-previewer"]);
         assert_eq!(
             missing.preview(&path, "application/pdf", &PreviewSettings::default()),

@@ -9,11 +9,11 @@
          ( ) Small
          (•) Large
          Mirror First mirror                                                                       ▾
-         Volume ╭──────────────────────────────────────────╮
-          Send  │ First mirror                             │
-          Unavai│ Unavailable mirror disabled on the page  │
-          Schedu│ Second mirror                            │
-                ╰──────────────────────────────────────────╯
+         Volume ╭────────────────────────────────────────────╮
+          Send  │ ▌First mirror                              │
+          Unavai│  Unavailable mirror disabled on the page   │
+          Schedu│  Second mirror                             │
+                ╰────────────────────────────────────────────╯
 
 
 
