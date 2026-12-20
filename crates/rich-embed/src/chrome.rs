@@ -134,6 +134,33 @@ enum Request {
     /// The history of the browser before a restart: the addresses before
     /// the page the new one opens, and those after it.
     Inherit(Vec<String>, Vec<String>),
+    /// Another page (a target of its own) at this address, in front; the
+    /// page that was in front stays, in the background.
+    NewPage(u64, String),
+    /// Bring this background page in front.
+    Activate(u64),
+    /// Close this background page.
+    ClosePage(u64),
+}
+
+/// One of an engine's pages: from [`ChromeEngine::new_page`], or
+/// [`ChromeEngine::page`] for the one in front. An engine starts with one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PageId(u64);
+
+/// What the engine's thread keeps of a page in the background: its
+/// target and session, and its history as the engine tracks it.
+struct Parked {
+    session: Option<String>,
+    target: Option<String>,
+    history: Vec<i64>,
+    urls: Vec<String>,
+    current: usize,
+    older: Vec<String>,
+    newer: Vec<String>,
+    crossing: Option<String>,
+    reset: u64,
+    crashed: bool,
 }
 
 /// Where a screencast frame was taken: `Page.screencastFrame`'s metadata,
@@ -765,6 +792,11 @@ pub struct ChromeEngine {
     area: Option<ScreencastArea>,
     /// The app accepts DevTools on a port (Windows).
     debugging_port: bool,
+    /// The pages of the running browser, oldest first, the one in front,
+    /// and the next id: ids are never used twice, across restarts too.
+    pages: Vec<u64>,
+    front: u64,
+    next_page: u64,
     /// Driven from one thread: `Send`, not `Sync`.
     _not_sync: crate::NotSync,
 }
@@ -814,6 +846,9 @@ impl ChromeEngine {
             scale: 1.0,
             area: None,
             debugging_port: false,
+            pages: vec![0],
+            front: 0,
+            next_page: 1,
             _not_sync: crate::NotSync::default(),
         }
     }
@@ -1197,6 +1232,77 @@ impl ChromeEngine {
         })
     }
 
+    /// The page in front: the one every other method of the engine is
+    /// about (navigation, input, frames, [`devtools`](Self::devtools)).
+    pub fn page(&self) -> PageId {
+        PageId(self.front)
+    }
+
+    /// The engine's pages, oldest first: the one in front and those in
+    /// the background.
+    pub fn pages(&self) -> Vec<PageId> {
+        self.pages.iter().copied().map(PageId).collect()
+    }
+
+    /// Open `url` in another page, which comes in front. The page that
+    /// was in front goes to the background and stays loaded: its
+    /// document, its scroll position, a form's text and what it plays are
+    /// kept, and [`activate_page`](Self::activate_page) brings it back as
+    /// it was. Only the page in front is cast: a background page sends no
+    /// frames, and its events reach no [`DevTools::listen`] listener.
+    ///
+    /// Each page is a Chrome target of its own, with its own renderer:
+    /// the app bounds how many it keeps. Scripts and bindings the app
+    /// added through [`devtools`](Self::devtools) are a page's own, so a
+    /// new page needs them added again. The browser must be running
+    /// (after the first [`open`](WebEngine::open)); a browser that goes
+    /// takes its background pages with it.
+    pub fn new_page(&mut self, url: &str) -> io::Result<PageId> {
+        if self.commands.is_none() || self.ended() {
+            return Err(gone());
+        }
+        let id = self.next_page;
+        self.post(Request::NewPage(id, url.to_string()))?;
+        self.next_page += 1;
+        self.pages.push(id);
+        self.front = id;
+        Ok(PageId(id))
+    }
+
+    /// Bring the background page `page` in front, as it was left. The
+    /// page that was in front goes to the background. Nothing changes
+    /// when `page` is in front already; a page that is not this engine's
+    /// (closed, or of a browser that went) is `NotFound`.
+    pub fn activate_page(&mut self, page: PageId) -> io::Result<()> {
+        if page.0 == self.front {
+            return Ok(());
+        }
+        if !self.pages.contains(&page.0) {
+            return Err(io::Error::new(ErrorKind::NotFound, "no such page"));
+        }
+        self.post(Request::Activate(page.0))?;
+        self.front = page.0;
+        Ok(())
+    }
+
+    /// Close the background page `page`: its target ends. The page in
+    /// front cannot be closed (`InvalidInput`): bring another in front
+    /// first. A page that is not this engine's is `NotFound`.
+    pub fn close_page(&mut self, page: PageId) -> io::Result<()> {
+        if page.0 == self.front {
+            return Err(io::Error::new(
+                ErrorKind::InvalidInput,
+                "the page in front cannot be closed: activate another first",
+            ));
+        }
+        let Some(at) = self.pages.iter().position(|p| *p == page.0) else {
+            return Err(io::Error::new(ErrorKind::NotFound, "no such page"));
+        };
+        self.post(Request::ClosePage(page.0))?;
+        self.pages.remove(at);
+        Ok(())
+    }
+
     /// Whether the browser this engine started has gone: its process
     /// exited (it crashed, or was killed), or its DevTools connection
     /// ended. The state's [`error`](PageState::error) says why. The next
@@ -1359,6 +1465,9 @@ impl ChromeEngine {
         };
         let (sender, receiver) = mpsc::channel();
         self.commands = Some(sender);
+        // A browser that starts has one page, the one in front: the pages
+        // of a browser that went are gone with it.
+        self.pages = vec![self.front];
         let (calls, called) = mpsc::channel();
         *self.calls.lock().unwrap_or_else(PoisonError::into_inner) = Some(calls);
         let shared = Arc::clone(&self.shared);
@@ -2300,6 +2409,11 @@ struct Session {
     /// the wrong place, so it is dropped.
     restarts: u64,
     restarting: Option<u64>,
+    /// The pages in the background, by id: each keeps its target, so its
+    /// document, its scroll position and what it plays stay as they are.
+    parked: Vec<(u64, Parked)>,
+    /// The id of the page in front.
+    front: u64,
 }
 
 /// What the engine's thread is set up with besides its channels.
@@ -2422,6 +2536,126 @@ impl Session {
         )
     }
 
+    /// The page in front goes to the background: its screencast stops
+    /// (frames are the front page's only), and answers still on their way
+    /// to it no longer set the engine's state.
+    fn park(&mut self, shared: &Mutex<Shared>) -> io::Result<()> {
+        if self.session.is_some() {
+            self.page("Page.stopScreencast", json!({}))?;
+        }
+        for (_, pending) in &mut self.pending {
+            if matches!(
+                pending,
+                Pending::History | Pending::Viewport(_) | Pending::Restarted(_)
+            ) {
+                *pending = Pending::Other;
+            }
+        }
+        if let Some(restart) = self.restarting.take() {
+            let mut state = lock(shared);
+            state.restarts_answered = state.restarts_answered.max(restart);
+        }
+        let parked = Parked {
+            session: self.session.take(),
+            target: self.target.take(),
+            history: std::mem::take(&mut self.history),
+            urls: std::mem::take(&mut self.urls),
+            current: std::mem::take(&mut self.current),
+            older: std::mem::take(&mut self.older),
+            newer: std::mem::take(&mut self.newer),
+            crossing: self.crossing.take(),
+            reset: self.reset,
+            crashed: std::mem::take(&mut self.crashed),
+        };
+        self.parked.push((self.front, parked));
+        // What is drawn and known is the old page's: none of it is the
+        // new front's.
+        let mut state = lock(shared);
+        state.revision = state.revision.wrapping_add(1);
+        state.frame = None;
+        state.raw = None;
+        state.applied_viewport = None;
+        let error = state.state.error.take();
+        drop(error);
+        state.state = PageState::default();
+        Ok(())
+    }
+
+    /// A request of the engine's: one about its pages, or one for the
+    /// page in front.
+    fn route(&mut self, command: Request, shared: &Mutex<Shared>) -> io::Result<()> {
+        if self.session.is_none() {
+            self.waiting.push(command);
+            return Ok(());
+        }
+        match command {
+            Request::NewPage(id, url) => {
+                self.park(shared)?;
+                self.front = id;
+                lock(shared).state.loading = true;
+                self.send(
+                    "Target.createTarget",
+                    json!({"url": url}),
+                    Pending::CreateTarget,
+                    false,
+                )
+            }
+            Request::Activate(id) => {
+                let Some(at) = self.parked.iter().position(|(page, _)| *page == id) else {
+                    return Ok(());
+                };
+                self.park(shared)?;
+                let (_, page) = self.parked.remove(at);
+                self.front = id;
+                self.session = page.session;
+                self.target = page.target;
+                self.history = page.history;
+                self.urls = page.urls;
+                self.current = page.current;
+                self.older = page.older;
+                self.newer = page.newer;
+                self.crossing = page.crossing;
+                self.reset = page.reset;
+                self.crashed = page.crashed;
+                {
+                    let mut state = lock(shared);
+                    state.state.url = self.urls.get(self.current).cloned().unwrap_or_default();
+                    state.state.crashed = self.crashed;
+                }
+                if let Some(target) = self.target.clone() {
+                    self.send(
+                        "Target.activateTarget",
+                        json!({"targetId": target}),
+                        Pending::Other,
+                        false,
+                    )?;
+                }
+                // Its viewport as the pane is now, its frames again, and
+                // its history as Chrome has it.
+                self.screencast()?;
+                self.history()?;
+                notify(shared);
+                Ok(())
+            }
+            Request::ClosePage(id) => {
+                let Some(at) = self.parked.iter().position(|(page, _)| *page == id) else {
+                    return Ok(());
+                };
+                let (_, page) = self.parked.remove(at);
+                match page.target {
+                    Some(target) => self.send(
+                        "Target.closeTarget",
+                        json!({"targetId": target}),
+                        Pending::Other,
+                        false,
+                    ),
+                    None => Ok(()),
+                }
+            }
+            command => self.apply(command),
+        }
+    }
+
     fn apply(&mut self, command: Request) -> io::Result<()> {
         if self.session.is_none() {
             self.waiting.push(command);
@@ -2476,6 +2710,8 @@ impl Session {
                 self.cross(url, from)
             }
             Request::Back | Request::Forward => Ok(()),
+            // (The pages' own requests are [`route`](Self::route)'s.)
+            Request::NewPage(..) | Request::Activate(_) | Request::ClosePage(_) => Ok(()),
             Request::Inherit(older, newer) => {
                 self.older = older;
                 self.newer = newer;
@@ -2568,7 +2804,7 @@ impl Session {
                     self.page("Inspector.enable", json!({}))?;
                     self.screencast()?;
                     for command in std::mem::take(&mut self.waiting) {
-                        self.apply(command)?;
+                        self.route(command, shared)?;
                     }
                     for call in std::mem::take(&mut self.calls) {
                         self.call(call)?;
@@ -2906,6 +3142,8 @@ fn run(
         area: wiring.area,
         restarts: 0,
         restarting: None,
+        parked: Vec::new(),
+        front: 0,
     };
     session.send(
         "Browser.setDownloadBehavior",
@@ -2927,7 +3165,7 @@ fn run(
     loop {
         loop {
             match commands.try_recv() {
-                Ok(command) => session.apply(command)?,
+                Ok(command) => session.route(command, shared)?,
                 Err(mpsc::TryRecvError::Empty) => break,
                 // The engine went: close the browser.
                 Err(mpsc::TryRecvError::Disconnected) => {
@@ -3475,6 +3713,8 @@ mod tests {
             area: None,
             restarts: 0,
             restarting: None,
+            parked: Vec::new(),
+            front: 0,
         };
         session.screencast().unwrap();
         session
@@ -4516,6 +4756,117 @@ mod tests {
         wire.split('\0')
             .filter_map(|m| serde_json::from_str(m).ok())
             .collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_page_in_the_background_keeps_its_target_and_only_the_front_one_is_cast() {
+        let (mut engine, mut session, output, requests) = pending_session();
+        let shared = Arc::clone(&engine.shared);
+        let shared = &*shared;
+        assert_eq!(engine.pages(), vec![engine.page()]);
+        let first = engine.page();
+        // The first page is somewhere, and scrolled events are its own.
+        let listened = engine.devtools().unwrap().listen(&["Page.loadEventFired"]);
+        session.history().unwrap();
+        let history = |session: &mut Session, id: u64, url: &str| {
+            let answer = json!({"id": id, "result": {"currentIndex": 0,
+                "entries": [{"id": 1, "url": url, "title": "T"}]}});
+            session.message(&answer.to_string(), shared).unwrap();
+        };
+        let asked = session.next;
+        history(&mut session, asked, "https://one.test/");
+        assert_eq!(lock(shared).state.url, "https://one.test/");
+        // Another page, in front: a target of its own. The first one's
+        // screencast stops; its target is not closed.
+        let second = engine.new_page("https://two.test/").unwrap();
+        assert_ne!(first, second);
+        assert_eq!(
+            (engine.page(), engine.pages()),
+            (second, vec![first, second])
+        );
+        session.route(requests.try_recv().unwrap(), shared).unwrap();
+        assert!(session.session.is_none(), "waiting for the new target");
+        assert_eq!(
+            lock(shared).state.url,
+            "",
+            "the old page's address is not the new one's"
+        );
+        let create = session.next;
+        session
+            .message(
+                &json!({"id": create, "result": {"targetId": "second"}}).to_string(),
+                shared,
+            )
+            .unwrap();
+        let attach = session.next;
+        session
+            .message(
+                &json!({"id": attach, "result": {"sessionId": "theirs"}}).to_string(),
+                shared,
+            )
+            .unwrap();
+        assert_eq!(session.session.as_deref(), Some("theirs"));
+        // The background page's events reach no listener and move no state.
+        session
+            .message(
+                &json!({"sessionId": "ours", "method": "Page.loadEventFired", "params": {}})
+                    .to_string(),
+                shared,
+            )
+            .unwrap();
+        assert!(listened.try_recv().is_err());
+        session
+            .message(
+                &json!({"sessionId": "theirs", "method": "Page.loadEventFired", "params": {}})
+                    .to_string(),
+                shared,
+            )
+            .unwrap();
+        assert!(listened.try_recv().is_ok());
+        // The front page cannot be closed; an unknown one is not found.
+        assert_eq!(
+            engine.close_page(second).unwrap_err().kind(),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            engine.activate_page(PageId(99)).unwrap_err().kind(),
+            ErrorKind::NotFound
+        );
+        // Back to the first: activated, cast again, its history asked for.
+        engine.activate_page(first).unwrap();
+        session.route(requests.try_recv().unwrap(), shared).unwrap();
+        assert_eq!(session.session.as_deref(), Some("ours"));
+        assert_eq!(lock(shared).state.url, "https://one.test/");
+        // The second, now in the background, is closed.
+        engine.close_page(second).unwrap();
+        assert_eq!(engine.pages(), vec![first]);
+        session.route(requests.try_recv().unwrap(), shared).unwrap();
+        let wire = sent(session, output);
+        let of = |method: &str| -> Vec<&Value> {
+            wire.iter().filter(|m| m["method"] == method).collect()
+        };
+        assert_eq!(of("Target.createTarget").len(), 1);
+        assert_eq!(
+            of("Target.createTarget")[0]["params"]["url"],
+            "https://two.test/"
+        );
+        assert_eq!(of("Target.activateTarget")[0]["params"]["targetId"], "main");
+        let closed = of("Target.closeTarget");
+        assert_eq!(closed.len(), 1);
+        assert_eq!(closed[0]["params"]["targetId"], "second");
+        // Each page's screencast was stopped as it left the front, in its
+        // own session, and started in the session that came in front.
+        let stops: Vec<&str> = of("Page.stopScreencast")
+            .iter()
+            .filter_map(|m| m["sessionId"].as_str())
+            .collect();
+        assert!(
+            stops.contains(&"ours") && stops.contains(&"theirs"),
+            "{stops:?}"
+        );
+        let last_start = of("Page.startScreencast").last().unwrap()["sessionId"].clone();
+        assert_eq!(last_start, "ours");
     }
 
     #[cfg(unix)]
