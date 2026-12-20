@@ -29,6 +29,29 @@ In the projection, controls show as faces: `[Ada_]` for a field,
 Images, videos, canvases and frames show as a placeholder box with their
 alt text.
 
+### Links, grounds, floats and whole words
+
+- A link is underlined, in your terminal's link colour, only in running
+  text. A link that is its whole block (a card's headline, a story's
+  title, a menu's entry) keeps its block's weight and the page's colour,
+  as a browser draws it. Hints (`f`) and clicks reach both, and the link
+  under the pointer takes the link colour and an underline, so a
+  headline shows as the link it is.
+- A bar or a button the page paints in a saturated colour keeps that
+  colour as its ground (see [`page-colors`](adaptations.md)).
+- Text runs beside a floated box (an infobox, a thumbnail) and goes on
+  at the whole width under it, so a section's heading keeps its text
+  (see [`floats`](adaptations.md)).
+- A word is not broken over rows while the screen has room for it (see
+  [`whole-words`](adaptations.md)), and the page's text has every column
+  but the last, which is the scroll bar's.
+- A picture's alt text stands in its box until the picture is drawn over
+  it. There is no `Image:` line under a picture unless you switch
+  [`captions`](adaptations.md) on.
+- Pages are asked for your terminal's colour scheme
+  (`prefers-color-scheme`): dark unless `COLORFGBG` says the terminal is
+  light.
+
 ### Top bars, bottom bars and layers
 
 A page's own layers are kept apart from its flow:
@@ -76,6 +99,20 @@ it with `--reader`. Reader mode drops the layout and keeps the content,
 in reading order, in one column: headings, paragraphs, nested lists,
 quotes, code, tables, images and the page's controls. Text the page hides
 is left out.
+
+When the page has an article, reader mode shows the article alone: its
+headline first, then its text and pictures, without the site's menus,
+sidebars and footer. The article is the page's `<article>` when that
+holds an article's worth of prose and most of what the main part says,
+else its main part (`<main>`) when that is not mostly links. A front
+page, a list or an app has no article, and reader mode shows the whole
+page. In the projection, the status row says when a page has an article
+(`article: r reads it`). To read the whole page in reader mode, switch
+the adaptations off with `a`.
+
+The column is at most 80 cells wide, centred in a wider window. A table
+with no header whose rows leave cells empty (a list laid out as a table,
+as Hacker News is) reads as lines, a short first cell in front.
 
 ![The article in reader mode, its picture under its alt text](../../media/tapes/noctiluca-reading/article-reader.png)
 

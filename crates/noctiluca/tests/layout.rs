@@ -5,6 +5,16 @@ use noctiluca::__private::layout::{Line, Marks, Piece, projection, reader};
 use noctiluca::__private::testing::snapshot_file;
 use noctiluca::model::{Page, Revisions, build};
 
+/// The default rules with `captions` on, for the tests about that rule:
+/// it is off unless asked for.
+fn captions() -> Marks {
+    use noctiluca::__private::adapt::{Adapt, Rule};
+    Marks {
+        adapt: Adapt::default().with(Rule::Captions, true),
+        ..Marks::default()
+    }
+}
+
 fn page(name: &str) -> Page {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(format!("tests/snapshots/{name}.json"));
@@ -56,9 +66,10 @@ fn reader_mode_reads_an_article_with_its_image_inline() {
             .position(|l| l.contains(text))
             .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
     };
-    assert!(at("The glowing coast") < at("image: Blue waves at night"));
-    assert!(at("image: Blue waves at night") < at("<media 0"));
-    assert!(at("<media 0") < at("Last night the bay lit up blue"));
+    // The picture, then its name under it as a caption.
+    assert!(at("The glowing coast") < at("<media 0"));
+    assert_eq!(at("image: Blue waves at night"), at("<media 0") + 1);
+    assert!(at("image: Blue waves at night") < at("Last night the bay lit up blue"));
 }
 
 #[test]
@@ -209,20 +220,32 @@ fn a_snapped_grid_item_keeps_its_links_readable() {
 
 #[test]
 fn a_captioned_picture_still_loading_shows_its_alt_text_once() {
-    // A picture with no caption of its own gets "Image: alt" under it; its
-    // box, until the picture comes, no longer says the alt text too (The
-    // Guardian's pictures showed it twice).
-    let lines: Vec<String> = projection(&page("news"), 100, (8.0, 18.0), &Marks::default())
-        .iter()
-        .map(Line::plain)
-        .collect();
+    // With the captions rule, a picture with no caption of its own gets
+    // "Image: alt" under it; its box, until the picture comes, no longer
+    // says the alt text too (The Guardian's pictures showed it twice).
     let alt = "Boats at anchor";
+    let shown = |marks: &Marks| -> Vec<String> {
+        projection(&page("news"), 100, (8.0, 18.0), marks)
+            .iter()
+            .map(Line::plain)
+            .collect()
+    };
+    let lines = shown(&captions());
     let count = lines.iter().filter(|l| l.contains(alt)).count();
     assert!(
         lines.iter().any(|l| l.contains(&format!("Image: {alt}"))),
         "no caption: {lines:#?}"
     );
     assert_eq!(count, 1, "alt text shown {count} times: {lines:#?}");
+    // By default no line of ours: the alt text stands in the picture's
+    // box, once, until the picture is drawn over it.
+    let lines = shown(&Marks::default());
+    assert!(!lines.iter().any(|l| l.contains("Image:")), "{lines:#?}");
+    let count = lines.iter().filter(|l| l.contains(alt)).count();
+    assert_eq!(count, 1, "alt text shown {count} times: {lines:#?}");
+    // In the box: placeholder rows above and under it.
+    let at = lines.iter().position(|l| l.contains(alt)).unwrap();
+    assert!(lines[at - 1].contains('░') && lines[at + 2].contains('░'));
 }
 
 #[test]
@@ -408,7 +431,7 @@ fn caption_grid() -> Page {
 #[test]
 fn a_pictures_caption_in_a_narrowed_grid_item_wraps_and_shows_in_full() {
     let page = caption_grid();
-    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &captions())
         .iter()
         .map(Line::plain)
         .collect();
@@ -610,7 +633,11 @@ fn rows_blank_in_every_column_collapse_and_rows_beside_a_sidebar_stay() {
     );
     // The paragraph beside the sidebar stays on the sidebar's first row,
     // and the sidebar keeps its six rows, though only one has main text.
-    assert_eq!(at(&lines, "Beside the sidebar"), at(&lines, "One"));
+    assert_eq!(
+        at(&lines, "Beside the sidebar"),
+        at(&lines, "One"),
+        "{lines:#?}"
+    );
     assert_eq!(at(&lines, "Six"), at(&lines, "One") + 5);
     // Off, the rows stay where Chrome put them.
     let faithful = lines_with(&Marks {
@@ -723,12 +750,14 @@ fn rows_blank_beside_a_sticky_sidebar_collapse() {
         "{lines:#?}"
     );
     assert!(lines.iter().any(|l| l.contains("One")), "{lines:#?}");
-    // A sidebar in the flow keeps its rows beside the main column.
+    // Beside a sidebar in the flow too: the main column's blocks pack
+    // upwards, and the sidebar keeps its own rows.
     let lines = lines_of(&beside_a_sidebar("static"));
     assert!(
-        at(&lines, "After the code") >= at(&lines, "a + b") + 4,
+        at(&lines, "After the code") <= at(&lines, "a + b") + 2,
         "{lines:#?}"
     );
+    assert_eq!(at(&lines, "Four"), at(&lines, "One") + 3, "{lines:#?}");
 }
 
 #[test]
@@ -836,11 +865,11 @@ fn a_sticky_header_read_while_scrolled_is_pinned_not_mid_page() {
     // reported where it is stuck, 327 pixels down, under the first result.
     let (lines, pinned, _) = strips("search-results-scrolled", 100);
     assert!(
-        pinned.iter().any(|l| l.contains("Search ‹tide tables ▾›")),
+        pinned.iter().any(|l| l.contains("Search [tide tables_]")),
         "{pinned:#?}"
     );
     assert!(
-        !lines.iter().any(|l| l.contains("tide tables ▾")),
+        !lines.iter().any(|l| l.contains("tide tables_")),
         "{lines:#?}"
     );
     // The page starts with what is under the header: the result tabs.
@@ -900,7 +929,7 @@ fn a_source_dialog_at_the_bottom_is_projected_separately_and_header_stays_pinned
 fn badges_over_a_picture_stay_in_its_cells() {
     use noctiluca::__private::layout::project;
     let page = page("overlays");
-    let projection = project(&page, 100, (8.0, 18.0), &Marks::default());
+    let projection = project(&page, 100, (8.0, 18.0), &captions());
     let lines: Vec<String> = projection.lines.iter().map(Line::plain).collect();
     let region = |alt: &str| {
         let m = page
@@ -2482,6 +2511,340 @@ fn a_paragraph_chrome_wrapped_in_its_column_keeps_wrapping_there() {
     );
     assert!(
         lines.iter().any(|l| l.trim_start().starts_with("world.")),
+        "{lines:#?}"
+    );
+}
+
+/// infobox.html, an encyclopedia article: a table floated right beside
+/// the lead and the first sections, a picture floated right and one left.
+fn infobox(columns: u16, marks: &Marks) -> Vec<String> {
+    projection(&page("infobox"), columns, (8.0, 18.0), marks)
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn text_runs_beside_a_float_and_every_heading_keeps_its_body() {
+    let floats = page("infobox").floats;
+    assert_eq!(floats.len(), 3, "{floats:?}");
+    assert!(floats[0].right && floats[1].right && !floats[2].right);
+    // (The snapshot is Chrome's layout at 100 columns: at that width and
+    // wider.)
+    for columns in [100, 120] {
+        let lines = infobox(columns, &Marks::default());
+        let at = |text: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(text))
+                .unwrap_or_else(|| panic!("{text:?} at {columns}: {lines:#?}"))
+        };
+        // Each section's heading, then its first paragraph, a blank row
+        // between them: no heading left with nothing under it, none of
+        // the float's rows between a heading and its body.
+        for (heading, body) in [
+            ("Description [edit]", "The cell has no shell"),
+            ("Taxonomy [edit]", "The species was described"),
+            ("Distribution [edit]", "Blooms are reported"),
+            ("Bioluminescence [edit]", "The glow is a chemical"),
+        ] {
+            let (h, b) = (at(heading), at(body));
+            assert!(b > h && b <= h + 3, "{heading} at {columns}: {lines:#?}");
+        }
+        // The lead runs beside the infobox: its first line holds the
+        // box's title too, and the box is to its right.
+        // The box (its picture's rows) is to the lead's right, and the
+        // box's title is at its top, no lower than the lead's first row.
+        let first = at("is a free-living marine");
+        let lead = &lines[first];
+        assert!(
+            lead.rfind('░').unwrap() > lead.find("is a free-living").unwrap(),
+            "{lead}"
+        );
+        let title = lines
+            .iter()
+            .rposition(|l| l.trim_end().ends_with("Sea sparkle") && l.starts_with("  "))
+            .unwrap();
+        assert!(title + 2 >= first && title <= first, "{lines:#?}");
+        // The box is one box: its rows follow one another, a label and its
+        // value on one row, with no text of the article among them.
+        let rows = [
+            ("Domain:", "Eukaryota"),
+            ("Clade:", "Alveolata"),
+            ("Phylum:", "Dinoflagellata"),
+            ("Class:", "Noctilucophyceae"),
+            ("Order:", "Noctilucales"),
+            ("Family:", "Noctilucaceae"),
+            ("Genus:", "Noctiluca"),
+        ];
+        let first = at("Domain:");
+        for (k, (label, value)) in rows.iter().enumerate() {
+            let line = &lines[first + k];
+            let (l, v) = (line.find(label), line.rfind(value));
+            assert!(
+                l.is_some() && v > l,
+                "{label} {value} on row {k} at {columns}: {lines:#?}"
+            );
+        }
+        // Under the box the text has the page's whole width again.
+        let under = &lines[at("The species was described")];
+        assert!(
+            under.chars().count() > usize::from(columns) * 3 / 4,
+            "{under}"
+        );
+        // No word is lost: the paragraph that ends beside the box and
+        // goes on under it reads on in order.
+        let all = lines.join(" ");
+        let squeezed: String = all.split_whitespace().collect::<Vec<_>>().join(" ");
+        for words in [
+            "a breaking wave, a swimming fish",
+            "a hand trailed in the water",
+        ] {
+            assert!(squeezed.contains(words), "{words:?} at {columns}");
+        }
+    }
+}
+
+#[test]
+fn with_the_floats_rule_off_each_box_keeps_chromes_columns() {
+    use noctiluca::__private::adapt::{Adapt, Rule};
+    let marks = Marks {
+        adapt: Adapt::default().with(Rule::Floats, false),
+        ..Marks::default()
+    };
+    let lines = infobox(100, &marks);
+    // Chrome put this paragraph under the box, at the page's width: it
+    // keeps that width, wherever the box's rows end here.
+    let line = lines
+        .iter()
+        .find(|l| l.contains("The species was described"))
+        .unwrap();
+    assert!(line.chars().count() > 75, "{line}");
+    assert!(lines.iter().any(|l| l.contains("Domain:")));
+}
+
+#[test]
+fn a_picture_in_a_table_is_drawn_as_a_picture() {
+    // The infobox's photograph is a media region, not a cell's words.
+    let page = page("infobox");
+    let picture = page
+        .media
+        .iter()
+        .position(|m| m.alt == "A bloom lighting the surf at night")
+        .expect("the infobox's picture");
+    use noctiluca::__private::layout::project;
+    let projection = project(&page, 100, (8.0, 18.0), &Marks::default());
+    let region = projection
+        .regions
+        .iter()
+        .find(|r| r.media == picture)
+        .expect("its region");
+    assert!(region.rows >= 6 && region.cols >= 24, "{region:?}");
+}
+
+/// The style of the span that holds `text` in `page`'s projection.
+fn style_of(page: &Page, text: &str) -> String {
+    projection(page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .flat_map(|line| &line.spans)
+        .find(|span| span.text.contains(text))
+        .unwrap_or_else(|| panic!("no span with {text:?}"))
+        .style
+        .clone()
+}
+
+#[test]
+fn a_link_is_underlined_in_running_text_and_not_when_it_is_its_whole_block() {
+    // In a sentence: the terminal's link colour, underlined.
+    let inline = style_of(&page("reader"), "open sea");
+    assert!(
+        inline.contains("underline") && inline.contains("bright_blue"),
+        "{inline}"
+    );
+    // A card's headline that is one link: bold, as the heading it is, with
+    // no underline and no link colour (a front page of them read as one
+    // blue, underlined block).
+    let headline = style_of(&page("news"), "Storms expected");
+    assert!(headline.contains("bold"), "{headline}");
+    assert!(
+        !headline.contains("underline") && !headline.contains("blue"),
+        "{headline}"
+    );
+    // It is still the link: a click and a hint reach it.
+    let news = page("news");
+    let linked = projection(&news, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .flat_map(|line| line.spans.clone())
+        .find(|span| span.text.contains("Storms expected"))
+        .unwrap();
+    assert!(linked.control.is_some());
+}
+
+#[test]
+fn a_block_in_a_bar_the_page_paints_stands_on_the_bars_colour() {
+    // infobox.html has no coloured bar: nothing is grounded there.
+    assert!(page("infobox").grounds.is_empty());
+    // A page of ours with one: a saturated, short box under a block.
+    let mut page = page("news");
+    let node = page
+        .blocks
+        .iter()
+        .find(|b| b.runs.iter().any(|r| r.text.contains("Fixture News")))
+        .expect("the masthead")
+        .node;
+    page.grounds.insert(node, [255, 102, 0]);
+    let style = style_of(&page, "Fixture News");
+    assert!(style.ends_with("rgb(0,0,0) on rgb(255,102,0)"), "{style}");
+    // With the page colours rule off, the page's own colours are used
+    // as they are: no ground of ours.
+    use noctiluca::__private::adapt::{Adapt, Rule};
+    let marks = Marks {
+        adapt: Adapt::default().with(Rule::PageColors, false),
+        ..Marks::default()
+    };
+    let plain = projection(&page, 100, (8.0, 18.0), &marks)
+        .iter()
+        .flat_map(|line| line.spans.clone())
+        .find(|span| span.text.contains("Fixture News"))
+        .unwrap();
+    assert!(!plain.style.contains("255,102,0"), "{}", plain.style);
+}
+
+/// front.html, a news front page: a lead of three parts of unequal width
+/// (a text card with its headline at its top and its summary at its
+/// bottom, a tall picture, a side column of two stories) over a row of
+/// three cards.
+fn front(columns: u16) -> Vec<String> {
+    projection(&page("front"), columns, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_front_page_keeps_its_columns_and_packs_its_blocks_upwards() {
+    let lines = front(120);
+    let row = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text:?}: {lines:#?}"))
+    };
+    let column = |text: &str| lines[row(text)].find(text).unwrap();
+    // The lead's three parts stand side by side, as Chrome arranged them:
+    // the headline, the picture and the side story start on one row, and
+    // together they take the width (the side column starts past two
+    // thirds of it).
+    let top = row("Harbour lights up");
+    assert!(lines[top].contains('░'), "{lines:#?}");
+    assert!(lines[top].rfind('░').unwrap() > lines[top].len() * 2 / 3);
+    assert!(row("Watch: why the sea glows") < top + 14, "{lines:#?}");
+    assert!(column("Watch: why the sea glows") > 75, "{lines:#?}");
+    // Blocks pack upwards. The card's summary follows its headline with
+    // one blank row at most, though Chrome put it at the card's bottom,
+    // 250 pixels down beside the picture.
+    let headline_end = row("bloom returns");
+    let summary = row("Thousands came");
+    assert!(
+        summary > headline_end && summary <= headline_end + 2,
+        "{lines:#?}"
+    );
+    // The side column's second story follows its first, though Chrome
+    // left three rows between them.
+    let first_end = row("6 hrs ago");
+    let second = row("Ferry timetable");
+    assert!(second > first_end && second <= first_end + 2, "{lines:#?}");
+    // In each part's own columns, no run of blank rows is longer than
+    // one between its first and its last row of text.
+    for (from, to) in [(0, 30), (88, 120)] {
+        let cut = |l: &String| -> String {
+            l.chars()
+                .skip(from)
+                .take(to - from)
+                .collect::<String>()
+                .trim()
+                .to_string()
+        };
+        let rows: Vec<String> = lines[top..row("26 mins ago").max(row("Just now")) + 1]
+            .iter()
+            .map(cut)
+            .collect();
+        let last = rows.iter().rposition(|r| !r.is_empty()).unwrap();
+        let mut run = 0;
+        for r in &rows[..=last] {
+            run = if r.is_empty() { run + 1 } else { 0 };
+            assert!(run <= 1, "a blank run in columns {from}..{to}: {rows:#?}");
+        }
+    }
+    // Across the page, never more than two blank rows together.
+    let mut run = 0;
+    for l in &lines {
+        run = if l.is_empty() { run + 1 } else { 0 };
+        assert!(run <= 2, "{lines:#?}");
+    }
+    // The row of cards under the lead starts level, whatever the lead's
+    // columns' lengths: the three pictures' first rows are one row.
+    let cards = row("Fishing boats tied up") - 3;
+    let level = lines[cards..]
+        .iter()
+        .position(|l| l.matches("░░░░░░░░░░ ").count() + usize::from(l.ends_with('░')) >= 3)
+        .map(|at| cards + at);
+    assert!(level.is_some_and(|at| at <= cards + 1), "{lines:#?}");
+    // And the three headlines under them are on one row.
+    assert_eq!(row("Boats stay in"), row("Council asks visitors"));
+    assert_eq!(row("Boats stay in"), row("Lighthouse opens"));
+}
+
+#[test]
+fn a_small_pictures_name_reads_in_its_box_or_the_picture_stays() {
+    use noctiluca::__private::layout::name_reads;
+    // A masthead's logo, two rows of cells: its name, where pictures are
+    // cells. All of it fits, or the box is wide enough for most of it.
+    assert!(name_reads("Fixture Daily", 17, 2));
+    assert!(name_reads("Fixture Broadcasting Corporation", 17, 2));
+    assert!(name_reads("Home", 5, 1));
+    // An icon's name that would be cut to a letter: the picture.
+    assert!(!name_reads("A glowing wave", 5, 1));
+    // No name, or a picture of three rows or more: the picture.
+    assert!(!name_reads("", 17, 2));
+    assert!(!name_reads("Fixture Daily", 17, 3));
+}
+
+#[test]
+fn rows_saved_under_a_capped_picture_never_reorder_a_column() {
+    // sidebar-gaps.html, as Chrome lays it out: a sticky sidebar whose
+    // tall picture is capped, beside a column of a paragraph, code, a
+    // paragraph, code and a paragraph. The rows the picture saves move
+    // what is under its old bottom up, and "After the code." is beside
+    // it, above that bottom: the code after it stops under it, and the
+    // column reads in the page's order.
+    let lines: Vec<String> = projection(&page("sidebar-gaps"), 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    let order = [
+        "Before the code",
+        "let total",
+        "println!",
+        "After the code",
+        "let words",
+        "max_by_key",
+        "The last paragraph",
+    ];
+    for pair in order.windows(2) {
+        assert!(at(pair[0]) < at(pair[1]), "{pair:?}: {lines:#?}");
+    }
+    // And packed: each follows the one before it two rows on at most.
+    assert!(at("After the code") <= at("println!") + 2, "{lines:#?}");
+    assert!(at("let words") <= at("After the code") + 2, "{lines:#?}");
+    assert!(
+        at("The last paragraph") <= at("max_by_key") + 2,
         "{lines:#?}"
     );
 }

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Fixture Daily - front page</title>
+<!-- Written for Noctiluca's corpus: a news front page as large sites lay
+     one out. A masthead with a centred logo; a lead on a twelve-column
+     grid whose three parts differ in width (a card of text whose headline
+     is at its top and whose summary is at its bottom, a tall picture, a
+     side column of two stories); then a row of alike cards of unequal
+     heights. Chrome's pixels leave tall empty stretches inside the text
+     card and under the shorter parts: the projection is tested on packing
+     them, and on keeping the three parts side by side. -->
+<style>
+  body { font: 15px/1.4 sans-serif; margin: 0; }
+  header { display: flex; align-items: center; padding: 8px 16px; border-bottom: 1px solid #ccc; }
+  header .logo { margin: 0 auto; font-weight: bold; font-size: 20px; }
+  main { padding: 16px; }
+  .lead { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+  .lead .text { grid-column: span 3; display: flex; flex-direction: column; justify-content: space-between; }
+  .lead .picture { grid-column: span 6; }
+  .lead .side { grid-column: span 3; display: flex; flex-direction: column; gap: 56px; }
+  .lead img { display: block; width: 100%; }
+  .lead .picture img { height: 340px; }
+  .lead .side img { height: 150px; }
+  h2 { font-size: 20px; margin: 0 0 8px; }
+  h3 { font-size: 16px; margin: 8px 0; }
+  p { margin: 0 0 8px; }
+  .meta { color: #666; font-size: 13px; margin-top: 24px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 48px; }
+  .cards img { display: block; width: 100%; height: 120px; }
+  a { color: inherit; text-decoration: none; }
+</style>
+<header>
+  <button>Menu</button>
+  <a class="logo" href="reader.html">Fixture Daily</a>
+  <a href="second.html">Sign in</a>
+</header>
+<main>
+<section class="lead">
+  <a class="text" href="article.html">
+    <h2>Harbour lights up as the bloom returns</h2>
+    <div>
+      <p>Thousands came to the sea wall after dark to watch every wave break blue.</p>
+      <p class="meta">Just now · Coast</p>
+    </div>
+  </a>
+  <a class="picture" href="article.html"><img src="glow.png" alt="A wave breaking blue under the harbour lights"></a>
+  <div class="side">
+    <a href="article.html">
+      <img src="glow.png" alt="Scientists sampling the water from a small boat">
+      <h3>Watch: why the sea glows this week</h3>
+      <p>Researchers say calm weather and warm water brought the bloom inshore.</p>
+      <p class="meta">6 hrs ago · Science</p>
+    </a>
+    <a href="article.html">
+      <h3>Ferry timetable changes from Monday</h3>
+      <p>Two evening sailings are added for the rest of the month.</p>
+      <p class="meta">26 mins ago · Travel</p>
+    </a>
+  </div>
+</section>
+<section class="cards">
+  <a href="article.html">
+    <img src="glow.png" alt="Fishing boats tied up at the quay">
+    <h3>Boats stay in as fog closes the channel</h3>
+    <p>The harbour master expects it to lift by noon.</p>
+    <p class="meta">4 hrs ago · Local</p>
+  </a>
+  <a href="article.html">
+    <img src="glow.png" alt="A crowd on the sea wall at night">
+    <h3>Council asks visitors to leave cars at the station</h3>
+    <p>A shuttle will run every ten minutes until midnight while the bloom lasts, and the coast road is closed to through traffic after six.</p>
+    <p class="meta">2 hrs ago · Local</p>
+  </a>
+  <a href="article.html">
+    <img src="glow.png" alt="A lighthouse at dusk">
+    <h3>Lighthouse opens for night tours</h3>
+    <p class="meta">8 hrs ago · Culture</p>
+  </a>
+</section>
+</main>
+</html>

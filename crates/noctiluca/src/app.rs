@@ -155,6 +155,10 @@ pub struct Browser {
     pub hints: Signal<Option<Hints>>,
     pub find: Signal<Option<String>>,
     pub find_at: Signal<usize>,
+    /// The control under the pointer in the projection, and the key of
+    /// the row the pointer is on (the control is under it only while
+    /// that row still holds it: a new page numbers its controls anew).
+    pub hover: Signal<Option<(u64, usize)>>,
     /// The first row in view.
     pub scroll: Signal<u64>,
     /// The current view's rows, laid out once per reading, width, view
@@ -353,6 +357,7 @@ impl Browser {
             current: None,
             adapt: self.effective_adapt(),
             logs: self.logs.get(),
+            hover: None,
         }
     }
 
@@ -1548,11 +1553,45 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
     } else {
         Size::Fixed(3 + 2)
     };
-    cx.modal(Size::Percent(70), height, move || {
-        web_widget(b, vec![node])
-            .on_key("esc", |cx| cx.pop())
-            .panel(&title)
+    crate::widgets::FIELD_POPUP.with(|open| open.set(control.role.is_text()));
+    // Over a dimmed page, so the box reads as one thing: the page's own
+    // words beside its edges do not run into it.
+    let look = rich_intuituive::ModalOptions::new().backdrop("dim");
+    cx.modal_with(Size::Percent(70), height, look, move || {
+        leaving_keys(
+            b,
+            web_widget(b, vec![node])
+                .on_key("esc", |cx| {
+                    crate::widgets::FIELD_POPUP.with(|open| open.set(false));
+                    cx.pop()
+                })
+                .panel(&title),
+        )
     });
+}
+
+/// A popup's node with the keys that leave it: whatever it holds (a text
+/// box takes every letter), the chords bound to quitting and to the
+/// address bar still run (`Ctrl+Q`, `Ctrl+L`, `F6`), seen before the
+/// popup's own widgets. Plain keys stay the popup's; Esc is each popup's
+/// own binding.
+fn leaving_keys(b: Browser, node: Node) -> Node {
+    node.previews_keys().on_any_key(move |cx, key| {
+        if crate::pixel_view::passes(key) {
+            return false;
+        }
+        let action = b.keymap.with_untracked(|k| actions::action_for(k, key));
+        match action.as_deref() {
+            Some("quit") => cx.quit(),
+            Some(id @ ("address" | "open")) => {
+                crate::widgets::FIELD_POPUP.with(|open| open.set(false));
+                cx.pop();
+                run(b, id, cx);
+            }
+            _ => return false,
+        }
+        true
+    })
 }
 
 #[doc(hidden)]
@@ -1724,24 +1763,35 @@ fn site_key(b: Browser, key: Key) -> Option<Target> {
 }
 
 /// A text box in a box: Enter gives its text to `submit`.
-fn prompt(title: &str, initial: String, cx: &mut Ctx, submit: impl Fn(String, &mut Ctx) + 'static) {
+fn prompt(
+    b: Browser,
+    title: &str,
+    initial: String,
+    cx: &mut Ctx,
+    submit: impl Fn(String, &mut Ctx) + 'static,
+) {
     let title = title.to_string();
     let text = signal(initial);
-    cx.modal(Size::Percent(80), Size::Fixed(3), move || {
-        input(text)
-            .on_submit(move |value, cx| {
-                let value = value.to_string();
-                cx.pop();
-                submit(value, cx);
-            })
-            .on_key("esc", |cx| cx.pop())
-            .autofocus()
-            .panel(&title)
+    let look = rich_intuituive::ModalOptions::new().backdrop("dim");
+    cx.modal_with(Size::Percent(80), Size::Fixed(3), look, move || {
+        leaving_keys(
+            b,
+            input(text)
+                .on_submit(move |value, cx| {
+                    let value = value.to_string();
+                    cx.pop();
+                    submit(value, cx);
+                })
+                .on_key("esc", |cx| cx.pop())
+                .autofocus()
+                .panel(&title),
+        )
     });
 }
 
 fn open_prompt(b: Browser, initial: String, cx: &mut Ctx) {
     prompt(
+        b,
         "Open: an address, a keyword, or words to search",
         initial,
         cx,
@@ -1759,7 +1809,7 @@ fn open_prompt(b: Browser, initial: String, cx: &mut Ctx) {
 
 fn find_prompt(b: Browser, cx: &mut Ctx) {
     let initial = b.find.get_untracked().unwrap_or_default();
-    prompt("Find in page", initial, cx, move |query, cx| {
+    prompt(b, "Find in page", initial, cx, move |query, cx| {
         b.find.set((!query.is_empty()).then_some(query));
         b.find_at.set(usize::MAX);
         if b.find.get_untracked().is_some() {
@@ -2279,11 +2329,11 @@ fn source_viewport(b: Browser) -> (u16, u16) {
             .and_then(|page| b.config.with(|c| c.site(&page.url).and_then(|s| s.width)))
     });
     let columns = if reflow {
-        configured.unwrap_or(columns).max(80)
+        configured.unwrap_or(page_columns(columns)).max(80)
     } else if view == View::Pixels {
         columns
     } else {
-        configured.unwrap_or(columns)
+        configured.unwrap_or(page_columns(columns))
     };
     (columns, rows.saturating_sub(CHROME_ROWS))
 }
@@ -3014,6 +3064,23 @@ fn draw_row(
             .map(|r| p.as_ref()?.media.get(r.media).map(|m| m.node))
             .collect()
     });
+    // A small picture with a name (a masthead's logo, two rows of cells)
+    // is a smear in cells and readable as its name: where pictures are
+    // cells, its name stays in its box.
+    let named: Vec<bool> = b.page.with(|p| {
+        l.regions
+            .iter()
+            .map(|r| {
+                p.as_ref()
+                    .and_then(|p| p.media.get(r.media))
+                    .is_some_and(|m| {
+                        layout::name_reads(&m.alt, r.cols, r.rows)
+                            && !m.captioned
+                            && matches!(m.kind, MediaKind::Image | MediaKind::Svg)
+                    })
+            })
+            .collect()
+    });
     // The media regions, then the small pictures in the row's lines, each
     // with its picture.
     let mut on_row: Vec<layout::Region> = l.regions.iter().filter(|r| r.on(row)).copied().collect();
@@ -3039,6 +3106,9 @@ fn draw_row(
                 return small(region);
             }
             let at = l.regions.iter().position(|r| r == region)?;
+            if pixels == Pixels::Cells && named.get(at).copied().unwrap_or(false) {
+                return None;
+            }
             shown_picture(b, nodes.get(at).copied().flatten()?)
         },
         metrics,
@@ -3344,6 +3414,15 @@ fn projection_view(b: Browser) -> Node {
             let marks = Marks {
                 find: b.find.get(),
                 current: b.found.with(|f| f.get(b.find_at.get()).copied()),
+                hover: b.hover.get().and_then(|(at, control)| {
+                    b.layout.with(|l| {
+                        let line = l.lines.get(*l.rows.get(&at)?)?;
+                        line.spans
+                            .iter()
+                            .any(|s| s.control == Some(control))
+                            .then_some(control)
+                    })
+                }),
                 ..Marks::default()
             };
             let width = usize::from(width.max(1));
@@ -3366,6 +3445,19 @@ fn projection_view(b: Browser) -> Node {
         // A click on a picture, a canvas or a frame, not on a control, is
         // the page's at that point of it (#819).
         .on_mouse(move |cx, mouse| {
+            // The control under the pointer shows as a link (a headline
+            // the page styled as plain text is one all the same).
+            if mouse.kind == MouseKind::Moved {
+                let over = b.layout.with_untracked(|l| {
+                    let row = l.rows.get(&key).copied().unwrap_or(i);
+                    layout::control_at(l.lines.get(row)?, usize::from(mouse.column))
+                        .map(|control| (key, control))
+                });
+                if b.hover.get_untracked() != over {
+                    b.hover.set(over);
+                }
+                return false;
+            }
             if !mouse.is_click() {
                 return false;
             }
@@ -3401,6 +3493,8 @@ fn projection_view(b: Browser) -> Node {
                 .with_untracked(|l| l.rows.get(&key).copied().unwrap_or(i));
             click_row(b, row, usize::from(column), cx)
         })
+        // (So the pointer's movement is reported.)
+        .hover_style("none")
         .fixed(1)
     };
     let page = scroll_virtual_with(
@@ -3426,6 +3520,15 @@ fn projection_view(b: Browser) -> Node {
 /// The rows the header and the status bar take.
 #[doc(hidden)]
 pub const CHROME_ROWS: u16 = 4;
+
+/// The columns a page's text has in a terminal `columns` wide: all but the
+/// last, which is the scroll bar's. Chrome lays the page out this wide and
+/// the projection draws it this wide, so no line ends under the bar (a
+/// headline that fills its row lost its last letter there).
+#[doc(hidden)]
+pub fn page_columns(columns: u16) -> u16 {
+    columns.saturating_sub(1).max(1)
+}
 
 /// The byte budget moving pictures (GIFs and videos) share: the config's
 /// `bandwidth`, else rs-rich-art's guess moved to the terminal's measured
@@ -3734,7 +3837,7 @@ pub fn app_with_presentation(
         let port = viewport();
         let presentation = RefCell::new(crate::presentation::Presentation::default());
         let layout = memo(move || {
-            let width = port.get().0;
+            let width = page_columns(port.get().0);
             let marks = Marks {
                 hints: hints
                     .with(|h| {
@@ -3802,6 +3905,7 @@ pub fn app_with_presentation(
             hints,
             find,
             find_at: signal(usize::MAX),
+            hover: signal(None),
             scroll: signal(0),
             layout,
             found,
@@ -3917,8 +4021,20 @@ pub fn app_with_presentation(
         // Built again on each switch: a view kept while hidden could miss
         // the pages opened meanwhile.
         let body = keyed(
-            move || b.view.get(),
-            move |view| match view {
+            // The reader's column is centred: its margin is part of what
+            // it is built from.
+            move || {
+                let view = b.view.get();
+                let margin = match view {
+                    View::Reader => layout::reader_margin(b.viewport.get().0.saturating_sub(2)),
+                    _ => 0,
+                };
+                (view, margin)
+            },
+            move |(view, margin)| match view {
+                View::Reader if margin > 0 => {
+                    row([label("").fixed(margin), reader_view(b).flex(1)])
+                }
                 View::Reader => reader_view(b),
                 View::Pixels => crate::pixel_view::view(b),
                 _ => projection_view(b),

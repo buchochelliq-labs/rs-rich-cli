@@ -60,13 +60,27 @@ fn source_projection_nested_grids_follow_roots_despite_reversed_boxes_and_overha
                 text.find(word).unwrap()
             })
             .collect();
-        assert!(
-            positions[0] < positions[1]
-                && positions[2] < positions[3]
-                && positions[0] < positions[2]
-                && positions[1] < positions[3],
-            "source lanes/order at {width}: {text}"
-        );
+        if width == 120 {
+            // Every item has 30 cells: Chrome fitted the grids, and they
+            // stay as Chrome drew them, reversed boxes and all.
+            assert!(
+                positions[3] < positions[2]
+                    && positions[2] < positions[1]
+                    && positions[1] < positions[0],
+                "Chrome's arrangement at {width}: {text}"
+            );
+            assert_eq!(text.lines().filter(|l| !l.trim().is_empty()).count(), 1);
+        } else {
+            // Too narrow to read side by side: the items flow in the
+            // source's order.
+            assert!(
+                positions[0] < positions[1]
+                    && positions[2] < positions[3]
+                    && positions[0] < positions[2]
+                    && positions[1] < positions[3],
+                "source lanes/order at {width}: {text}"
+            );
+        }
         for c in 0..4 {
             let control = &source.page().controls[c];
             assert_eq!(
@@ -141,38 +155,52 @@ fn source_projection_video_pairs_with_accessible_live_chat_logs_only() {
 
 #[test]
 fn source_projection_adaptive_card_grid_preserves_a_readable_minimum_width() {
-    let mut f = Fake::new();
-    let grid = f.el(0, "DIV", &[], "grid");
-    clip_bounds(&mut f, grid, [0.0, 0.0, 960.0, 144.0]);
-    for (index, x) in [0.0, 240.0, 480.0, 720.0].into_iter().enumerate() {
-        let card = f.el(grid, "DIV", &[], "block");
-        clip_bounds(&mut f, card, [x, 0.0, 240.0, 72.0]);
-        let title = f.text(card, &format!("grid-card-{index}"));
-        clip_bounds(&mut f, title, [x, 0.0, 240.0, 18.0]);
-    }
-
-    let (_, projection) = projected_source(&f, 120, &crate::layout::Marks::default());
-    let lines = projection
-        .lines
-        .iter()
-        .map(crate::layout::Line::plain)
-        .collect::<Vec<_>>();
-    let rows: Vec<_> = (0..4)
-        .map(|index| {
-            let label = format!("grid-card-{index}");
-            assert_eq!(lines.iter().filter(|line| line.contains(&label)).count(), 1);
-            lines.iter().position(|line| line.contains(&label)).unwrap()
-        })
-        .collect();
-    assert_eq!(rows[0], rows[1], "first two cards share the first row: {lines:?}");
-    assert_eq!(rows[0], rows[2], "third card fits the first row: {lines:?}");
-    assert!(rows[3] > rows[0], "fourth card moves to a new row: {lines:?}");
-    assert!(projection.lines.iter().all(|line| line.width() <= 120));
+    // Cards `width` pixels wide across 960, projected at 120 columns: the
+    // row each lands on.
+    let rows_of = |width: f64| {
+        let mut f = Fake::new();
+        let grid = f.el(0, "DIV", &[], "grid");
+        clip_bounds(&mut f, grid, [0.0, 0.0, 960.0, 144.0]);
+        let count = (960.0 / width) as usize;
+        for index in 0..count {
+            let x = index as f64 * width;
+            let card = f.el(grid, "DIV", &[], "block");
+            clip_bounds(&mut f, card, [x, 0.0, width, 72.0]);
+            let title = f.text(card, &format!("grid-card-{index}"));
+            clip_bounds(&mut f, title, [x, 0.0, width, 18.0]);
+        }
+        let (_, projection) = projected_source(&f, 120, &crate::layout::Marks::default());
+        let lines = projection
+            .lines
+            .iter()
+            .map(crate::layout::Line::plain)
+            .collect::<Vec<_>>();
+        assert!(projection.lines.iter().all(|line| line.width() <= 120));
+        (0..count)
+            .map(|index| {
+                let label = format!("grid-card-{index}");
+                assert_eq!(lines.iter().filter(|line| line.contains(&label)).count(), 1);
+                lines.iter().position(|line| line.contains(&label)).unwrap()
+            })
+            .collect::<Vec<_>>()
+    };
+    // Four cards of 30 cells: Chrome fitted them, so they stay one row.
+    let rows = rows_of(240.0);
+    assert!(rows.iter().all(|&row| row == rows[0]), "{rows:?}");
+    // Six cards of 20 cells are too narrow to read: three a row, each at
+    // least the minimum wide.
+    let rows = rows_of(160.0);
+    assert_eq!(rows[0], rows[1], "first two cards share the first row: {rows:?}");
+    assert_eq!(rows[0], rows[2], "third card fits the first row: {rows:?}");
+    assert!(rows[3] > rows[0], "fourth card moves to a new row: {rows:?}");
+    assert_eq!(rows[3], rows[5], "{rows:?}");
 }
 
 #[test]
 fn source_projection_stacks_unequal_grid_when_one_track_is_too_narrow() {
-    for (first_width, stacked) in [(240.0, true), (320.0, false)] {
+    // A track of 20 cells that holds more than a label is too narrow; one
+    // of 30 cells is as Chrome fitted it.
+    for (first_width, stacked) in [(160.0, true), (240.0, false), (320.0, false)] {
         let mut f = Fake::new();
         let grid = f.el(0, "DIV", &[], "grid");
         clip_bounds(&mut f, grid, [0.0, 0.0, 800.0, 180.0]);

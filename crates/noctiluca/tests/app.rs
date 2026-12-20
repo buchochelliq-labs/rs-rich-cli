@@ -277,6 +277,92 @@ fn a_form_field_commits_its_draft_and_a_password_stays_masked() {
     assert!(!screen(&driver).contains("hunter2"));
 }
 
+/// Open the box of search-results.html's query field from its hint.
+fn open_search_field(driver: &mut Driver) {
+    wait_for(driver, "Search [tide tables_]");
+    driver.press("f");
+    wait_for(driver, "hints");
+    // The field's label: the one drawn right before its face.
+    let text = screen(driver);
+    let before = text.split("Search [tide tables_]").next().unwrap();
+    let label = before
+        .rsplit('[')
+        .next()
+        .and_then(|l| l.split(']').next())
+        .unwrap()
+        .to_string();
+    for key in label.chars() {
+        driver.press(&key.to_string());
+    }
+    wait_for(driver, "The \"Search\" field");
+}
+
+#[test]
+fn a_search_box_with_suggestions_is_typed_in_and_enter_searches() {
+    // The search fixture's query box is `<input role="combobox">`: a
+    // text field, not a select. In the projection its hint opens a box
+    // with the field; Enter applies what was typed, presses Enter in the
+    // page's field (the page's search), and closes the box.
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(
+        Box::new(engine),
+        projection(Config::default(), "search-results-scrolled.html"),
+    )
+    .driver(100, 40);
+    wait_for(&mut driver, "Search [tide tables_]");
+    assert!(!screen(&driver).contains('▾'), "{}", screen(&driver));
+    open_search_field(&mut driver);
+    driver.press("end");
+    driver.type_text(" today");
+    assert!(screen(&driver).contains("tide tables today"));
+    driver.press("enter");
+    let start = Instant::now();
+    loop {
+        driver.settle();
+        let actions = state.lock().unwrap().actions.clone();
+        let set = actions.iter().position(
+            |a| matches!(a, PageAction::SetValue { value, .. } if value == "tide tables today"),
+        );
+        let enter = actions
+            .iter()
+            .rposition(|a| matches!(a, PageAction::Key(key) if key.to_string() == "enter"));
+        if let (Some(set), Some(enter)) = (set, enter) {
+            assert!(enter > set, "{actions:?}");
+            break;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "no search: {actions:?}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // The box is gone: the page is in view again.
+    driver.settle();
+    assert!(
+        !screen(&driver).contains("The \"Search\" field"),
+        "{}",
+        screen(&driver)
+    );
+}
+
+#[test]
+fn a_popup_keeps_the_keys_that_leave_it() {
+    // In a field's box every letter is the field's, but the chord bound
+    // to the address bar still opens it, from inside the box.
+    let mut driver = app(
+        Box::new(engine()),
+        projection(Config::default(), "search-results-scrolled.html"),
+    )
+    .driver(100, 40);
+    open_search_field(&mut driver);
+    driver.type_text("oq");
+    assert!(screen(&driver).contains("The \"Search\" field"));
+    driver.press("ctrl+l");
+    wait_for(&mut driver, "Open: an address");
+    assert!(!screen(&driver).contains("The \"Search\" field"));
+}
+
 #[test]
 fn a_select_is_keyed_by_option_and_its_disabled_option_cannot_be_chosen() {
     let engine = engine();
@@ -1057,4 +1143,48 @@ fn with_the_rules_off_the_banner_and_the_label_keep_their_rows() {
             .any(|r| r.trim_start().starts_with("Sponsored  ")),
         "{all}"
     );
+}
+
+#[test]
+fn a_link_under_the_pointer_shows_as_a_link() {
+    // A link that is its whole block (a headline) keeps its block's look,
+    // with no underline; under the pointer it takes the link colour, and
+    // its hint still reaches it.
+    use rich_intuituive::interact::{Event, Mouse, MouseKind};
+    let mut driver = app(
+        Box::new(engine()),
+        options(Config::default(), "front.html").view(View::Projection),
+    )
+    .driver(120, 40);
+    wait_for(&mut driver, "Ferry timetable");
+    let plain = driver.screen().plain();
+    let row = plain
+        .iter()
+        .position(|l| l.contains("Ferry timetable"))
+        .unwrap();
+    let column = rich::cells::cell_len(&plain[row][..plain[row].find("Ferry timetable").unwrap()]);
+    let underlined = |driver: &Driver| {
+        let screen = driver.screen();
+        let cell = screen.cell(column as u16, row as u16);
+        screen
+            .style(cell.style)
+            .is_some_and(|s| s.underline() == Some(true))
+    };
+    assert!(!underlined(&driver), "a headline is not underlined");
+    driver.event(Event::Mouse(Mouse::new(
+        MouseKind::Moved,
+        column as u16 + 2,
+        row as u16,
+    )));
+    driver.settle();
+    assert!(underlined(&driver), "under the pointer it is a link");
+    // Off it, plain again.
+    driver.event(Event::Mouse(Mouse::new(MouseKind::Moved, 60, row as u16)));
+    driver.settle();
+    assert!(!underlined(&driver));
+    // And its hint is there.
+    driver.press("f");
+    wait_for(&mut driver, "hints");
+    let hinted = driver.screen().plain();
+    assert!(hinted.iter().any(|l| l.contains("]Ferry")), "{hinted:#?}");
 }

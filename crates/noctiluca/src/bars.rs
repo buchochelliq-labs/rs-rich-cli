@@ -165,6 +165,16 @@ pub fn status(b: Browser) -> Node {
             );
         }
         let mut parts = vec![b.view.get().name().to_string()];
+        // A page with an article says the reader has it, quietly: one key.
+        if b.view.get() == crate::config::View::Projection
+            && b.page
+                .with(|p| p.as_ref().is_some_and(|p| p.article.is_some()))
+        {
+            parts.push(format!(
+                "[dim]article: {} reads it[/]",
+                markup(&keys_for("reader"))
+            ));
+        }
         // `--ssh`: where the network goes, and a dropped tunnel.
         if let Some(tunnel) = b.tunnel.get() {
             parts.push(tunnel);
