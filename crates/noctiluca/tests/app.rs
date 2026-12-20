@@ -1650,3 +1650,39 @@ fn a_reading_of_a_tab_passed_through_is_not_shown_for_the_tab_in_front() {
         );
     }
 }
+
+#[test]
+fn a_key_sequence_reads_as_one_key_in_the_key_row_and_the_actions() {
+    // `g t` is two keys pressed one after the other: the key row and the
+    // F1 list write it as one word, `gt`, so it does not read as two
+    // hints (`g`, then `t next tab`) or as two keys that do the same
+    // (`g/t`).
+    let mut driver = app(
+        Box::new(engine()),
+        options(Config::default(), "reader.html"),
+    )
+    .driver(100, 30);
+    wait_for(&mut driver, "Tiny drifters of the open sea");
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "tab 2/2");
+    let lines = driver.screen().plain();
+    let keys = &lines[lines.len() - 1];
+    assert!(keys.contains("gt next tab"), "{keys}");
+    driver.press("f1");
+    wait_for(&mut driver, "Link hints");
+    driver.type_text("tab");
+    wait_for(&mut driver, "Previous tab");
+    let list = screen(&driver);
+    let row = |label: &str| {
+        list.lines()
+            .find(|l| l.contains(label))
+            .unwrap_or_else(|| panic!("{label:?} not in\n{list}"))
+            .to_string()
+    };
+    assert!(row("Next tab").contains(" gt "), "{}", row("Next tab"));
+    assert!(row("Previous tab").contains(" gT "), "{}", row("Previous tab"));
+    assert!(row("Close this tab").contains(" gx "), "{}", row("Close this tab"));
+}

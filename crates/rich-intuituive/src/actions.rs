@@ -33,6 +33,9 @@ pub struct Action {
     pub label: String,
     /// The keys shown as its shortcut.
     pub keys: Vec<Key>,
+    /// Its keys are pressed one after another (`gt`), not keys that do
+    /// the same.
+    pub sequence: bool,
     /// Why it cannot run now, when it cannot.
     pub unavailable: Option<String>,
 }
@@ -44,6 +47,7 @@ impl Action {
             id: id.into(),
             label: label.into(),
             keys: Vec::new(),
+            sequence: false,
             unavailable: None,
         }
     }
@@ -59,6 +63,15 @@ impl Action {
         self
     }
 
+    /// Its keys are pressed one after another, and shown as one word
+    /// (`gt`): a sequence, as [`bind_sequence`](crate::Node::bind_sequence)
+    /// binds one.
+    #[must_use]
+    pub fn sequence(mut self) -> Action {
+        self.sequence = true;
+        self
+    }
+
     /// Listed greyed, saying `reason`, and not run.
     #[must_use]
     pub fn unavailable(mut self, reason: impl Into<String>) -> Action {
@@ -68,6 +81,7 @@ impl Action {
 
     fn command(&self) -> Command {
         let mut command = Command::new(&self.id, &self.label).keys(self.keys.iter().copied());
+        command.sequence = self.sequence;
         command.unavailable = self.unavailable.clone();
         command
     }
