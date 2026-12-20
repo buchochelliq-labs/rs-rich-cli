@@ -84,19 +84,27 @@ pub const SETTLE_MIN: Duration = Duration::from_secs(1);
 /// A reading the page pinged for waits this many times the last
 /// reading's cost after it ended, so pinged readings take at most a
 /// quarter of the tab's time however large the page is (a large page's
-/// snapshot costs hundreds of milliseconds). A reading for an action of
-/// ours, a navigation or a load never waits.
+/// snapshot costs hundreds of milliseconds), up to a cost of two thirds
+/// of a second ([`READ_GAP_MAX`]). A reading for an action of ours, a
+/// navigation or a load never waits.
 pub const READ_DUTY: u32 = 3;
 /// While the screencast runs for a video, a reading the page pinged for
 /// waits at least this long after the last: a player's clock and progress
 /// bar change the page several times a second.
 pub const READ_WHILE_PLAYING: Duration = Duration::from_secs(1);
 
+/// The longest a reading the page pinged for waits for the cost of the
+/// one before it: a reading taken while the page loads costs seconds
+/// (the browser is busy, not the page large), and what the page shows
+/// next (its video) would wait three times that.
+pub const READ_GAP_MAX: Duration = Duration::from_secs(2);
+
 /// How long after a reading that cost `cost` a reading the page pinged
-/// for may run: [`DEBOUNCE`], [`READ_DUTY`] times the cost, and
-/// [`READ_WHILE_PLAYING`] while a video plays, whichever is longest.
+/// for may run: [`DEBOUNCE`], [`READ_DUTY`] times the cost up to
+/// [`READ_GAP_MAX`], and [`READ_WHILE_PLAYING`] while a video plays,
+/// whichever is longest.
 pub fn ping_read_gap(cost: Duration, playing: bool) -> Duration {
-    let gap = DEBOUNCE.max(cost * READ_DUTY);
+    let gap = DEBOUNCE.max((cost * READ_DUTY).min(READ_GAP_MAX));
     if playing {
         gap.max(READ_WHILE_PLAYING)
     } else {
@@ -695,7 +703,8 @@ fn build_read(
 
 /// Readings on the reader's thread ([`Worker::read_aside`]): its thread,
 /// whether the engine has none, the reading out there, whether a playback
-/// read is out, and whether the reader reads no playback.
+/// read is out, whether the reader reads no playback, and the turn of a
+/// look at a video that has not started.
 #[derive(Default)]
 struct Aside {
     reader: Option<ReaderThread>,
@@ -703,6 +712,9 @@ struct Aside {
     out: Option<Out>,
     playback_out: bool,
     no_playback: bool,
+    /// The last look at a video that waits to start was skipped: every
+    /// other one is ([`Worker::follow_playback`]).
+    skipped_waiting: bool,
 }
 
 /// A reading out on the reader's thread: when it began, and the change
@@ -1541,17 +1553,29 @@ impl Worker<'_> {
     }
 
     /// While something plays, its time moves with no page change: read
-    /// the playback again, and publish it if it moved.
+    /// the playback again, and publish it if it moved. A video the view
+    /// shows that does not play yet is looked at too, half as often: a
+    /// player starts its video a moment after the page put it in, with no
+    /// change a reading would be pinged for, and its frames would wait
+    /// for the page's next reading.
     fn follow_playback(&mut self) {
         let Some(page) = self.page.clone() else {
             return;
         };
-        if !page
+        let playing = page
             .media
             .iter()
-            .any(|m| m.playback.is_some_and(|p| !p.paused))
-        {
-            return;
+            .any(|m| m.playback.is_some_and(|p| !p.paused));
+        if !playing {
+            let waiting = page.media.iter().any(|m| {
+                m.kind == MediaKind::Video
+                    && self.on_screen.contains(&m.node)
+                    && m.playback.is_none_or(|p| p.paused)
+            });
+            self.aside.skipped_waiting = waiting && !self.aside.skipped_waiting;
+            if !waiting || self.aside.skipped_waiting {
+                return;
+            }
         }
         if self.probe_aside(media_nodes(&page)) {
             return;
@@ -5735,6 +5759,16 @@ mod tests {
             ping_read_gap(Duration::from_millis(500), true),
             Duration::from_millis(1500)
         );
+        // A reading that cost seconds (the browser busy with a load)
+        // holds the next no longer than the cap.
+        assert_eq!(
+            ping_read_gap(Duration::from_millis(1900), false),
+            READ_GAP_MAX
+        );
+        assert_eq!(
+            ping_read_gap(Duration::from_millis(1900), true),
+            READ_GAP_MAX
+        );
         let dir = std::env::temp_dir().join(format!("tab-ping-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let update = |_| {};
@@ -5825,6 +5859,44 @@ mod tests {
                 value
             },
         )
+    }
+
+    #[test]
+    fn a_video_on_screen_that_starts_with_no_page_change_is_seen() {
+        let update = |_| {};
+        let (mut worker, state, video) = watch_worker(&update);
+        let playing = |worker: &Worker<'_>| {
+            let page = worker.page.as_ref().unwrap();
+            let media = page.media.iter().find(|m| m.node == video).unwrap();
+            media.playback.is_some_and(|p| !p.paused)
+        };
+        // The page was read with its video held.
+        state.lock().unwrap().media.get_mut(&video).unwrap().paused = true;
+        worker.read().unwrap();
+        assert!(!playing(&worker));
+        // The player starts it: no ping, no reading.
+        state.lock().unwrap().media.get_mut(&video).unwrap().paused = false;
+        // Every other look is skipped while nothing plays.
+        worker.follow_playback();
+        assert!(!playing(&worker));
+        worker.follow_playback();
+        // The reader's thread answers in a moment.
+        let until = Instant::now() + Duration::from_secs(5);
+        while !playing(&worker) && Instant::now() < until {
+            worker.take_aside();
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(playing(&worker));
+        // One the view does not show is not looked at.
+        state.lock().unwrap().media.get_mut(&video).unwrap().paused = true;
+        worker.read().unwrap();
+        worker.on_screen.clear();
+        state.lock().unwrap().media.get_mut(&video).unwrap().paused = false;
+        worker.follow_playback();
+        worker.follow_playback();
+        thread::sleep(Duration::from_millis(100));
+        worker.take_aside();
+        assert!(!playing(&worker));
     }
 
     #[test]

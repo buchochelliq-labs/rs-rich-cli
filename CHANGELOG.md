@@ -90,6 +90,12 @@ detection. Now:
   the ground's colour, and the other half stays the frame's. A box takes
   as many lines as the browser set it in where there is room beside it,
   and a button's name is written on the button's own fill.
+- **A video starts sooner after the page's text.** A reading taken
+  while a page loads can cost two seconds, and the next one waited three
+  times that: a player the page added in between showed nothing for
+  about six seconds. The wait is at most two seconds now, and a video
+  the view shows that has not started is looked at once a second, so
+  one the player starts without changing the page plays here too.
 - **A picture is not cropped by the shape of the terminal's cells.** A
   region within a quarter of its picture's shape shows all of it, a
   little stretched (a gauge keeps the ends of its scale); a region of
