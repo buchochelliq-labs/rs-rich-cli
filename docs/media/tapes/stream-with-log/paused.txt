@@ -29,4 +29,4 @@
 
 
  live log: paused · } to follow again
- f1 actions | f hints | o open | r reader | p play/pause | [/] seek | alt+m mute | q quit
+ f1 actions | f hints | o open | r reader | p play/pause | [/] seek | alt+m mute | F theatre | q quit

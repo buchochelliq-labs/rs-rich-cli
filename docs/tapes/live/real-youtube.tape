@@ -15,7 +15,7 @@ Set Size 120x40
 Set TypingDelay 40ms
 Set Timeout 90s
 Output png
-Type "noctiluca --images kitty https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+Type "noctiluca --projection --images kitty https://www.youtube.com/watch?v=aqz-KE-bpKQ"
 Enter
 Wait /NOCTILUCA/
 Sleep 15s

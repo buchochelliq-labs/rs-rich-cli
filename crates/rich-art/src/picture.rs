@@ -1048,6 +1048,21 @@ impl Picture {
             .is_some()
     }
 
+    /// [`prepare_with_context`](Self::prepare_with_context), saying how
+    /// many bytes the escape is: what drawing the picture in those cells
+    /// costs the terminal's connection, for a byte budget to count before
+    /// the painter writes it. `None` where there is no escape (cells).
+    pub fn prepared_len_with_context(
+        &self,
+        view: ImageView,
+        cols: usize,
+        rows: usize,
+        context: PictureEncoding,
+    ) -> Option<usize> {
+        self.encode_fitted(view.pixels, cols, rows, view.fit, view.anchor, context)
+            .map(|escape| escape.len())
+    }
+
     /// Whether the whole-image escape for this view and measured cell size
     /// is already cached. This can be used to check worker preparation.
     pub fn is_prepared_with_metrics(

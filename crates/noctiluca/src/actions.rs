@@ -124,7 +124,7 @@ pub const ACTIONS: &[Action] = &[
     ),
     action(
         "view.pixels",
-        "Pixel view on or off: Chrome's own pixels (Kitty graphics)",
+        "Pixel view or projection: the page as pixels, or as terminal text",
         "view",
         "alt+x",
         "alt+x",
@@ -184,6 +184,13 @@ pub const ACTIONS: &[Action] = &[
         "media",
         "]",
         "ctrl+right",
+    ),
+    action(
+        "media.theatre",
+        "Theatre mode: the video fills the page area",
+        "media",
+        "F",
+        "f11",
     ),
     action("media.volume_up", "Volume up", "media", "+", "alt+up"),
     action("media.volume_down", "Volume down", "media", "-", "alt+down"),

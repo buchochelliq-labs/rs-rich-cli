@@ -13,7 +13,7 @@ Set Size 120x40
 Set TypingDelay 40ms
 Set Timeout 90s
 Output png gif
-Type "noctiluca --images kitty https://en.wikipedia.org/wiki/Noctiluca_scintillans"
+Type "noctiluca --projection --images kitty https://en.wikipedia.org/wiki/Noctiluca_scintillans"
 Enter
 Wait /Noctiluca - Wikipedia/
 Sleep 8s

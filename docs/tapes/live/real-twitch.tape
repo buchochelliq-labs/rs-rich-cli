@@ -21,7 +21,7 @@ Sleep 15s
 Screenshot twitch-directory
 Type "q"
 Wait /❯\s*$/
-Type "noctiluca --images kitty https://www.twitch.tv/astronomiemuseum"
+Type "noctiluca --projection --images kitty https://www.twitch.tv/astronomiemuseum"
 Enter
 Wait /NOCTILUCA/
 Wait /PLAYING/
