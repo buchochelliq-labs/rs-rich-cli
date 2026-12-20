@@ -109,8 +109,12 @@ const TICK: Duration = Duration::from_millis(25);
 /// (the viewport's metrics being applied), and how often it tries again.
 const ACTION_READ_WAIT: Duration = Duration::from_secs(1);
 const ACTION_READ_RETRY: Duration = Duration::from_millis(25);
-/// At most this many stills are captured per reading.
+/// At most this many stills are started in one turn of the tab, and at
+/// most this many are out at the decoder at once.
 const STILLS_PER_READ: usize = 8;
+/// A turn with no video cast starts no still after this long on stills,
+/// so keys and scrolls wait no longer than this for them.
+const STILLS_TURN_IDLE: Duration = Duration::from_millis(400);
 /// While a video is cast, a turn of the tab starts no still after this
 /// long on stills: about a frame's slot.
 const STILLS_TURN: Duration = Duration::from_millis(40);
@@ -604,6 +608,9 @@ struct Worker<'a> {
     /// one batch takes, or Chrome's view moved. The next tick takes the
     /// next batch, with no new reading.
     stills_pending: bool,
+    /// Some of the stills that wait are read from the files the page
+    /// loaded: those are started while the page is changing too.
+    originals_pending: bool,
     /// The pixel view's frames as a fraction of the viewport's size.
     pixel_scale: f64,
     /// Theatre mode's box of the document, while it is on.
@@ -1237,6 +1244,7 @@ impl Worker<'_> {
             );
         }
         self.stills_pending = true;
+        self.originals_pending = true;
         page
     }
 
@@ -1546,6 +1554,15 @@ impl Worker<'_> {
     }
 
     fn capture_stills_at(&mut self, now: Instant) {
+        self.capture_stills_with(now, true);
+    }
+
+    /// Start the stills that are due, nearest the view first. Without
+    /// `screenshots` (the page changed since it was read, so a box of the
+    /// model may have moved) only the files the page loaded are read:
+    /// those are a picture's own bytes wherever its box is now. What
+    /// needs Chrome's pixels waits for the next reading.
+    fn capture_stills_with(&mut self, now: Instant, screenshots: bool) {
         let Some(page) = self.page.clone() else {
             return;
         };
@@ -1566,7 +1583,10 @@ impl Worker<'_> {
             })
             .collect();
         candidates.sort_by(|a, b| (a.rect.y - view).abs().total_cmp(&(b.rect.y - view).abs()));
-        self.stills_pending = false;
+        if screenshots {
+            self.stills_pending = false;
+        }
+        self.originals_pending = false;
         let mut admitted = 0;
         // While a video is cast, each still's calls hold its frames (and
         // Chrome paints none until the one it sent is taken): a turn
@@ -1574,20 +1594,39 @@ impl Worker<'_> {
         // next turn. On a busy page each call takes 50 to 400 ms, and
         // eight stills a turn stopped the frames for 1 to 2.5 s.
         let began = Instant::now();
-        let budget = self.frames.on.then_some(STILLS_TURN);
-        for (tried, media) in candidates.into_iter().enumerate() {
-            if admitted == STILLS_PER_READ || self.outstanding.len() == STILLS_PER_READ {
+        let budget = if self.frames.on {
+            STILLS_TURN
+        } else {
+            STILLS_TURN_IDLE
+        };
+        let most = STILLS_PER_READ;
+        let mut tried = 0;
+        let mut shots: Vec<(StillKey, StillRecovery, Rect)> = Vec::new();
+        for media in candidates {
+            // Whether the file the page loaded is what would be read.
+            let from_file = self.recovery.get(&key_of(media)).is_none_or(|state| {
+                !state.started || state.original_due.is_some_and(|due| due <= now)
+            }) && !picture_source(media).is_empty();
+            if !screenshots && !from_file {
+                continue;
+            }
+            if admitted == most || self.outstanding.len() >= most {
                 self.stills_pending = true;
+                self.originals_pending |= from_file;
                 break;
             }
-            if tried > 0 && budget.is_some_and(|budget| began.elapsed() >= budget) {
+            if tried > 0 && began.elapsed() >= budget {
                 self.stills_pending = true;
+                self.originals_pending |= from_file;
                 break;
             }
-            if !self
-                .engine
-                .image_ready(TabId(0), media.node)
-                .unwrap_or(true)
+            tried += 1;
+            // Only an `<img>` can be waiting for its file.
+            if media.kind == MediaKind::Image
+                && !self
+                    .engine
+                    .image_ready(TabId(0), media.node)
+                    .unwrap_or(true)
             {
                 continue;
             }
@@ -1599,6 +1638,9 @@ impl Worker<'_> {
                 .unwrap_or_else(|| StillRecovery::new(media.kind));
             let original = !state.started || state.original_due.is_some_and(|due| due <= now);
             state.started = true;
+            // Chrome's pixels of it are wanted: taken after the loop, all
+            // of one band of the page in one capture.
+            let mut shot = false;
             let bytes = if original {
                 state.original_due = None;
                 let src = picture_source(media);
@@ -1627,29 +1669,45 @@ impl Worker<'_> {
                     // Resource and screenshot failures have independent clocks.
                     // An earlier original retry cannot defeat fallback backoff.
                     None if state.screenshot_due.is_some_and(|due| due > now) => None,
-                    None => self.screenshot_bytes(media.rect, &mut state, now),
+                    // Chrome's pixels of it are taken at the next reading.
+                    None if !screenshots => {
+                        state.screenshot_due = Some(now);
+                        self.stills_pending = true;
+                        None
+                    }
+                    None => {
+                        shot = true;
+                        None
+                    }
                 }
             } else {
-                self.screenshot_bytes(media.rect, &mut state, now)
+                shot = true;
+                None
             };
+            if shot {
+                shots.push((key, state, media.rect));
+                continue;
+            }
             if let Some((bytes, origin)) = bytes {
-                self.next_attempt += 1;
-                let attempt = self.next_attempt;
-                let bytes: Arc<[u8]> = bytes.into();
-                let job = (page.document, key.clone(), attempt, origin);
-                if self.decode.send((job, bytes.clone())).is_ok() {
-                    self.outstanding.insert(attempt);
-                    state.pending = Some((attempt, origin, bytes.clone()));
-                    // Retain the last successful bytes/picture until replacement
-                    // actually decodes. First bytes still publish asynchronously.
-                    if !self.pictures.contains_key(&key) {
-                        self.stills.insert(key.clone(), bytes);
-                    }
-                } else {
-                    state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
-                }
+                self.submit_still(page.document, &key, &mut state, bytes, origin, now);
             }
             self.recovery.insert(key, state);
+        }
+        for (key, mut state, bytes) in self.screenshots_of(shots, now) {
+            if let Some(bytes) = bytes {
+                self.submit_still(
+                    page.document,
+                    &key,
+                    &mut state,
+                    bytes,
+                    StillOrigin::Screenshot,
+                    now,
+                );
+            }
+            self.recovery.insert(key, state);
+        }
+        if !screenshots && admitted == 0 {
+            return;
         }
         let mut next = (*page).clone();
         for media in &mut next.media {
@@ -1658,6 +1716,92 @@ impl Worker<'_> {
             media.picture = picture;
         }
         self.publish(Arc::new(next), None);
+    }
+
+    /// Hand a still's bytes to the decoder.
+    fn submit_still(
+        &mut self,
+        document: u64,
+        key: &StillKey,
+        state: &mut StillRecovery,
+        bytes: Vec<u8>,
+        origin: StillOrigin,
+        now: Instant,
+    ) {
+        self.next_attempt += 1;
+        let attempt = self.next_attempt;
+        let bytes: Arc<[u8]> = bytes.into();
+        let job = (document, key.clone(), attempt, origin);
+        if self.decode.send((job, bytes.clone())).is_ok() {
+            self.outstanding.insert(attempt);
+            state.pending = Some((attempt, origin, bytes.clone()));
+            // Retain the last successful bytes/picture until replacement
+            // actually decodes. First bytes still publish asynchronously.
+            if !self.pictures.contains_key(key) {
+                self.stills.insert(key.clone(), bytes);
+            }
+        } else {
+            state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+        }
+    }
+
+    /// Chrome's pixels of each of `shots`' boxes, as PNG bytes. Boxes
+    /// near each other down the page (within [`SHOT_BAND`]) are cut from
+    /// one capture of the band they are in: a capture costs Chrome a
+    /// whole paint whatever its size, so a row of icons costs one, not
+    /// one each. One alone, or a band whose capture cannot be cut, is
+    /// captured by its own box.
+    fn screenshots_of(
+        &mut self,
+        mut shots: Vec<(StillKey, StillRecovery, Rect)>,
+        now: Instant,
+    ) -> Vec<(StillKey, StillRecovery, Option<Vec<u8>>)> {
+        shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
+        let mut out = Vec::new();
+        let mut shots = shots.into_iter().peekable();
+        while let Some(first) = shots.next() {
+            let mut band = first.2;
+            let mut group = vec![first];
+            while let Some(next) = shots.peek() {
+                let union = union_of(&band, &next.2);
+                if union.height > SHOT_BAND || union.width > 4000.0 {
+                    break;
+                }
+                band = union;
+                group.extend(shots.next());
+            }
+            let captured =
+                (group.len() > 1).then(|| self.engine.capture_model(TabId(0), band, Format::Png));
+            // A capture Chrome refused is tried again later, for each.
+            if matches!(captured, Some(Err(_))) {
+                for (key, mut state, _) in group {
+                    state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+                    out.push((key, state, None));
+                }
+                continue;
+            }
+            let cut = captured
+                .and_then(Result::ok)
+                .and_then(|frame| image::load_from_memory(&frame.bytes).ok())
+                .map(|image| image.to_rgba8());
+            for (key, mut state, rect) in group {
+                let bytes = match &cut {
+                    Some(image) => {
+                        state.screenshot_due = None;
+                        cut_png(image, &band, &rect)
+                    }
+                    None => None,
+                };
+                let bytes = match bytes {
+                    Some(bytes) => Some(bytes),
+                    None => self
+                        .screenshot_bytes(rect, &mut state, now)
+                        .map(|(bytes, _)| bytes),
+                };
+                out.push((key, state, bytes));
+            }
+        }
+        out
     }
 
     fn screenshot_bytes(
@@ -2613,6 +2757,48 @@ impl StillRecovery {
     }
 }
 
+/// The tallest band of the page captured at once for the stills in it,
+/// in CSS pixels: about two views.
+const SHOT_BAND: f64 = 1600.0;
+
+/// The smallest box that holds both.
+fn union_of(a: &Rect, b: &Rect) -> Rect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    Rect::new(
+        x,
+        y,
+        a.right().max(b.right()) - x,
+        a.bottom().max(b.bottom()) - y,
+    )
+}
+
+/// The part of `image`, a capture of `band`, that is `rect`, as a PNG.
+/// `None` when it is empty or cannot be encoded.
+fn cut_png(image: &image::RgbaImage, band: &Rect, rect: &Rect) -> Option<Vec<u8>> {
+    if band.width <= 0.0 || band.height <= 0.0 {
+        return None;
+    }
+    let (sx, sy) = (
+        f64::from(image.width()) / band.width,
+        f64::from(image.height()) / band.height,
+    );
+    let x = (((rect.x - band.x) * sx).round().max(0.0) as u32).min(image.width());
+    let y = (((rect.y - band.y) * sy).round().max(0.0) as u32).min(image.height());
+    let width = ((rect.width.min(4000.0) * sx).round() as u32).min(image.width() - x);
+    let height = ((rect.height.min(4000.0) * sy).round() as u32).min(image.height() - y);
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let part = image::imageops::crop_imm(image, x, y, width, height).to_image();
+    let mut bytes = Vec::new();
+    part.write_to(
+        &mut std::io::Cursor::new(&mut bytes),
+        image::ImageFormat::Png,
+    )
+    .ok()?;
+    Some(bytes)
+}
+
 fn retry_delay(failures: &mut u8) -> Duration {
     let delay = [
         Duration::from_millis(500),
@@ -2755,6 +2941,7 @@ fn run_with_source(
         appended: HashSet::new(),
         settle: None,
         stills_pending: false,
+        originals_pending: false,
         pixel_scale: 1.0,
         screen_last: None,
         theatre: None,
@@ -2895,6 +3082,18 @@ fn run_with_source(
         // to end: the page answers a still's calls only after the
         // snapshot, and the tab's frames would wait with them.
         if !read_now
+            && worker.dirty.is_some()
+            && worker.page.is_some()
+            && worker.aside.out.is_none()
+            && !worker.pixels
+            && worker.originals_pending
+        {
+            // The page changed since it was read: the files it loaded are
+            // read meanwhile, so a page that never rests gets its
+            // pictures too.
+            worker.capture_stills_with(Instant::now(), false);
+        }
+        if !read_now
             && worker.dirty.is_none()
             && worker.page.is_some()
             && !(worker.frames.on && worker.aside.out.is_some())
@@ -2994,6 +3193,7 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -3302,7 +3502,8 @@ mod tests {
         let state = engine.state.clone();
         {
             let mut state = state.lock().unwrap();
-            state.capture_steps = (0..8).map(|_| None).collect();
+            // The first eight are in one band: its one capture fails.
+            state.capture_steps = std::iter::once(None).collect();
             state
                 .resources
                 .insert("https://example.test/16.png".into(), recovery_animation());
@@ -3356,6 +3557,129 @@ mod tests {
         assert!(jobs.try_recv().is_err());
         assert!(!worker.stills_pending, "nothing is immediately runnable");
         assert!(worker.outstanding.is_empty());
+    }
+
+    #[test]
+    fn a_page_that_changed_gets_its_files_and_its_pixels_wait_for_a_reading() {
+        // A page that never rests is always changed since its reading.
+        // The files it loaded are a picture's own bytes wherever its box
+        // went, so they are read meanwhile; Chrome's pixels of a box are
+        // taken only of a model nothing outdates.
+        let engine = recovery_engine(4);
+        let state = engine.state.clone();
+        {
+            let mut state = state.lock().unwrap();
+            for n in 0..2 {
+                state
+                    .resources
+                    .insert(format!("https://example.test/{n}.png"), recovery_png());
+            }
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let now = Instant::now();
+        worker.capture_stills_with(now, false);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), 4);
+        assert!(state.lock().unwrap().captures.is_empty(), "no pixels yet");
+        for _ in 0..2 {
+            assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Original);
+        }
+        assert!(jobs.try_recv().is_err());
+        assert!(worker.stills_pending, "two wait for Chrome's pixels");
+        assert!(!worker.originals_pending);
+        worker.take_decoded_at(now);
+        // Nothing more to read from files: another turn does nothing.
+        worker.capture_stills_with(now, false);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), 4);
+        // After a reading, the two are cut from one capture of their band.
+        worker.capture_stills_at(now);
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
+        for _ in 0..2 {
+            assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
+        }
+        worker.take_decoded_at(now);
+        assert!(
+            worker
+                .page
+                .as_ref()
+                .unwrap()
+                .media
+                .iter()
+                .all(|m| m.picture.is_some())
+        );
+        assert!(!worker.stills_pending);
+    }
+
+    #[test]
+    fn boxes_near_each_other_share_a_capture_and_far_ones_do_not() {
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/bands", "bands", 400.0, 800.0);
+        // Three icons in one row, one 3000 pixels down the page.
+        for (n, y) in [(0, 10.0), (1, 10.0), (2, 40.0), (3, 3000.0)] {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(f64::from(n) * 30.0, y, 16.0, 16.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("bands".into(), builder.snapshot());
+            state.current = Some("bands".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        let captures = state.lock().unwrap().captures.clone();
+        assert_eq!(captures.len(), 2, "{captures:?}");
+        // The band holds the three, and no more than them.
+        let band = captures
+            .iter()
+            .find(|r| r.y < 100.0)
+            .expect("the row's band");
+        assert_eq!(
+            (band.x, band.y, band.width, band.height),
+            (0.0, 10.0, 76.0, 46.0)
+        );
+        let alone = captures.iter().find(|r| r.y > 100.0).expect("the far one");
+        assert_eq!((alone.width, alone.height), (16.0, 16.0));
+        for _ in 0..4 {
+            assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
+        }
+        worker.take_decoded_at(now);
+        assert!(
+            worker
+                .page
+                .as_ref()
+                .unwrap()
+                .media
+                .iter()
+                .all(|m| m.picture.is_some())
+        );
+    }
+
+    #[test]
+    fn a_part_of_a_capture_is_cut_at_its_scale() {
+        // A capture of a 100 x 50 band at two device pixels a CSS pixel.
+        let image =
+            image::RgbaImage::from_fn(200, 100, |x, y| image::Rgba([x as u8, y as u8, 0, 255]));
+        let band = Rect::new(10.0, 20.0, 100.0, 50.0);
+        let png = cut_png(&image, &band, &Rect::new(30.0, 40.0, 16.0, 8.0)).unwrap();
+        let part = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert_eq!((part.width(), part.height()), (32, 16));
+        assert_eq!(part.get_pixel(0, 0).0, [40, 40, 0, 255]);
+        // A box outside the capture is nothing.
+        assert!(cut_png(&image, &band, &Rect::new(500.0, 40.0, 16.0, 8.0)).is_none());
+        assert_eq!(
+            union_of(&band, &Rect::new(0.0, 60.0, 20.0, 30.0)),
+            Rect::new(0.0, 20.0, 110.0, 70.0)
+        );
     }
 
     #[test]
@@ -3447,7 +3771,8 @@ mod tests {
                 .all(|m| m.picture.is_some())
         );
         assert_eq!(state.lock().unwrap().resource_reads.len(), 1);
-        assert_eq!(state.lock().unwrap().captures.len(), 3);
+        // The three are near each other: one capture of their band.
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
     }
 
     #[test]
@@ -3959,6 +4284,7 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -4223,6 +4549,7 @@ mod tests {
                 appended: HashSet::new(),
                 settle: None,
                 stills_pending: false,
+                originals_pending: false,
                 pixel_scale: 1.0,
                 screen_last: None,
                 theatre: None,
@@ -4638,6 +4965,7 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -4741,6 +5069,7 @@ mod tests {
                 appended: HashSet::new(),
                 settle: None,
                 stills_pending: false,
+                originals_pending: false,
                 pixel_scale: 1.0,
                 screen_last: None,
                 theatre: None,
@@ -4883,6 +5212,7 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -5141,6 +5471,7 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,

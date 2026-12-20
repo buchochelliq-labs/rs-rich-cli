@@ -3262,6 +3262,13 @@ fn strip_rows(b: Browser) -> usize {
     usize::from(b.viewport.get().1 / 4)
 }
 
+/// Whether pictures drawn as block characters are quadrants: unless
+/// `[media] blocks` asks for half blocks.
+fn quadrants(b: Browser) -> bool {
+    b.config
+        .with_untracked(|c| c.blocks() != rich_art::cells::CellGlyphs::Half)
+}
+
 /// The page's pinned strip (its top bars, `docked` false) or its docked
 /// strip (its bottom bars: cookie banners, sign-up bars): drawn above or
 /// under the page, never scrolled, at most [`strip_rows`] tall.
@@ -3273,7 +3280,7 @@ fn strip_view(b: Browser, docked: bool) -> Node {
             l.pinned.as_deref()
         }
     }
-    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation));
+    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation).quadrants(quadrants(b)));
     let rows = move || {
         b.layout
             .with(|l| strip(l, docked).map_or(0, |s| s.lines.len()))
@@ -3421,7 +3428,9 @@ fn source_foreground(b: Browser, nodes: Vec<NodeId>, bounds: (u16, u16, u16, u16
                                 .unwrap_or_default()
                         })
                     });
-                    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation));
+                    let cells = Rc::new(
+                        pictures::Cells::with_presentation(b.presentation).quadrants(quadrants(b)),
+                    );
                     leaf(move |console, width, height| {
                         projection.with(|p| {
                             (skip..skip + usize::from(height))
@@ -3517,7 +3526,7 @@ fn source_dialogs(b: Browser) -> Node {
 
 fn projection_view(b: Browser) -> Node {
     // The pictures' cells, made once per frame and size, shared by rows.
-    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation));
+    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation).quadrants(quadrants(b)));
     // One item per row of the shared layout, built only near the view and
     // keyed by the row's node, so the row in view stays when the page
     // grows above it.
