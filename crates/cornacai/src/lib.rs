@@ -85,8 +85,8 @@
 //!   scoped to a kind of request and the workspace, and never matches on
 //!   the agent's title or option names.
 //! - **Privacy** ([privacy]): no network connection of its own, no
-//!   telemetry, and no conversation written to disk. A conversation store,
-//!   if one is ever added, is opt-in.
+//!   telemetry, and no conversation written to disk. Keeping
+//!   conversations is opt-in ([`Options::keep_conversations`]).
 //! - **The environment variables** below.
 //!
 //! **Not promised:** the text of `--sessions` and `--agents` (for people,
@@ -197,9 +197,11 @@ mod cli;
 mod config;
 mod links;
 mod mention;
+mod prompt;
 mod session;
 mod store;
 mod terminals;
+mod welcome;
 
 pub use app::{Handle, Launch, Options, app};
 

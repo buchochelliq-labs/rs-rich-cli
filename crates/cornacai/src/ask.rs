@@ -227,28 +227,17 @@ fn last_paragraphs(text: &str, n: usize) -> String {
 /// request carries a diff.
 pub(crate) fn meaning(kind: &PermissionOptionKind, change: bool) -> &'static str {
     match (kind, change) {
-        (PermissionOptionKind::AllowOnce, true) => {
-            "accept this change; the agent asks again next time"
-        }
-        (PermissionOptionKind::AllowOnce, false) => {
-            "allow it this time; the agent asks again next time"
-        }
+        (PermissionOptionKind::AllowOnce, true) => "accept this change; it asks again next time",
+        (PermissionOptionKind::AllowOnce, false) => "this once; it asks again next time",
         (PermissionOptionKind::AllowAlways, true) => {
-            "accept it, and let the agent make such changes without asking (it keeps \
-             the choice, usually for this session)"
+            "and such changes without asking from now on (the agent keeps that)"
         }
         (PermissionOptionKind::AllowAlways, false) => {
-            "allow it, and let the agent do this without asking (it keeps the choice, \
-             usually for this session)"
+            "and without asking from now on (the agent keeps that)"
         }
-        (PermissionOptionKind::RejectOnce, true) => {
-            "reject this change; the agent is told and may try another way"
-        }
-        (PermissionOptionKind::RejectOnce, false) => {
-            "refuse this time; the agent is told and may try another way"
-        }
+        (PermissionOptionKind::RejectOnce, _) => "the agent is told, and may try another way",
         (PermissionOptionKind::RejectAlways, _) => {
-            "refuse, and have the agent stop asking (it keeps the refusal)"
+            "and the agent stops asking (it keeps the refusal)"
         }
         _ => "an option of the agent's own",
     }

@@ -250,6 +250,12 @@ pub(crate) struct Hint {
 /// as (keys, description); console markup is not read in it.
 type HintFormat = std::rc::Rc<dyn Fn(&str, &str) -> String>;
 
+/// How a hint's keys are said, from their usual spelling.
+type HintKeys = std::rc::Rc<dyn Fn(&str) -> String>;
+
+/// A hint's place in the queue for the row's room, from its description.
+type HintPriority = std::rc::Rc<dyn Fn(&str) -> u8>;
+
 /// How [`key_hints_with`](crate::widgets::key_hints_with) shows the keys
 /// that work now: each hint's text, how keys are said, whether bindings
 /// that do not apply now are shown greyed, the separator, and a "more"
@@ -288,6 +294,8 @@ pub struct KeyHintsOptions {
     pub(crate) disabled: bool,
     pub(crate) separator: Option<String>,
     pub(crate) more: Option<(crate::reactive::Signal<bool>, String)>,
+    pub(crate) keys_as: Option<HintKeys>,
+    pub(crate) priority: Option<HintPriority>,
 }
 
 impl std::fmt::Debug for KeyHintsOptions {
@@ -299,6 +307,8 @@ impl std::fmt::Debug for KeyHintsOptions {
             .field("disabled", &self.disabled)
             .field("separator", &self.separator)
             .field("more", &self.more.as_ref().map(|(_, label)| label))
+            .field("keys_as", &self.keys_as.is_some())
+            .field("priority", &self.priority.is_some())
             .finish()
     }
 }
@@ -320,7 +330,61 @@ impl KeyHintsOptions {
             disabled: false,
             separator: None,
             more: None,
+            keys_as: None,
+            priority: None,
         }
+    }
+
+    /// Say each hint's keys as `say` does, given their usual spelling
+    /// (`ctrl+n` to `Ctrl+N`), keeping the default look: the key in
+    /// `key_hints.key`, the description in `key_hints.desc`.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    /// use intuituive::widgets::{KeyHintsOptions, key_hints_with};
+    ///
+    /// let app = App::new(|| {
+    ///     let hints = key_hints_with(KeyHintsOptions::new().keys_as(|keys| keys.to_uppercase()));
+    ///     column([label("x").bind("ctrl+n", "new", |_| {}).autofocus(), hints])
+    /// });
+    /// let mut driver = app.driver(20, 2);
+    /// driver.settle();
+    /// assert_eq!(driver.screen().plain()[1].trim_end(), "CTRL+N new");
+    /// ```
+    pub fn keys_as(mut self, say: impl Fn(&str) -> String + 'static) -> KeyHintsOptions {
+        self.keys_as = Some(std::rc::Rc::new(say));
+        self
+    }
+
+    /// When the hints do not all fit on the row, give its room by
+    /// `priority` (from a hint's description; lower first) instead of in
+    /// their order: a hint is left out before one of a lower number is.
+    /// Those shown keep their order. A hint of priority `u8::MAX` is
+    /// never on the row, whatever the room: it stays in the help.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    /// use intuituive::widgets::{KeyHintsOptions, key_hints_with};
+    ///
+    /// let app = App::new(|| {
+    ///     let options = KeyHintsOptions::new().priority(|what| match what {
+    ///         "quit" => 0,
+    ///         "rarely" => u8::MAX,
+    ///         _ => 1,
+    ///     });
+    ///     column([label("x").autofocus(), key_hints_with(options)])
+    ///         .bind("a", "first", |_| {})
+    ///         .bind("b", "second", |_| {})
+    ///         .bind("r", "rarely", |_| {})
+    ///         .bind("q", "quit", |cx| cx.quit())
+    /// });
+    /// let mut driver = app.driver(18, 2);
+    /// driver.settle();
+    /// assert_eq!(driver.screen().plain()[1].trim_end(), "a first · q quit");
+    /// ```
+    pub fn priority(mut self, priority: impl Fn(&str) -> u8 + 'static) -> KeyHintsOptions {
+        self.priority = Some(std::rc::Rc::new(priority));
+        self
     }
 
     /// Each hint's text from its keys and its description (`Stage [⏎]`,

@@ -1,0 +1,40 @@
+ 1 perm please …
+
+❯ perm please
+
+I need to run the test-suite to check that the change did not break anything.
+▸ Run cargo test --workspace --all-features -- --nocapture                                              1 line · 0.0 s ✓
+
+All 128 tests pass.
+
+❯ ╭─ The agent wants to change a file ───────────────────────────────────────────────────────────────────────────────╮
+  │ Edit src/main.rs: 2 lines added, 1 removed                                                                       │
+Th│                                                                                                                  │
+▸ │ Why, in the agent's words:                                                                                       │ng
+  │ │ The greeting should take a name.                                                                               │
+  │                                                                                                                  │
+  │ src/main.rs                                                                                                      │
+  │ ▌@@ -2 +2,2 @@                                                                                                   │
+  │ ▌1 1   fn main() {                                                                                               │
+  │ ▌2   -     println!("Hello");                                                                                    │
+  │ ▌  2 +     let name = std::env::args().nth(1).unwrap_or("world".into());                                         │
+  │ ▌  3 +     println!("Hello, {name}!");                                                                           │
+  │ ▌3 4   }                                                                                                         │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │   y  Yes  accept this change; it asks again next time                                                            │
+  │   a  Yes, allow all edits during this session  and such changes without asking from now on (the agent keeps tha… │
+  │ ▌ n  No, and tell the agent what to do differently  the agent is told, and may try another way                   │
+  │                                                                                                                  │
+  │ ↑↓ choose   enter confirm   esc deny   tab the diff   [ ] its hunks                                              │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+╭─ the agent is working (Esc cancels · Enter queues) ──────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                             Scripted Agent 0.9.1  24% context   48k of 200k  $0.42
+

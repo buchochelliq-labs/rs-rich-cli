@@ -1,34 +1,34 @@
- 1 Greeting by name …   · demo-agent 1.0
+ 1 Greeting by name …
+The workspace is your home directory: the agent's reads and writes through Cornacai reach every file under it,
+dotfiles and keys among them. Start Cornacai in a project's directory, or give one with --cwd.
 
 ❯ Greet by name in @src/main.rs please
   with @src/main.rs
-
 ▸ Thinking
-  The program prints a fixed greeting; the name can come from …
+  The program prints a fixed greeting; the name can come from the first argument.
 
-The change
-           ╭─ The agent asks to run · Greeting by name ───────────────────────────────────────────╮
-main prints│ Run `cargo test` in the workspace                                                    │
-           │ Why, in the agent's words:                                                           │
-           │ │ Now the tests, to check both greetings.                                            │
- let name =│ 1 Allow once · allow it this time; the agent asks again next time                    │
-     .nth(1│ 2 Always allow cargo test · allow it, and let the agent do this without asking (it   │
-     .unwra│ keeps the choice, usually for this session)                                          │
-           │ 3 Reject · refuse this time; the agent is told and may try another way               │
-           │                                                                                      │
-▸ edit Edit│  1 Allow once  2 Always allow cargo test  3 Reject                                   │          ✓
-  diff src/│                                                                                      │
-Wrote src/m│ “Run the tests” (the agent's words)                                                  │
-           │ $ cargo test                                                                         │
-Now the tes│ 1–9 choose · Esc rejects once                                                        │
-           ╰──────────────────────────────────────────────────────────────────────────────────────╯
-▸ execute Run the tests                                                                                pending
-
-Plan
+The cha╭─ The agent wants to run a command ───────────────────────────────────────────────────────────╮
+       │ In the workspace                                                                             │
+main pr│                                                                                              │
+       │   $ cargo test                                                                               │
+       │                                                                                              │
+ let na│ Why, in the agent's words:                                                                   │
+     .n│ │ Now the tests, to check both greetings.                                                    │
+     .u│                                                                                              │
+       │ “Run the tests” (the agent's words)                                                          │
+▸ Edit │                                                                                              │0.0 s ✓
+Wrote s│   y  Allow once  this once; it asks again next time                                          │
+       │   a  Always allow cargo test  and without asking from now on (the agent keeps that)          │
+Now the│ ▌ n  Reject  the agent is told, and may try another way                                      │
+▸ Run c│                                                                                              │pending
+       │ ↑↓ choose   enter confirm   esc deny                                                         │
+       ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+Plan 2/3 · Run the tests · F6 folds it
  ✓ Read src/main.rs
  ✓ Take the name from the arguments
  ▸ Run the tests
-╭─ the agent is working (Esc cancels · Alt+Q queues) · mode Ask (Shift+Tab, Alt+M · Plan mode too) ──────────╮
-│Ask the agent…  @ names a file                                                                              │
+╭─ the agent is working (Esc cancels · Enter queues) ────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                        │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~  mode Ask                                                                                   demo-agent 1.0
 
