@@ -22,7 +22,10 @@ the files it loaded.
   `brew install dav1d`, vcpkg's `dav1d` on Windows). A
   picture's alt text stands in its box, wrapped, until the picture is
   drawn over it, and where none is drawn (`--images none`, a picture that
-  never loads). With the `captions` adaptation on, a picture with alt
+  never loads). Where pictures are drawn as cells, a picture under three
+  rows with a name (a masthead's logo) keeps its name in its box when the
+  name reads there: two rows of cells are a smear, the name is not. With
+  the `captions` adaptation on, a picture with alt
   text and no caption of the page's gets an `Image: …` line under it
   instead.
 - **Small pictures in a line** (a chat's badges and emotes, an icon) are

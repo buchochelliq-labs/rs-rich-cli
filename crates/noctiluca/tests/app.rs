@@ -1144,3 +1144,47 @@ fn with_the_rules_off_the_banner_and_the_label_keep_their_rows() {
         "{all}"
     );
 }
+
+#[test]
+fn a_link_under_the_pointer_shows_as_a_link() {
+    // A link that is its whole block (a headline) keeps its block's look,
+    // with no underline; under the pointer it takes the link colour, and
+    // its hint still reaches it.
+    use rich_intuituive::interact::{Event, Mouse, MouseKind};
+    let mut driver = app(
+        Box::new(engine()),
+        options(Config::default(), "front.html").view(View::Projection),
+    )
+    .driver(120, 40);
+    wait_for(&mut driver, "Ferry timetable");
+    let plain = driver.screen().plain();
+    let row = plain
+        .iter()
+        .position(|l| l.contains("Ferry timetable"))
+        .unwrap();
+    let column = rich::cells::cell_len(&plain[row][..plain[row].find("Ferry timetable").unwrap()]);
+    let underlined = |driver: &Driver| {
+        let screen = driver.screen();
+        let cell = screen.cell(column as u16, row as u16);
+        screen
+            .style(cell.style)
+            .is_some_and(|s| s.underline() == Some(true))
+    };
+    assert!(!underlined(&driver), "a headline is not underlined");
+    driver.event(Event::Mouse(Mouse::new(
+        MouseKind::Moved,
+        column as u16 + 2,
+        row as u16,
+    )));
+    driver.settle();
+    assert!(underlined(&driver), "under the pointer it is a link");
+    // Off it, plain again.
+    driver.event(Event::Mouse(Mouse::new(MouseKind::Moved, 60, row as u16)));
+    driver.settle();
+    assert!(!underlined(&driver));
+    // And its hint is there.
+    driver.press("f");
+    wait_for(&mut driver, "hints");
+    let hinted = driver.screen().plain();
+    assert!(hinted.iter().any(|l| l.contains("]Ferry")), "{hinted:#?}");
+}

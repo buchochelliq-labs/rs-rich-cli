@@ -34,7 +34,9 @@ alt text.
 - A link is underlined, in your terminal's link colour, only in running
   text. A link that is its whole block (a card's headline, a story's
   title, a menu's entry) keeps its block's weight and the page's colour,
-  as a browser draws it. Hints (`f`) and clicks reach both.
+  as a browser draws it. Hints (`f`) and clicks reach both, and the link
+  under the pointer takes the link colour and an underline, so a
+  headline shows as the link it is.
 - A bar or a button the page paints in a saturated colour keeps that
   colour as its ground (see [`page-colors`](adaptations.md)).
 - Text runs beside a floated box (an infobox, a thumbnail) and goes on

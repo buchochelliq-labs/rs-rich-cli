@@ -106,6 +106,9 @@ pub struct Marks {
     /// Where the user has scrolled each live log; a log not here follows
     /// its newest entries.
     pub logs: HashMap<NodeId, LogScroll>,
+    /// The control under the pointer: drawn as a link, so a link the
+    /// page gave the look of plain text (a headline) shows as one.
+    pub hover: Option<usize>,
 }
 
 /// Where a live log is scrolled.
@@ -253,7 +256,12 @@ pub fn to_text(lines: &[Line], marks: &Marks, first_row: usize) -> Text {
         // Text's spans are byte offsets; matches are char offsets.
         let start = text.plain().len();
         for span in &line.spans {
-            let style = (!span.style.is_empty()).then(|| span.style.as_str().into());
+            let hovered = marks.hover.is_some() && span.control == marks.hover;
+            let style = if hovered && span.picture.is_none() {
+                Some(format!("{} {HOVER_STYLE}", span.style).as_str().into())
+            } else {
+                (!span.style.is_empty()).then(|| span.style.as_str().into())
+            };
             text.append(&span.text, style);
         }
         if let Some(query) = marks.find.as_deref().filter(|q| !q.is_empty()) {
@@ -272,6 +280,9 @@ pub fn to_text(lines: &[Line], marks: &Marks, first_row: usize) -> Text {
     }
     text
 }
+
+/// The look of the control under the pointer: a link's.
+const HOVER_STYLE: &str = "underline bright_blue";
 
 /// Where `query` is in `line`, without case: (char start, char length).
 pub fn matches(line: &str, query: &str) -> Vec<(usize, usize)> {
@@ -1206,6 +1217,21 @@ pub fn play_mark(media: &crate::model::Media, width: usize) -> Option<Line> {
             Span::new("░".repeat(width - 3), "bright_black"),
         ],
     })
+}
+
+/// A picture of fewer rows than this, with a name, shows its name where
+/// pictures are drawn as cells.
+pub const NAMED_PICTURE_ROWS: usize = 3;
+
+/// Whether a picture's `name` reads in a box of `cols` by `rows` cells:
+/// all of it fits, or the box is wide enough for most of a name.
+pub fn name_reads(name: &str, cols: usize, rows: usize) -> bool {
+    const WIDE: usize = 12;
+    cols >= 4
+        && rows < NAMED_PICTURE_ROWS
+        && !name.trim().is_empty()
+        && (cols >= WIDE
+            || wrap(&[Span::new(name.trim().to_string(), "")], cols, &[], &[]).len() <= rows)
 }
 
 /// Pictures at least this many rows tall get an `Image:` line.

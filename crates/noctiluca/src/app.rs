@@ -155,6 +155,10 @@ pub struct Browser {
     pub hints: Signal<Option<Hints>>,
     pub find: Signal<Option<String>>,
     pub find_at: Signal<usize>,
+    /// The control under the pointer in the projection, and the key of
+    /// the row the pointer is on (the control is under it only while
+    /// that row still holds it: a new page numbers its controls anew).
+    pub hover: Signal<Option<(u64, usize)>>,
     /// The first row in view.
     pub scroll: Signal<u64>,
     /// The current view's rows, laid out once per reading, width, view
@@ -353,6 +357,7 @@ impl Browser {
             current: None,
             adapt: self.effective_adapt(),
             logs: self.logs.get(),
+            hover: None,
         }
     }
 
@@ -3059,6 +3064,23 @@ fn draw_row(
             .map(|r| p.as_ref()?.media.get(r.media).map(|m| m.node))
             .collect()
     });
+    // A small picture with a name (a masthead's logo, two rows of cells)
+    // is a smear in cells and readable as its name: where pictures are
+    // cells, its name stays in its box.
+    let named: Vec<bool> = b.page.with(|p| {
+        l.regions
+            .iter()
+            .map(|r| {
+                p.as_ref()
+                    .and_then(|p| p.media.get(r.media))
+                    .is_some_and(|m| {
+                        layout::name_reads(&m.alt, r.cols, r.rows)
+                            && !m.captioned
+                            && matches!(m.kind, MediaKind::Image | MediaKind::Svg)
+                    })
+            })
+            .collect()
+    });
     // The media regions, then the small pictures in the row's lines, each
     // with its picture.
     let mut on_row: Vec<layout::Region> = l.regions.iter().filter(|r| r.on(row)).copied().collect();
@@ -3084,6 +3106,9 @@ fn draw_row(
                 return small(region);
             }
             let at = l.regions.iter().position(|r| r == region)?;
+            if pixels == Pixels::Cells && named.get(at).copied().unwrap_or(false) {
+                return None;
+            }
             shown_picture(b, nodes.get(at).copied().flatten()?)
         },
         metrics,
@@ -3389,6 +3414,15 @@ fn projection_view(b: Browser) -> Node {
             let marks = Marks {
                 find: b.find.get(),
                 current: b.found.with(|f| f.get(b.find_at.get()).copied()),
+                hover: b.hover.get().and_then(|(at, control)| {
+                    b.layout.with(|l| {
+                        let line = l.lines.get(*l.rows.get(&at)?)?;
+                        line.spans
+                            .iter()
+                            .any(|s| s.control == Some(control))
+                            .then_some(control)
+                    })
+                }),
                 ..Marks::default()
             };
             let width = usize::from(width.max(1));
@@ -3411,6 +3445,19 @@ fn projection_view(b: Browser) -> Node {
         // A click on a picture, a canvas or a frame, not on a control, is
         // the page's at that point of it (#819).
         .on_mouse(move |cx, mouse| {
+            // The control under the pointer shows as a link (a headline
+            // the page styled as plain text is one all the same).
+            if mouse.kind == MouseKind::Moved {
+                let over = b.layout.with_untracked(|l| {
+                    let row = l.rows.get(&key).copied().unwrap_or(i);
+                    layout::control_at(l.lines.get(row)?, usize::from(mouse.column))
+                        .map(|control| (key, control))
+                });
+                if b.hover.get_untracked() != over {
+                    b.hover.set(over);
+                }
+                return false;
+            }
             if !mouse.is_click() {
                 return false;
             }
@@ -3446,6 +3493,8 @@ fn projection_view(b: Browser) -> Node {
                 .with_untracked(|l| l.rows.get(&key).copied().unwrap_or(i));
             click_row(b, row, usize::from(column), cx)
         })
+        // (So the pointer's movement is reported.)
+        .hover_style("none")
         .fixed(1)
     };
     let page = scroll_virtual_with(
@@ -3856,6 +3905,7 @@ pub fn app_with_presentation(
             hints,
             find,
             find_at: signal(usize::MAX),
+            hover: signal(None),
             scroll: signal(0),
             layout,
             found,

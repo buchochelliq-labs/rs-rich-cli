@@ -69,6 +69,12 @@ fields, and the new rules are additions.
 - **Reader pictures.** In reader mode a picture's name stands under it,
   as a caption. The status row offers reader mode only on a page with an
   article: three paragraphs of prose or more.
+- **A link under the pointer.** A link the page draws as plain text (a
+  headline) keeps that look; under the pointer it takes the link colour
+  and an underline. Its hint and a click use it as before.
+- **A small picture's name.** Where pictures are cells, a picture under
+  three rows with a name (a masthead's logo) shows its name, when the
+  name reads in its box. In Kitty, Sixel and iTerm2 it is drawn.
 - **`captions` is off by default.** A picture's alt text stands in its
   box, wrapped, until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.

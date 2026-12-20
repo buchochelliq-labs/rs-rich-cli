@@ -2794,3 +2794,18 @@ fn a_front_page_keeps_its_columns_and_packs_its_blocks_upwards() {
     assert_eq!(row("Boats stay in"), row("Council asks visitors"));
     assert_eq!(row("Boats stay in"), row("Lighthouse opens"));
 }
+
+#[test]
+fn a_small_pictures_name_reads_in_its_box_or_the_picture_stays() {
+    use noctiluca::__private::layout::name_reads;
+    // A masthead's logo, two rows of cells: its name, where pictures are
+    // cells. All of it fits, or the box is wide enough for most of it.
+    assert!(name_reads("Fixture Daily", 17, 2));
+    assert!(name_reads("Fixture Broadcasting Corporation", 17, 2));
+    assert!(name_reads("Home", 5, 1));
+    // An icon's name that would be cut to a letter: the picture.
+    assert!(!name_reads("A glowing wave", 5, 1));
+    // No name, or a picture of three rows or more: the picture.
+    assert!(!name_reads("", 17, 2));
+    assert!(!name_reads("Fixture Daily", 17, 3));
+}

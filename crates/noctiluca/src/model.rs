@@ -5189,7 +5189,7 @@ mod tests {
 
     #[test]
     fn a_combo_box_is_what_its_element_is_used_as() {
-        // An autocomplete search box (YouTube's, MDN's, every site
+        // An autocomplete search box (a video site's, a docs site's, every site
         // search): a text box with suggestions, typed in.
         assert_eq!(
             settled("INPUT", &[("role", "combobox")], "combobox", None),
@@ -5217,7 +5217,7 @@ mod tests {
             settled("INPUT", &[], "combobox", Some(("SEARCH", &[]))),
             [Role::SearchBox]
         );
-        // … or its name or its placeholder does (YouTube's `search_query`).
+        // … or its name or its placeholder does (`search_query`).
         assert_eq!(
             settled("INPUT", &[("name", "search_query")], "combobox", None),
             [Role::SearchBox]
