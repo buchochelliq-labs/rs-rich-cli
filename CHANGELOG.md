@@ -11,7 +11,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
-- **Four findings of the nightly fuzzing**, which had failed every night
+- **The findings of the nightly fuzzing**, which had failed every night
   since 2026-12-07 (recorded in
   [the fuzzing design](docs/design/fuzzing.md#known-findings), with the
   date the 1.0 plan's four-week clock starts again). Each has a regression
@@ -24,7 +24,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
     `DateError` (`20000y` gave the year 22026 before).
   - **noctiluca:** a page snapshot with no nodes (JSON that is not a
     snapshot) made the page model index out of bounds. It is an empty
-    page.
+    page. A node whose parent index is not before it (a later node, one
+    the snapshot does not have) was followed out of bounds too; it has no
+    parent now.
   - **rs-rich-cli:** `--opt=value` after a `--` that is itself an option's
     value (`rich --head -- --width=3`) was split only when an earlier word
     had an `=`. It is always split now, as the parsers read that line. The
@@ -35,10 +37,32 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
     checks). The hue wraps, as an angle does; every other colour is
     unchanged.
 
-## 0.1.0 — to be published (planned about 2026-12-16)
+### Versions: 0.1.1 opened
 
-To be published from `main` by one `release.yml` run on rab v2.4.5 (tag
-`release-0.1.0`): every crate at 0.1.0 (core / macros / plugin API / art /
+- Every package moves to 0.1.1 after 0.1.0's publication, for the
+  overhaul of Noctiluca and Cornacai (below): the internal requirements are written
+  `"0.1.1"` (Cargo's caret holds them to `>=0.1.1, <0.2.0`), with
+  rs-rich-macros's and rs-rich-marketplace's exact (`=0.1.1`), and
+  `rs-rich` on PyPI is 0.1.1. `rab.yml` names the release 0.1.1. A 0.1.1
+  is compatible with 0.1.0 under Cargo's rules, so nothing breaking may
+  merge for it: CI's `public API and SemVer` job checks each crate
+  against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
+
+### Plan: the 1.0 dates moved (2026-12-20)
+
+- The maintainer put an overhaul of Noctiluca and Cornacai before 1.0,
+  because they are the flagship apps built on intuiTUIve: a default
+  intuiTUIve design language and theme, both apps on the theme system,
+  and Noctiluca's render defects fixed against real sites. It is 0.1.1,
+  about 6 January 2027. Stage 4's hardening moves to 0.1.2 (about 13
+  January), `1.0.0-rc.1` from about 23 December to about 20 January, and
+  1.0.0 from about 6 January to about 3 February 2027
+  ([the plan](docs/plans/1.0.0.md), decision 16).
+
+## 0.1.0 — published 2026-12-09
+
+Published from `main` at `778433b1` (#1007's merge) by one `release.yml`
+run on rab v2.4.5 (tag `release-0.1.0`): every crate at 0.1.0 (core / macros / plugin API / art /
 diagram / mermaid / lumis / ext / micro / record / interact / ratatui /
 intuituive / embed / web / data / marketplace / acp / noctiluca / cornacai /
 CLI), and `rs-rich` 0.1.0 on PyPI (`python-v0.1.0`, same commit). Stage 3
@@ -52,7 +76,8 @@ output is unchanged, and no golden fixture changed. The six 0.x crates
 review. Every internal requirement is written `"0.1.0"` (Cargo's caret:
 `>=0.1.0, <0.2.0`), except rs-rich-macros's and rs-rich-marketplace's, which
 are exact (`=0.1.0`). Every break is on record with the decision behind it
-in `api/semver-breaks.toml` (248 entries). See
+in `api/semver-breaks.toml` as of the `release-0.1.0` tag (248 entries,
+spent and removed after publication). See
 [the release notes](docs/releases/0.1.0.md).
 
 ### Python: what changed since `rs-rich` 0.0.16

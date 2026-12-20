@@ -150,8 +150,8 @@ happens:
   not count.
 - **Failing every night:** 2026-12-07 to 2026-12-19 (13 nights), by the
   `interact_dates`, `noctiluca_model` and `cli_files` findings below, in
-  targets added on 2026-12-06 to 2026-12-08. All four findings were fixed
-  together on 2026-12-20.
+  targets added on 2026-12-06 to 2026-12-08. Every finding below was fixed
+  on 2026-12-20.
 - **Starts again:** with the first clean scheduled run of `fuzz.yml` on
   `main` after that fix merges. Write the date here when it happens. If
   the fix merges on 2026-12-20 and the next night is clean, that is
@@ -193,6 +193,18 @@ Fixed after the targets landed, with a regression test in its crate:
   have, and such a snapshot is an empty page. Test:
   `a_snapshot_with_no_nodes_is_an_empty_page`. The 12 distinct inputs are
   seeds, `fuzz/seeds/noctiluca_model/crash-<date>-<hash>`.
+- `noctiluca_model` (2026-12-20, found locally within ten minutes once
+  the finding above was fixed, which had hidden it; fixed the same day):
+  a panic, `index out of bounds: the len is 19 but the index is 21`, on a
+  node whose `parentIndex` is past the nodes. The walks up the tree (a
+  control's form, a clipping ancestor) followed a parent index as it was
+  written. The model now reads a parent that is not before its child (a
+  later node, itself, one the snapshot does not have) as no parent, once,
+  where the snapshot is read, so every walk up ends inside the nodes
+  there are. Chrome writes a parent before its children, so a real
+  snapshot reads as it did. Test:
+  `a_parent_that_is_not_before_its_child_is_no_parent`. Seed:
+  `fuzz/seeds/noctiluca_model/crash-2026-12-20-0ec220dd`.
 - `cli_files` (2026-12-15 and 2026-12-19; fixed 2026-12-20): the target's
   own assertion, that the tokenizer leaves what follows the first `--`
   as it was. **The assertion was wrong, and so was a shortcut in the
