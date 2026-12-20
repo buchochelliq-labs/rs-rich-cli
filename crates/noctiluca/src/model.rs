@@ -614,8 +614,9 @@ impl Indicator {
     }
 
     /// What it says, without its label: its value text, else its share as
-    /// a percentage (`72%`), `busy` for a busy one, the number of a rating
-    /// (`4.5`).
+    /// a percentage (`72%`) for a range of 0 to 1 or 0 to 100, else its
+    /// value and its range (`8 of 10`), `busy` for a busy one, the number
+    /// of a rating (`4.5`).
     pub fn readout(&self) -> String {
         if let Some(text) = self.text.as_deref().filter(|t| !t.trim().is_empty()) {
             return text.to_string();
@@ -623,8 +624,27 @@ impl Indicator {
         match (self.kind, self.value) {
             (IndicatorKind::Rating, Some(value)) => number_text(value),
             (_, None) | (IndicatorKind::Busy, _) => "busy".into(),
+            // A range that is no share (not 0 to 1, not 0 to 100) is read
+            // as its value and its ends: `8 of 10`, `40 (20 to 80)`.
+            (_, Some(value)) if !self.share_like() => {
+                if self.min == 0.0 {
+                    format!("{} of {}", number_text(value), number_text(self.max))
+                } else {
+                    format!(
+                        "{} ({} to {})",
+                        number_text(value),
+                        number_text(self.min),
+                        number_text(self.max)
+                    )
+                }
+            }
             _ => format!("{:.0}%", self.share().unwrap_or(0.0) * 100.0),
         }
+    }
+
+    /// Whether its range is a share's: 0 to 1, or 0 to 100.
+    fn share_like(&self) -> bool {
+        self.min == 0.0 && (self.max == 1.0 || self.max == 100.0)
     }
 
     /// What a reader says of it: its label, then its [readout](Self::readout)

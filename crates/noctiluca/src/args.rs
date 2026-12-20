@@ -97,8 +97,8 @@ usage: noctiluca [OPTIONS] [URL | FILE | KEYWORD WORDS…]
        noctiluca action [--session PID] [--json] VERB [ARGS…]
 
   --reader | --projection | --pixels | --raster
-                                       the first view (default: projection;
-                                       pixels needs Kitty graphics)
+                                       the first view (default: pixels with
+                                       Kitty graphics, else projection)
   --view NAME                          the same: projection, reader, pixels, raster
   --audio                              let pages play sound over SSH too (on by
                                        default here, off over SSH: it plays where
@@ -106,8 +106,9 @@ usage: noctiluca [OPTIONS] [URL | FILE | KEYWORD WORDS…]
   --mute, --no-audio                   keep pages quiet
   --profile NAME                       keep a profile between runs (opt-in)
   --chrome PATH                        the browser to run (default: a system Chrome)
-  --images ansi|kitty|sixel|iterm2|none
-                                       how images reach the terminal
+  --images kitty|sixel|iterm2|blocks|none
+                                       how images reach the terminal: obeyed as
+                                       given; without it the terminal is asked
   --fps N                              the media frame cap
   --dump text|ax|json                  print the page's model and exit
   --no-js                              turn the page's script off
@@ -282,7 +283,7 @@ pub fn parse_args(args: &[String]) -> Result<Run, String> {
                         .filter(|i| *i != Images::Auto)
                         .ok_or_else(|| {
                             format!(
-                                "--images takes ansi, kitty, sixel, iterm2 or none, not {value:?}"
+                                "--images takes blocks, kitty, sixel, iterm2 or none, not {value:?}"
                             )
                         })?,
                 );
@@ -535,7 +536,7 @@ mod tests {
         assert!(
             parse(&["--images", "png"])
                 .unwrap_err()
-                .contains("ansi, kitty")
+                .contains("blocks, kitty")
         );
         assert!(parse(&["--fps", "0"]).is_err());
         assert!(parse(&["--profile", "../x"]).is_err());

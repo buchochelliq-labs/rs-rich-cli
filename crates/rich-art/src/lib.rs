@@ -208,6 +208,10 @@ pub mod tiles;
 
 #[cfg(feature = "image")]
 #[cfg_attr(docsrs, doc(cfg(feature = "image")))]
+pub mod cells;
+
+#[cfg(feature = "image")]
+#[cfg_attr(docsrs, doc(cfg(feature = "image")))]
 pub mod decode;
 
 #[cfg(feature = "image")]

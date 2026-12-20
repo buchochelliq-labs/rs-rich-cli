@@ -88,6 +88,103 @@ impl ImagePresentation {
         Self::new(pixels, features.kitty_features(), formats)
     }
 
+    /// What this terminal shows, asked of the terminal itself: a Kitty
+    /// graphics query, `XTVERSION` and the device attributes
+    /// ([`rich_ext::graphics::query_graphics`]), waiting at most `timeout`;
+    /// then the environment's hints where it did not answer. Returns the
+    /// policy and why, for people: the protocol in use and, when it steps
+    /// down to cells, the reason. Call it before the app takes the
+    /// terminal over ([`App::run`](crate::App::run)).
+    pub fn probe(timeout: std::time::Duration) -> (Self, String) {
+        let env = rich_ext::capabilities::SystemEnvironment;
+        use rich_ext::capabilities::Environment;
+        let reply = if env.is_terminal() {
+            rich_ext::graphics::query_graphics(timeout)
+        } else {
+            None
+        };
+        Self::from_reply(&env, reply.as_ref())
+    }
+
+    /// [`probe`](Self::probe)'s rule, over `env` and what the terminal
+    /// answered (`None`: it was not asked, or could not be). An explicit
+    /// `RICH_GRAPHICS`, `RICH_SIXEL` or `RICH_KITTY_PLACEHOLDERS` wins; then
+    /// the terminal's answers; then the environment's hints.
+    pub fn from_reply(
+        env: &dyn rich_ext::capabilities::Environment,
+        reply: Option<&rich_ext::graphics::GraphicsReply>,
+    ) -> (Self, String) {
+        use rich_ext::capabilities::{Capabilities, Graphics, Origin};
+        let report = Capabilities::detect(env);
+        let features = Capabilities::graphics_features(env);
+        let said = |name: &str| env.var(name).is_some_and(|v| !v.is_empty());
+        let explicit =
+            said("RICH_GRAPHICS") || said("RICH_SIXEL") || said("RICH_KITTY_PLACEHOLDERS");
+        let from_env = || {
+            let found = Self::from_environment(env);
+            let mut why = report.graphics.reason.clone();
+            if report.graphics.value == Graphics::Kitty && found.pixels == Pixels::Cells {
+                why.push_str(
+                    ", but Kitty's Unicode placeholders are not established \
+                     (RICH_KITTY_PLACEHOLDERS=1 asserts them)",
+                );
+            }
+            (found, why)
+        };
+        if explicit {
+            return from_env();
+        }
+        let Some(reply) = reply.filter(|r| r.answered) else {
+            let (found, why) = from_env();
+            let asked = if reply.is_some() {
+                "the terminal answered no query"
+            } else {
+                "the terminal was not asked"
+            };
+            return (found, format!("{why} ({asked})"));
+        };
+        let graphics = reply.graphics().unwrap_or_else(|| {
+            rich_ext::capabilities::Field::new(Graphics::None, Origin::Default, "")
+        });
+        let mut formats = PixelFormats::cells();
+        if reply.unicode_placeholders() {
+            formats = formats.with(Pixels::Kitty);
+        }
+        if reply.iterm() {
+            formats = formats.with(Pixels::Iterm);
+        }
+        if reply.sixel {
+            formats = formats.with(Pixels::Sixel);
+        }
+        let pixels = match graphics.value {
+            Graphics::Kitty => Pixels::Kitty,
+            Graphics::Iterm => Pixels::Iterm,
+            Graphics::Sixel => Pixels::Sixel,
+            _ => Pixels::Cells,
+        };
+        let kitty = KittyFeatures::default()
+            .unicode_placeholders(reply.unicode_placeholders())
+            .native_animation(
+                features.native_animation.value
+                    || (reply.unicode_placeholders()
+                        && reply.terminal_name().as_deref() == Some("kitty")),
+            );
+        (Self::new(pixels, kitty, formats), graphics.reason)
+    }
+
+    /// Images in `pixels` because the user said so (a `--images` flag, a
+    /// config key): no evidence is asked for, and Kitty's placeholders are
+    /// taken as given. What the terminal was found to have otherwise stays
+    /// in [`formats`](Self::formats), for stepping down.
+    #[must_use]
+    pub fn asserted(self, pixels: Pixels) -> Self {
+        let mut kitty = self.kitty;
+        if pixels == Pixels::Kitty {
+            kitty.unicode_placeholders = true;
+        }
+        Self::new(pixels, kitty, self.formats.with(pixels))
+    }
+
     /// Images in `pixels`, given what the terminal has: cells when `formats` lacks it, or Kitty without its placeholders.
     pub fn new(pixels: Pixels, kitty: KittyFeatures, formats: PixelFormats) -> Self {
         let pixels = if formats.contains(pixels)
@@ -2177,6 +2274,58 @@ mod tests {
         assert!(out.contains("\"1;1;64;16"), "{out:?}");
         assert!(!out.contains("\"1;1;64;32"), "{out:?}");
         assert!(out.contains("\"1;1;32;16"), "{out:?}");
+    }
+
+    #[test]
+    fn the_terminals_answers_choose_the_protocol_and_say_why() {
+        use rich_ext::capabilities::MapEnvironment;
+        use rich_ext::graphics::parse_graphics_replies;
+        let env = MapEnvironment::tty().var("TERM", "xterm-256color");
+        // Kitty, though no variable names it (over SSH, say).
+        let kitty =
+            parse_graphics_replies(b"\x1b_Gi=31;OK\x1b\\\x1bP>|kitty(0.36.1)\x1b\\\x1b[?62;c");
+        let (found, why) = ImagePresentation::from_reply(&env, Some(&kitty));
+        assert_eq!(found.pixels(), Pixels::Kitty, "{why}");
+        assert!(found.kitty_features().unicode_placeholders && found.native_kitty_animation());
+        // WezTerm: inline images, with Sixel to step down to.
+        let wezterm = parse_graphics_replies(
+            b"\x1b_Gi=31;OK\x1b\\\x1bP>|WezTerm 20240203\x1b\\\x1b[?65;4;6c",
+        );
+        let (found, _) = ImagePresentation::from_reply(&env, Some(&wezterm));
+        assert_eq!(found.pixels(), Pixels::Iterm);
+        assert!(
+            found.formats().contains(Pixels::Sixel) && !found.formats().contains(Pixels::Kitty)
+        );
+        // A terminal with nothing: cells, and the reason names it.
+        let plain = parse_graphics_replies(b"\x1bP>|XTerm(390)\x1b\\\x1b[?64;1;2c");
+        let (found, why) = ImagePresentation::from_reply(&env, Some(&plain));
+        assert_eq!(found.pixels(), Pixels::Cells);
+        assert_eq!(why, "XTerm(390): no graphics protocol");
+        // No answer: the environment's hints, as before.
+        let hinted = MapEnvironment::tty().var("TERM", "xterm-kitty");
+        let (found, why) = ImagePresentation::from_reply(&hinted, None);
+        assert_eq!(found.pixels(), Pixels::Kitty, "{why}");
+        // An explicit variable wins over what was answered.
+        let forced = MapEnvironment::tty().var("RICH_GRAPHICS", "sixel");
+        let (found, _) = ImagePresentation::from_reply(&forced, Some(&kitty));
+        assert_eq!(found.pixels(), Pixels::Sixel);
+    }
+
+    #[test]
+    fn an_asserted_protocol_is_obeyed_without_evidence() {
+        let nothing = ImagePresentation::new(
+            Pixels::Cells,
+            KittyFeatures::default(),
+            PixelFormats::cells(),
+        );
+        // `with_pixels` still wants evidence of Kitty's placeholders.
+        assert_eq!(nothing.with_pixels(Pixels::Kitty).pixels(), Pixels::Cells);
+        let kitty = nothing.asserted(Pixels::Kitty);
+        assert_eq!(kitty.pixels(), Pixels::Kitty);
+        assert!(kitty.kitty_features().unicode_placeholders);
+        assert_eq!(nothing.asserted(Pixels::Sixel).pixels(), Pixels::Sixel);
+        assert_eq!(nothing.asserted(Pixels::Iterm).pixels(), Pixels::Iterm);
+        assert_eq!(kitty.asserted(Pixels::Cells).pixels(), Pixels::Cells);
     }
 
     #[test]

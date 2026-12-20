@@ -2430,7 +2430,7 @@ outputs [Output { format: Png, path: None }]
 video fps=None kitty=false repeat=None audio=false
 12: TypingDelay(40ms)
 13: Timeout(90s)
-15: Type("noctiluca --images kitty https://www.bbc.com/news")
+15: Type("noctiluca --projection --images kitty https://www.bbc.com/news")
 16: Key { key: Enter, count: 1 }
 17: Wait { pattern: Pattern::regex("BBC"), timeout: None }
 18: Sleep(12s)
@@ -2460,7 +2460,7 @@ outputs [Output { format: Png, path: None }]
 video fps=None kitty=false repeat=None audio=false
 12: TypingDelay(40ms)
 13: Timeout(90s)
-15: Type("noctiluca --images kitty https://github.com/buchochelliq-labs/rs-rich-cli")
+15: Type("noctiluca --projection --images kitty https://github.com/buchochelliq-labs/rs-rich-cli")
 16: Key { key: Enter, count: 1 }
 17: Wait { pattern: Pattern::regex("rs-rich-cli"), timeout: None }
 18: Sleep(10s)
@@ -2567,7 +2567,7 @@ video fps=None kitty=false repeat=None audio=false
 21: Screenshot("twitch-directory")
 22: Type("q")
 23: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
-24: Type("noctiluca --images kitty https://www.twitch.tv/astronomiemuseum")
+24: Type("noctiluca --projection --images kitty https://www.twitch.tv/astronomiemuseum")
 25: Key { key: Enter, count: 1 }
 26: Wait { pattern: Pattern::regex("NOCTILUCA"), timeout: None }
 27: Wait { pattern: Pattern::regex("PLAYING"), timeout: None }
@@ -2585,7 +2585,7 @@ outputs [Output { format: Png, path: None }, Output { format: Gif, path: None }]
 video fps=None kitty=false repeat=None audio=false
 13: TypingDelay(40ms)
 14: Timeout(90s)
-16: Type("noctiluca --images kitty https://en.wikipedia.org/wiki/Noctiluca_scintillans")
+16: Type("noctiluca --projection --images kitty https://en.wikipedia.org/wiki/Noctiluca_scintillans")
 17: Key { key: Enter, count: 1 }
 18: Wait { pattern: Pattern::regex("Noctiluca - Wikipedia"), timeout: None }
 19: Sleep(8s)
@@ -2619,7 +2619,7 @@ outputs [Output { format: Png, path: None }]
 video fps=None kitty=false repeat=None audio=false
 15: TypingDelay(40ms)
 16: Timeout(90s)
-18: Type("noctiluca --images kitty https://www.youtube.com/watch?v=aqz-KE-bpKQ")
+18: Type("noctiluca --projection --images kitty https://www.youtube.com/watch?v=aqz-KE-bpKQ")
 19: Key { key: Enter, count: 1 }
 20: Wait { pattern: Pattern::regex("NOCTILUCA"), timeout: None }
 21: Sleep(15s)

@@ -12,7 +12,7 @@ Set Size 120x40
 Set TypingDelay 40ms
 Set Timeout 90s
 Output png
-Type "noctiluca --images kitty https://www.bbc.com/news"
+Type "noctiluca --projection --images kitty https://www.bbc.com/news"
 Enter
 Wait /BBC/
 Sleep 12s

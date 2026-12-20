@@ -40,9 +40,11 @@ as a normal user, never as root.
   pages play sound, with Play/Pause, Mute/Unmute and volume controls for
   each video and audio. Sound plays on the machine Chrome runs on, never
   over SSH: run over SSH, it plays on the server.
-- **The pixel view**: in a terminal with Kitty graphics, `Alt+X` (or
-  `--pixels`) shows the page as Chrome paints it, sent as tiles only
-  where it changes; clicks, the wheel and keys go to the page.
+- **The pixel view**: the page as Chrome paints it, with link hints,
+  find, scrolling and text selection over it. The first view in a
+  terminal with Kitty graphics, where a scroll sends only the rows that
+  came into view; `Alt+X` (or `--pixels`) elsewhere, in Sixel, iTerm2's
+  images, or block characters with the page's text as terminal text.
 - **Scripts and coding agents**: `--control` (or `--read-only`) listens on
   a socket of your own user; `noctiluca ls` lists the sessions and
   `noctiluca action snapshot`, `click 12`, `type --into 3 TEXT`, … drive

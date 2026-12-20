@@ -75,7 +75,7 @@ The command line wins over the file: `--reader` over `[startup] view`,
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `home` | string | none: an empty page | The page to open when none is named on the command line, and when the address bar is left empty |
-| `view` | `"projection"`, `"reader"`, `"pixels"` or `"raster"` | `"projection"` | The first view. `pixels` is [the pixel view](media.md#the-pixel-view) where the terminal has Kitty graphics, else the projection; `raster` starts the debugging view |
+| `view` | `"projection"`, `"reader"`, `"pixels"` or `"raster"` | unset: [the pixel view](media.md#the-pixel-view) where the terminal has Kitty graphics, else the projection | The first view. `pixels` is the pixel view in whatever the terminal draws (real pixels, or block characters with the page's text); `raster` starts the debugging view |
 | `transparent` | boolean | `false` | Where a page sets no background of its own, let the terminal's background show: in the faithful projection (a page with a background keeps it), and in Chrome's pixels, whose transparency Kitty keeps. `--transparent` sets it for one run |
 
 ## `[look]`
@@ -122,7 +122,8 @@ name Noctiluca does not know is a warning, and only that line is skipped
 |---|---|---|---|
 | `audio` | boolean | `false` | Let pages play sound over SSH too (sound is on by default when Noctiluca runs on your own machine). It plays on the machine Chrome runs on |
 | `fps` | integer, 1 to 60 | `30` | The most frames a second a moving picture (a GIF, a video) shows: a ceiling, not a target (the `bandwidth` decides how many your terminal is sent); video never goes above 30 |
-| `images` | `"auto"`, `"ansi"`, `"kitty"`, `"sixel"`, `"iterm2"` or `"none"` | `"auto"` | How pictures reach the terminal. See [Images](media.md#how-pictures-reach-your-terminal) |
+| `images` | `"auto"`, `"blocks"` (or `"ansi"`), `"kitty"`, `"sixel"`, `"iterm2"` or `"none"` | `"auto"` | How pictures reach the terminal: `auto` asks the terminal, a named mode is obeyed. See [Images](media.md#how-pictures-reach-your-terminal) |
+| `blocks` | `"half"`, `"quadrants"` or `"sextants"` | `"quadrants"` | The block characters [the pixel view](media.md#the-pixel-view) is drawn with where the terminal has no graphics. Sextants (two by three pixels a cell) need a terminal or font with Unicode 13's |
 | `bandwidth` | bytes a second, as `"4M"`, `"256K"` or a number | 4M here, 256K over SSH, then what your terminal is measured taking | What moving pictures may send the terminal, shared by those in view. Unset, it starts as the guess and follows the rate your terminal takes output at: lowered to it, and here (not over SSH) raised to it too, up to 32M. Short of it, a picture steps down Kitty, iTerm2, Sixel, then half blocks |
 
 ## `[adapt]`

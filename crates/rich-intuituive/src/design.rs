@@ -699,6 +699,8 @@ impl Roles {
         // A match of a search over content, and the one the search is on.
         put("find.match", r.on_ink(&r.warning));
         put("find.current", hint.clone());
+        // The part of a hint's label already typed: quieter, same pair.
+        put("hint.typed", with("dim", &r.on_ink(&r.accent)));
         // Buttons: one row; only the main action is solid.
         put("button", block(&r.text));
         put("button.primary", solid.clone());
@@ -883,6 +885,7 @@ pub(crate) fn last_resort(name: &str) -> Option<&'static str> {
         "key" => "bold",
         "highlight" | "hint" | "find.current" => "bold black on yellow",
         "find.match" => "black on yellow",
+        "hint.typed" => "dim black on yellow",
         "shadow" | "shadow.dim" => "on grey15",
         "panel.shadow" => "grey35",
         "backdrop" => "dim",

@@ -41,6 +41,17 @@ pub fn pixels_name(images: Images, pixels: rich_intuituive::Pixels) -> String {
     }
 }
 
+/// [`pixels_name`], and why when the terminal was asked and pictures
+/// stepped down to cells: `CELLS (xterm answered no graphics query)`.
+fn pixels_shown(b: Browser) -> String {
+    let name = pixels_name(b.images.get(), b.pixels.get());
+    let why = b.graphics_why.get();
+    if why.is_empty() || b.pixels.get() != rich_intuituive::Pixels::Cells {
+        return name;
+    }
+    format!("{name} ({})", truncate(&why, 56))
+}
+
 /// The media state as the status bar says it: `media PLAYING 0:03 / 0:05`,
 /// with `muted` when it is.
 pub fn media_state(playback: &Playback) -> String {
@@ -81,7 +92,7 @@ pub fn header_button(column: usize) -> Option<&'static str> {
 /// how its pictures reach the terminal.
 fn mode_chip(b: Browser) -> String {
     let view = b.view.get().name().to_uppercase();
-    let pixels = pixels_name(b.images.get(), b.pixels.get());
+    let pixels = pixels_shown(b);
     format!(" {view} + {pixels} ")
 }
 
@@ -181,6 +192,14 @@ pub fn status(b: Browser) -> Node {
                 markup(&keys_for("find.previous"))
             );
         }
+        if b.view.get() == crate::config::View::Pixels {
+            let mut parts = vec![crate::pixel_view::status(b)];
+            if let Some((node, playback)) = current_media(b) {
+                let stalled = crate::app::picture_stalled(b, node);
+                parts.push(markup(&media_state_shown(&playback, stalled)));
+            }
+            return format!(" {}", parts.join(" | "));
+        }
         let mut parts = vec![b.view.get().name().to_string()];
         // A page with an article says the reader has it, quietly: one key.
         if b.view.get() == crate::config::View::Projection
@@ -248,7 +267,7 @@ pub fn status(b: Browser) -> Node {
 /// The status bar's keys, as it shows them: each one's keys, what it
 /// does, and the action it runs when clicked. The seek pair runs the
 /// forward seek.
-fn key_parts(b: Browser) -> Vec<(String, &'static str, &'static str)> {
+fn key_parts(b: Browser) -> Vec<KeyPart> {
     let keys_for = move |id: &str| b.keymap.with(|k| keys_label(k, id));
     // The start page has its own: what opens a page, and its mascot.
     if b.start.get() {
@@ -258,6 +277,14 @@ fn key_parts(b: Browser) -> Vec<(String, &'static str, &'static str)> {
             .filter(|(keys, _, _)| !keys.is_empty())
             .collect();
         parts.push(("Tab".to_string(), "the lanternfish", ""));
+        // Too narrow for them all: whole keys go, opening and quitting last.
+        let width = usize::from(b.viewport.get().0);
+        for id in ["", "about", "actions", "bookmarks"] {
+            if key_cells(&parts) <= width {
+                break;
+            }
+            parts.retain(|(_, _, part)| *part != id);
+        }
         return parts;
     }
     let mut parts = vec![
@@ -282,8 +309,47 @@ fn key_parts(b: Browser) -> Vec<(String, &'static str, &'static str)> {
             "media.seek_forward",
         ));
         parts.push((keys_for("media.mute"), "mute", "media.mute"));
+        parts.push((keys_for("media.theatre"), "theatre", "media.theatre"));
     }
     parts.push((keys_for("quit"), "quit", "quit"));
+    fit_keys(parts, usize::from(b.viewport.get().0))
+}
+
+/// A key of the row: its keys, what it does, and the action it runs.
+type KeyPart = (String, &'static str, &'static str);
+
+/// The cells a row of `parts` takes: a space, then the parts ` · ` apart.
+fn key_cells(parts: &[KeyPart]) -> usize {
+    1 + parts
+        .iter()
+        .map(|(keys, what, _)| cell_len(keys) + 1 + cell_len(what))
+        .sum::<usize>()
+        + 3 * parts.len().saturating_sub(1)
+}
+
+/// The actions whose keys leave the row first when it is too narrow for
+/// them all, the first to go first. The actions list and quit always
+/// stay.
+const KEYS_TO_DROP: [&str; 7] = [
+    "media.theatre",
+    "media.mute",
+    "media.seek_forward",
+    "reader",
+    "open",
+    "media.play_pause",
+    "hints",
+];
+
+/// The keys of `parts` that fit a row `width` cells wide (a space, then
+/// the parts joined by ` · `): whole parts are dropped, in
+/// [`KEYS_TO_DROP`]'s order, until the rest fit, so none is cut.
+fn fit_keys(mut parts: Vec<KeyPart>, width: usize) -> Vec<KeyPart> {
+    for id in KEYS_TO_DROP {
+        if key_cells(&parts) <= width {
+            break;
+        }
+        parts.retain(|(_, _, part)| *part != id);
+    }
     parts
 }
 
@@ -314,6 +380,65 @@ pub(crate) fn sound_off(far: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_row_of_keys_too_wide_drops_whole_keys_and_keeps_actions_and_quit() {
+        let all: Vec<KeyPart> = [
+            ("f1 actions", "actions"),
+            ("f hints", "hints"),
+            ("o open", "open"),
+            ("r reader", "reader"),
+            ("space play/pause", "media.play_pause"),
+            ("alt+left/alt+right seek", "media.seek_forward"),
+            ("alt+m mute", "media.mute"),
+            ("F theatre", "media.theatre"),
+            ("q quit", "quit"),
+        ]
+        .into_iter()
+        .map(|(text, id): (&'static str, &'static str)| {
+            let (keys, what) = text.rsplit_once(' ').unwrap();
+            (keys.to_string(), what, id)
+        })
+        .collect();
+        let row = |width: usize| {
+            let parts: Vec<String> = fit_keys(all.clone(), width)
+                .into_iter()
+                .map(|(keys, what, _)| format!("{keys} {what}"))
+                .collect();
+            format!(" {}", parts.join(" | "))
+        };
+        // Wide enough: all of them.
+        assert_eq!(
+            row(120),
+            " f1 actions | f hints | o open | r reader | space play/pause | \
+             alt+left/alt+right seek | alt+m mute | F theatre | q quit"
+        );
+        // At 110 columns the theatre key goes, whole; at 100, mute too;
+        // at 80, the seek pair.
+        assert_eq!(
+            row(110),
+            " f1 actions | f hints | o open | r reader | space play/pause | \
+             alt+left/alt+right seek | alt+m mute | q quit"
+        );
+        assert_eq!(
+            row(100),
+            " f1 actions | f hints | o open | r reader | space play/pause | \
+             alt+left/alt+right seek | q quit"
+        );
+        assert_eq!(
+            row(80),
+            " f1 actions | f hints | o open | r reader | space play/pause | q quit"
+        );
+        // No width cuts a key: each row ends with quit, whole, and fits.
+        for width in 22..=130 {
+            let row = row(width);
+            assert!(row.ends_with("q quit"), "{width}: {row:?}");
+            assert!(row.starts_with(" f1 actions"), "{width}: {row:?}");
+            assert!(cell_len(&row) <= width, "{width}: {row:?}");
+        }
+        // Narrower than the two that always stay: those two, uncut.
+        assert_eq!(row(10), " f1 actions | q quit");
+    }
 
     #[test]
     fn the_status_says_why_sound_is_off() {
