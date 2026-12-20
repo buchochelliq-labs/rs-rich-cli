@@ -156,12 +156,17 @@ its lines.
 ## Themes
 
 A `Theme` styles what the framework draws (borders, the focused border,
-panel titles) and names styles for markup. The presets, `Theme::dark()` (the
-default), `Theme::light()` and `Theme::mono()`, each define `accent`,
-`muted`, `good`, `warn` and `bad`:
+panel titles) and names styles for markup. The default is the design
+language's dark theme, `Theme::tide_dark()` ("Tide"; `Theme::tide_light()`
+is its light one): [the design language](design.md) has its roles, levels
+and spacing. The 16-colour presets, `Theme::dark()`, `Theme::light()` and
+`Theme::mono()`, are still there. Every built-in theme defines the roles
+(`primary`, `muted`, `success`, `warning`, `error`, …), which is what app
+code names; the presets' older `good`, `warn` and `bad` are the same
+styles:
 
 ```rust
-label("[accent]ops[/] · [good]12 up[/] · [bad]1 down[/]")
+label("[accent]ops[/] · [success]12 up[/] · [error]1 down[/]")
 ```
 
 Add your own with `Theme::dark().style("brand", Style::parse("bold magenta")?)`,
@@ -214,14 +219,18 @@ Theme::builtin()                      // [(name, Theme)], for a picker
   background. So they work in markup (`[primary-muted]…[/]`) and as
   `$name` in a stylesheet (`background: $surface;`). A colour with an
   alpha is laid over the background.
-- **The names the presets have** come from the palette, so an app written
-  for them follows a palette theme: `accent`, `muted` (`text-muted`),
-  `good`, `warn` and `bad` (`text-success`, `text-warning`, bold
-  `text-error`), `selected` (the block cursor), the buttons' faces, and
-  the borders (`border.focused` is `border`). `screen` is the foreground
-  on the background: `.style("screen")` on the app's root paints the
-  whole screen in the theme.
-- **Built in:** `dark`, `light` and `mono` (the presets, unchanged), then
+- **The roles** come from the palette, so an app that names them follows
+  a palette theme, with the design language's look (the selection's
+  ground and bar, lifted pop-ups, the painted page): `muted`
+  (`text-muted`), `success`, `warning` and `error` (`text-success`,
+  `text-warning`, `text-error`: the palette's colours as text),
+  `selection` (the surface a fifth of the way to primary), the buttons'
+  faces, and the borders (`focus` is Textual's `border`). The older
+  `good`, `warn`, `bad` and `selected` are the same styles. `screen` is
+  the text colour on the background, painted under every cell of a
+  full-screen app.
+- **Built in:** `tide-dark` and `tide-light` (the design language's),
+  `dark`, `light` and `mono` (the presets, unchanged), then
   `textual-dark`, `textual-light`, `nord`, `gruvbox`, `catppuccin-mocha`,
   `dracula`, `tokyo-night`, `monokai`, `flexoki`, `catppuccin-latte`,
   `catppuccin-frappe`, `catppuccin-macchiato`, `solarized-light`,

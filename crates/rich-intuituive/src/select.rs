@@ -450,9 +450,9 @@ impl Node {
     ) -> Node {
         let marks: crate::list::Marks = Rc::new(move |i| match selection.mark_at(i, &key(i)) {
             Mark::None => None,
-            Mark::Selected => Some(("marker.selected", "on yellow")),
-            Mark::Visual => Some(("marker.visual", "on cyan")),
-            Mark::Unset => Some(("marker.unset", "on red")),
+            Mark::Selected => Some(("marker.selected", "reverse")),
+            Mark::Visual => Some(("marker.visual", "reverse dim")),
+            Mark::Unset => Some(("marker.unset", "reverse underline")),
         });
         self.list_marks("selection_markers", marks)
     }
@@ -487,9 +487,9 @@ impl Node {
     ) -> Node {
         let marks: crate::list::Marks = Rc::new(move |i| match selection.mark(&key(i)) {
             Mark::None => None,
-            Mark::Selected => Some(("marker.selected", "on yellow")),
-            Mark::Visual => Some(("marker.visual", "on cyan")),
-            Mark::Unset => Some(("marker.unset", "on red")),
+            Mark::Selected => Some(("marker.selected", "reverse")),
+            Mark::Visual => Some(("marker.visual", "reverse dim")),
+            Mark::Unset => Some(("marker.unset", "reverse underline")),
         });
         self.list_marks("marks_by", marks)
     }

@@ -1313,6 +1313,59 @@ video fps=None kitty=false repeat=None audio=false
 32: Wait { pattern: Pattern::text("serde v1.0.210"), timeout: None }
 33: Sleep(1.5s)
 34: Screenshot("graph")
+== design.tape
+size 100x30
+title Some("intuiTUIve · the design language")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(40ms)
+9: Hide
+10: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/design\" bin/design")
+11: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("design")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("intuiTUIve design"), timeout: None }
+18: Sleep(400ms)
+19: Screenshot("dark")
+20: Key { key: Alt('m'), count: 1 }
+21: Wait { pattern: Pattern::regex("cannot be undone"), timeout: None }
+22: Sleep(300ms)
+23: Screenshot("dialog")
+24: Key { key: Escape, count: 1 }
+25: Key { key: Ctrl('Q'), count: 1 }
+26: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+27: Type("clear")
+28: Key { key: Enter, count: 1 }
+29: Type("INTUITUIVE_THEME=tide-light design")
+30: Key { key: Enter, count: 1 }
+31: Wait { pattern: Pattern::regex("intuiTUIve design"), timeout: None }
+32: Sleep(400ms)
+33: Screenshot("light")
+34: Key { key: Ctrl('Q'), count: 1 }
+35: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+36: Type("clear")
+37: Key { key: Enter, count: 1 }
+38: Type("INTUITUIVE_COLORS=256 design")
+39: Key { key: Enter, count: 1 }
+40: Wait { pattern: Pattern::regex("intuiTUIve design"), timeout: None }
+41: Sleep(400ms)
+42: Screenshot("colours-256")
+43: Key { key: Ctrl('Q'), count: 1 }
+44: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+45: Type("clear")
+46: Key { key: Enter, count: 1 }
+47: Type("INTUITUIVE_COLORS=16 design")
+48: Key { key: Enter, count: 1 }
+49: Wait { pattern: Pattern::regex("intuiTUIve design"), timeout: None }
+50: Sleep(400ms)
+51: Screenshot("colours-16")
+52: Key { key: Ctrl('Q'), count: 1 }
 == disk.tape
 size 90x24
 title Some("disk · diskonaut on intuiTUIve")

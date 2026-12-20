@@ -1,6 +1,4 @@
  1 tools please
-     }                                                                                                                 │
-     out.into_iter()                                                                                                   │
  }                                                                                                                     │
                                                                                                                        │
                                                                                                                        │
@@ -14,20 +12,22 @@
                                                                                                                        │
                                                                                                                        │
                                                                                                                        │
- -    println!("Hell╭─ Quit Cornacai? ─────────────────────────────────────────────────────────────╮                   │
- +    println!("Hell│ Ctrl+O reopens a session the next time, when the agent kept it.              │                   │
-                    │                                                                              │                   │
+ -    println!("Hello");                                                                                               │
+ +    println!("Hello, {name}!");                                                                                      │
+                    ╭─ Quit Cornacai? ─────────────────────────────────────────────────────────────╮                   │
+                    │ Ctrl+O reopens a session the next time, when the agent kept it.              │                   │
+--------------------│                                                                              │                   │
                     │   y  Quit  Ctrl+C again does too                                             │                   │
---------------------│ ▌ n  Stay                                                                    │                   │
+Term : A definition-│ ▌ n  Stay                                                                    │                   │
                     │                                                                              │                   │
-Term : A definition-│ ↑↓ choose   enter confirm   esc deny                                         │                   ┃
+Final paragraph with│ ↑↓ choose   enter confirm   esc deny                                         │                   │
                     ╰──────────────────────────────────────────────────────────────────────────────╯                   ┃
-Final paragraph with a bare URL                                                                                        ┃
-                                                                                                                       ┃
 ❯ slow                                                                                                                 ┃
 ▸ Run Long computation                                                                                   0.0 s ✗ failed┃
                                                                                                                        ┃
-Working on something that takes a while…                                                                               ┃
+working on step 0… working on step 1… working on step 2… working on step 3… working on step 4…                         ┃
+working on step 5… working on step 6… working on step 7… working on step 8… working on step 9…                         ┃
+working on step 10… working on step 11… working on step 12… working on step 13… working on step 14…                    ┃
 Cancelling…                                                                                                            ┃
 The turn was cancelled.                                                                                                ┃
 Plan 3/5 · Fetch the upstream docs · F6 opens it

@@ -929,10 +929,6 @@ pub fn widgets_app(options: Options) -> App {
         let tab = signal(options.tab.min(TABS.len() - 1));
         let strip = tabs(|| TABS.iter().map(|t| t.to_string()).collect(), tab)
             .divider("")
-            .theme_styles([
-                ("tabs.selected", "bold black on cyan"),
-                ("tabs.selected.blur", "bold black on cyan"),
-            ])
             .no_focus()
             .name("tabs")
             .label("Widget families")

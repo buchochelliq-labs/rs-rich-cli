@@ -32,8 +32,9 @@
         font-family: arial;
     }
 
-    .rich-record-r1 { fill: #c5c8c6;font-weight: bold }
-.rich-record-r2 { fill: #c5c8c6 }
+    .rich-record-r1 { fill: #dbe1ec;font-weight: bold }
+.rich-record-r2 { fill: #dbe1ec }
+.rich-record-r3 { fill: #c5c8c6 }
     </style>
 
     <defs>
@@ -77,17 +78,17 @@
             </g>
         
     <g transform="translate(9, 41)" clip-path="url(#rich-record-clip-terminal)">
-    
+    <rect fill="#0f131a" x="0" y="1.5" width="97.6" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="97.6" y="1.5" width="390.4" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="25.9" width="488" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="50.3" width="488" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="74.7" width="488" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="99.1" width="488" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="123.5" width="488" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="147.9" width="488" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="172.3" width="488" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="196.7" width="488" height="24.65" shape-rendering="crispEdges"/><rect fill="#0f131a" x="0" y="221.1" width="488" height="24.65" shape-rendering="crispEdges"/>
     <g class="rich-record-matrix">
-    <text class="rich-record-r1" x="0" y="20" textLength="97.6" clip-path="url(#rich-record-line-0)">Cornacai</text><text class="rich-record-r2" x="97.6" y="20" textLength="390.4" clip-path="url(#rich-record-line-0)">&#160;needs&#160;50&#160;columns&#160;and&#160;12&#160;rows.&#160;&#160;</text><text class="rich-record-r2" x="488" y="20" textLength="12.2" clip-path="url(#rich-record-line-0)">
-</text><text class="rich-record-r2" x="0" y="44.4" textLength="488" clip-path="url(#rich-record-line-1)">Make&#160;the&#160;terminal&#160;larger;&#160;Ctrl+Q&#160;quits.&#160;</text><text class="rich-record-r2" x="488" y="44.4" textLength="12.2" clip-path="url(#rich-record-line-1)">
-</text><text class="rich-record-r2" x="488" y="68.8" textLength="12.2" clip-path="url(#rich-record-line-2)">
-</text><text class="rich-record-r2" x="488" y="93.2" textLength="12.2" clip-path="url(#rich-record-line-3)">
-</text><text class="rich-record-r2" x="488" y="117.6" textLength="12.2" clip-path="url(#rich-record-line-4)">
-</text><text class="rich-record-r2" x="488" y="142" textLength="12.2" clip-path="url(#rich-record-line-5)">
-</text><text class="rich-record-r2" x="488" y="166.4" textLength="12.2" clip-path="url(#rich-record-line-6)">
-</text><text class="rich-record-r2" x="488" y="190.8" textLength="12.2" clip-path="url(#rich-record-line-7)">
-</text><text class="rich-record-r2" x="488" y="215.2" textLength="12.2" clip-path="url(#rich-record-line-8)">
+    <text class="rich-record-r1" x="0" y="20" textLength="97.6" clip-path="url(#rich-record-line-0)">Cornacai</text><text class="rich-record-r2" x="97.6" y="20" textLength="390.4" clip-path="url(#rich-record-line-0)">&#160;needs&#160;50&#160;columns&#160;and&#160;12&#160;rows.&#160;&#160;</text><text class="rich-record-r3" x="488" y="20" textLength="12.2" clip-path="url(#rich-record-line-0)">
+</text><text class="rich-record-r2" x="0" y="44.4" textLength="488" clip-path="url(#rich-record-line-1)">Make&#160;the&#160;terminal&#160;larger;&#160;Ctrl+Q&#160;quits.&#160;</text><text class="rich-record-r3" x="488" y="44.4" textLength="12.2" clip-path="url(#rich-record-line-1)">
+</text><text class="rich-record-r3" x="488" y="68.8" textLength="12.2" clip-path="url(#rich-record-line-2)">
+</text><text class="rich-record-r3" x="488" y="93.2" textLength="12.2" clip-path="url(#rich-record-line-3)">
+</text><text class="rich-record-r3" x="488" y="117.6" textLength="12.2" clip-path="url(#rich-record-line-4)">
+</text><text class="rich-record-r3" x="488" y="142" textLength="12.2" clip-path="url(#rich-record-line-5)">
+</text><text class="rich-record-r3" x="488" y="166.4" textLength="12.2" clip-path="url(#rich-record-line-6)">
+</text><text class="rich-record-r3" x="488" y="190.8" textLength="12.2" clip-path="url(#rich-record-line-7)">
+</text><text class="rich-record-r3" x="488" y="215.2" textLength="12.2" clip-path="url(#rich-record-line-8)">
 </text>
     </g>
     </g>

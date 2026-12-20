@@ -154,6 +154,9 @@ pub(crate) struct Runtime {
     pub(crate) focus_later: Cell<Option<NodeId>>,
     /// What widgets draw over their neighbours ([`crate::float`]), by node.
     pub(crate) floats: RefCell<HashMap<NodeId, crate::float::Float>>,
+    /// What the app's theme sets besides styles (the selection's bar, the
+    /// default paddings), for widgets as they measure and draw.
+    pub(crate) look: Cell<crate::design::Look>,
 }
 
 thread_local! {
@@ -248,6 +251,7 @@ impl Runtime {
                 focus: Cell::new(None),
                 focus_later: Cell::new(None),
                 floats: RefCell::new(HashMap::new()),
+                look: Cell::new(crate::design::Look::CLASSIC),
                 locals: RefCell::new(HashMap::new()),
                 next_local: Cell::new(0),
             });

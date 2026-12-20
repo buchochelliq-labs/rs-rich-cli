@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "tape": "docs/tapes/design.tape",
+  "tape_fnv1a64": "f7391f575da22716",
+  "recorder": "rs-rich-record 0.1.1",
+  "rich": "rich (rs-rich-cli) 0.1.1",
+  "commit": "19990a0091ebd69bd6b4a7fab1de599ae1f63653",
+  "screenshots": [
+    "dark",
+    "dialog",
+    "light",
+    "colours-256",
+    "colours-16"
+  ],
+  "note": "Every frame is real output of the program under test on a PTY."
+}

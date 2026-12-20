@@ -203,7 +203,7 @@ impl Widget for Split {
         let style = if self.dragging || self.over.get() {
             cx.style("split.divider.hover", "bold")
         } else {
-            cx.style("split.divider", "bright_black")
+            cx.style("split.divider", "border")
         };
         // Decoration: blank in text mode, so it is not read out.
         let text = crate::a11y::text_mode();

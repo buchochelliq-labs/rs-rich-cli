@@ -4,17 +4,17 @@
 ┃ v2.14.0           ┃ ┃ v1.9.3            ┃ ┃ v3.2.1            ┃ ┃ v0.8.7               ┃
 ┗━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ Deploys ──────────────────────────────────────────────────────────────────────────────╮
-│When      Service  Version By                                                           │
-│09:42     checkout v2.14.0 Sam                                                          │
-│09:15     search   v3.2.1  Priya                                                        │
-│Yesterday payments v1.9.3  Lena                                                         │
-│Yesterday images   v0.8.7  Priya                                                        │
-│Mon       checkout v2.13.2 Sam                                                          │
-│Mon       search   v3.2.0  Lena                                                         │
+│  When      Service  Version By                                                         │
+│  09:42     checkout v2.14.0 Sam                                                        │
+│  09:15     search   v3.2.1  Priya                                                      │
+│  Yesterday payments v1.9.3  Lena                                                       │
+│  Yesterday images   v0.8.7  Priya                                                      │
+│  Mon       checkout v2.13.2 Sam                                                        │
+│  Mon       search   v3.2.0  Lena                                                       │
 │                                                                                        │
+│                                 ╭───────────────────────────────────────────────────╮  │
+│                                 │ stylesheet: line 18:11: `grey500` is not a colour │  │
+│                                 ╰───────────────────────────────────────────────────╯  │
 │                                                                                        │
-│                                                                                        │
-│                                                                                        │
-│                                   ╭───────────────────────────────────────────────────╮│
-╰───────────────────────────────────│ stylesheet: line 18:11: `grey500` is not a colour │╯
- tab moves · space takes a service d╰───────────────────────────────────────────────────╯
+╰────────────────────────────────────────────────────────────────────────────────────────╯
+ tab moves · space takes a service down or up · q quits

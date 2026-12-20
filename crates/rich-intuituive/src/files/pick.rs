@@ -222,12 +222,10 @@ pub fn pick_files(
 
 /// [`pick_files`]'s keys, at its foot.
 fn hint_many() -> Node {
-    label(
-        "[bright_black]space[/] mark  [bright_black]enter[/] pick  [bright_black]h/l[/] up/into  [bright_black]esc[/] cancel",
-    )
+    label("[muted]space[/] mark  [muted]enter[/] pick  [muted]h/l[/] up/into  [muted]esc[/] cancel")
 }
 
 /// The keys, at the picker's foot.
 fn hint() -> Node {
-    label("[bright_black]enter[/] pick  [bright_black]h/l[/] up/into  [bright_black]esc[/] cancel")
+    label("[muted]enter[/] pick  [muted]h/l[/] up/into  [muted]esc[/] cancel")
 }

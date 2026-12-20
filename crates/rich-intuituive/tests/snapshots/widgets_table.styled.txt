@@ -1,4 +1,4 @@
- Block  Text  List [bold black on cyan] Table [/] Tabs  Scrollbar  Calendar  Popup  Borders  Custom
+ Block  Text  List [bold underline] Table [/] Tabs  Scrollbar  Calendar  Popup  Borders  Custom
 [bright_cyan]╭─[/][bold bright_cyan] Table [/][bright_cyan]──────────────────────────────────────────────────────────────────────╮[/]
 [bright_cyan]│[/][bold]   Dish                                   Course                Price     Time[/][bright_cyan]│[/]
 [bright_cyan]│[/]                                                                              [bright_cyan]│[/]

@@ -1610,8 +1610,9 @@ impl Sent {
     }
 
     /// Move rows `top`..`bottom` by `by` (up when positive), as the
-    /// terminal did: the rows it opened are blank.
-    fn shift(&mut self, top: u16, bottom: u16, by: i32) {
+    /// terminal did: the rows it opened are blank, or, `unknown`, cells no
+    /// screen holds, so that they are written.
+    fn shift(&mut self, top: u16, bottom: u16, by: i32, unknown: bool) {
         let width = self.width as usize;
         let rows = (bottom - top) as i32;
         let n = by.unsigned_abs() as u16;
@@ -1636,7 +1637,12 @@ impl Sent {
         debug_assert!(rows > by.abs());
         for y in opened {
             let row = y as usize * width;
-            self.cells[row..row + width].fill(Cell::blank());
+            self.cells[row..row + width].fill(if unknown {
+                // A control never reaches a cell (it becomes its picture).
+                Cell::new("\u{7f}", 1, StyleId::NONE)
+            } else {
+                Cell::blank()
+            });
         }
     }
 }
@@ -1881,6 +1887,38 @@ pub struct Painter {
     covering: bool,
     /// The move [`PaintStrategy::Best`] found for this frame.
     found: Option<Shift>,
+    /// The colours under every cell (see [`set_ground`](Painter::set_ground)).
+    ground: Option<Ground>,
+}
+
+/// A painter's ground: the colours a cell takes where its own style sets
+/// none.
+#[derive(Clone, Debug, PartialEq)]
+struct Ground {
+    style: Style,
+    /// Its colours as true-colour triplets, where they are ones.
+    fg: Option<Rgb>,
+    bg: Option<Rgb>,
+}
+
+impl Ground {
+    fn of(style: &Style) -> Option<Ground> {
+        let style = Style::from_color(style.color().cloned(), style.bgcolor().cloned());
+        if style.color().is_none() && style.bgcolor().is_none() {
+            return None;
+        }
+        let rgb = |color: Option<&rich::Color>| {
+            color
+                .filter(|c| c.kind == rich::color::ColorType::Truecolor)
+                .and_then(rich::Color::get_truecolor)
+                .map(|t| [t.red, t.green, t.blue])
+        };
+        Some(Ground {
+            fg: rgb(style.color()),
+            bg: rgb(style.bgcolor()),
+            style,
+        })
+    }
 }
 
 impl std::fmt::Debug for Painter {
@@ -2085,7 +2123,64 @@ impl Painter {
             covered: Vec::new(),
             covering: false,
             found: None,
+            ground: None,
         }
+    }
+
+    /// Paint over `ground`'s colours: every cell takes its text colour and
+    /// its background where the cell's own style sets none, as if the
+    /// terminal's default colours were these. An app's theme gives its
+    /// screen a background this way without a cell of the [`Screen`]
+    /// saying so. Only the style's two colours count; `None` (the
+    /// default) is the terminal's own. Changing it starts the next paint
+    /// over.
+    ///
+    /// Blank runs are then written as spaces, not erased (a terminal
+    /// without background-colour erase would show its own background),
+    /// and the rows a scroll opens are written whole.
+    ///
+    /// ```
+    /// use rich::{ColorSystem, Style};
+    /// use rich_ext::surface::{Painter, Rect, Screen};
+    ///
+    /// let mut screen = Screen::new(3, 1);
+    /// screen.put(0, 0, 'a', rich_ext::frame::StyleId::NONE);
+    /// let mut painter = Painter::new(Some(ColorSystem::Truecolor));
+    /// painter.set_ground(Some(&Style::parse("#dbe1ec on #0f131a").unwrap()));
+    /// let out = painter.paint(&screen, &[Rect::new(0, 0, 3, 1)]);
+    /// assert!(out.contains("38;2;219;225;236;48;2;15;19;26m"), "{out:?}");
+    /// // The blanks after it are spaces on the ground, not an erase.
+    /// assert!(out.contains("a  "), "{out:?}");
+    /// ```
+    pub fn set_ground(&mut self, ground: Option<&Style>) {
+        let ground = ground.and_then(Ground::of);
+        if ground != self.ground {
+            self.ground = ground;
+            self.codes.clear();
+            self.rgb_codes.clear();
+            self.changes.clear();
+            self.previous = None;
+        }
+    }
+
+    /// A true-colour pair's colours with the ground's under them; `None`
+    /// for a style that is no pair, or whose missing colour the ground
+    /// gives as something other than a true colour.
+    fn pair(&self, screen: &Screen, style: StyleId) -> Option<(Option<Rgb>, Option<Rgb>)> {
+        let pair = screen.styles.look_rgb(style)?;
+        let Some(ground) = &self.ground else {
+            return Some(pair);
+        };
+        let under = |own: Option<Rgb>, rgb: Option<Rgb>, set: bool| match (own, rgb) {
+            (Some(own), _) => Some(Some(own)),
+            (None, Some(rgb)) => Some(Some(rgb)),
+            (None, None) if set => None,
+            (None, None) => Some(None),
+        };
+        Some((
+            under(pair.0, ground.fg, ground.style.color().is_some())?,
+            under(pair.1, ground.bg, ground.style.bgcolor().is_some())?,
+        ))
     }
 
     /// Whether rows may be moved with the terminal's own scrolling (SU, SD
@@ -2818,7 +2913,9 @@ impl Painter {
         // Where the cursor is now is the terminal's business.
         pen.at = None;
         if let Some(previous) = &mut self.previous {
-            previous.shift(shift.top, shift.bottom, shift.by);
+            // Over a ground the rows opened are the terminal's colour,
+            // not the ground's: written again.
+            previous.shift(shift.top, shift.bottom, shift.by, self.ground.is_some());
         }
     }
 
@@ -3041,7 +3138,7 @@ impl Painter {
                     // A change of style: at most a reset and its parameters.
                     cost += match screen.styles.look_rgb(cell.style) {
                         Some(_) => 40,
-                        None if cell.style == StyleId::NONE => 4,
+                        None if cell.style == StyleId::NONE && self.ground.is_none() => 4,
                         None => 4 + self.sgr(screen, cell.style).full.len(),
                     };
                 }
@@ -3069,6 +3166,9 @@ impl Painter {
     /// Whether the cell at `x`, `y` is a space with no style the terminal
     /// shows on a blank: what erasing leaves.
     fn plain_blank(&mut self, screen: &Screen, x: u16, y: u16) -> bool {
+        if self.ground.is_some() {
+            return false;
+        }
         let cell = screen.cell(x, y);
         if cell.len != 1 || cell.bytes[0] != b' ' || cell.width != 1 {
             return false;
@@ -3090,9 +3190,16 @@ impl Painter {
             self.codes.resize(style.index() + 1, None);
         }
         let system = self.system;
-        self.codes[style.index()].get_or_insert_with(|| match (screen.style(style), system) {
-            (Some(s), Some(system)) => Sgr::parse(&s.ansi_codes(system)),
-            _ => Sgr::default(),
+        let ground = self.ground.as_ref().map(|ground| &ground.style);
+        self.codes[style.index()].get_or_insert_with(|| {
+            match (screen.style(style), ground, system) {
+                (Some(s), Some(ground), Some(system)) => {
+                    Sgr::parse(&ground.combine(s).ansi_codes(system))
+                }
+                (None, Some(ground), Some(system)) => Sgr::parse(&ground.ansi_codes(system)),
+                (Some(s), None, Some(system)) => Sgr::parse(&s.ansi_codes(system)),
+                _ => Sgr::default(),
+            }
         })
     }
 
@@ -3104,7 +3211,7 @@ impl Painter {
         // straight to the colours.
         if pen.link.is_none()
             && let (Some(pair), Some(ColorSystem::Truecolor), Some(old)) =
-                (screen.styles.look_rgb(style), self.system, pen.rgb)
+                (self.pair(screen, style), self.system, pen.rgb)
         {
             if old != pair {
                 rgb_delta(old, pair, self.rgb_codes.get(style, pair), out);
@@ -3130,8 +3237,7 @@ impl Painter {
             }
             pen.link = link.map(str::to_string);
         }
-        if let (Some(pair), Some(ColorSystem::Truecolor)) =
-            (screen.styles.look_rgb(style), self.system)
+        if let (Some(pair), Some(ColorSystem::Truecolor)) = (self.pair(screen, style), self.system)
         {
             // A colour pair in true colour: written straight from the
             // colours, as `Style::ansi_codes` would, with nothing cached,
@@ -3792,6 +3898,72 @@ mod tests {
         narrow.blit(&source, source.area(), 0, 0);
         assert_eq!(narrow.plain(), ["ab "]);
         assert_eq!(narrow.cell(2, 0).width, 1);
+    }
+
+    #[test]
+    fn a_ground_goes_under_every_cell_and_blanks_are_written() {
+        let ground = Style::parse("#dbe1ec on #0f131a").unwrap();
+        let mut screen = Screen::new(6, 2);
+        let bold = screen.intern(Some(&Style::parse("bold").unwrap()));
+        screen.put(0, 0, 'a', StyleId::NONE);
+        screen.put(1, 0, 'b', bold);
+        screen.put_rgb(2, 0, 'c', Some([1, 2, 3]), None);
+        let mut painter = Painter::new(Some(ColorSystem::Truecolor));
+        painter.set_ground(Some(&ground));
+        let out = painter.paint(&screen, &[screen.area()]);
+        // The unstyled cell, the bold one and the pair without a background
+        // all sit on the ground; no blank is erased.
+        assert!(out.contains("38;2;219;225;236;48;2;15;19;26ma"), "{out:?}");
+        assert!(out.contains("38;2;1;2;3"), "{out:?}");
+        assert!(!out.contains("\x1b[K") && !out.contains('X'), "{out:?}");
+        assert_eq!(out.matches(' ').count(), 9, "{out:?}");
+        // Without it, the same screen starts over and erases its blanks.
+        painter.set_ground(None);
+        let out = painter.paint(&screen, &[screen.area()]);
+        assert!(out.starts_with("\x1b[0m\x1b[H\x1b[2J"), "{out:?}");
+        assert!(!out.contains("48;2;15;19;26"), "{out:?}");
+    }
+
+    #[test]
+    fn a_ground_of_palette_colours_is_written_in_them() {
+        let ground = Style::parse("color(254) on color(233)").unwrap();
+        let mut screen = Screen::new(2, 1);
+        screen.put_rgb(0, 0, 'c', Some([1, 2, 3]), None);
+        let mut painter = Painter::new(Some(ColorSystem::Truecolor));
+        painter.set_ground(Some(&ground));
+        let out = painter.paint(&screen, &[screen.area()]);
+        assert!(out.contains("48;5;233"), "{out:?}");
+        assert!(out.contains("38;2;1;2;3"), "{out:?}");
+    }
+
+    #[test]
+    fn rows_a_scroll_opens_over_a_ground_are_written() {
+        let ground = Style::parse("on #0f131a").unwrap();
+        let mut painter = Painter::new(Some(ColorSystem::Truecolor));
+        painter.set_strategy(PaintStrategy::Scroll);
+        painter.set_ground(Some(&ground));
+        let mut screen = Screen::new(4, 6);
+        let rows = |screen: &mut Screen, from: u8| {
+            for y in 0..6u16 {
+                let c = char::from(b'a' + from + y as u8);
+                for x in 0..4 {
+                    screen.put(
+                        x,
+                        y,
+                        if y == 5 && from > 0 { ' ' } else { c },
+                        StyleId::NONE,
+                    );
+                }
+            }
+        };
+        rows(&mut screen, 0);
+        painter.paint(&screen, &[screen.area()]);
+        // Every row moves up one; the row opened at the bottom is blank.
+        rows(&mut screen, 1);
+        let out = painter.paint(&screen, &[screen.area()]);
+        assert_eq!(painter.stats().strategy, PaintStrategy::Scroll);
+        // The blank row is written on the ground, not left as it opened.
+        assert!(out.contains("48;2;15;19;26m    "), "{out:?}");
     }
 
     #[test]

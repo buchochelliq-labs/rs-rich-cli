@@ -311,11 +311,10 @@ impl StatusBar {
                 let name = (segment.style)();
                 if let Some((fraction, width)) = &segment.gauge {
                     let fill = match name.as_str() {
-                        "status_bar.gauge" => theme_style(console, &name, "black on green"),
+                        "status_bar.gauge" => theme_style(console, &name, "reverse"),
                         _ => theme_style(console, &name, &name),
                     };
-                    let rest =
-                        theme_style(console, "status_bar.gauge.rest", "white on bright_black");
+                    let rest = theme_style(console, "status_bar.gauge.rest", "selection-blur");
                     let cells = gauge_cells(&markup, fraction(), *width, &fill, &rest);
                     return Some(Shown {
                         at,
@@ -1015,7 +1014,7 @@ impl Widget for KeyHints {
         let key = cx.style("key_hints.key", "bold");
         let desc = cx.style("key_hints.desc", "dim");
         let hint = cx.style("key_hints.hint", "");
-        let disabled = cx.style("key_hints.disabled", "bright_black");
+        let disabled = cx.style("key_hints.disabled", "disabled");
         let sep = cx.style("key_hints.separator", "dim");
         let lines: Vec<Vec<Segment>> = self
             .rows(canvas.width() as usize)

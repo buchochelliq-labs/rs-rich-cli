@@ -3,20 +3,20 @@
   Three stock buttons, each with a look of its own from theme styles: a face,
   a lit top edge and a shaded bottom one, picked while it has the focus or the
   pointer, a╭─ Help ───────────────────────────────────────────────╮
-            │? Search keys ›                                       │
-            │custom                                                │
-            │  ↓  the next button                                  │
-            │  ↑  the button before                                │
+            │ ? Search keys ›                                      │
+            │ custom                                               │
+            │   ↓  the next button                                 │
+            │   ↑  the button before                               │
             │                                                      │
-            │  ←  the tab before                                   │
-            │  →  the next tab                                     │
-            │  q  quit                                             │
-            │  1  the Block tab                                    │
-            │  2  the Text tab                                     │
-            │  3  the List tab                                     │
-            │  4  the Table tab                                    │
-            │  5  the Tabs tab                                     │
-            │  15 keys · more below · type to search · ↑↓ scroll · │
+            │   ←  the tab before                                  │
+            │   →  the next tab                                    │
+            │   q  quit                                            │
+            │   1  the Block tab                                   │
+            │   2  the Text tab                                    │
+            │   3  the List tab                                    │
+            │   4  the Table tab                                   │
+            │   5  the Tabs tab                                    │
+            │   15 keys · more below · type to search · ↑↓ scroll  │
             ╰──────────────────────────────────────────────────────╯
 
 

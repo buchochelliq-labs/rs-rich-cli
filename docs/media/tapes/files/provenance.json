@@ -2,9 +2,9 @@
   "schema": 1,
   "tape": "docs/tapes/files.tape",
   "tape_fnv1a64": "19436292d8aab5ce",
-  "recorder": "rs-rich-record 0.1.0",
-  "rich": "rich (rs-rich-cli) 0.1.0",
-  "commit": "72d6d2b9674cfe254372ea55646314020c1d52ae",
+  "recorder": "rs-rich-record 0.1.1",
+  "rich": "rich (rs-rich-cli) 0.1.1",
+  "commit": "85b9222ae873640b383da81f767ea1eee5a07c25",
   "screenshots": [
     "files",
     "files-which",

@@ -8,7 +8,7 @@
   | |\│ on  decorative-images    drop spacers, tracking pixels and icons marked decorative                      ┃│
   |_| │ on  inline-pictures      keep small pictures (emotes, badges, icons) in their line                      ┃│
   ~-..│ on  cap-pictures         cap picture heights; what is under them moves up                               ┃│
-  a we│ off captions             an Image: line under a picture with alt text; browsers show none               ┃│
+  a we│ off captions             an Image: line under a picture with alt text (off: no browser shows one)       ┃│
       │ on  icon-buttons         show buttons as [ label ] from their name; known icons as glyphs [✕]           ┃│
       │ on  snap-grids           snap grids to the width, columns from the cells there are                      ┃│
       │ on  collapse-nav         collapse navigation and sidebars to a row on narrow terminals                  ┃│

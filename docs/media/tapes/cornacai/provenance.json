@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "tape": "docs/tapes/cornacai.tape",
-  "tape_fnv1a64": "d5bc5befc38f2776",
+  "tape_fnv1a64": "58c10fcb14e6a83e",
   "recorder": "rs-rich-record 0.1.1",
   "rich": "rich (rs-rich-cli) 0.1.1",
-  "commit": "06613a80ca9bef4de37848ea13e8d1293042ce93",
+  "commit": "379235396f22d0fd07c179f4eaba69b204923841",
   "screenshots": [
     "mention",
     "review",
