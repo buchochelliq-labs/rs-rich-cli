@@ -2024,6 +2024,8 @@ struct Walker<'a> {
     rect: Option<Rect>,
     /// The box of the last text in [`runs`](Self::runs).
     last: Option<Rect>,
+    /// A box in the line just ended: the next text keeps a space from it.
+    gap: bool,
     marker: Option<String>,
     by_node: HashMap<NodeId, usize>,
     revisions: &'a mut Revisions,
@@ -2032,7 +2034,75 @@ struct Walker<'a> {
 }
 
 impl Walker<'_> {
+    /// Where the text gathered so far ends: how many runs, and the bytes
+    /// of the last.
+    fn mark(&self) -> (usize, usize) {
+        (
+            self.runs.len(),
+            self.runs.last().map_or(0, |r| r.text.len()),
+        )
+    }
+
+    /// The text added since `mark` was taken is a box in the line: when it
+    /// is three characters or more, a space goes in front of it unless
+    /// there is one, and whether it was is returned (then one goes after
+    /// it too, [`Walker::gap`]).
+    fn apart(&mut self, mark: (usize, usize)) -> bool {
+        let (count, bytes) = mark;
+        // Where the added text starts: in the run that was last, or in
+        // the first run after it.
+        let (run, at) = match count.checked_sub(1) {
+            Some(last) if self.runs[last].text.len() > bytes => (last, bytes),
+            _ => (count, 0),
+        };
+        let Some(first) = self.runs.get(run) else {
+            return false;
+        };
+        let added: usize = first.text[at..].chars().count()
+            + self.runs[run + 1..]
+                .iter()
+                .map(|r| r.text.chars().count())
+                .sum::<usize>();
+        let words: String = std::iter::once(&first.text[at..])
+            .chain(self.runs[run + 1..].iter().map(|r| r.text.as_str()))
+            .collect();
+        if added < 3 || words.trim().chars().count() < 3 {
+            return false;
+        }
+        let ends = if at > 0 {
+            first.text[..at].ends_with(char::is_whitespace)
+        } else {
+            run.checked_sub(1)
+                .and_then(|r| self.runs.get(r))
+                .is_none_or(|r| r.text.is_empty() || r.text.ends_with(char::is_whitespace))
+        };
+        if !ends && !first.text[at..].starts_with(char::is_whitespace) {
+            let index = self.runs[run].text[..at].chars().count();
+            self.runs[run].text.insert(at, ' ');
+            if let Some(source) = &mut self.source
+                && let Some(origins) = source.runs.get_mut(run)
+            {
+                origins.insert(index.min(origins.len()), None);
+            }
+        }
+        true
+    }
+
     fn push(&mut self, run: Run, rect: Option<Rect>, node: usize) {
+        // After a box in the line, a space (see [`Walker::apart`]).
+        if std::mem::take(&mut self.gap)
+            && !run.text.starts_with(char::is_whitespace)
+            && !run.text.is_empty()
+            && self
+                .runs
+                .last()
+                .is_some_and(|r| !r.text.is_empty() && !r.text.ends_with(char::is_whitespace))
+        {
+            self.runs.push(Run::plain(" "));
+            if let Some(source) = &mut self.source {
+                source.runs.push(vec![None]);
+            }
+        }
         // A box with no area (Chrome gives some text, an empty inline or
         // an icon's pseudo-element one at the page's origin) says nothing
         // about where the text is: in the union it would stretch the block
@@ -2112,6 +2182,7 @@ impl Walker<'_> {
         let mut origins = self.source.as_mut().map(|s| std::mem::take(&mut s.runs));
         let rect = self.rect.take();
         self.last = None;
+        self.gap = false;
         if !context.pre {
             tidy_origins(&mut runs, origins.as_mut());
         }
@@ -2540,8 +2611,25 @@ impl Walker<'_> {
                 .then(|| property(node, "level").and_then(Value::as_u64).unwrap_or(2) as u8)
         });
         if !is_block && heading.is_none() && !matches!(name, "LI" | "PRE" | "BLOCKQUOTE") {
+            // A box in the line (`inline-block`: a headline's kicker, a
+            // tag, a badge) stands apart from the words around it by its
+            // margin or padding, with no space in the source: it keeps a
+            // space on both sides, or `Ukraine war briefing` runs into the
+            // headline after it. Not a letter or two (letters set one a
+            // box, to animate them).
+            let atomic = laid_out
+                && matches!(
+                    dom.style(i, 0),
+                    "inline-block" | "inline-flex" | "inline-grid"
+                );
+            let before = atomic.then(|| self.mark());
             for &child in &dom.children[i] {
                 self.walk(child, &inner);
+            }
+            if let Some(before) = before
+                && self.apart(before)
+            {
+                self.gap = true;
             }
             return;
         }
@@ -3014,6 +3102,39 @@ impl Walker<'_> {
         let has_entries = dom.children[root]
             .iter()
             .any(|&c| dom.is_element(c) && dom.layout[c].is_some());
+        // A log's entries run down it. A live region whose entries stand
+        // side by side is a carousel (the pattern's `aria-live="polite"`
+        // on a row of cards: a news front's highlights): its cards are the
+        // page's blocks and pictures, and a shelf when it scrolls, never
+        // one log's lines of run-on text. A box that says it is a log is
+        // one.
+        if kind != LogKind::Log {
+            // Its entries' boxes: those of the one box that holds them,
+            // when it has one (the region's list).
+            let boxes_in = |parent: usize| -> Vec<(usize, Rect)> {
+                dom.children[parent]
+                    .iter()
+                    .filter(|&&c| dom.is_element(c) && dom.layout[c].is_some() && dom.shows(c))
+                    .filter_map(|&c| Some((c, dom.rect(c).filter(|r| !r.is_empty())?)))
+                    .collect()
+            };
+            let mut boxes = boxes_in(root);
+            for _ in 0..4 {
+                let [(only, _)] = boxes.as_slice() else { break };
+                boxes = boxes_in(*only);
+            }
+            let boxes: Vec<Rect> = boxes.into_iter().map(|(_, r)| r).collect();
+            let beside = boxes
+                .windows(2)
+                .filter(|pair| {
+                    pair[1].x >= pair[0].right() - 1.0
+                        && (pair[1].y - pair[0].y).abs() < pair[0].height / 2.0
+                })
+                .count();
+            if beside > 0 && 2 * beside >= boxes.len().saturating_sub(1) {
+                return None;
+            }
+        }
         (has_entries && !has_text).then_some(kind)
     }
 
@@ -4443,6 +4564,7 @@ fn build_parts(
         runs: Vec::new(),
         rect: None,
         last: None,
+        gap: false,
         marker: None,
         by_node: HashMap::new(),
         revisions,

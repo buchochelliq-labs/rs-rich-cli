@@ -71,12 +71,15 @@ schemes = []
 [adapt]
 # Terminal adaptations: named rules about constructs, never about a site.
 # Every rule is on but text-over-pictures, which changes what a page
-# means. `a` toggles all of them off and on while browsing, `?` lists
-# them, and --adapt=-RULE or --no-adapt sets them for one run.
+# means, and captions, which no browser shows. `a` toggles all of them off
+# and on while browsing, `?` lists them, and --adapt=-RULE or --no-adapt
+# sets them for one run.
 decorative-images = true
 inline-pictures = true
 cap-pictures = true
-captions = true
+# An "Image: alt text" line under each picture. Off, the alt text stands in
+# a picture's box until the picture is drawn, and where none is drawn.
+captions = false
 icon-buttons = true
 snap-grids = true
 # Genuine source figures/captions and ordinary surrounding flow, measured in cells.
@@ -88,6 +91,8 @@ badge-text = true
 # A one-line bar (a cookie banner) on one row; a label in front of its title.
 one-row-bars = true
 fold-labels = true
+# A word is never broken over rows; what is beside it moves to make room.
+whole-words = true
 collapse-nav = true
 collapse-gaps = true
 text-over-pictures = false

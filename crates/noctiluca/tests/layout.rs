@@ -5,6 +5,16 @@ use noctiluca::__private::layout::{Line, Marks, Piece, projection, reader};
 use noctiluca::__private::testing::snapshot_file;
 use noctiluca::model::{Page, Revisions, build};
 
+/// The default rules with `captions` on, for the tests about that rule:
+/// it is off unless asked for.
+fn captions() -> Marks {
+    use noctiluca::__private::adapt::{Adapt, Rule};
+    Marks {
+        adapt: Adapt::default().with(Rule::Captions, true),
+        ..Marks::default()
+    }
+}
+
 fn page(name: &str) -> Page {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(format!("tests/snapshots/{name}.json"));
@@ -209,20 +219,32 @@ fn a_snapped_grid_item_keeps_its_links_readable() {
 
 #[test]
 fn a_captioned_picture_still_loading_shows_its_alt_text_once() {
-    // A picture with no caption of its own gets "Image: alt" under it; its
-    // box, until the picture comes, no longer says the alt text too (The
-    // Guardian's pictures showed it twice).
-    let lines: Vec<String> = projection(&page("news"), 100, (8.0, 18.0), &Marks::default())
-        .iter()
-        .map(Line::plain)
-        .collect();
+    // With the captions rule, a picture with no caption of its own gets
+    // "Image: alt" under it; its box, until the picture comes, no longer
+    // says the alt text too (The Guardian's pictures showed it twice).
     let alt = "Boats at anchor";
+    let shown = |marks: &Marks| -> Vec<String> {
+        projection(&page("news"), 100, (8.0, 18.0), marks)
+            .iter()
+            .map(Line::plain)
+            .collect()
+    };
+    let lines = shown(&captions());
     let count = lines.iter().filter(|l| l.contains(alt)).count();
     assert!(
         lines.iter().any(|l| l.contains(&format!("Image: {alt}"))),
         "no caption: {lines:#?}"
     );
     assert_eq!(count, 1, "alt text shown {count} times: {lines:#?}");
+    // By default no line of ours: the alt text stands in the picture's
+    // box, once, until the picture is drawn over it.
+    let lines = shown(&Marks::default());
+    assert!(!lines.iter().any(|l| l.contains("Image:")), "{lines:#?}");
+    let count = lines.iter().filter(|l| l.contains(alt)).count();
+    assert_eq!(count, 1, "alt text shown {count} times: {lines:#?}");
+    // In the box: placeholder rows above and under it.
+    let at = lines.iter().position(|l| l.contains(alt)).unwrap();
+    assert!(lines[at - 1].contains('░') && lines[at + 2].contains('░'));
 }
 
 #[test]
@@ -408,7 +430,7 @@ fn caption_grid() -> Page {
 #[test]
 fn a_pictures_caption_in_a_narrowed_grid_item_wraps_and_shows_in_full() {
     let page = caption_grid();
-    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &captions())
         .iter()
         .map(Line::plain)
         .collect();
@@ -900,7 +922,7 @@ fn a_source_dialog_at_the_bottom_is_projected_separately_and_header_stays_pinned
 fn badges_over_a_picture_stay_in_its_cells() {
     use noctiluca::__private::layout::project;
     let page = page("overlays");
-    let projection = project(&page, 100, (8.0, 18.0), &Marks::default());
+    let projection = project(&page, 100, (8.0, 18.0), &captions());
     let lines: Vec<String> = projection.lines.iter().map(Line::plain).collect();
     let region = |alt: &str| {
         let m = page

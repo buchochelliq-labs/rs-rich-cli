@@ -2315,11 +2315,11 @@ fn source_viewport(b: Browser) -> (u16, u16) {
             .and_then(|page| b.config.with(|c| c.site(&page.url).and_then(|s| s.width)))
     });
     let columns = if reflow {
-        configured.unwrap_or(columns).max(80)
+        configured.unwrap_or(page_columns(columns)).max(80)
     } else if view == View::Pixels {
         columns
     } else {
-        configured.unwrap_or(columns)
+        configured.unwrap_or(page_columns(columns))
     };
     (columns, rows.saturating_sub(CHROME_ROWS))
 }
@@ -3463,6 +3463,15 @@ fn projection_view(b: Browser) -> Node {
 #[doc(hidden)]
 pub const CHROME_ROWS: u16 = 4;
 
+/// The columns a page's text has in a terminal `columns` wide: all but the
+/// last, which is the scroll bar's. Chrome lays the page out this wide and
+/// the projection draws it this wide, so no line ends under the bar (a
+/// headline that fills its row lost its last letter there).
+#[doc(hidden)]
+pub fn page_columns(columns: u16) -> u16 {
+    columns.saturating_sub(1).max(1)
+}
+
 /// The byte budget moving pictures (GIFs and videos) share: the config's
 /// `bandwidth`, else rs-rich-art's guess moved to the terminal's measured
 /// output rate ([`OutputRate`]): lowered to it always, and on this machine
@@ -3770,7 +3779,7 @@ pub fn app_with_presentation(
         let port = viewport();
         let presentation = RefCell::new(crate::presentation::Presentation::default());
         let layout = memo(move || {
-            let width = port.get().0;
+            let width = page_columns(port.get().0);
             let marks = Marks {
                 hints: hints
                     .with(|h| {

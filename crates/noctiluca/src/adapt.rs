@@ -28,7 +28,11 @@ pub enum Rule {
     /// A picture is at most [`MAX_PICTURE_ROWS`] rows tall; what is under
     /// it in its columns moves up by the rows saved.
     CapPictures,
-    /// A picture with alt text and no caption gets an `Image: …` line.
+    /// A picture with alt text and no caption gets an `Image: …` line
+    /// under it. Off by default: no browser shows alt text beside a
+    /// picture that loaded, and a card grid's rows double with it. Off,
+    /// the alt text stands in the picture's box until the picture is drawn
+    /// over it, and where none is drawn.
     Captions,
     /// A button reads as its accessible name in brackets, an icon-only
     /// one too; an icon-only one whose name, or whose icon's name, is a
@@ -97,6 +101,12 @@ pub enum Rule {
     /// most, [`MAX_LABEL_CELLS`] cells) right above a title (a heading or
     /// a link) at its left edge goes in front of it: `Sponsored · Title`.
     FoldLabels,
+    /// A word is never broken over rows while the screen has the cells
+    /// for it: a box narrower than its longest word takes the cells it
+    /// needs, and what is at its right starts later or goes under it. Off,
+    /// a box keeps Chrome's columns and a long word is cut at its edge
+    /// (`Subscriptio` / `ns`).
+    WholeWords,
 }
 
 /// A label [folded](Rule::FoldLabels) into the title under it is at most
@@ -140,8 +150,8 @@ pub const RULES: &[RuleInfo] = &[
     RuleInfo {
         rule: Rule::Captions,
         name: "captions",
-        what: "an Image: line under a picture with alt text and no caption",
-        default: true,
+        what: "an Image: line under a picture with alt text (off: no browser shows one)",
+        default: false,
     },
     RuleInfo {
         rule: Rule::IconButtons,
@@ -231,6 +241,12 @@ pub const RULES: &[RuleInfo] = &[
         rule: Rule::OneRowBars,
         name: "one-row-bars",
         what: "a one-row bar (a cookie banner) stays one row, its text cut",
+        default: true,
+    },
+    RuleInfo {
+        rule: Rule::WholeWords,
+        name: "whole-words",
+        what: "never break a word over rows; what is beside it moves",
         default: true,
     },
     RuleInfo {
@@ -690,8 +706,11 @@ mod tests {
         let adapt = Adapt::default();
         assert!(adapt.on(Rule::DecorativeImages) && adapt.on(Rule::LiveTail));
         assert!(!adapt.on(Rule::TextOverPictures));
+        // No browser shows alt text beside a picture that loaded.
+        assert!(!adapt.on(Rule::Captions));
+        assert!(adapt.on(Rule::WholeWords));
         assert!(Adapt::none().is_none());
-        assert_eq!(RULES.len(), 20);
+        assert_eq!(RULES.len(), 21);
         for info in RULES {
             assert_eq!(Rule::parse(info.name), Some(info.rule));
         }

@@ -1,6 +1,6 @@
 //! Print how a saved snapshot is laid out, as plain text, with no browser
 //! and no terminal: `cargo run -p noctiluca --example project --
-//! SNAPSHOT.json [COLUMNS] [projection|faithful|reader|plain]` (100 columns and
+//! SNAPSHOT.json [COLUMNS] [projection|faithful|reader|plain|blocks]` (100 columns and
 //! the projection by default; `ADAPT=-snap-grids` in the environment
 //! switches rules as `--adapt` does). The snapshot is one `capture` saved, laid
 //! out by Chrome at the same width. For work on the layout: a change is
@@ -16,13 +16,57 @@ use noctiluca::model::{Revisions, build, build_source};
 fn main() -> std::io::Result<()> {
     let mut args = std::env::args().skip(1);
     let Some(path) = args.next() else {
-        eprintln!("usage: project SNAPSHOT.json [COLUMNS] [projection|faithful|reader|plain]");
+        eprintln!(
+            "usage: project SNAPSHOT.json [COLUMNS] [projection|faithful|reader|plain|blocks]"
+        );
         std::process::exit(2);
     };
     let columns: u16 = args.next().and_then(|c| c.parse().ok()).unwrap_or(100);
     let view = args.next().unwrap_or_else(|| "projection".into());
     let snapshot = snapshot_file(&PathBuf::from(path))?;
     let page = build(&snapshot, &mut Revisions::new());
+    if view == "blocks" {
+        // The model's blocks, one a line: kind, box, text.
+        for block in &page.blocks {
+            let text: String = block
+                .runs
+                .iter()
+                .map(|r| match &r.picture {
+                    Some(p) => format!("<img {}x{} {:?}>", p.width, p.height, p.alt),
+                    None => r.text.clone(),
+                })
+                .collect();
+            let r = block.rect;
+            println!(
+                "{:?} [{:.0},{:.0} {:.0}x{:.0}] layer={:?} covered={} {:?}",
+                block.kind,
+                r.x,
+                r.y,
+                r.width,
+                r.height,
+                block.stack.layer,
+                block.stack.covered,
+                text.chars().take(100).collect::<String>()
+            );
+        }
+        for (i, m) in page.media.iter().enumerate() {
+            let r = m.rect;
+            println!(
+                "media {i}: {:?} [{:.0},{:.0} {:.0}x{:.0}] {:?} {:?}",
+                m.kind,
+                r.x,
+                r.y,
+                r.width,
+                r.height,
+                m.alt,
+                m.src.chars().take(60).collect::<String>()
+            );
+        }
+        for shelf in &page.shelves {
+            println!("shelf {shelf:?}");
+        }
+        return Ok(());
+    }
     let mut marks = Marks::default();
     if view == "faithful" {
         marks.adapt = Adapt::none();
