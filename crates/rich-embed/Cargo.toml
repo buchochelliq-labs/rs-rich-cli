@@ -58,8 +58,9 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 # `ChromeEngine::key_events`): follows serde_json 1.x. Plain, without
 # the workspace's `preserve_order` and `float_roundtrip`.
 serde_json = { version = "1", optional = true }
-# Decoding the screencast's JPEG frames, and nothing else. Private.
-image = { version = "0.25", default-features = false, features = ["jpeg"], optional = true }
+# Decoding the screencast's frames (JPEG, or PNG when asked for), and
+# nothing else. Private.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
 # Killing a program's whole process group, and Browsh's, with SIGKILL;

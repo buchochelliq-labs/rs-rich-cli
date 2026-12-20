@@ -1,7 +1,10 @@
 //! The pixel view (#818) on intuiTUIve's driver over the scripted engine:
-//! the screencast's frames as tiles in Kitty graphics, one changed tile
-//! sent as one upload, input to the page at its exact point, keys passed
-//! through, and the projection with a message where there is no Kitty.
+//! the screencast's frames as row tiles in Kitty graphics, one changed
+//! tile sent as one upload, a scroll by rows sending only the rows that
+//! came into view, a click at its exact point, Noctiluca's own keys over
+//! the pixels (hints, scrolling) with the keyboard given to a text field
+//! that was picked, and the projection with a message where there are no
+//! graphics.
 //! Then the benchmark: bytes and frames a second, whole frames against
 //! tiles, for a page scrolling and for one where only a caret blinks.
 
@@ -15,8 +18,9 @@ use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::cdp::CELL;
 use noctiluca::config::{Config, Images, View};
+use rich_art::graphics::CellPixels;
 use rich_art::picture::{Picture, Pixels};
-use rich_art::tiles::Tiler;
+use rich_art::tiles::{ScrollTiler, Tiler};
 use rich_embed::{FrameMeta, ScreencastFrame};
 use rich_intuituive::Driver;
 use rich_intuituive::interact::Key;
@@ -111,12 +115,12 @@ fn the_screencast_shows_as_tiles_and_one_change_sends_one_tile() {
     assert_eq!(state.lock().unwrap().screencast_scale, 1.0);
     let mut page = RgbImage::from_pixel(800, 648, Rgb([250, 250, 250]));
     state.lock().unwrap().frames.push(frame(&page));
-    // 100 x 36 cells in tiles of 8 x 4: 13 x 9 tiles go up.
-    let out = written(&mut driver, 300, |o| o.matches("a=T").count() >= 117);
-    assert_eq!(out.matches("a=T").count(), 117);
+    // 100 x 36 cells in row tiles of 16 x 1: 7 x 36 tiles go up.
+    let out = written(&mut driver, 300, |o| o.matches("a=T").count() >= 252);
+    assert_eq!(out.matches("a=T").count(), 252);
     // A caret in one place: one tile goes up, and nothing else.
     std::thread::sleep(Duration::from_millis(400));
-    for y in 40..60 {
+    for y in 40..50 {
         page.put_pixel(20, y, Rgb([0, 0, 0]));
     }
     state.lock().unwrap().frames.push(frame(&page));
@@ -169,6 +173,101 @@ fn navigation_and_view_switch_discard_old_tiles_until_a_new_frame() {
     );
 }
 
+/// Wait until `met` holds of the screen, settling the driver meanwhile.
+fn wait_screen(driver: &mut Driver, what: &str, met: impl Fn(&str) -> bool) {
+    let start = Instant::now();
+    while !met(&screen(driver)) {
+        driver.settle();
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "{what}:\n{}",
+            screen(driver)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_tab_switch_shows_the_new_tabs_pixels_and_never_the_old_tabs_tiles() {
+    // Each tab is a page of its own: the tiles on screen are of the tab
+    // in front. Another tab coming in front, they go at once, and none
+    // come back (the tab's worker keeps the last frame it sent, to show
+    // again when asked: not across a change of tab) until the browser
+    // paints the new tab's page.
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = kitty_app(engine).driver(80, 10);
+    driver.settle();
+    let start = Instant::now();
+    while !state.lock().unwrap().screencast {
+        driver.settle();
+        assert!(start.elapsed() < Duration::from_secs(5));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let first = RgbImage::from_pixel(640, 108, Rgb([255, 0, 0]));
+    state.lock().unwrap().frames.push(frame(&first));
+    let output = written(&mut driver, 200, |o| o.contains("a=T"));
+    assert!(
+        output.contains("a=T"),
+        "the first tab's frame was not uploaded"
+    );
+    assert!(screen(&driver).contains(rich_art::kitty::PLACEHOLDER));
+    // A second tab, at another page.
+    driver.press("O");
+    wait_screen(&mut driver, "the prompt", |s| {
+        s.contains("Open in a new tab")
+    });
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_screen(&mut driver, "the second tab", |s| s.contains("tab 2/2"));
+    assert!(
+        !screen(&driver).contains(rich_art::kitty::PLACEHOLDER),
+        "the first tab's tiles under the second tab"
+    );
+    // Its page is read, and the view asks for its pixels again: the
+    // worker has none of this page, and sends none of the other's.
+    wait_screen(&mut driver, "the second tab's page", |s| {
+        s.contains("docs.html")
+    });
+    let output = written(&mut driver, 30, |_| false);
+    assert!(
+        !output.contains("a=T") && !screen(&driver).contains(rich_art::kitty::PLACEHOLDER),
+        "tiles with no frame of the second tab's page"
+    );
+    // The browser paints it: its own tiles.
+    let second = RgbImage::from_pixel(640, 108, Rgb([0, 0, 255]));
+    state.lock().unwrap().frames.push(frame(&second));
+    let output = written(&mut driver, 200, |o| o.contains("a=T"));
+    assert!(
+        output.contains("a=T"),
+        "the second tab's frame was not uploaded"
+    );
+    assert!(screen(&driver).contains(rich_art::kitty::PLACEHOLDER));
+    // Back to the first: the second's tiles go, and the first's come
+    // with its next frame, not from what was drawn of it before.
+    driver.press("g t");
+    wait_screen(&mut driver, "the first tab again", |s| {
+        s.contains("tab 1/2")
+    });
+    assert!(
+        !screen(&driver).contains(rich_art::kitty::PLACEHOLDER),
+        "the second tab's tiles under the first tab"
+    );
+    let output = written(&mut driver, 30, |_| false);
+    assert!(
+        !output.contains("a=T") && !screen(&driver).contains(rich_art::kitty::PLACEHOLDER),
+        "tiles with no new frame of the first tab's page"
+    );
+    state.lock().unwrap().frames.push(frame(&first));
+    let output = written(&mut driver, 200, |o| o.contains("a=T"));
+    assert!(
+        output.contains("a=T"),
+        "the first tab's frame was not uploaded again"
+    );
+    // One page was opened for each tab, and none again.
+    assert_eq!(state.lock().unwrap().opened.len(), 2);
+}
+
 #[test]
 fn navigation_discards_old_tiles_until_a_new_frame() {
     let engine = engine();
@@ -204,7 +303,7 @@ fn navigation_discards_old_tiles_until_a_new_frame() {
 }
 
 #[test]
-fn a_click_lands_at_its_point_and_keys_pass_through() {
+fn a_click_lands_at_its_point_and_noctilucas_keys_stay_its_own() {
     let engine = engine();
     let state = engine.state.clone();
     let mut driver = kitty_app(engine).driver(COLUMNS, ROWS);
@@ -215,9 +314,11 @@ fn a_click_lands_at_its_point_and_keys_pass_through() {
         .frames
         .push(frame(&RgbImage::from_pixel(800, 648, Rgb([9, 9, 9]))));
     written(&mut driver, 100, |o| o.contains("a=T"));
-    // The view starts under the two rows of the address bar.
+    // The view starts under the two rows of the address bar. The click is
+    // on no text field, so the keyboard stays Noctiluca's: `j` scrolls the
+    // page by rows, and only Enter (the page's own focus) goes to it.
     driver.click(10, 5);
-    driver.press("a");
+    driver.press("j");
     driver.press("enter");
     let start = Instant::now();
     loop {
@@ -234,20 +335,29 @@ fn a_click_lands_at_its_point_and_keys_pass_through() {
                 _ => None,
             })
             .collect();
+        let scrolls: Vec<f64> = actions
+            .iter()
+            .filter_map(|a| match a {
+                PageAction::ScrollTo(y) => Some(*y),
+                _ => None,
+            })
+            .collect();
         if let Some((x, y)) = point
-            && keys.len() == 2
+            && keys.len() == 1
+            && !scrolls.is_empty()
         {
             // The middle of cell 10 of row 3 of the view.
             assert_eq!(x, 10.5 * CELL.0 as f64);
             assert_eq!(y, 3.5 * CELL.1 as f64);
-            assert_eq!(keys, [Key::char('a'), Key::parse("enter").unwrap()]);
+            assert_eq!(keys, [Key::parse("enter").unwrap()]);
+            // Three rows down, on a whole row.
+            assert_eq!(scrolls, [3.0 * CELL.1 as f64]);
             break;
         }
         assert!(start.elapsed() < Duration::from_secs(5), "{actions:?}");
         std::thread::sleep(Duration::from_millis(10));
     }
-    // Alt+X (a key with Alt) is Noctiluca's: it leaves the view, and the
-    // screencast stops.
+    // Alt+X leaves the view for the projection, and the screencast stops.
     driver.press("alt+x");
     let start = Instant::now();
     while state.lock().unwrap().screencast || !screen(&driver).contains("projection view") {
@@ -262,12 +372,35 @@ fn a_click_lands_at_its_point_and_keys_pass_through() {
 }
 
 #[test]
-fn without_kitty_graphics_the_projection_shows_and_says_why() {
+fn without_graphics_the_view_is_block_characters_with_the_pages_text() {
     let engine = engine();
     let state = engine.state.clone();
     let mut driver = app(Box::new(engine), options(Images::Ansi)).driver(COLUMNS, ROWS);
+    // The screencast runs for the view, at a quarter of the page's size:
+    // two pixels a cell.
+    let start = Instant::now();
+    while !state.lock().unwrap().screencast {
+        driver.settle();
+        assert!(start.elapsed() < Duration::from_secs(5), "no screencast");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(state.lock().unwrap().screencast_scale, 0.25);
+    // A frame: the left half dark, the right half light.
+    let page = RgbImage::from_fn(200, 162, |x, _| {
+        if x < 100 {
+            Rgb([10, 20, 60])
+        } else {
+            Rgb([250, 250, 250])
+        }
+    });
+    let mut cast = frame(&page);
+    cast.meta.device_width = 800.0;
+    cast.meta.device_height = 648.0;
+    state.lock().unwrap().frames.push(cast);
+    // The page's text is written as text, over the frame's colours.
     let start = Instant::now();
     while !screen(&driver).contains("Tiny drifters") {
+        driver.update(clock());
         driver.settle();
         assert!(
             start.elapsed() < Duration::from_secs(5),
@@ -276,16 +409,24 @@ fn without_kitty_graphics_the_projection_shows_and_says_why() {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(
-        screen(&driver).contains("pixel view needs Kitty graphics"),
-        "{}",
-        screen(&driver)
-    );
-    assert!(!state.lock().unwrap().screencast);
-    // The key says so too, and changes nothing.
+    let shown = screen(&driver);
+    assert!(shown.contains("PIXELS + CELLS"), "{shown}");
+    assert!(shown.contains("Plankton"), "{shown}");
+    // No picture goes to the terminal: cells only.
+    let out = written(&mut driver, 5, |_| false);
+    assert!(!out.contains("\x1b_G") && !out.contains("\x1bP"), "{out:?}");
+    // Alt+X is the projection, and the screencast stops.
     driver.press("alt+x");
-    driver.settle();
-    assert!(!state.lock().unwrap().screencast);
+    let start = Instant::now();
+    while state.lock().unwrap().screencast || !screen(&driver).contains("projection view") {
+        driver.settle();
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "{}",
+            screen(&driver)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// A long page of text-like rows: dark marks on light, varied by row.
@@ -339,6 +480,30 @@ fn benchmark_whole_frames_against_tiles() {
     let frames = 29.0;
     report.push(("scrolling", full as f64 / frames, tiled as f64 / frames));
     let scroll = (full, tiled);
+    // The same scroll in row tiles kept by document row, as the view cuts
+    // Kitty's: only the rows that came into view go up.
+    let mut by_row = ScrollTiler::new(16);
+    let mut in_rows = 0usize;
+    for k in 0..30u32 {
+        let view = image::imageops::crop_imm(&page, 0, k * 54, width, height).to_image();
+        let changed = by_row.update(
+            &rich_art::Raster::from(view),
+            cols,
+            rows,
+            CellPixels::DEFAULT,
+            i64::from(k) * 3,
+            0,
+        );
+        if k > 0 {
+            in_rows += changed
+                .iter()
+                .filter_map(|&i| by_row.tiles().get(i))
+                .filter_map(|t| t.picture.encode(Pixels::Kitty, t.cols, t.rows))
+                .map(|e| e.len())
+                .sum::<usize>();
+        }
+    }
+    report.push(("scroll rows", full as f64 / frames, in_rows as f64 / frames));
     // A caret blinking on a still page, for 30 frames.
     let still = image::imageops::crop_imm(&page, 0, 0, width, height).to_image();
     let mut tiler = Tiler::default();
@@ -376,4 +541,7 @@ fn benchmark_whole_frames_against_tiles() {
     // Scrolling moves every row: tiles cost about a whole frame, not more
     // than a tenth over.
     assert!(scroll.1 <= scroll.0 + scroll.0 / 10, "{scroll:?}");
+    // In row tiles a scroll of three rows of thirty-six costs well under
+    // a quarter of a frame.
+    assert!(in_rows * 4 < scroll.0, "{in_rows} against {scroll:?}");
 }

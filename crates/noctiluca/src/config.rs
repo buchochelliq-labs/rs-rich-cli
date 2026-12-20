@@ -38,9 +38,9 @@ pub enum View {
     Reader,
     /// Chrome's own pixels, in half blocks: a debug view.
     Raster,
-    /// Chrome's own pixels in Kitty graphics, sent as tiles only where
-    /// they changed (#818): pixel-perfect, for terminals with Kitty
-    /// graphics. Elsewhere the projection shows, and says why.
+    /// Chrome's own pixels with the page model under them (#818): in
+    /// Kitty graphics, where it is the first view, in Sixel or iTerm2's
+    /// images, or in block characters with the page's text as text.
     Pixels,
 }
 
@@ -75,7 +75,7 @@ pub enum Images {
     /// What the terminal is likely to speak.
     #[default]
     Auto,
-    /// Half blocks: any terminal with colour.
+    /// Block characters (`blocks`, or `ansi`): any terminal with colour.
     Ansi,
     /// The Kitty graphics protocol.
     Kitty,
@@ -88,11 +88,11 @@ pub enum Images {
 }
 
 impl Images {
-    /// `auto`, `ansi`, `kitty`, `sixel`, `iterm2` or `none`.
+    /// `auto`, `blocks` (or `ansi`), `kitty`, `sixel`, `iterm2` or `none`.
     pub fn parse(text: &str) -> Option<Images> {
         Some(match text {
             "auto" => Images::Auto,
-            "ansi" => Images::Ansi,
+            "ansi" | "blocks" => Images::Ansi,
             "kitty" => Images::Kitty,
             "sixel" => Images::Sixel,
             "iterm2" => Images::Iterm2,
@@ -225,10 +225,16 @@ pub struct Config {
     pub(crate) keys: Vec<(String, String)>,
     pub(crate) home: Option<String>,
     pub(crate) view: View,
+    /// Whether `[startup] view` was written: else the first view is the
+    /// terminal's best ([`crate::pixel_view::is_default`]).
+    pub(crate) view_set: bool,
     pub(crate) audio: bool,
     /// The most frames a second a moving picture shows.
     pub(crate) fps: u32,
     pub(crate) images: Images,
+    /// `[media] blocks`: the block characters pictures and the pixel view
+    /// are drawn with where the terminal has no graphics.
+    pub(crate) blocks: rich_art::cells::CellGlyphs,
     /// Bytes a second moving pictures may send the terminal; `None`:
     /// rs-rich-art's guess (4 MB on this machine, 256 kB over SSH).
     pub(crate) bandwidth: Option<u64>,
@@ -371,9 +377,11 @@ impl Default for Config {
             keys: Vec::new(),
             home: None,
             view: View::Projection,
+            view_set: false,
             audio: false,
             fps: 30,
             images: Images::Auto,
+            blocks: rich_art::cells::CellGlyphs::Quadrants,
             bandwidth: None,
             profile: None,
             sites: Vec::new(),
@@ -611,6 +619,14 @@ impl Config {
         self.images
     }
 
+    /// `[media] blocks`: the block characters the pixel view is drawn with
+    /// where the terminal has no graphics (`half`, `quadrants`, the
+    /// default, or `sextants`, for a terminal or font that has Unicode
+    /// 13's).
+    pub fn blocks(&self) -> rich_art::cells::CellGlyphs {
+        self.blocks
+    }
+
     /// `[media] bandwidth`: bytes a second moving pictures may send the
     /// terminal; `None`, a guess.
     pub fn bandwidth(&self) -> Option<u64> {
@@ -671,9 +687,11 @@ impl Config {
         let mut preset = Preset::Vim;
         let mut keys = Vec::new();
         let (mut home, mut view) = (None, View::Projection);
+        let mut view_set = false;
         let mut transparent = false;
         let (mut history, mut restore) = (true, true);
         let (mut audio, mut fps, mut images) = (false, 30u32, Images::Auto);
+        let mut blocks = rich_art::cells::CellGlyphs::Quadrants;
         let mut bandwidth = None;
         let mut profile = None;
         let mut sites = Vec::new();
@@ -784,7 +802,10 @@ impl Config {
                         match (key.as_str(), value.as_str()) {
                             ("home", Some(h)) => home = Some(h.to_string()),
                             ("view", Some(v)) => match View::parse(v) {
-                                Some(v) => view = v,
+                                Some(v) => {
+                                    view = v;
+                                    view_set = true;
+                                }
                                 None => warn(format!(
                                     "startup.view: {v:?} is not projection, reader, pixels or raster"
                                 )),
@@ -800,10 +821,18 @@ impl Config {
                             ("fps", toml::Value::Integer(n)) if (1..=60).contains(n) => {
                                 fps = *n as u32
                             }
+                            ("blocks", toml::Value::String(s)) => {
+                                match rich_art::cells::CellGlyphs::parse(s) {
+                                    Some(glyphs) => blocks = glyphs,
+                                    None => warn(format!(
+                                        "media.blocks: {s:?} is not half, quadrants or sextants"
+                                    )),
+                                }
+                            }
                             ("images", toml::Value::String(s)) => match Images::parse(s) {
                                 Some(i) => images = i,
                                 None => warn(format!(
-                                    "media.images: {s:?} is not auto, ansi, kitty, sixel, iterm2 or none"
+                                    "media.images: {s:?} is not auto, blocks, kitty, sixel, iterm2 or none"
                                 )),
                             },
                             ("bandwidth", value) => match parse_bytes(value) {
@@ -883,9 +912,11 @@ impl Config {
         config.keys = keys;
         config.home = home;
         config.view = view;
+        config.view_set = view_set;
         config.audio = audio;
         config.fps = fps;
         config.images = images;
+        config.blocks = blocks;
         config.bandwidth = bandwidth;
         config.profile = profile;
         config.sites = sites;

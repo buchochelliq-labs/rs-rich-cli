@@ -7,20 +7,20 @@
          Kinds      ╭─ Actions ────────────────────────────────────────────────╮                   ┃
                     │ ? Action ›                                               │                   ┃
          • Dinoflage│ ❯  Open an address, a keyword or a search             o  │                   ┃
-           ◦ Noctilu│    Open in a new tab                                  O  │                   ┃
+           ◦ Noctilu│    Open in a new tab (One tab for now: tabs come wit… O  │                   ┃
            ◦ Pyrocys│    Edit this page's address                      ctrl+l  │                   ┃
          • Copepods │    Link hints: follow a link or use a control         f  │                   ┃
          1. Bloom   │    Back (Nothing to go back to.)                      H  │                   ┃
          2. Glow    │    Forward                                            L  │                   ┃
                     │    Reload                                             R  │                   ┃
-         │ The sea w│    Next tab (One tab is open.)                      g/t  │                   ┃
-                    │    Previous tab (One tab is open.)                  g/T  │                   ┃
-         ▏glow = tou│    Close this tab (One tab is open.)                g/x  │                   ┃
-         ▏sleep()   │    Reopen the tab closed last (No tab was closed.)  g/u  │                   ┃
-                    │    Tabs                                             g/l  │                   ┃
-         Sizes      │    Find in page                                       /  │                   ┃
-         Name      ││    Next match (Find something first.)                 n  │                   ┃
-         ──────────┼│   45/45 · ↑↓ move · enter run · esc close                │                   ┃
+         │ The sea w│    Next tab (One tab for now: tabs come with rs-ri… g/t  │                   ┃
+                    │    Previous tab (One tab for now: tabs come with r… g/T  │                   ┃
+         ▏glow = tou│    Find in page                                       /  │                   ┃
+         ▏sleep()   │    Next match (Find something first.)                 n  │                   ┃
+                    │    Previous match (Find something first.)             N  │                   ┃
+         Sizes      │    Scroll down                                      j/↓  │                   ┃
+         Name      ││    Scroll up                                        k/↑  │                   ┃
+         ──────────┼│   42/42 · ↑↓ move · enter run · esc close                │                   ┃
          Noctiluca │╰──────────────────────────────────────────────────────────╯                   ┃
          Copepod   │ 2 mm                                                                          ┃
          ▀▀▀▀▀                                                                                     ┃

@@ -1,7 +1,10 @@
 # Reading and moving around
 
-Noctiluca shows a page in one of two views, and you move through it with
-keys. This page covers the views, scrolling, link hints, find, history,
+Noctiluca shows a page as text in one of two views, the projection and
+reader mode, and you move through it with keys. (A third,
+[the pixel view](media.md#the-pixel-view), draws the page as Chrome paints
+it and takes the same keys; it is the first view in a terminal with Kitty
+graphics, where `Alt+X` brings the projection.) This page covers the views, scrolling, link hints, find, history,
 bookmarks and the F1 overlay. The keys here are the default `vim` set;
 [Going places and keys](keys.md#every-action-and-its-keys) has the
 `plain` set too.
@@ -12,7 +15,8 @@ bookmarks and the F1 overlay. The keys here are the default `vim` set;
 
 ## The projection
 
-The projection is the default view. Chrome lays the page out at your
+The projection is the first view where the terminal has no Kitty
+graphics, and `Alt+X` away where it has. Chrome lays the page out at your
 terminal's size (each cell stands for 8 by 18 CSS pixels), and Noctiluca
 puts each box of text at Chrome's place for it, snapped to cells, with its
 text rewrapped to its width. A column that grows pushes down what is
@@ -264,6 +268,11 @@ video with its sound on. Chrome holds a video that makes no sound (one
 with no sound track, or muted) while its tab is behind, and it picks up
 where it stopped when the tab is in front again. None of a background
 tab's frames are drawn.
+
+In [the pixel view](media.md#the-pixel-view) the pixels on screen are the
+tab in front's: on a switch they go, and the new tab's come with its
+page's next frame. Theatre mode ends when its tab leaves the front, and a
+field that had the keyboard gives it back.
 
 A switch shows the tab at once, as it was last read, at the row you left
 it on. Noctiluca then reads the page from Chrome again (a second or

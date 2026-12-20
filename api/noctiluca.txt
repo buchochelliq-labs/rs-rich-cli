@@ -22,7 +22,9 @@ impl core::marker::Unpin for noctiluca::app::Options
 impl core::marker::UnsafeUnpin for noctiluca::app::Options
 impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::app::Options
 impl core::panic::unwind_safe::UnwindSafe for noctiluca::app::Options
+pub const noctiluca::app::MAX_DENSITY: f64
 pub fn noctiluca::app::app(alloc::boxed::Box<dyn noctiluca::Engine>, noctiluca::app::Options) -> intuituive::app::App
+pub fn noctiluca::app::density(core::option::Option<(u16, u16)>, rich_art::picture::Pixels) -> f64
 pub mod noctiluca::bookmarks
 #[non_exhaustive] pub struct noctiluca::bookmarks::Bookmark
 pub noctiluca::bookmarks::Bookmark::keyword: core::option::Option<alloc::string::String>
@@ -258,6 +260,7 @@ pub struct noctiluca::config::Config
 impl noctiluca::config::Config
 pub fn noctiluca::config::Config::audio(&self) -> bool
 pub fn noctiluca::config::Config::bandwidth(&self) -> core::option::Option<u64>
+pub fn noctiluca::config::Config::blocks(&self) -> rich_art::cells::CellGlyphs
 pub fn noctiluca::config::Config::destination(&self, &str, &str, &[noctiluca::bookmarks::Bookmark]) -> noctiluca::config::Destination
 pub fn noctiluca::config::Config::fps(&self) -> u32
 pub fn noctiluca::config::Config::history(&self) -> bool
