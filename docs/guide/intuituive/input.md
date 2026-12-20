@@ -163,7 +163,9 @@ column([list(files, selected), status])
   `which_key.desc`. A description too long for its column ends in `…`, two
   cells short of the next column's keys.
   `App::which_key_delay(d)` waits `d` first, so a sequence typed quickly
-  shows nothing. The help and the command palette list sequences as `g g`.
+  shows nothing. The help and the command palette list sequences as one
+  word, `gg` (a named key in angle brackets: `<ctrl+x>s`), so a sequence
+  beside what it does does not read as two hints.
 - **`.on_any_key(|cx, key| -> bool)`** gets every key that reaches the node
   and none of its bindings or sequences took; it returns whether it used
   it, and one it did not use goes on to the ancestors.
@@ -394,7 +396,7 @@ description, signal, &modes)` moves a signal on to the next of its modes,
 round to the first after the last; `.bind_cycle_back(keys, ..)` moves it
 back, round to the last (Shift+Tab to Tab's cycle).
 
-Sequence bindings are listed too, with their keys as `g g`; a long
+Sequence bindings are listed too, with their keys as one word, `gg`; a long
 description is cut so its keys still show. `.bind_sequence_in(section,
 keys, description, handler)` lists one under a section of its own, as
 `bind_in` does a binding. The same descriptions make a footer of the keys
