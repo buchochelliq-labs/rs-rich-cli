@@ -9,6 +9,21 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Tapes: two `Wait`s in a row are a sequence (0.1.1)
+
+- **rs-rich-record:** a `Wait` right after another `Wait` starts from the
+  screen that one matched on, not from the step before both: the second
+  is no longer answered by text that was on screen before the first
+  matched. A `Wait` alone is unchanged, and a step between two waits
+  starts the next from the screen as it is then
+  ([the tape format](docs/formats/tape.md)). No docs tape changes its
+  result.
+- Cornacai's five tapes wait on the tab's settled title (its busy mark
+  gone) before a screenshot; `cornacai-sizes` took one while a turn still
+  ran. Its scripted agent's slow turn prints one line, then nothing.
+  `stream-with-log` waits for the chat's emotes before its first
+  screenshot.
+
 ### Noctiluca leads with pixels (0.1.1)
 
 The audit of 20 December found that the one view which looks like the
@@ -66,6 +81,59 @@ detection. Now:
   figures that change ten times a second, a GO button, a progress bar and
   a meter) with tests of its model, both drawings and, in a real browser,
   a run started by a click and by Enter.
+- **Pictures arrive on a page that never rests.** A page that changes
+  all the time (a feed, a results page still filling) got eight
+  pictures after each reading and none between; now the files it loaded
+  are read while it changes, since a picture's own bytes are right
+  wherever its box went, and Chrome's pixels of the boxes in one band of
+  the page (icons, drawings) are cut from one capture, not one each. On
+  a video site's results page every picture in view was there about two
+  seconds after the results, where it had taken thirty and more.
+- **A picture the browser put off is asked for.** Where pictures are
+  capped the view reaches further down the page than the browser's own
+  viewport, and an `<img loading=lazy>` there was never fetched: one
+  within about three views is now made eager, once.
+- **In block characters, only text the browser painted is written.** A
+  box of the model's text whose place in the frame is one flat colour
+  (hidden text, text under something) is left out; and a box of type
+  smaller than a cell wraps as wide as the browser set it where there is
+  room beside it, and one the view's edge cuts keeps its lines rather
+  than wrap a word to a line.
+- **In block characters, the frame's picture of a line is not left
+  under it.** A text box seldom ends on a row's edge: the half of the
+  next row that holds its descenders (or the tops of its capitals) is
+  the ground's colour, and the other half stays the frame's. A box takes
+  as many lines as the browser set it in where there is room beside it,
+  and a button's name is written on the button's own fill.
+- **A video starts sooner after the page's text.** A reading taken
+  while a page loads can cost two seconds, and the next one waited three
+  times that: a player the page added in between showed nothing for
+  about six seconds. The wait is at most two seconds now, and a video
+  the view shows that has not started is looked at once a second, so
+  one the player starts without changing the page plays here too.
+- **A picture is not cropped by the shape of the terminal's cells.** A
+  region within a quarter of its picture's shape shows all of it, a
+  little stretched (a gauge keeps the ends of its scale); a region of
+  another shape is the page's own crop, and is filled as before.
+- **Pictures in block characters are quadrants**, two by two pixels a
+  cell, where they were half blocks (`[media] blocks = "half"` keeps
+  those; a picture in a line of text is half blocks always).
+- **Find marks the word.** In the pixel view the browser is asked where
+  it painted each match, and the label is on the word (it was at the
+  start of the word's block); in block characters it is where the
+  terminal's text has the word. A phrase that inline markup splits
+  (`hello <b>world</b>`) is found as one, and a match only the page
+  model has (in a frame the browser's walk does not enter) is kept.
+- **Names follow the page.** The status row's name of the element last
+  used is read from the page as it is now: a button the page renames
+  (`GO`, then `AGAIN`) is said by its new name.
+- **A figure and its unit stay together.** A line set larger than a cell
+  (`287.4` two rows tall) is one row of text, and the line right under
+  it moves up to it, in the projection and in the pixel view's block
+  characters. A bar under a line of text that says its name (`Progress`
+  over a bar named `Run progress`) is drawn without the name a second
+  time; a bar drawn with its label starts where the page's text does;
+  a disabled button keeps a dimmed face.
 - The live tapes that show the projection with Kitty pictures now name
   `--projection`.
 

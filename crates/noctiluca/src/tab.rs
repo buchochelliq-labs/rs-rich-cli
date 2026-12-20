@@ -21,7 +21,11 @@
 //!   page loaded (`Page.getResourceContent`, or a `data:` address's own
 //!   bytes), else a still of Chrome's pixels. A decoder thread makes them
 //!   [`Picture`]s (an animated GIF keeps its frames), and the page is
-//!   published again with them.
+//!   published again with them. The files are read while the page is
+//!   changing too (a page that never rests would get none otherwise);
+//!   Chrome's pixels are taken only of a model nothing outdates, the
+//!   boxes of one band of the page cut from one capture
+//!   ([`SHOT_BAND`]).
 //! - **Frames**: while a video plays in a region the view shows, the
 //!   screencast runs and each playing region's frames are cut from it
 //!   ([`crate::video`]), at most thirty a second, or as the app's pacing
@@ -80,19 +84,27 @@ pub const SETTLE_MIN: Duration = Duration::from_secs(1);
 /// A reading the page pinged for waits this many times the last
 /// reading's cost after it ended, so pinged readings take at most a
 /// quarter of the tab's time however large the page is (a large page's
-/// snapshot costs hundreds of milliseconds). A reading for an action of
-/// ours, a navigation or a load never waits.
+/// snapshot costs hundreds of milliseconds), up to a cost of two thirds
+/// of a second ([`READ_GAP_MAX`]). A reading for an action of ours, a
+/// navigation or a load never waits.
 pub const READ_DUTY: u32 = 3;
 /// While the screencast runs for a video, a reading the page pinged for
 /// waits at least this long after the last: a player's clock and progress
 /// bar change the page several times a second.
 pub const READ_WHILE_PLAYING: Duration = Duration::from_secs(1);
 
+/// The longest a reading the page pinged for waits for the cost of the
+/// one before it: a reading taken while the page loads costs seconds
+/// (the browser is busy, not the page large), and what the page shows
+/// next (its video) would wait three times that.
+pub const READ_GAP_MAX: Duration = Duration::from_secs(2);
+
 /// How long after a reading that cost `cost` a reading the page pinged
-/// for may run: [`DEBOUNCE`], [`READ_DUTY`] times the cost, and
-/// [`READ_WHILE_PLAYING`] while a video plays, whichever is longest.
+/// for may run: [`DEBOUNCE`], [`READ_DUTY`] times the cost up to
+/// [`READ_GAP_MAX`], and [`READ_WHILE_PLAYING`] while a video plays,
+/// whichever is longest.
 pub fn ping_read_gap(cost: Duration, playing: bool) -> Duration {
-    let gap = DEBOUNCE.max(cost * READ_DUTY);
+    let gap = DEBOUNCE.max((cost * READ_DUTY).min(READ_GAP_MAX));
     if playing {
         gap.max(READ_WHILE_PLAYING)
     } else {
@@ -109,8 +121,12 @@ const TICK: Duration = Duration::from_millis(25);
 /// (the viewport's metrics being applied), and how often it tries again.
 const ACTION_READ_WAIT: Duration = Duration::from_secs(1);
 const ACTION_READ_RETRY: Duration = Duration::from_millis(25);
-/// At most this many stills are captured per reading.
+/// At most this many stills are started in one turn of the tab, and at
+/// most this many are out at the decoder at once.
 const STILLS_PER_READ: usize = 8;
+/// A turn with no video cast starts no still after this long on stills,
+/// so keys and scrolls wait no longer than this for them.
+const STILLS_TURN_IDLE: Duration = Duration::from_millis(400);
 /// While a video is cast, a turn of the tab starts no still after this
 /// long on stills: about a frame's slot.
 const STILLS_TURN: Duration = Duration::from_millis(40);
@@ -147,6 +163,27 @@ pub const CANVAS_BUSY: Duration = Duration::from_secs(2);
 /// At most this many canvases are live at once: those the view shows,
 /// nearest Chrome's view (a page of animated adverts costs no more).
 pub const MAX_LIVE_CANVASES: usize = 4;
+
+/// How long one turn of the tab may spend starting stills: while a video
+/// is cast ([`STILLS_TURN`]) and while none is ([`STILLS_TURN_IDLE`]).
+/// `None` is no limit. A turn always starts one still, whatever the
+/// time, so stills arrive however slow the machine or the browser is; a
+/// test sets the times (none, or no limit) so that what a turn starts
+/// does not depend on the clock.
+#[derive(Clone, Copy, Debug)]
+struct StillsTurn {
+    cast: Option<Duration>,
+    idle: Option<Duration>,
+}
+
+impl Default for StillsTurn {
+    fn default() -> StillsTurn {
+        StillsTurn {
+            cast: Some(STILLS_TURN),
+            idle: Some(STILLS_TURN_IDLE),
+        }
+    }
+}
 
 /// What an action does to its control.
 #[derive(Clone, Debug, PartialEq)]
@@ -280,6 +317,9 @@ pub enum Command {
     /// ([`crate::cdp::CELL`]), so its pictures and the pixel view are
     /// drawn in the terminal's own pixels, not stretched to them.
     Density(f64),
+    /// Find this text in the page as the browser laid it out, for the
+    /// pixel view: answered with [`Update::Found`].
+    FindText(String),
     /// A left click at `x`, `y` CSS pixels of the viewport
     /// ([`PageAction::ClickPoint`]): the pixel view's pointer.
     Point {
@@ -372,6 +412,14 @@ pub enum Update {
     Frame(Arc<VideoFrame>),
     /// The region stopped moving: paused, ended, gone or off screen.
     Still(NodeId),
+    /// Where the text asked for with [`Command::FindText`] is, as the
+    /// browser laid it out. Not sent when the engine cannot say.
+    Found {
+        /// The text asked for.
+        query: String,
+        /// Each place's box in the document, and the words there.
+        places: Vec<(Rect, String)>,
+    },
     /// A frame of the whole viewport, for the pixel view.
     Screen(Arc<rich_embed::ScreencastFrame>),
     /// The about page was asked for ([`crate::about::ADDRESS`]): the
@@ -627,6 +675,14 @@ struct Worker<'a> {
     /// one batch takes, or Chrome's view moved. The next tick takes the
     /// next batch, with no new reading.
     stills_pending: bool,
+    /// Some of the stills that wait are read from the files the page
+    /// loaded: those are started while the page is changing too.
+    originals_pending: bool,
+    /// The `<img>`s whose put-off fetch was asked for, so each is asked
+    /// once ([`Engine::wake_image`]).
+    woken: HashSet<NodeId>,
+    /// How long a turn may spend starting stills.
+    turn: StillsTurn,
     /// The pixel view's frames as a fraction of the viewport's size.
     pixel_scale: f64,
     /// Theatre mode's box of the document, while it is on.
@@ -697,7 +753,8 @@ fn build_read(
 
 /// Readings on the reader's thread ([`Worker::read_aside`]): its thread,
 /// whether the engine has none, the reading out there, whether a playback
-/// read is out, and whether the reader reads no playback.
+/// read is out, whether the reader reads no playback, and the turn of a
+/// look at a video that has not started.
 #[derive(Default)]
 struct Aside {
     reader: Option<ReaderThread>,
@@ -705,6 +762,9 @@ struct Aside {
     out: Option<Out>,
     playback_out: bool,
     no_playback: bool,
+    /// The last look at a video that waits to start was skipped: every
+    /// other one is ([`Worker::follow_playback`]).
+    skipped_waiting: bool,
     /// The reading out there was begun on a page that has since left the
     /// front: it is not used, whatever the engine says of it.
     left: bool,
@@ -1227,6 +1287,7 @@ impl Worker<'_> {
             self.stills.clear();
             self.pictures.clear();
             self.recovery.clear();
+            self.woken.clear();
             self.svg_accepted.clear();
             self.inline.clear();
             self.inline_asked.clear();
@@ -1290,6 +1351,7 @@ impl Worker<'_> {
             );
         }
         self.stills_pending = true;
+        self.originals_pending = true;
         page
     }
 
@@ -1576,17 +1638,29 @@ impl Worker<'_> {
     }
 
     /// While something plays, its time moves with no page change: read
-    /// the playback again, and publish it if it moved.
+    /// the playback again, and publish it if it moved. A video the view
+    /// shows that does not play yet is looked at too, half as often: a
+    /// player starts its video a moment after the page put it in, with no
+    /// change a reading would be pinged for, and its frames would wait
+    /// for the page's next reading.
     fn follow_playback(&mut self) {
         let Some(page) = self.page.clone() else {
             return;
         };
-        if !page
+        let playing = page
             .media
             .iter()
-            .any(|m| m.playback.is_some_and(|p| !p.paused))
-        {
-            return;
+            .any(|m| m.playback.is_some_and(|p| !p.paused));
+        if !playing {
+            let waiting = page.media.iter().any(|m| {
+                m.kind == MediaKind::Video
+                    && self.on_screen.contains(&m.node)
+                    && m.playback.is_none_or(|p| p.paused)
+            });
+            self.aside.skipped_waiting = waiting && !self.aside.skipped_waiting;
+            if !waiting || self.aside.skipped_waiting {
+                return;
+            }
         }
         if self.probe_aside(media_nodes(&page)) {
             return;
@@ -1608,6 +1682,15 @@ impl Worker<'_> {
     }
 
     fn capture_stills_at(&mut self, now: Instant) {
+        self.capture_stills_with(now, true);
+    }
+
+    /// Start the stills that are due, nearest the view first. Without
+    /// `screenshots` (the page changed since it was read, so a box of the
+    /// model may have moved) only the files the page loaded are read:
+    /// those are a picture's own bytes wherever its box is now. What
+    /// needs Chrome's pixels waits for the next reading.
+    fn capture_stills_with(&mut self, now: Instant, screenshots: bool) {
         let Some(page) = self.page.clone() else {
             return;
         };
@@ -1628,28 +1711,52 @@ impl Worker<'_> {
             })
             .collect();
         candidates.sort_by(|a, b| (a.rect.y - view).abs().total_cmp(&(b.rect.y - view).abs()));
-        self.stills_pending = false;
+        if screenshots {
+            self.stills_pending = false;
+        }
+        self.originals_pending = false;
         let mut admitted = 0;
         // While a video is cast, each still's calls hold its frames (and
         // Chrome paints none until the one it sent is taken): a turn
         // spends at most a frame's slot on stills, the rest wait for the
         // next turn. On a busy page each call takes 50 to 400 ms, and
         // eight stills a turn stopped the frames for 1 to 2.5 s.
-        let began = Instant::now();
-        let budget = self.frames.on.then_some(STILLS_TURN);
-        for (tried, media) in candidates.into_iter().enumerate() {
-            if admitted == STILLS_PER_READ || self.outstanding.len() == STILLS_PER_READ {
+        // When this turn's time for stills ends, if it does.
+        let until = if self.frames.on {
+            self.turn.cast
+        } else {
+            self.turn.idle
+        }
+        .and_then(|budget| Instant::now().checked_add(budget));
+        let over = |until: Option<Instant>| until.is_some_and(|until| Instant::now() >= until);
+        let most = STILLS_PER_READ;
+        let mut tried = 0;
+        let mut shots: Vec<(StillKey, StillRecovery, Rect)> = Vec::new();
+        for media in candidates {
+            // Whether the file the page loaded is what would be read.
+            let from_file = self.recovery.get(&key_of(media)).is_none_or(|state| {
+                !state.started || state.original_due.is_some_and(|due| due <= now)
+            }) && !picture_source(media).is_empty();
+            if !screenshots && !from_file {
+                continue;
+            }
+            if admitted == most || self.outstanding.len() >= most {
                 self.stills_pending = true;
+                self.originals_pending |= from_file;
                 break;
             }
-            if tried > 0 && budget.is_some_and(|budget| began.elapsed() >= budget) {
+            if tried > 0 && over(until) {
                 self.stills_pending = true;
+                self.originals_pending |= from_file;
                 break;
             }
-            if !self
-                .engine
-                .image_ready(TabId(0), media.node)
-                .unwrap_or(true)
+            tried += 1;
+            // Only an `<img>` can be waiting for its file.
+            if media.kind == MediaKind::Image
+                && !self
+                    .engine
+                    .image_ready(TabId(0), media.node)
+                    .unwrap_or(true)
             {
                 // Not loading any more, and no picture: its load failed.
                 // It is not asked again (a new source is a new key).
@@ -1661,6 +1768,14 @@ impl Worker<'_> {
                     let mut state = StillRecovery::new(media.kind);
                     state.empty = true;
                     self.recovery.insert(key_of(media), state);
+                } else if (media.rect.y - view).abs() <= WAKE_WITHIN
+                    && self.woken.insert(media.node)
+                {
+                    // One near the view that the browser put off (it is not
+                    // near the browser's own viewport) is fetched now: the
+                    // view reaches further down the page than that viewport
+                    // where pictures are capped. Its load says when it came.
+                    let _ = self.engine.wake_image(TabId(0), media.node);
                 }
                 continue;
             }
@@ -1672,6 +1787,9 @@ impl Worker<'_> {
                 .unwrap_or_else(|| StillRecovery::new(media.kind));
             let original = !state.started || state.original_due.is_some_and(|due| due <= now);
             state.started = true;
+            // Chrome's pixels of it are wanted: taken after the loop, all
+            // of one band of the page in one capture.
+            let mut shot = false;
             let bytes = if original {
                 state.original_due = None;
                 let src = picture_source(media);
@@ -1700,29 +1818,45 @@ impl Worker<'_> {
                     // Resource and screenshot failures have independent clocks.
                     // An earlier original retry cannot defeat fallback backoff.
                     None if state.screenshot_due.is_some_and(|due| due > now) => None,
-                    None => self.screenshot_bytes(media.rect, &mut state, now),
+                    // Chrome's pixels of it are taken at the next reading.
+                    None if !screenshots => {
+                        state.screenshot_due = Some(now);
+                        self.stills_pending = true;
+                        None
+                    }
+                    None => {
+                        shot = true;
+                        None
+                    }
                 }
             } else {
-                self.screenshot_bytes(media.rect, &mut state, now)
+                shot = true;
+                None
             };
+            if shot {
+                shots.push((key, state, media.rect));
+                continue;
+            }
             if let Some((bytes, origin)) = bytes {
-                self.next_attempt += 1;
-                let attempt = self.next_attempt;
-                let bytes: Arc<[u8]> = bytes.into();
-                let job = (page.document, key.clone(), attempt, origin);
-                if self.decode.send((job, bytes.clone())).is_ok() {
-                    self.outstanding.insert(attempt);
-                    state.pending = Some((attempt, origin, bytes.clone()));
-                    // Retain the last successful bytes/picture until replacement
-                    // actually decodes. First bytes still publish asynchronously.
-                    if !self.pictures.contains_key(&key) {
-                        self.stills.insert(key.clone(), bytes);
-                    }
-                } else {
-                    state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
-                }
+                self.submit_still(page.document, &key, &mut state, bytes, origin, now);
             }
             self.recovery.insert(key, state);
+        }
+        for (key, mut state, bytes) in self.screenshots_of(shots, now, until) {
+            if let Some(bytes) = bytes {
+                self.submit_still(
+                    page.document,
+                    &key,
+                    &mut state,
+                    bytes,
+                    StillOrigin::Screenshot,
+                    now,
+                );
+            }
+            self.recovery.insert(key, state);
+        }
+        if !screenshots && admitted == 0 {
+            return;
         }
         let mut next = (*page).clone();
         for media in &mut next.media {
@@ -1732,6 +1866,126 @@ impl Worker<'_> {
             media.empty = self.ended_empty(media);
         }
         self.publish(Arc::new(next), None);
+    }
+
+    /// Hand a still's bytes to the decoder.
+    fn submit_still(
+        &mut self,
+        document: u64,
+        key: &StillKey,
+        state: &mut StillRecovery,
+        bytes: Vec<u8>,
+        origin: StillOrigin,
+        now: Instant,
+    ) {
+        self.next_attempt += 1;
+        let attempt = self.next_attempt;
+        let bytes: Arc<[u8]> = bytes.into();
+        let job = (document, key.clone(), attempt, origin);
+        if self.decode.send((job, bytes.clone())).is_ok() {
+            self.outstanding.insert(attempt);
+            state.pending = Some((attempt, origin, bytes.clone()));
+            // Retain the last successful bytes/picture until replacement
+            // actually decodes. First bytes still publish asynchronously.
+            if !self.pictures.contains_key(key) {
+                self.stills.insert(key.clone(), bytes);
+            }
+        } else {
+            state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+        }
+    }
+
+    /// Chrome's pixels of each of `shots`' boxes, as PNG bytes. Boxes
+    /// near each other down the page (within [`SHOT_BAND`]) are cut from
+    /// one capture of the band they are in: a capture costs Chrome a
+    /// whole paint whatever its size, so a row of icons costs one, not
+    /// one each. One alone, or a band whose capture cannot be cut, is
+    /// captured by its own box.
+    ///
+    /// The turn's time for stills ends at `until` (never, when `None`):
+    /// the first capture is always taken, and after `until` the boxes
+    /// left get none, are due again at once and wait for another turn
+    /// ([`Self::stills_pending`]),
+    /// so a busy browser's slow captures do not hold the tab's commands
+    /// and a video's frames for the sum of them.
+    fn screenshots_of(
+        &mut self,
+        mut shots: Vec<(StillKey, StillRecovery, Rect)>,
+        now: Instant,
+        until: Option<Instant>,
+    ) -> Vec<(StillKey, StillRecovery, Option<Vec<u8>>)> {
+        let over = || until.is_some_and(|until| Instant::now() >= until);
+        shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
+        let mut out = Vec::new();
+        let mut shots = shots.into_iter().peekable();
+        let mut captured_any = false;
+        // A box put off to another turn: no failure, due at once.
+        let put_off = |out: &mut Vec<_>, (key, mut state, _): (StillKey, StillRecovery, Rect)| {
+            state.screenshot_due = Some(now);
+            out.push((key, state, None));
+        };
+        while let Some(first) = shots.next() {
+            if captured_any && over() {
+                self.stills_pending = true;
+                put_off(&mut out, first);
+                for rest in shots.by_ref() {
+                    put_off(&mut out, rest);
+                }
+                break;
+            }
+            captured_any = true;
+            let mut band = first.2;
+            let mut group = vec![first];
+            while let Some(next) = shots.peek() {
+                let union = union_of(&band, &next.2);
+                if union.height > SHOT_BAND || union.width > 4000.0 {
+                    break;
+                }
+                band = union;
+                group.extend(shots.next());
+            }
+            let captured =
+                (group.len() > 1).then(|| self.engine.capture_model(TabId(0), band, Format::Png));
+            // A capture Chrome refused is tried again later, for each.
+            if matches!(captured, Some(Err(_))) {
+                for (key, mut state, _) in group {
+                    state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+                    out.push((key, state, None));
+                }
+                continue;
+            }
+            let cut = captured
+                .and_then(Result::ok)
+                .and_then(|frame| image::load_from_memory(&frame.bytes).ok())
+                .map(|image| image.to_rgba8());
+            let mut own = 0;
+            for (key, mut state, rect) in group {
+                let bytes = match &cut {
+                    Some(image) => {
+                        state.screenshot_due = None;
+                        cut_png(image, &band, &rect)
+                    }
+                    None => None,
+                };
+                let bytes = match bytes {
+                    Some(bytes) => Some(bytes),
+                    // Captures by its own box, of a band that could not
+                    // be cut, end with the turn's time too.
+                    None if own > 0 && over() => {
+                        self.stills_pending = true;
+                        put_off(&mut out, (key, state, rect));
+                        continue;
+                    }
+                    None => {
+                        own += 1;
+                        self.screenshot_bytes(rect, &mut state, now)
+                            .map(|(bytes, _)| bytes)
+                    }
+                };
+                out.push((key, state, bytes));
+            }
+        }
+        out
     }
 
     fn screenshot_bytes(
@@ -2612,6 +2866,13 @@ impl Worker<'_> {
                 .engine
                 .set_device_scale(TabId(0), scale)
                 .map_err(failed),
+            Command::FindText(query) => {
+                // An engine that cannot say leaves the model's estimate.
+                if let Ok(places) = self.engine.find_text(TabId(0), &query) {
+                    (self.update)(Update::Found { query, places });
+                }
+                Ok(())
+            }
             Command::Theatre(area) => {
                 self.theatre = area;
                 if self.pixels {
@@ -2811,6 +3072,52 @@ impl StillRecovery {
     }
 }
 
+/// How far from the view's top, in CSS pixels, a picture the browser put
+/// off is asked for: about three views.
+const WAKE_WITHIN: f64 = 2400.0;
+
+/// The tallest band of the page captured at once for the stills in it,
+/// in CSS pixels: about two views.
+const SHOT_BAND: f64 = 1600.0;
+
+/// The smallest box that holds both.
+fn union_of(a: &Rect, b: &Rect) -> Rect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    Rect::new(
+        x,
+        y,
+        a.right().max(b.right()) - x,
+        a.bottom().max(b.bottom()) - y,
+    )
+}
+
+/// The part of `image`, a capture of `band`, that is `rect`, as a PNG.
+/// `None` when it is empty or cannot be encoded.
+fn cut_png(image: &image::RgbaImage, band: &Rect, rect: &Rect) -> Option<Vec<u8>> {
+    if band.width <= 0.0 || band.height <= 0.0 {
+        return None;
+    }
+    let (sx, sy) = (
+        f64::from(image.width()) / band.width,
+        f64::from(image.height()) / band.height,
+    );
+    let x = (((rect.x - band.x) * sx).round().max(0.0) as u32).min(image.width());
+    let y = (((rect.y - band.y) * sy).round().max(0.0) as u32).min(image.height());
+    let width = ((rect.width.min(4000.0) * sx).round() as u32).min(image.width() - x);
+    let height = ((rect.height.min(4000.0) * sy).round() as u32).min(image.height() - y);
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let part = image::imageops::crop_imm(image, x, y, width, height).to_image();
+    let mut bytes = Vec::new();
+    part.write_to(
+        &mut std::io::Cursor::new(&mut bytes),
+        image::ImageFormat::Png,
+    )
+    .ok()?;
+    Some(bytes)
+}
+
 fn retry_delay(failures: &mut u8) -> Duration {
     let delay = [
         Duration::from_millis(500),
@@ -2953,6 +3260,9 @@ fn run_with_source(
         appended: HashSet::new(),
         settle: None,
         stills_pending: false,
+        originals_pending: false,
+        woken: HashSet::new(),
+        turn: StillsTurn::default(),
         pixel_scale: 1.0,
         screen_last: None,
         theatre: None,
@@ -3094,6 +3404,18 @@ fn run_with_source(
         // to end: the page answers a still's calls only after the
         // snapshot, and the tab's frames would wait with them.
         if !read_now
+            && worker.dirty.is_some()
+            && worker.page.is_some()
+            && worker.aside.out.is_none()
+            && !worker.pixels
+            && worker.originals_pending
+        {
+            // The page changed since it was read: the files it loaded are
+            // read meanwhile, so a page that never rests gets its
+            // pictures too.
+            worker.capture_stills_with(Instant::now(), false);
+        }
+        if !read_now
             && worker.dirty.is_none()
             && worker.page.is_some()
             && !(worker.frames.on && worker.aside.out.is_some())
@@ -3193,6 +3515,14 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
+            woken: HashSet::new(),
+            // No limit with no video cast: what a turn of these tests
+            // starts does not depend on the clock.
+            turn: StillsTurn {
+                idle: None,
+                ..StillsTurn::default()
+            },
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -3230,6 +3560,54 @@ mod tests {
     }
 
     #[test]
+    fn a_still_out_at_the_decoder_is_not_put_on_the_tab_that_came_in_front() {
+        let engine = recovery_engine(1);
+        let state = engine.state.clone();
+        state
+            .lock()
+            .unwrap()
+            .resources
+            .insert("https://example.test/0.png".into(), recovery_png());
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let first = worker.page.as_ref().unwrap().document;
+        worker.capture_stills_at(Instant::now());
+        assert_eq!(worker.outstanding.len(), 1, "one still is at the decoder");
+        // Another tab comes in front at the same address: the same
+        // picture under the same key, in another document.
+        worker
+            .run_command(Command::TabShow {
+                from: 1,
+                tab: 2,
+                url: "https://example.test/recovery".into(),
+            })
+            .unwrap();
+        assert!(worker.page.is_none(), "the page left is not the tab's");
+        // Nothing is started for a page not read yet.
+        worker.capture_stills_at(Instant::now());
+        assert_eq!(worker.outstanding.len(), 1);
+        worker.read().unwrap();
+        let second = worker.page.as_ref().unwrap().document;
+        assert_ne!(first, second);
+        assert!(worker.pictures.is_empty() && worker.recovery.is_empty());
+        // The decoder finishes the first tab's picture now: it is not
+        // this tab's, though its key is the same.
+        let (_, _, _, origin) = complete_recovery(&jobs, &done);
+        assert_eq!(origin, StillOrigin::Original);
+        worker.take_decoded_at(Instant::now());
+        assert!(worker.pictures.is_empty(), "the old tab's picture was kept");
+        let page = worker.page.clone().unwrap();
+        assert!(page.media.iter().all(|m| m.picture.is_none()));
+        // This tab's own still arrives as any does.
+        worker.capture_stills_at(Instant::now());
+        complete_recovery(&jobs, &done);
+        worker.take_decoded_at(Instant::now());
+        let page = worker.page.clone().unwrap();
+        assert!(page.media.iter().all(|m| m.picture.is_some()));
+    }
+
+    #[test]
     fn stills_wait_for_the_next_turn_while_a_video_is_cast() {
         // A busy page brings new pictures with each reading, and each
         // still's calls to a busy browser take 50 to 400 ms on the tab's
@@ -3243,11 +3621,17 @@ mod tests {
                     .resources
                     .insert(format!("https://example.test/{n}.png"), recovery_png());
             }
-            state.resource_cost = Duration::from_millis(50);
         }
         let update = |_: Update| {};
         let (mut worker, _jobs, _done) = recovery_worker(engine, &update);
         worker.read().unwrap();
+        // The turn's time is up after any still while a video is cast,
+        // and never while none is: what a turn starts is then the same
+        // on a slow machine and a fast one.
+        worker.turn = StillsTurn {
+            cast: Some(Duration::ZERO),
+            idle: None,
+        };
         worker.frames.on = true;
         let now = Instant::now();
         worker.capture_stills_at(now);
@@ -3575,7 +3959,8 @@ mod tests {
         let state = engine.state.clone();
         {
             let mut state = state.lock().unwrap();
-            state.capture_steps = (0..8).map(|_| None).collect();
+            // The first eight are in one band: its one capture fails.
+            state.capture_steps = std::iter::once(None).collect();
             state
                 .resources
                 .insert("https://example.test/16.png".into(), recovery_animation());
@@ -3629,6 +4014,227 @@ mod tests {
         assert!(jobs.try_recv().is_err());
         assert!(!worker.stills_pending, "nothing is immediately runnable");
         assert!(worker.outstanding.is_empty());
+    }
+
+    #[test]
+    fn a_page_that_changed_gets_its_files_and_its_pixels_wait_for_a_reading() {
+        // A page that never rests is always changed since its reading.
+        // The files it loaded are a picture's own bytes wherever its box
+        // went, so they are read meanwhile; Chrome's pixels of a box are
+        // taken only of a model nothing outdates.
+        let engine = recovery_engine(4);
+        let state = engine.state.clone();
+        {
+            let mut state = state.lock().unwrap();
+            for n in 0..2 {
+                state
+                    .resources
+                    .insert(format!("https://example.test/{n}.png"), recovery_png());
+            }
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let now = Instant::now();
+        worker.capture_stills_with(now, false);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), 4);
+        assert!(state.lock().unwrap().captures.is_empty(), "no pixels yet");
+        for _ in 0..2 {
+            assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Original);
+        }
+        assert!(jobs.try_recv().is_err());
+        assert!(worker.stills_pending, "two wait for Chrome's pixels");
+        assert!(!worker.originals_pending);
+        worker.take_decoded_at(now);
+        // Nothing more to read from files: another turn does nothing.
+        worker.capture_stills_with(now, false);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), 4);
+        // After a reading, the two are cut from one capture of their band.
+        worker.capture_stills_at(now);
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
+        for _ in 0..2 {
+            assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
+        }
+        worker.take_decoded_at(now);
+        assert!(
+            worker
+                .page
+                .as_ref()
+                .unwrap()
+                .media
+                .iter()
+                .all(|m| m.picture.is_some())
+        );
+        assert!(!worker.stills_pending);
+    }
+
+    #[test]
+    fn boxes_near_each_other_share_a_capture_and_far_ones_do_not() {
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/bands", "bands", 400.0, 800.0);
+        // Three icons in one row, one 3000 pixels down the page.
+        for (n, y) in [(0, 10.0), (1, 10.0), (2, 40.0), (3, 3000.0)] {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(f64::from(n) * 30.0, y, 16.0, 16.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("bands".into(), builder.snapshot());
+            state.current = Some("bands".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        let captures = state.lock().unwrap().captures.clone();
+        assert_eq!(captures.len(), 2, "{captures:?}");
+        // The band holds the three, and no more than them.
+        let band = captures
+            .iter()
+            .find(|r| r.y < 100.0)
+            .expect("the row's band");
+        assert_eq!(
+            (band.x, band.y, band.width, band.height),
+            (0.0, 10.0, 76.0, 46.0)
+        );
+        let alone = captures.iter().find(|r| r.y > 100.0).expect("the far one");
+        assert_eq!((alone.width, alone.height), (16.0, 16.0));
+        for _ in 0..4 {
+            assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
+        }
+        worker.take_decoded_at(now);
+        assert!(
+            worker
+                .page
+                .as_ref()
+                .unwrap()
+                .media
+                .iter()
+                .all(|m| m.picture.is_some())
+        );
+    }
+
+    #[test]
+    fn slow_captures_in_separate_bands_leave_the_rest_for_another_turn() {
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/far", "far", 400.0, 800.0);
+        // Eight pictures, each in a band of its own.
+        for n in 0..8 {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(0.0, 10.0 + f64::from(n) * 3000.0, 16.0, 16.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("far".into(), builder.snapshot());
+            state.current = Some("far".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        // A busy browser: the turn's time for stills is up after any
+        // capture.
+        worker.turn = StillsTurn {
+            cast: Some(Duration::ZERO),
+            idle: None,
+        };
+        worker.frames.on = true;
+        worker.capture_stills_at(Instant::now());
+        // One capture, not eight in a row: the tab's turn ends, and its
+        // commands and the video's frames are looked at.
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
+        assert!(worker.stills_pending, "the rest are still wanted");
+        // The turns after it take the rest, one each.
+        let mut turns = 1;
+        while state.lock().unwrap().captures.len() < 8 && turns < 20 {
+            let before = state.lock().unwrap().captures.len();
+            worker.capture_stills_at(Instant::now());
+            assert!(state.lock().unwrap().captures.len() <= before + 1);
+            turns += 1;
+        }
+        assert_eq!(state.lock().unwrap().captures.len(), 8);
+        assert_eq!(turns, 8);
+        for _ in 0..8 {
+            assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
+        }
+    }
+
+    #[test]
+    fn a_put_off_picture_near_the_view_is_asked_for_once() {
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/lazy", "lazy", 400.0, 800.0);
+        // One just under the browser's viewport, one far down the page.
+        for (n, y) in [(0, 900.0), (1, 9000.0)] {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(0.0, y, 160.0, 90.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("lazy".into(), builder.snapshot());
+            state.current = Some("lazy".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, _done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let (near, far) = {
+            let page = worker.page.as_ref().unwrap();
+            (page.media[0].node, page.media[1].node)
+        };
+        state.lock().unwrap().not_loaded.extend([near, far]);
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        worker.capture_stills_at(now);
+        assert_eq!(
+            state.lock().unwrap().woken,
+            [near],
+            "once, and not the far one"
+        );
+        assert!(jobs.try_recv().is_err(), "nothing to decode yet");
+        // It loaded: its file is read as any picture's.
+        state.lock().unwrap().not_loaded.remove(&near);
+        state
+            .lock()
+            .unwrap()
+            .resources
+            .insert("https://example.test/0.png".into(), recovery_png());
+        worker.capture_stills_at(now);
+        assert_eq!(jobs.try_recv().unwrap().0.3, StillOrigin::Original);
+    }
+
+    #[test]
+    fn a_part_of_a_capture_is_cut_at_its_scale() {
+        // A capture of a 100 x 50 band at two device pixels a CSS pixel.
+        let image =
+            image::RgbaImage::from_fn(200, 100, |x, y| image::Rgba([x as u8, y as u8, 0, 255]));
+        let band = Rect::new(10.0, 20.0, 100.0, 50.0);
+        let png = cut_png(&image, &band, &Rect::new(30.0, 40.0, 16.0, 8.0)).unwrap();
+        let part = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert_eq!((part.width(), part.height()), (32, 16));
+        assert_eq!(part.get_pixel(0, 0).0, [40, 40, 0, 255]);
+        // A box outside the capture is nothing.
+        assert!(cut_png(&image, &band, &Rect::new(500.0, 40.0, 16.0, 8.0)).is_none());
+        assert_eq!(
+            union_of(&band, &Rect::new(0.0, 60.0, 20.0, 30.0)),
+            Rect::new(0.0, 20.0, 110.0, 70.0)
+        );
     }
 
     #[test]
@@ -3720,7 +4326,8 @@ mod tests {
                 .all(|m| m.picture.is_some())
         );
         assert_eq!(state.lock().unwrap().resource_reads.len(), 1);
-        assert_eq!(state.lock().unwrap().captures.len(), 3);
+        // The three are near each other: one capture of their band.
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
     }
 
     #[test]
@@ -4232,6 +4839,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
+            woken: HashSet::new(),
+            turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -4497,6 +5107,9 @@ mod tests {
                 appended: HashSet::new(),
                 settle: None,
                 stills_pending: false,
+                originals_pending: false,
+                woken: HashSet::new(),
+                turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
                 theatre: None,
@@ -4915,6 +5528,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
+            woken: HashSet::new(),
+            turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -5019,6 +5635,9 @@ mod tests {
                 appended: HashSet::new(),
                 settle: None,
                 stills_pending: false,
+                originals_pending: false,
+                woken: HashSet::new(),
+                turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
                 theatre: None,
@@ -5162,6 +5781,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
+            woken: HashSet::new(),
+            turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -5421,6 +6043,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            originals_pending: false,
+            woken: HashSet::new(),
+            turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -5592,6 +6217,16 @@ mod tests {
             ping_read_gap(Duration::from_millis(500), true),
             Duration::from_millis(1500)
         );
+        // A reading that cost seconds (the browser busy with a load)
+        // holds the next no longer than the cap.
+        assert_eq!(
+            ping_read_gap(Duration::from_millis(1900), false),
+            READ_GAP_MAX
+        );
+        assert_eq!(
+            ping_read_gap(Duration::from_millis(1900), true),
+            READ_GAP_MAX
+        );
         let dir = std::env::temp_dir().join(format!("tab-ping-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let update = |_| {};
@@ -5682,6 +6317,44 @@ mod tests {
                 value
             },
         )
+    }
+
+    #[test]
+    fn a_video_on_screen_that_starts_with_no_page_change_is_seen() {
+        let update = |_| {};
+        let (mut worker, state, video) = watch_worker(&update);
+        let playing = |worker: &Worker<'_>| {
+            let page = worker.page.as_ref().unwrap();
+            let media = page.media.iter().find(|m| m.node == video).unwrap();
+            media.playback.is_some_and(|p| !p.paused)
+        };
+        // The page was read with its video held.
+        state.lock().unwrap().media.get_mut(&video).unwrap().paused = true;
+        worker.read().unwrap();
+        assert!(!playing(&worker));
+        // The player starts it: no ping, no reading.
+        state.lock().unwrap().media.get_mut(&video).unwrap().paused = false;
+        // Every other look is skipped while nothing plays.
+        worker.follow_playback();
+        assert!(!playing(&worker));
+        worker.follow_playback();
+        // The reader's thread answers in a moment.
+        let until = Instant::now() + Duration::from_secs(5);
+        while !playing(&worker) && Instant::now() < until {
+            worker.take_aside();
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(playing(&worker));
+        // One the view does not show is not looked at.
+        state.lock().unwrap().media.get_mut(&video).unwrap().paused = true;
+        worker.read().unwrap();
+        worker.on_screen.clear();
+        state.lock().unwrap().media.get_mut(&video).unwrap().paused = false;
+        worker.follow_playback();
+        worker.follow_playback();
+        thread::sleep(Duration::from_millis(100));
+        worker.take_aside();
+        assert!(!playing(&worker));
     }
 
     #[test]

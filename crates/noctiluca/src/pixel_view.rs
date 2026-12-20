@@ -650,28 +650,133 @@ pub fn selected_text(page: &Page, selection: &Selection) -> String {
 /// Find's matches in the page: each block whose text holds `query`
 /// (whatever its case), top to bottom, with the text from the match on.
 pub fn matches(page: &Page, query: &str) -> Vec<(Rect, String)> {
+    let mut found: Vec<(Rect, String)> = block_matches(page, query)
+        .into_iter()
+        .flat_map(|(_, found)| found)
+        .collect();
+    found.sort_by(reading_order);
+    found
+}
+
+/// [`matches`] by box of text: each box that holds `query`, with its
+/// matches.
+fn block_matches(page: &Page, query: &str) -> Vec<(Rect, Vec<(Rect, String)>)> {
     let needle = query.to_lowercase();
     if needle.is_empty() {
         return Vec::new();
     }
-    let mut found: Vec<(Rect, String)> = text_boxes(page)
-        .into_iter()
-        .filter_map(|block| {
-            let text = block.text();
-            let lower = text.to_lowercase();
-            let at = lower.find(&needle)?;
-            // The same place in the text as written, where lower-casing
-            // kept its length; else the whole text.
-            let from = if lower.len() == text.len() && text.is_char_boundary(at) {
-                at
-            } else {
-                0
-            };
-            Some((block.rect, text[from..].trim().to_string()))
-        })
-        .collect();
-    found.sort_by(reading_order);
-    found
+    let mut out = Vec::new();
+    for block in text_boxes(page) {
+        let mut found: Vec<(Rect, String)> = Vec::new();
+        let text = block.text();
+        let lower = text.to_lowercase();
+        // The same place in the text as written, where lower-casing
+        // kept its length; else the box's start, once.
+        let same = lower.len() == text.len();
+        let total = text.chars().count();
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(&needle).map(|at| at + from) {
+            from = at + needle.len();
+            if !same || !text.is_char_boundary(at) || !text.is_char_boundary(from) {
+                found.push((block.rect, text.trim().to_string()));
+                break;
+            }
+            let before = text[..at].chars().count();
+            let word = &text[at..from];
+            found.push((
+                word_box(&block.rect, total, before, word.chars().count()),
+                word.to_string(),
+            ));
+        }
+        if !found.is_empty() {
+            out.push((block.rect, found));
+        }
+    }
+    out
+}
+
+/// Where in `rect`, a box of `total` characters of text, the `len`
+/// characters after the first `before` are, about: the model has a box's
+/// text and its rectangle, not each word's. One line of text is as tall
+/// as its box and its characters 5/12 of that wide; more lines share the
+/// box's height evenly and fill its width, as wrapped text nearly does.
+pub fn word_box(rect: &Rect, total: usize, before: usize, len: usize) -> Rect {
+    /// A line's height over a character's width, for text as pages set
+    /// it: 1.2 em over half an em.
+    const LINE_OVER_CHARACTER: f64 = 2.4;
+    if total == 0 || rect.width <= 0.0 || rect.height <= 0.0 {
+        return *rect;
+    }
+    let n = total as f64;
+    // Text that fills its box: its characters' area is the box's.
+    let character = (rect.width * rect.height / (LINE_OVER_CHARACTER * n)).sqrt();
+    let lines = ((rect.height / (LINE_OVER_CHARACTER * character)).round() as usize).max(1);
+    if lines == 1 {
+        let character = (rect.height / LINE_OVER_CHARACTER).min(rect.width / n);
+        let x = (before as f64 * character).min((rect.width - character).max(0.0));
+        return Rect::new(
+            rect.x + x,
+            rect.y,
+            (len as f64 * character).min(rect.width - x).max(1.0),
+            rect.height,
+        );
+    }
+    let per = total.div_ceil(lines).max(1);
+    let (line, along) = ((before / per).min(lines - 1), before % per);
+    let (character, height) = (rect.width / per as f64, rect.height / lines as f64);
+    let x = along as f64 * character;
+    Rect::new(
+        rect.x + x,
+        rect.y + line as f64 * height,
+        (len as f64 * character).min(rect.width - x).max(1.0),
+        height,
+    )
+}
+
+/// Ask the browser where find's text is, while the pixel view shows the
+/// page: [`places`] then has each word where it is painted.
+pub(crate) fn ask_found(b: Browser) {
+    if b.view.get_untracked() != crate::config::View::Pixels {
+        return;
+    }
+    match b.find.get_untracked() {
+        Some(query) => {
+            b.send(Command::FindText(query));
+        }
+        None => b.painted.set((String::new(), Vec::new())),
+    }
+}
+
+/// Where `query` is in `page`: as the browser laid it out when it has
+/// said (`found`, the answer to `Command::FindText`), else by the model's boxes
+/// ([`matches`]), in reading order. A box of the model's text that holds
+/// the words and that the browser gave no place in keeps the model's
+/// matches: the browser's walk does not reach every text the model reads
+/// (a frame's, a shadow tree's), so its answer adds to the model's and
+/// does not take from it.
+pub fn places(
+    page: &Page,
+    query: &str,
+    found: &(String, Vec<(Rect, String)>),
+) -> Vec<(Rect, String)> {
+    if !query.is_empty() && found.0 == query && !found.1.is_empty() {
+        let mut places = found.1.clone();
+        for (block, matched) in block_matches(page, query) {
+            let answered = found.1.iter().any(|(rect, _)| {
+                let (x, y) = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+                x >= block.x - 2.0
+                    && x <= block.right() + 2.0
+                    && y >= block.y - 2.0
+                    && y <= block.bottom() + 2.0
+            });
+            if !answered {
+                places.extend(matched);
+            }
+        }
+        places.sort_by(reading_order);
+        return places;
+    }
+    matches(page, query)
 }
 
 /// Go to find's next match (or the one before): scroll it into view,
@@ -679,7 +784,9 @@ pub fn matches(page: &Page, query: &str) -> Vec<(Rect, String)> {
 pub fn find_step(b: Browser, forward: bool, cx: &mut Ctx) {
     let found = b.page.with_untracked(|p| {
         let query = b.find.get_untracked().unwrap_or_default();
-        p.as_ref().map(|p| matches(p, &query)).unwrap_or_default()
+        p.as_ref()
+            .map(|p| b.painted.with_untracked(|found| places(p, &query, found)))
+            .unwrap_or_default()
     });
     if found.is_empty() {
         cx.toast("[yellow]No matches.[/]");
@@ -775,6 +882,8 @@ pub struct Marks<'a> {
     pub hints: Option<&'a crate::app::Hints>,
     /// Find's query and which match is current.
     pub find: Option<(&'a str, usize)>,
+    /// Where the browser said find's text is, if it has: see [`places`].
+    pub found: Option<&'a (String, Vec<(Rect, String)>)>,
     /// The drag's selection.
     pub selection: Option<Selection>,
 }
@@ -813,12 +922,33 @@ pub fn labels(page: &Page, marks: &Marks<'_>, top: f64, cols: usize, rows: usize
         }
     }
     if let Some((query, at)) = marks.find.filter(|(_, at)| *at != usize::MAX) {
-        let found = matches(page, query);
+        let found = match marks.found {
+            Some(said) => places(page, query, said),
+            None => matches(page, query),
+        };
+        // The row that holds the middle of the word's line: a line drawn
+        // across two rows is marked on the one with more of it.
+        let ch = f64::from(CELL.1);
         if let Some((rect, text)) = found.get(at % found.len().max(1))
-            && let Some((column, row)) = cell_of(page, rect, top, cols, rows)
+            && let Some((column, row)) = cell_of(
+                page,
+                &Rect::new(
+                    rect.x,
+                    rect.y + rect.height.min(2.0 * ch) / 2.0,
+                    rect.width,
+                    ch,
+                ),
+                top,
+                cols,
+                rows,
+            )
         {
             let room = cols.saturating_sub(column).max(1);
             let shown: String = text.chars().take(query.chars().count().max(1)).collect();
+            // The word's own cell, not its box's corner.
+            let column = ((rect.x / f64::from(CELL.0)).round().max(0.0) as usize)
+                .max(column)
+                .min(cols.saturating_sub(1));
             out.push(Label {
                 row,
                 column,
@@ -1077,6 +1207,13 @@ pub fn text_layer(
         /// The other row a single line's ink is on, when Chrome drew it
         /// across two rows.
         also: Option<usize>,
+        /// The cells its ground is read from, when not its own: a
+        /// control's cells on its row before its name (column, row,
+        /// width), which hold its fill and none of the name's picture.
+        around: Option<(usize, usize, usize)>,
+        /// The rows just over and just under its own that hold an edge
+        /// of its box: less than half of each, which rounding left out.
+        edges: (Edge, Edge),
     }
     let (cw, ch) = (f64::from(CELL.0), f64::from(CELL.1));
     // A box's cells: its first column and row, its width and height, and
@@ -1141,7 +1278,15 @@ pub fn text_layer(
                 .any(|(from, to)| middle >= *from && middle < *to)
     };
     let mut boxes: Vec<Boxed> = Vec::new();
-    for text_box in text_boxes(page) {
+    // Where each box of text is in cells (column, row, width, height): a
+    // box wraps as wide as the room beside it allows.
+    let all_boxes = text_boxes(page);
+    let places: Vec<(usize, usize, usize, usize)> = all_boxes
+        .iter()
+        .filter_map(|b| placed(&b.rect))
+        .map(|(column, row, width, height, _, _)| (column, row, width, height))
+        .collect();
+    for text_box in all_boxes {
         let text = text_box.text();
         if text.trim().is_empty() || under_a_bar(&text_box.rect) {
             continue;
@@ -1149,6 +1294,12 @@ pub fn text_layer(
         let Some((column, row, width, height, middle, y)) = placed(&text_box.rect) else {
             continue;
         };
+        // Text the browser does not paint (hidden by its opacity, by a
+        // clip, under what covers it) leaves no ink in the frame where
+        // its box is: it is not written.
+        if !has_ink(cells, (column, row), (width, height)) {
+            continue;
+        }
         let first = text_box.runs.iter().find(|r| !r.text.trim().is_empty());
         let single = height == 1 && !text.trim().contains('\n');
         let lines = if text_box.code {
@@ -1158,11 +1309,24 @@ pub fn text_layer(
             // right where there is room, and is cut where there is none.
             vec![one_line(&text)]
         } else {
-            wrap(text.trim(), width.min(cols.saturating_sub(column)).max(1))
+            // The free cells to its right on its rows, short of the next
+            // box by one.
+            let beside = places
+                .iter()
+                .filter(|(c, r, _, h)| *c >= column + width && *r < row + height && r + h > row)
+                .map(|(c, _, _, _)| c.saturating_sub(column + width + 1))
+                .min()
+                .unwrap_or(cols.saturating_sub(column + width));
+            wrap_as_set(text.trim(), &text_box.rect, width, beside, cols - column)
         };
+        let also = single
+            .then(|| other_row(y, text_box.rect.height, middle, rows))
+            .flatten();
+        let own = if single { middle } else { row };
+        let edges = edge_rows(y, text_box.rect.height, own, height, rows);
         boxes.push(Boxed {
             column,
-            row: if single { middle } else { row },
+            row: own,
             width,
             height,
             lines,
@@ -1175,9 +1339,12 @@ pub fn text_layer(
             } else {
                 y + ch / 2.0
             },
-            also: single
-                .then(|| other_row(y, text_box.rect.height, middle, rows))
-                .flatten(),
+            also,
+            around: None,
+            edges: (
+                edges.0.filter(|(row, _)| Some(*row) != also),
+                edges.1.filter(|(row, _)| Some(*row) != also),
+            ),
         });
     }
     // A button or a link whose words are not in any box (drawn by the
@@ -1208,6 +1375,10 @@ pub fn text_layer(
         if cells > width {
             continue;
         }
+        // The frame's picture of the name: a line in the middle of the
+        // control, no taller than the control is.
+        let line = control.rect.height.min(1.4 * ch);
+        let line_y = y + (control.rect.height - line) / 2.0;
         boxes.push(Boxed {
             column: column + (width - cells) / 2,
             row: middle,
@@ -1220,6 +1391,8 @@ pub fn text_layer(
             dim: false,
             first: y + control.rect.height / 2.0,
             also: None,
+            around: ((width - cells) / 2 >= 1).then(|| (column, middle, (width - cells) / 2)),
+            edges: edge_rows(line_y, line, middle, 1, rows),
         });
     }
     // A text field has no box: its value, or its name, where it is.
@@ -1250,6 +1423,8 @@ pub fn text_layer(
             dim,
             first: y + control.rect.height / 2.0,
             also: None,
+            around: None,
+            edges: (None, None),
         });
     }
     // Which box claims each cell: a later one (nested deeper, painted
@@ -1414,6 +1589,11 @@ pub fn text_layer(
     // boxes on one row as Chrome has them. No line is written over
     // another; a line pushed off the view shows after a scroll.
     let mut skyline = vec![0usize; cols];
+    // Where a box that left rows of its own unused ends, by column: text
+    // set larger than a cell (a figure two rows tall) is one row of
+    // terminal text, and the line right under its box moves up to it, as
+    // close as the page has them.
+    let mut slack_end = vec![0usize; cols];
     let mut order: Vec<usize> = (0..boxes.len()).collect();
     order.sort_by(|x, y| {
         boxes[*x]
@@ -1421,6 +1601,11 @@ pub fn text_layer(
             .partial_cmp(&boxes[*y].first)
             .unwrap_or(std::cmp::Ordering::Equal)
     });
+    // The halves of cells that hold an edge of a box, by row and column:
+    // the ground's colour for the upper half and for the lower.
+    type Wiped = (Option<[u8; 3]>, Option<[u8; 3]>);
+    let mut edge_wiped: std::collections::BTreeMap<(usize, usize), Wiped> =
+        std::collections::BTreeMap::new();
     let mut out = Vec::new();
     let mut at = 0;
     while at < order.len() {
@@ -1446,17 +1631,35 @@ pub fn text_layer(
             })
             .max()
             .unwrap_or(0);
+        // The rows the line may move up: each of its boxes starts where a
+        // box with unused rows ends, and nothing is written in between.
+        let lift = together
+            .iter()
+            .map(|&i| {
+                let b = &boxes[i];
+                if push > 0 || b.lines.len() != 1 {
+                    return 0;
+                }
+                let across = b.column.min(cols)..(b.column + b.width.max(1)).min(cols);
+                let ends = slack_end[across.clone()].iter().copied().max().unwrap_or(0);
+                if ends == 0 || ends != b.row {
+                    return 0;
+                }
+                let under = skyline[across].iter().copied().max().unwrap_or(0);
+                b.row.saturating_sub(under)
+            })
+            .min()
+            .unwrap_or(0);
         for &index in together {
             let b = &boxes[index];
             let span = b.width.min(cols.saturating_sub(b.column));
-            let ground = ground(
-                cells,
-                (b.column.saturating_sub(1), b.row),
-                (span + 2, b.height),
-                b.ink,
-            )
-            .or_else(|| page.background.as_deref().and_then(css_rgb))
-            .unwrap_or([255, 255, 255]);
+            let (from, size) = match b.around {
+                Some((column, row, width)) => ((column, row), (width, 1)),
+                None => ((b.column.saturating_sub(1), b.row), (span + 2, b.height)),
+            };
+            let ground = ground(cells, from, size, b.ink)
+                .or_else(|| page.background.as_deref().and_then(css_rgb))
+                .unwrap_or([255, 255, 255]);
             let mut fg = readable(b.ink, ground);
             if b.dim {
                 // Between the text's colour and the ground: a placeholder.
@@ -1500,18 +1703,23 @@ pub fn text_layer(
             if let Some(row) = b.also {
                 let cells = b.lines.first().map_or(0, |l| cell_len(l));
                 let width = span.min(2 * cells + 2);
-                let end = (b.column + width).min(cols);
-                for (start, end) in stretches(b.column, end, |c| claim[row][c] == FREE) {
-                    out.push(TextRun {
-                        row,
-                        column: start,
-                        text: " ".repeat(end - start),
-                        fg,
-                        bg: ground,
-                        bold: false,
-                        italic: false,
-                        ink: None,
-                    });
+                for column in b.column..(b.column + width).min(cols) {
+                    edge_wiped.insert((row, column), (Some(ground), Some(ground)));
+                }
+            }
+            // An edge of its box on the row over it or under it: that
+            // half of the row is the ground's, and the other half stays
+            // the frame's.
+            for (edge, upper) in [(b.edges.0, false), (b.edges.1, true)] {
+                let Some((row, whole)) = edge else { continue };
+                for column in b.column..(b.column + span).min(cols) {
+                    let wiped = edge_wiped.entry((row, column)).or_insert((None, None));
+                    if upper || whole {
+                        wiped.0 = Some(ground);
+                    }
+                    if !upper || whole {
+                        wiped.1 = Some(ground);
+                    }
                 }
             }
             // The rows it may write: its own, then rows under it that no
@@ -1523,7 +1731,7 @@ pub fn text_layer(
                     .take(span)
                     .all(|c| *c == FREE)
             };
-            let first_row = b.row + push;
+            let first_row = b.row + push - lift;
             let mut row = first_row;
             let mut lines = b.lines.iter().peekable();
             while let Some(line) = lines.next() {
@@ -1601,7 +1809,36 @@ pub fn text_layer(
                 }
                 row += 1;
             }
+            // Rows of its box it did not write.
+            let bottom = first_row + b.height;
+            if row < bottom && lift == 0 {
+                for end in slack_end.iter_mut().skip(b.column).take(span) {
+                    *end = bottom;
+                }
+            }
         }
+    }
+    // The edges, where nothing was written and no box is: each half is
+    // the ground of the box whose edge it holds, or stays the frame's.
+    for ((row, column), (over, under)) in edge_wiped {
+        if claim[row][column] != FREE {
+            continue;
+        }
+        let Some(halves) = cells.get(row).and_then(|l| l.get(column)).and_then(halves) else {
+            continue;
+        };
+        let (over, under) = (over.unwrap_or(halves.0), under.unwrap_or(halves.1));
+        let flat = distance(over, under) <= INK;
+        out.push(TextRun {
+            row,
+            column,
+            text: if flat { " " } else { "▄" }.to_string(),
+            fg: under,
+            bg: over,
+            bold: false,
+            italic: false,
+            ink: None,
+        });
     }
     for bar in bars_drawn {
         let end = bar.from.max(bar.wipe) + cell_len(&bar.label) + 1 + bar.len;
@@ -1719,6 +1956,153 @@ fn other_row(y: f64, height: f64, middle: usize, rows: usize) -> Option<usize> {
     } else {
         None
     }
+}
+
+/// How close to a row's edge, in CSS pixels, a box may end and still
+/// leave ink on the next row: a frame a quarter the size has a pixel for
+/// four of the page's, so ink that near the edge is on both rows.
+const EDGE: f64 = 4.0;
+
+/// A row that holds an edge of a box, and whether the edge's ink is on
+/// both its halves (`true`) or only on the half next to the box.
+type Edge = Option<(usize, bool)>;
+
+/// The rows just over and just under a box's own `height` rows from
+/// `row` that hold an edge of it: a box `y` CSS pixels down the view and
+/// `tall` high whose top or bottom is in a row that rounding left out,
+/// or within [`EDGE`] of it. Its ink there (a descender, the top of a
+/// capital) is in the half of the row next to the box, or in both.
+fn edge_rows(y: f64, tall: f64, row: usize, height: usize, rows: usize) -> (Edge, Edge) {
+    let ch = f64::from(CELL.1);
+    let (top, bottom) = (row as f64 * ch, (row + height) as f64 * ch);
+    // Past the middle of the row, or within a frame's pixel of it, its
+    // ink is on both halves.
+    let whole = |into: f64| into + EDGE > ch / 2.0;
+    (
+        (top - y > -EDGE && row > 0).then(|| (row - 1, whole(top - y))),
+        (y + tall - bottom > -EDGE && row + height < rows)
+            .then(|| (row + height, whole(y + tall - bottom))),
+    )
+}
+
+/// The colours of a cell's upper and lower halves: each the colour its
+/// character paints there, the cell's background, or between the two
+/// where the half holds both. `None` for a character that is not a
+/// block.
+fn halves(cell: &ColorCell) -> Option<([u8; 3], [u8; 3])> {
+    // The painted pixels of the upper and of the lower half, of two each.
+    let (over, under) = match cell.glyph {
+        ' ' => (0, 0),
+        '▘' | '▝' => (1, 0),
+        '▀' => (2, 0),
+        '▖' | '▗' => (0, 1),
+        '▌' | '▐' | '▞' | '▚' => (1, 1),
+        '▛' | '▜' => (2, 1),
+        '▄' => (0, 2),
+        '▙' | '▟' => (1, 2),
+        '█' => (2, 2),
+        // A sextant: its top and bottom rows of pixels.
+        c @ '\u{1FB00}'..='\u{1FB3B}' => {
+            let mut mask = c as u32 - 0x1FB00 + 1;
+            mask += u32::from(mask >= 21);
+            mask += u32::from(mask >= 42);
+            ((mask & 3).count_ones(), (mask >> 4 & 3).count_ones())
+        }
+        _ => return None,
+    };
+    let colour = |painted: u32| match painted {
+        0 => cell.bg,
+        2 => cell.fg,
+        _ => [0, 1, 2].map(|c| ((u16::from(cell.fg[c]) + u16::from(cell.bg[c])) / 2) as u8),
+    };
+    Some((colour(over), colour(under)))
+}
+
+/// How different two colours of the frame are, squared, before the cells
+/// of a box count as holding ink: about eleven of 255 a channel.
+const INK: u32 = 400;
+
+/// Whether the frame's cells from `(column, row)`, `(width, height)`
+/// across and down, show anything but one flat colour: text painted
+/// there leaves its ink in them, however small. Cells the frame does not
+/// have (it is still coming) count as inked.
+fn has_ink(
+    cells: &[Vec<ColorCell>],
+    (column, row): (usize, usize),
+    (width, height): (usize, usize),
+) -> bool {
+    let mut first: Option<[u8; 3]> = None;
+    let mut seen = false;
+    for line in cells.iter().skip(row).take(height.max(1)) {
+        for cell in line.iter().skip(column).take(width.max(1)) {
+            seen = true;
+            let ground = *first.get_or_insert(cell.bg);
+            if distance(cell.fg, cell.bg) > INK
+                || distance(cell.bg, ground) > INK
+                || distance(cell.fg, ground) > INK
+            {
+                return true;
+            }
+        }
+    }
+    !seen
+}
+
+/// How many cells wide a box of `total` characters wraps: as many
+/// characters a line as the browser set (type smaller than a cell has
+/// more of them than the box has cells: a line then runs into the free
+/// cells `beside` it), never fewer than its own `width`. A box the
+/// view's edge cuts (`visible` cells of it show) keeps its lines, cut at
+/// the edge, when less than half of each would show; else it wraps to
+/// what shows.
+fn wrap_width(rect: &Rect, total: usize, width: usize, beside: usize, visible: usize) -> usize {
+    // Text that fills its box: its characters' area is the box's, a line
+    // 2.4 characters tall (as [`word_box`] has it).
+    let set = if total > 0 && rect.width > 0.0 && rect.height > 0.0 {
+        let character = (rect.width * rect.height / (2.4 * total as f64)).sqrt();
+        (rect.width / character).ceil() as usize
+    } else {
+        width
+    };
+    let wanted = set.clamp(width.max(1), (width + beside).max(1));
+    if visible * 2 >= wanted {
+        wanted.min(visible.max(1))
+    } else {
+        wanted
+    }
+}
+
+/// How many lines the browser set a box of `total` characters in, by
+/// the same estimate as [`wrap_width`]: at least one.
+fn lines_set(rect: &Rect, total: usize) -> usize {
+    if total == 0 || rect.width <= 0.0 || rect.height <= 0.0 {
+        return 1;
+    }
+    let character = (rect.width * rect.height / (2.4 * total as f64)).sqrt();
+    ((rect.height / (2.4 * character)).round() as usize).max(1)
+}
+
+/// `text` wrapped for its box: [`wrap_width`] wide, then wider by a cell
+/// at a time while that takes more lines than the browser set and there
+/// are free cells `beside` it in view, so a comment of two lines in the
+/// page is two lines here.
+fn wrap_as_set(
+    text: &str,
+    rect: &Rect,
+    width: usize,
+    beside: usize,
+    visible: usize,
+) -> Vec<String> {
+    let total = text.chars().count();
+    let mut wide = wrap_width(rect, total, width, beside, visible);
+    let most = (width + beside).min(visible);
+    let set = lines_set(rect, total);
+    let mut lines = wrap(text, wide);
+    while lines.len() > set && wide < most {
+        wide += 1;
+        lines = wrap(text, wide);
+    }
+    lines
 }
 
 /// How far apart, in CSS pixels, the first lines of two boxes may be and
@@ -1870,7 +2254,7 @@ pub fn status(b: Browser) -> String {
         );
     }
     if b.page_keys.get() {
-        let what = b.pixel_focus.get().unwrap_or_else(|| "the page".into());
+        let what = focus_name(b).unwrap_or_else(|| "the page".into());
         return format!(
             "[bold black on green] page keys [/] {} has the keyboard · [dim]Esc gives it back[/]",
             crate::clean::markup(&crate::clean::truncate(&what, 60))
@@ -1882,7 +2266,7 @@ pub fn status(b: Browser) -> String {
     if tabs > 1 {
         parts.push(format!("tab {at}/{tabs}"));
     }
-    if let Some(focus) = b.pixel_focus.get() {
+    if let Some(focus) = focus_name(b) {
         parts.push(crate::clean::markup(&crate::clean::truncate(&focus, 60)));
     }
     parts.push(format!(
@@ -1890,6 +2274,61 @@ pub fn status(b: Browser) -> String {
         crate::clean::markup(&leave)
     ));
     parts.join(" | ")
+}
+
+/// The occurrence of `query` in the text `written` in cells (each a row,
+/// a column and its words) nearest `label`, within two rows of it: its
+/// row, its column and the word as written.
+fn written_word(
+    written: &[(usize, usize, String)],
+    query: &str,
+    label: &Label,
+) -> Option<(usize, usize, String)> {
+    let needle = query.to_lowercase();
+    if needle.is_empty() {
+        return None;
+    }
+    let mut best: Option<(usize, (usize, usize, String))> = None;
+    for (row, column, text) in written {
+        if row.abs_diff(label.row) > 2 {
+            continue;
+        }
+        let lower = text.to_lowercase();
+        if lower.len() != text.len() {
+            continue;
+        }
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(&needle).map(|at| at + from) {
+            from = at + needle.len();
+            if !text.is_char_boundary(at) || !text.is_char_boundary(from) {
+                break;
+            }
+            let at_column = column + cell_len(&text[..at]);
+            let far = row.abs_diff(label.row) * 8 + at_column.abs_diff(label.column);
+            if best.as_ref().is_none_or(|(least, _)| far < *least) {
+                best = Some((far, (*row, at_column, text[at..from].to_string())));
+            }
+        }
+    }
+    best.map(|(_, word)| word)
+}
+
+/// What the element last used is, as the page has it now: a button the
+/// page renamed since (`GO`, then `AGAIN`) is said by its new name. One
+/// the page no longer has keeps the words it had.
+fn focus_name(b: Browser) -> Option<String> {
+    let (node, was) = b.pixel_focus.get()?;
+    Some(
+        b.page
+            .with(|page| {
+                page.as_ref()?
+                    .controls
+                    .iter()
+                    .find(|control| control.node == node)
+                    .map(crate::tab::describe)
+            })
+            .unwrap_or(was),
+    )
 }
 
 /// The control of `page` at the document point `x`, `y`: the smallest one
@@ -1922,7 +2361,8 @@ pub fn typed_into(control: &crate::model::Control) -> bool {
 /// which, and a text field takes the keyboard.
 pub(crate) fn used(b: Browser, control: &crate::model::Control) {
     b.page_keys.set(typed_into(control));
-    b.pixel_focus.set(Some(crate::tab::describe(control)));
+    b.pixel_focus
+        .set(Some((control.node, crate::tab::describe(control))));
 }
 
 /// A click at the viewport point `x`, `y` (CSS pixels): it goes to the
@@ -1983,6 +2423,8 @@ pub fn view(b: Browser) -> Node {
         drawn.retain(|id, _| tiles.iter().any(|t| t.picture.id() == *id));
         let mut rows: Vec<Vec<Segment>> = vec![Vec::new(); height];
         let mut filled = vec![0usize; height];
+        // The page's text as written in cells: where find's word is.
+        let mut written: Vec<(usize, usize, String)> = Vec::new();
         if pixels == Pixels::Cells {
             // Block characters from the frame, and the page's text over
             // them as text.
@@ -2005,6 +2447,7 @@ pub fn view(b: Browser) -> Node {
                     .unwrap_or_default()
             });
             for run in runs {
+                written.push((run.row, run.column, run.text.clone()));
                 let Some(row) = rows.get_mut(run.row) else {
                     continue;
                 };
@@ -2083,9 +2526,11 @@ pub fn view(b: Browser) -> Node {
         let hints = b.hints.get();
         let find = b.find.get();
         let find_at = b.find_at.get();
+        let said = b.painted.get();
         let marks = Marks {
             hints: hints.as_ref(),
             find: find.as_deref().map(|q| (q, find_at)),
+            found: Some(&said),
             selection: b.selection.get(),
         };
         let over = b.page.with(|page| {
@@ -2094,7 +2539,16 @@ pub fn view(b: Browser) -> Node {
                 .map(|page| labels(page, &marks, top, width, height))
                 .unwrap_or_default()
         });
-        for label in over {
+        for mut label in over {
+            // In cells the text is written where the terminal's cells
+            // put it, not where Chrome's pixels had it: find's word is
+            // marked where it is written.
+            if label.style == FOUND
+                && let Some(query) = find.as_deref()
+                && let Some((row, column, word)) = written_word(&written, query, &label)
+            {
+                (label.row, label.column, label.text) = (row, column, word);
+            }
             let Some(row) = rows.get_mut(label.row) else {
                 continue;
             };
@@ -2207,6 +2661,217 @@ mod tests {
             glyphs: CellGlyphs::Quadrants,
             encoding: None,
         }
+    }
+
+    #[test]
+    fn a_word_in_a_box_is_placed_by_its_line_and_its_place_in_it() {
+        // One line, 18 pixels tall: characters 7.5 pixels wide.
+        let line = Rect::new(100.0, 40.0, 600.0, 18.0);
+        let word = word_box(&line, 40, 10, 5);
+        assert_eq!((word.x, word.y, word.height), (175.0, 40.0, 18.0));
+        assert_eq!(word.width, 37.5);
+        // Four lines of 50 characters fill a 400 by 80 box: the 120th
+        // character is the 20th of the third line.
+        let block = Rect::new(0.0, 0.0, 400.0, 80.0);
+        let word = word_box(&block, 200, 120, 4);
+        assert_eq!((word.x, word.y, word.height), (160.0, 40.0, 20.0));
+        // Nothing to place it by: the box itself.
+        assert_eq!(word_box(&block, 0, 0, 0), block);
+    }
+
+    #[test]
+    fn where_the_browser_said_the_words_are_wins_over_the_estimate() {
+        let page = Page::default();
+        let said = (
+            "glow".to_string(),
+            vec![
+                (Rect::new(300.0, 90.0, 30.0, 18.0), "Glow".to_string()),
+                (Rect::new(10.0, 20.0, 30.0, 18.0), "glow".to_string()),
+            ],
+        );
+        // In reading order, and only for the text it was asked for.
+        let found = places(&page, "glow", &said);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].1, "glow");
+        assert_eq!(found[1].0.x, 300.0);
+        assert!(places(&page, "bloom", &said).is_empty());
+    }
+
+    #[test]
+    fn a_match_the_browser_did_not_give_is_kept_from_the_model() {
+        // Two paragraphs that read "hello world"; the first is split by
+        // markup, and the browser's answer has only the second.
+        let block = |y: f64, runs: &[&str]| crate::model::Block {
+            kind: crate::model::BlockKind::Paragraph,
+            runs: runs
+                .iter()
+                .map(|text| crate::model::Run {
+                    text: (*text).to_string(),
+                    ..Default::default()
+                })
+                .collect(),
+            quote: 0,
+            rect: Rect::new(24.0, y, 200.0, 24.0),
+            frame: Rect::new(24.0, y, 600.0, 24.0),
+            node: 1,
+            region: None,
+            stack: Default::default(),
+        };
+        let page = Page {
+            blocks: vec![
+                block(24.0, &["hello ", "world"]),
+                block(64.0, &["hello world"]),
+            ],
+            ..Default::default()
+        };
+        let said = (
+            "hello world".to_string(),
+            vec![(Rect::new(24.0, 66.0, 80.0, 18.0), "hello world".to_string())],
+        );
+        let found = places(&page, "hello world", &said);
+        assert_eq!(found.len(), 2, "{found:?}");
+        // The model's for the first paragraph, the browser's for the second.
+        assert!(found[0].0.y < 60.0);
+        assert_eq!(found[1].0, said.1[0].0);
+        // A block the browser answered for is not doubled.
+        let both = (
+            said.0.clone(),
+            vec![
+                (Rect::new(24.0, 26.0, 80.0, 18.0), "hello world".to_string()),
+                said.1[0].clone(),
+            ],
+        );
+        assert_eq!(places(&page, "hello world", &both).len(), 2);
+    }
+
+    #[test]
+    fn in_cells_a_found_word_is_marked_where_it_is_written() {
+        let written = vec![
+            (4, 2, "Every wave left a line of light.".to_string()),
+            (6, 2, "The light lasts a week.".to_string()),
+            (20, 0, "light".to_string()),
+        ];
+        let label = |row: usize, column: usize| Label {
+            row,
+            column,
+            text: "light".into(),
+            style: FOUND,
+        };
+        // The nearest occurrence, as written.
+        assert_eq!(
+            written_word(&written, "LIGHT", &label(4, 20)),
+            Some((4, 28, "light".to_string()))
+        );
+        assert_eq!(
+            written_word(&written, "light", &label(5, 3)),
+            Some((6, 6, "light".to_string()))
+        );
+        // None within two rows: the label stays where it was.
+        assert_eq!(written_word(&written, "light", &label(12, 0)), None);
+        assert_eq!(written_word(&written, "", &label(4, 0)), None);
+    }
+
+    #[test]
+    fn an_edge_of_a_box_is_on_the_row_rounding_left_out() {
+        let ch = f64::from(CELL.1);
+        // Rows 2 and 3 from five pixels in, and three pixels into row 4:
+        // on its upper half.
+        assert_eq!(
+            edge_rows(2.0 * ch + 5.0, 2.0 * ch - 2.0, 2, 2, 10),
+            (None, Some((4, false)))
+        );
+        // Seven pixels of row 1 over it, which a frame's pixel takes past
+        // the row's middle; it ends five short of row 3.
+        assert_eq!(
+            edge_rows(2.0 * ch - 7.0, ch + 2.0, 2, 1, 10),
+            (Some((1, true)), None)
+        );
+        // It ends on the rows' edges: its ink is on the rows next to it.
+        assert_eq!(
+            edge_rows(2.0 * ch, ch, 2, 1, 10),
+            (Some((1, false)), Some((3, false)))
+        );
+        // Well inside its row: no edge. No row past the view.
+        assert_eq!(edge_rows(2.0 * ch + 5.0, ch - 10.0, 2, 1, 10), (None, None));
+        assert_eq!(
+            edge_rows(9.0 * ch, ch + 5.0, 9, 1, 10),
+            (Some((8, false)), None)
+        );
+    }
+
+    #[test]
+    fn a_cells_halves_are_what_its_character_paints_there() {
+        let cell = |glyph| ColorCell {
+            glyph,
+            fg: [200, 0, 0],
+            bg: [0, 0, 100],
+        };
+        assert_eq!(halves(&cell('▀')), Some(([200, 0, 0], [0, 0, 100])));
+        assert_eq!(halves(&cell('▄')), Some(([0, 0, 100], [200, 0, 0])));
+        assert_eq!(halves(&cell('▙')), Some(([100, 0, 50], [200, 0, 0])));
+        assert_eq!(halves(&cell(' ')), Some(([0, 0, 100], [0, 0, 100])));
+        // The sextant with only its top left pixel, and the one with all
+        // but its top left.
+        assert_eq!(
+            halves(&cell('\u{1FB00}')),
+            Some(([100, 0, 50], [0, 0, 100]))
+        );
+        assert_eq!(
+            halves(&cell('\u{1FB3B}')),
+            Some(([100, 0, 50], [200, 0, 0]))
+        );
+        assert_eq!(halves(&cell('a')), None);
+    }
+
+    #[test]
+    fn a_box_takes_the_lines_the_browser_set_where_there_is_room() {
+        // Two lines of small type, the second the longer: 33 and 39
+        // characters in a box 240 pixels wide (30 cells).
+        let text = "pg on Oct 9, 2006 | parent [-] Is there anywhere to eat on Sandhill Road?";
+        let rect = Rect::new(40.0, 100.0, 240.0, 34.0);
+        assert_eq!(lines_set(&rect, text.chars().count()), 2);
+        let lines = wrap_as_set(text, &rect, 30, 40, 70);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        // With no room beside it, it wraps to its box.
+        assert!(wrap_as_set(text, &rect, 30, 0, 70).len() > 2);
+    }
+
+    #[test]
+    fn a_box_with_one_flat_colour_in_the_frame_has_no_ink() {
+        let cell = |fg: [u8; 3], bg: [u8; 3]| ColorCell {
+            glyph: '▘', fg, bg
+        };
+        let flat = vec![vec![cell([0, 0, 0], [0, 0, 0]); 10]; 4];
+        assert!(!has_ink(&flat, (2, 1), (5, 2)));
+        // Faint type is ink: a few steps of grey in one cell.
+        let mut faint = flat.clone();
+        faint[2][4] = cell([30, 30, 30], [0, 0, 0]);
+        assert!(has_ink(&faint, (2, 1), (5, 2)));
+        assert!(!has_ink(&faint, (6, 0), (3, 1)), "not in that box");
+        // Two flat colours side by side are something painted too.
+        let mut edge = flat.clone();
+        edge[1][3] = cell([200, 200, 200], [200, 200, 200]);
+        assert!(has_ink(&edge, (2, 1), (5, 2)));
+        // The frame has not come that far yet: not hidden, just unseen.
+        assert!(has_ink(&flat, (0, 9), (4, 1)));
+    }
+
+    #[test]
+    fn a_box_wraps_as_wide_as_the_browser_set_it() {
+        // 300 characters of small type in 300 x 60 pixels (37 cells):
+        // about 60 to a line. With room beside it, it wraps there.
+        let small = Rect::new(0.0, 0.0, 300.0, 60.0);
+        assert_eq!(wrap_width(&small, 300, 37, 40, 80), 60);
+        // No room beside it: its own width.
+        assert_eq!(wrap_width(&small, 300, 37, 0, 80), 37);
+        // Type as large as a cell or larger: its own width, never less.
+        let large = Rect::new(0.0, 0.0, 320.0, 72.0);
+        assert_eq!(wrap_width(&large, 60, 40, 30, 80), 40);
+        // Cut by the view's edge with most of it showing: what shows.
+        assert_eq!(wrap_width(&large, 60, 40, 0, 30), 30);
+        // Only a sliver shows: its lines are kept and cut, not wrapped
+        // one word to a line.
+        assert_eq!(wrap_width(&large, 60, 40, 0, 3), 40);
     }
 
     #[test]

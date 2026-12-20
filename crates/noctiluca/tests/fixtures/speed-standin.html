@@ -30,7 +30,7 @@
 </style>
 <h1>Line check</h1>
 <div class="top">
-  <canvas id="gauge" width="320" height="220"></canvas>
+  <canvas id="gauge" width="320" height="240"></canvas>
   <div>
     <button id="go" type="button">GO</button>
     <p id="state" aria-live="polite">Ready</p>
@@ -58,22 +58,22 @@
     g.lineCap = 'round';
     g.lineWidth = 18;
     g.strokeStyle = '#d5d0c4';
-    g.beginPath(); g.arc(160, 150, 110, from, from + sweep); g.stroke();
+    g.beginPath(); g.arc(160, 140, 104, from, from + sweep); g.stroke();
     if (share > 0.005) {
       g.strokeStyle = '#2f6f4f';
-      g.beginPath(); g.arc(160, 150, 110, from, from + sweep * share); g.stroke();
+      g.beginPath(); g.arc(160, 140, 104, from, from + sweep * share); g.stroke();
     }
     const a = from + sweep * share;
     g.lineWidth = 5;
     g.strokeStyle = '#b3402a';
-    g.beginPath(); g.moveTo(160, 150);
-    g.lineTo(160 + 92 * Math.cos(a), 150 + 92 * Math.sin(a)); g.stroke();
+    g.beginPath(); g.moveTo(160, 140);
+    g.lineTo(160 + 86 * Math.cos(a), 140 + 86 * Math.sin(a)); g.stroke();
     g.fillStyle = '#1c2430';
-    g.beginPath(); g.arc(160, 150, 9, 0, 2 * Math.PI); g.fill();
-    g.font = '14px sans-serif';
+    g.beginPath(); g.arc(160, 140, 9, 0, 2 * Math.PI); g.fill();
+    g.font = 'bold 18px sans-serif';
     g.textAlign = 'center';
-    g.fillText('0', 62, 216);
-    g.fillText(String(TOP), 258, 216);
+    g.fillText('0', 74, 234);
+    g.fillText(String(TOP), 246, 234);
   }
 
   // The figure a run reads `t` milliseconds in: a ramp with a wobble, from

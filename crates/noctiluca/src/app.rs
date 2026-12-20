@@ -310,7 +310,10 @@ pub struct Browser {
     pub page_keys: Signal<bool>,
     /// What a hint or a click last used in the pixel view, as the status
     /// row says it.
-    pub pixel_focus: Signal<Option<String>>,
+    pub pixel_focus: Signal<Option<(NodeId, String)>>,
+    /// Where find's text is as the browser laid it out, and the text it
+    /// was asked for: the pixel view marks the word where it is painted.
+    pub painted: Signal<(String, Vec<(crate::engine::Rect, String)>)>,
     /// The view the reader toggles back to: the pixel view or the
     /// projection.
     pub(crate) home_view: Signal<View>,
@@ -1964,6 +1967,7 @@ fn find_prompt(b: Browser, cx: &mut Ctx) {
     prompt(b, "Find in page", initial, cx, move |query, cx| {
         b.find.set((!query.is_empty()).then_some(query));
         b.find_at.set(usize::MAX);
+        crate::pixel_view::ask_found(b);
         if b.find.get_untracked().is_some() {
             run(b, "find.next", cx);
         }
@@ -2883,6 +2887,9 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 b.scroll.set(0);
                 b.hints.set(None);
                 b.find_at.set(usize::MAX);
+                // Where the browser said the words are was of the document
+                // left (another tab's, at a switch): asked again for this.
+                b.painted.set((String::new(), Vec::new()));
                 b.page_keys.set(false);
                 b.pixel_focus.set(None);
                 b.pixel_target.set(None);
@@ -2949,6 +2956,8 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             });
             b.reads.update(|n| *n += 1);
             b.refresh_controls();
+            // The page moved: so may have the words find marks.
+            crate::pixel_view::ask_found(b);
             if new_document {
                 apply_site(b, &url);
             }
@@ -2982,6 +2991,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             b.notice(&state);
             b.state.set(state);
         }
+        Update::Found { query, places } => b.painted.set((query, places)),
         // While the pixel view scrolls, its own target is newer than what
         // an earlier scroll read back.
         Update::Metrics(metrics) => {
@@ -3648,6 +3658,13 @@ fn strip_rows(b: Browser) -> usize {
     usize::from(b.viewport.get().1 / 4)
 }
 
+/// Whether pictures drawn as block characters are quadrants: unless
+/// `[media] blocks` asks for half blocks.
+fn quadrants(b: Browser) -> bool {
+    b.config
+        .with_untracked(|c| c.blocks() != rich_art::cells::CellGlyphs::Half)
+}
+
 /// The page's pinned strip (its top bars, `docked` false) or its docked
 /// strip (its bottom bars: cookie banners, sign-up bars): drawn above or
 /// under the page, never scrolled, at most [`strip_rows`] tall.
@@ -3659,7 +3676,7 @@ fn strip_view(b: Browser, docked: bool) -> Node {
             l.pinned.as_deref()
         }
     }
-    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation));
+    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation).quadrants(quadrants(b)));
     let rows = move || {
         b.layout
             .with(|l| strip(l, docked).map_or(0, |s| s.lines.len()))
@@ -3807,7 +3824,9 @@ fn source_foreground(b: Browser, nodes: Vec<NodeId>, bounds: (u16, u16, u16, u16
                                 .unwrap_or_default()
                         })
                     });
-                    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation));
+                    let cells = Rc::new(
+                        pictures::Cells::with_presentation(b.presentation).quadrants(quadrants(b)),
+                    );
                     leaf(move |console, width, height| {
                         projection.with(|p| {
                             (skip..skip + usize::from(height))
@@ -3903,7 +3922,7 @@ fn source_dialogs(b: Browser) -> Node {
 
 fn projection_view(b: Browser) -> Node {
     // The pictures' cells, made once per frame and size, shared by rows.
-    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation));
+    let cells = Rc::new(pictures::Cells::with_presentation(b.presentation).quadrants(quadrants(b)));
     // One item per row of the shared layout, built only near the view and
     // keyed by the row's node, so the row in view stays when the page
     // grows above it.
@@ -4530,6 +4549,7 @@ pub fn app_with_presentation(
             page_keys: signal(false),
             theatre: signal(None),
             pixel_focus: signal(None),
+            painted: signal((String::new(), Vec::new())),
             home_view: signal(if first_view == View::Pixels { View::Pixels } else { View::Projection }),
             graphics_why: signal(
                 graphics_why

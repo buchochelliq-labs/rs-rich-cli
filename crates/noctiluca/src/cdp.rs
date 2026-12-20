@@ -1063,6 +1063,85 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
 
 // The same check surrounds synchronous screenshot work: an event can arrive
 // while DevTools is answering even when no invalidation was pending at entry.
+/// The places a query is in the page's text nodes, each as `[x, y,
+/// width, height, words]` in CSS pixels of the document: the first box of
+/// the range over it, when it is drawn. At most 500. A read: it leaves
+/// the page, its selection and its scroll as they were.
+const FIND_SCRIPT: &str = r"q => {
+  const out = [], range = document.createRange();
+  const needle = q.toLowerCase().replace(/\s+/g, ' ');
+  if (!needle) return out;
+  // The box a text node's line is laid out in: its nearest ancestor that
+  // is not inline. Text nodes next to each other in one such box are one
+  // run of text, whatever inline markup splits them.
+  const boxes = new Map();
+  const boxOf = el => {
+    const seen = [];
+    let at = el;
+    while (at && at.parentElement && !boxes.has(at)) {
+      const display = getComputedStyle(at).display;
+      if (display !== 'inline' && display !== 'contents') break;
+      seen.push(at);
+      at = at.parentElement;
+    }
+    const box = boxes.get(at) || at;
+    for (const one of seen) boxes.set(one, box);
+    return box;
+  };
+  // One run: its characters with white space collapsed as the page
+  // shows it, and the node and offset each came from.
+  const search = nodes => {
+    const chars = [], from = [], offsets = [];
+    for (const node of nodes) {
+      const text = node.data;
+      for (let i = 0; i < text.length; i++) {
+        let c = text[i];
+        if (/\s/.test(c)) {
+          if (chars.length && chars[chars.length - 1] === ' ') continue;
+          c = ' ';
+        }
+        chars.push(c); from.push(node); offsets.push(i);
+      }
+    }
+    const lower = chars.map(c => {
+      const l = c.toLowerCase();
+      return l.length === 1 ? l : c;
+    }).join('');
+    let at = 0;
+    while ((at = lower.indexOf(needle, at)) >= 0 && out.length < 500) {
+      const last = at + needle.length - 1;
+      range.setStart(from[at], offsets[at]);
+      range.setEnd(from[last], offsets[last] + 1);
+      // The match's first line: its boxes there, as one.
+      let box = null;
+      for (const r of range.getClientRects()) {
+        if (!(r.width > 0 && r.height > 0)) continue;
+        if (!box) { box = {x: r.x, y: r.y, right: r.right, bottom: r.bottom}; continue; }
+        if (r.y >= box.bottom - 1 || r.bottom <= box.y + 1) continue;
+        box.x = Math.min(box.x, r.x); box.right = Math.max(box.right, r.right);
+        box.y = Math.min(box.y, r.y); box.bottom = Math.max(box.bottom, r.bottom);
+      }
+      if (box)
+        out.push([box.x + scrollX, box.y + scrollY, box.right - box.x, box.bottom - box.y,
+                  chars.slice(at, last + 1).join('')]);
+      at = last + 1;
+    }
+  };
+  const walker = document.createTreeWalker(document.body || document.documentElement,
+                                           NodeFilter.SHOW_TEXT);
+  let node, run = [], box = null;
+  while ((node = walker.nextNode()) && out.length < 500) {
+    const own = node.parentElement ? boxOf(node.parentElement) : null;
+    if (own !== box) {
+      if (run.length) search(run);
+      run = []; box = own;
+    }
+    run.push(node);
+  }
+  if (run.length && out.length < 500) search(run);
+  return out;
+}";
+
 fn capture_when_current<T>(
     current: impl Fn() -> bool,
     capture: impl FnOnce() -> io::Result<T>,
@@ -1427,6 +1506,42 @@ impl Engine for ChromeBackend {
             first_shown: key(&value["first"]),
             interactive: value["interactive"].as_bool().unwrap_or(false),
         })
+    }
+
+    fn wake_image(&mut self, _tab: TabId, node: i64) -> io::Result<()> {
+        let _wait = self.waiting(PERIODIC);
+        self.call_on(
+            node,
+            "function() { if (this instanceof HTMLImageElement && !this.complete && \
+               this.loading === 'lazy') this.loading = 'eager'; }",
+            vec![],
+        )
+        .map(drop)
+    }
+
+    fn find_text(&mut self, _tab: TabId, query: &str) -> io::Result<Vec<(Rect, String)>> {
+        let _wait = self.waiting(PERIODIC);
+        if query.is_empty() {
+            return Ok(Vec::new());
+        }
+        let expression = format!("({FIND_SCRIPT})({})", json!(query));
+        let found = self.call(
+            "Runtime.evaluate",
+            json!({"expression": expression, "returnByValue": true}),
+        )?;
+        let places = found["result"]["value"]
+            .as_array()
+            .ok_or_else(|| io::Error::other("no places"))?;
+        Ok(places
+            .iter()
+            .filter_map(|place| {
+                let number = |k: usize| place.get(k)?.as_f64();
+                Some((
+                    Rect::new(number(0)?, number(1)?, number(2)?, number(3)?),
+                    place.get(4)?.as_str()?.to_string(),
+                ))
+            })
+            .collect())
     }
 
     fn appended(&mut self, _tab: TabId) -> io::Result<Vec<i64>> {

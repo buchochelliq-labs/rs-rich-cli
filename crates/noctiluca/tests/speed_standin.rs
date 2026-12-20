@@ -42,13 +42,15 @@ fn projected(page: &Page, columns: u16) -> Vec<String> {
         .collect()
 }
 
-/// The block view's text over a frame of one colour, `cols` x `rows`.
+/// The block view's text over a frame of the page's ground with ink in
+/// every cell, `cols` x `rows`: text is written where the frame shows
+/// the browser painted some.
 fn layer(page: &Page, cols: usize, rows: usize) -> Vec<TextRun> {
     let cells = vec![
         vec![
             ColorCell {
-                glyph: ' ',
-                fg: GROUND,
+                glyph: '▘',
+                fg: [0x1c, 0x24, 0x30],
                 bg: GROUND,
             };
             cols
@@ -111,6 +113,10 @@ fn the_page_states_a_canvas_three_figures_a_button_a_progress_bar_and_a_meter() 
         ("Run progress", Some(0.0), 0.0, 100.0)
     );
     assert!(progress.media.is_none(), "a plain box, not a drawing");
+    assert!(
+        progress.label_in_text,
+        "the line over it, Progress, says its name already"
+    );
     let meter = page
         .indicators
         .iter()
@@ -135,15 +141,43 @@ fn the_page_states_a_canvas_three_figures_a_button_a_progress_bar_and_a_meter() 
 #[test]
 fn the_projection_draws_the_bar_and_the_meter_as_native_bars() {
     let lines = projected(&snapshot(), 100);
-    let bar = row_with(&lines, "Run progress");
-    assert!(bar.contains('━') && bar.contains("0%"), "{bar:?}");
+    // The bar under its own line of text, Progress, without its name a
+    // second time.
+    let heading = lines.iter().position(|l| l.trim() == "Progress").unwrap();
+    let bar = lines[heading..]
+        .iter()
+        .find(|l| l.contains('━'))
+        .expect("the bar");
+    assert!(
+        bar.trim_start().starts_with('━') && bar.ends_with(" 0%"),
+        "{bar:?}"
+    );
+    assert!(
+        !lines.iter().any(|l| l.contains("Run progress")),
+        "{lines:#?}"
+    );
+    // The meter's label starts where the page's text does, not where the
+    // label it replaced ended.
     let meter = row_with(&lines, "Line quality");
-    assert!(meter.contains('━'), "{meter:?}");
+    assert!(
+        meter.trim_start().starts_with("Line quality ━"),
+        "{meter:?}"
+    );
     assert!(
         meter.ends_with(" 0 of 10"),
         "its value and its range: {meter:?}"
     );
+    assert_eq!(meter.find("Line quality"), lines[heading].find("Progress"));
     assert!(lines.iter().any(|l| l.contains("GO")), "{lines:#?}");
+    // A figure set two rows tall is one row of text, and its unit is
+    // right under it; the row saved is under the unit.
+    let figures = lines
+        .iter()
+        .position(|l| l.contains("0.0"))
+        .expect("the figures");
+    assert!(lines[figures - 1].contains("Ping"), "{lines:#?}");
+    assert!(lines[figures + 1].contains("Mbps"), "{lines:#?}");
+    assert!(lines[figures + 2].trim().is_empty(), "{lines:#?}");
 }
 
 #[test]
@@ -152,9 +186,15 @@ fn the_block_view_draws_the_bar_and_the_meter_with_their_value_and_range() {
     let rows = rows_of(&layer(&page, 100, 37), 100);
     // Each on one row: its label where the line starts, its bar, then
     // what it reads.
-    let bar = row_with(&rows, "Run progress");
-    assert!(bar.trim_start().starts_with("Run progress ━"), "{bar:?}");
+    let bar = rows
+        .iter()
+        .find(|r| r.trim_start().starts_with('━'))
+        .expect("the bar");
     assert!(bar.ends_with(" 0%"), "{bar:?}");
+    assert!(
+        !rows.iter().any(|r| r.contains("Run progress")),
+        "{rows:#?}"
+    );
     let meter = row_with(&rows, "Line quality");
     assert!(
         meter.trim_start().starts_with("Line quality ━"),
@@ -165,10 +205,13 @@ fn the_block_view_draws_the_bar_and_the_meter_with_their_value_and_range() {
         "its value and its range: {meter:?}"
     );
     assert_eq!(
-        bar.find("Run progress"),
+        bar.find('━'),
         meter.find("Line quality"),
         "both start where the page's text does"
     );
+    // A figure and its unit on two rows, with nothing between.
+    let figures = rows.iter().position(|r| r.contains("0.0")).unwrap();
+    assert!(rows[figures + 1].contains("Mbps"), "{rows:#?}");
     // The figures and the button are text too.
     for word in ["Ping", "Download", "Upload", "GO", "Ready"] {
         assert!(
@@ -176,6 +219,23 @@ fn the_block_view_draws_the_bar_and_the_meter_with_their_value_and_range() {
             "{word:?} in {rows:#?}"
         );
     }
+    // Where the frame is one flat colour the browser painted no text
+    // (it is hidden, or under something): none is written there. The
+    // bars are the page's state, and stay.
+    let flat = vec![
+        vec![
+            ColorCell {
+                glyph: ' ',
+                fg: GROUND,
+                bg: GROUND,
+            };
+            100
+        ];
+        37
+    ];
+    let unseen = rows_of(&text_layer(&page, &flat, 0.0, 100, 37), 100);
+    assert!(!unseen.iter().any(|r| r.contains("Ping")), "{unseen:#?}");
+    assert!(unseen.iter().any(|r| r.contains("0 of 10")), "{unseen:#?}");
     // As the page moves them, so do the bars: eight of ten cells lit, in
     // the colour of a meter in its best band.
     for indicator in &mut page.indicators {
@@ -187,7 +247,10 @@ fn the_block_view_draws_the_bar_and_the_meter_with_their_value_and_range() {
     let runs = layer(&page, 100, 37);
     let rows = rows_of(&runs, 100);
     assert!(row_with(&rows, "Line quality").ends_with(" 8 of 10"));
-    assert!(row_with(&rows, "Run progress").ends_with(" 50%"));
+    assert!(
+        rows.iter()
+            .any(|r| r.trim_start().starts_with('━') && r.ends_with(" 50%"))
+    );
     let meter_row = runs
         .iter()
         .find(|r| r.text == "Line quality")
@@ -366,7 +429,11 @@ impl Live {
         let rows = rows_of(&layer(&done, 120, 37), 120);
         let row = row_with(&rows, "Line quality");
         assert!(row.contains('━') && row.ends_with(" 8 of 10"), "{row:?}");
-        assert!(row_with(&rows, "Run progress").ends_with(" 100%"));
+        assert!(
+            rows.iter()
+                .any(|r| r.trim_start().starts_with('━') && r.ends_with(" 100%")),
+            "{rows:#?}"
+        );
         // The button offers another run.
         assert!(
             done.controls

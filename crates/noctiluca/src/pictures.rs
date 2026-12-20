@@ -95,6 +95,37 @@ pub fn view(pixels: Pixels) -> ImageView {
     ImageView::new().fit(ImageFit::Cover).pixels(pixels)
 }
 
+/// How far a picture's shape may be from its region's and still be
+/// stretched over it: the larger of the two aspect ratios over the
+/// smaller. A terminal's cells are not the shape the page was laid out
+/// for, so a region in cells is rarely its picture's shape exactly.
+pub const STRETCH_WITHIN: f64 = 1.25;
+
+/// How a picture of `size` pixels is drawn in a region of `cols` x `rows`
+/// cells of `cell` pixels each, through `pixels`. A region near the
+/// picture's shape (within [`STRETCH_WITHIN`]) shows all of it, stretched
+/// that little: a gauge keeps its scale's ends, a chart its axes. A
+/// region of another shape is the page's own crop (`object-fit: cover`,
+/// a thumbnail), and is filled, as [`view`] does.
+pub fn fitted(
+    pixels: Pixels,
+    size: (u32, u32),
+    cols: usize,
+    rows: usize,
+    cell: (f64, f64),
+) -> ImageView {
+    let region = (cols as f64 * cell.0, rows as f64 * cell.1);
+    if size.0 == 0 || size.1 == 0 || region.0 <= 0.0 || region.1 <= 0.0 {
+        return view(pixels);
+    }
+    let (picture, region) = (f64::from(size.0) / f64::from(size.1), region.0 / region.1);
+    if picture.max(region) / picture.min(region) <= STRETCH_WITHIN {
+        ImageView::new().fit(ImageFit::Stretch).pixels(pixels)
+    } else {
+        view(pixels)
+    }
+}
+
 /// A moving picture's frame as shown now, and the protocol it is drawn
 /// with (it may have stepped down from the page's).
 #[derive(Clone, Debug, PartialEq)]
@@ -110,6 +141,9 @@ pub struct Live {
 #[derive(Default, Debug)]
 pub struct Cells {
     presentation: Option<rich_intuituive::ImagePresentation>,
+    /// Two by two pixels a cell where pictures are block characters,
+    /// not half blocks' one by two.
+    quadrants: bool,
     made: RefCell<HashMap<CellsKey, Rc<Vec<Vec<Segment>>>>>,
 }
 
@@ -131,6 +165,14 @@ impl Cells {
             presentation: Some(presentation),
             ..Self::default()
         }
+    }
+
+    /// Draw pictures that are block characters in quadrants (two by two
+    /// pixels a cell, in two colours) when `on`, else in half blocks.
+    #[must_use]
+    pub fn quadrants(mut self, on: bool) -> Self {
+        self.quadrants = on;
+        self
     }
 
     /// `picture`'s cells at `cols` x `rows` through `pixels`.
@@ -169,15 +211,27 @@ impl Cells {
         }
         // A small picture in a line (one row: an emote, a badge) keeps
         // all of itself; a region fills its box.
-        let view = if rows == 1 {
-            ImageView::new().pixels(pixels)
-        } else {
-            view(pixels)
-        };
         let cell = metrics
             .filter(|&(w, h)| w > 0 && h > 0)
             .map(|(w, h)| rich_art::graphics::CellPixels::new(w.into(), h.into()))
             .unwrap_or_default();
+        let view = if rows == 1 {
+            ImageView::new().pixels(pixels)
+        } else {
+            fitted(
+                pixels,
+                picture.image().dimensions(),
+                cols,
+                rows,
+                (f64::from(cell.width()), f64::from(cell.height())),
+            )
+        };
+        // (A picture in a line of text keeps its one row of half blocks.)
+        let view = if self.quadrants && pixels == Pixels::Cells && rows > 1 {
+            view.mode(rich_art::ImageMode::Quadrants)
+        } else {
+            view
+        };
         let bound = self.presentation.map(|policy| policy.picture(picture));
         let picture = bound.as_ref().unwrap_or(picture);
         let lines =
@@ -553,6 +607,52 @@ impl Motion {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_region_near_its_pictures_shape_shows_all_of_it() {
+        use rich_art::ImageFit;
+        // A 320 x 220 drawing in 40 x 12 cells of 10 x 20 pixels: the
+        // region is 15% wider in shape, so it is stretched, not cropped.
+        let near = super::fitted(Pixels::Cells, (320, 220), 40, 12, (10.0, 20.0));
+        assert_eq!(near.fit, Some(ImageFit::Stretch));
+        // A wide thumbnail in a square box is the page's crop.
+        let far = super::fitted(Pixels::Cells, (640, 360), 10, 5, (10.0, 20.0));
+        assert_eq!(far.fit, Some(ImageFit::Cover));
+        // Nothing to measure: as before.
+        let empty = super::fitted(Pixels::Cells, (0, 0), 10, 5, (10.0, 20.0));
+        assert_eq!(empty.fit, Some(ImageFit::Cover));
+    }
+
+    #[test]
+    fn block_pictures_are_quadrants_when_asked() {
+        let console = rich::Console::builder()
+            .color_system(Some(rich::ColorSystem::Truecolor))
+            .build();
+        // White above a diagonal, black under it: the cells on it hold
+        // both, cut slantwise.
+        let mut pixels = Vec::new();
+        for y in 0..16 {
+            for x in 0..16 {
+                let v = if x > y { 255 } else { 0 };
+                pixels.extend([v, v, v, 255]);
+            }
+        }
+        let picture = Picture::from_rgba(16, 16, pixels).unwrap();
+        let text = |cells: &Cells| -> String {
+            cells
+                .of(&console, &picture, Pixels::Cells, 8, 4)
+                .iter()
+                .flat_map(|line| line.iter().map(|s| s.text.to_string()))
+                .collect()
+        };
+        let halves = text(&Cells::default());
+        assert!(halves.chars().all(|c| "▀▄█ ".contains(c)), "{halves:?}");
+        let quadrants = text(&Cells::default().quadrants(true));
+        assert!(
+            quadrants.chars().any(|c| "▌▐▘▝▖▗▚▞▙▛▜▟".contains(c)),
+            "a cell cut another way than across: {quadrants:?}"
+        );
+    }
+
     #[test]
     fn a_play_mark_is_drawn_into_the_pixels() {
         let poster = rich_art::Raster::filled(100, 50, [200, 100, 50, 255]);
