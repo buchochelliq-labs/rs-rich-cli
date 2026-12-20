@@ -23,8 +23,8 @@
      │                                                                                        │    ┃
      │                                                                                        │    ┃
      │                                                                                        │    ┃
-     │Enter tests · d removes · e binds another key · s: this host or *.host · Esc closes     │    │
+     │Enter tests · d removes · e binds another key · s: this host or *.host · Esc closes     │    ┃
      ╰────────────────────────────────────────────────────────────────────────────────────────╯    │
-         ▀▀▀▀▀                                                                                     │
- reader | row 1/29
+         image: A glowing wave                                                                     │
+ reader | row 1/28
  f1 actions | f hints | o open | r reader | q quit
