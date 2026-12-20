@@ -37,7 +37,9 @@
 //! | `14:30`, `2pm` | today at that time |
 //! | `3d`, `2w`, `1mo`, `1y`, `4h`, `30min`, `10s`, `-2d`, `+1w` | now plus that long |
 //!
-//! Weeks start on Monday; [`parse_with`] takes another first day.
+//! Weeks start on Monday; [`parse_with`] takes another first day. A
+//! duration that leaves the years 1 to 9999 (`20000y`), or is too long
+//! to count, is a [`DateError`] like any other unknown text.
 //!
 //! **The grammar is a promise** for 1.x: every word and form in the table
 //! keeps its meaning, case ignored; new words and forms may be added in a
@@ -51,7 +53,10 @@
 
 use std::fmt;
 
-use crate::datetime::{Date, DateTime, Time};
+use crate::datetime::{Date, DateTime, Time, Zone};
+
+/// The years a [`Date`] holds: a duration that leaves them is not a date.
+const YEARS: std::ops::RangeInclusive<i32> = 1..=9999;
 
 /// Every word [`parse`] knows by name, for completion: the day and month
 /// names in full, then the rest.
@@ -276,33 +281,34 @@ fn other(word: &str, now: DateTime) -> Option<DateTime> {
     let n: i64 = rest[..digits].parse().ok()?;
     let n = sign * n;
     let unit = rest[digits..].trim_start();
+    // A count too large to reckon with, or one that leaves the years a
+    // `Date` holds, is not a date: every step is checked.
+    let months = |each: i64| -> Option<DateTime> {
+        let months = i32::try_from(n.checked_mul(each)?).ok()?;
+        let date = now.date.add_months(months);
+        YEARS
+            .contains(&date.year)
+            .then(|| DateTime::new(date, now.time))
+    };
     let seconds = match unit {
         "s" | "sec" | "secs" | "second" | "seconds" => 1,
         "min" | "mins" | "minute" | "minutes" => 60,
         "h" | "hr" | "hrs" | "hour" | "hours" => 3600,
         "d" | "day" | "days" => 86_400,
         "w" | "wk" | "wks" | "week" | "weeks" => 7 * 86_400,
-        "mo" | "mos" | "month" | "months" => {
-            return Some(DateTime::new(
-                now.date.add_months(i32::try_from(n).ok()?),
-                now.time,
-            ));
-        }
-        "q" | "qtr" | "quarter" | "quarters" => {
-            return Some(DateTime::new(
-                now.date.add_months(i32::try_from(n * 3).ok()?),
-                now.time,
-            ));
-        }
-        "y" | "yr" | "yrs" | "year" | "years" => {
-            return Some(DateTime::new(
-                now.date.add_months(i32::try_from(n * 12).ok()?),
-                now.time,
-            ));
-        }
+        "mo" | "mos" | "month" | "months" => return months(1),
+        "q" | "qtr" | "quarter" | "quarters" => return months(3),
+        "y" | "yr" | "yrs" | "year" | "years" => return months(12),
         _ => return None,
     };
-    Some(now.add_seconds(n.checked_mul(seconds)?))
+    let unix = now
+        .to_unix(&Zone::Utc)
+        .checked_add(n.checked_mul(seconds)?)?;
+    let first = Date::new(*YEARS.start(), 1, 1).days() * 86_400;
+    let last = Date::new(*YEARS.end(), 12, 31).days() * 86_400 + 86_399;
+    (first..=last)
+        .contains(&unix)
+        .then(|| DateTime::from_unix(unix, &Zone::Utc))
 }
 
 #[cfg(test)]
@@ -388,5 +394,68 @@ mod tests {
             parse("x", now()).unwrap_err().to_string(),
             "\"x\" is not a date"
         );
+    }
+
+    /// The nightly `interact_dates` fuzz target's findings (2026-12-07 to
+    /// 2026-12-19): a count times its unit overflowed, which is a panic
+    /// in a build with overflow checks and a wrong date without them.
+    #[test]
+    fn a_duration_too_long_is_not_a_date() {
+        // The lines the fuzzer found: years and quarters past an i64.
+        for found in [
+            "888888777888888888777y",
+            "22222002200222322223y",
+            "1770978160296589142y",
+            "7777777777775775771y",
+            "-00000000000000000000000000001783067789968750122yr",
+            "7777777777777777777q",
+        ] {
+            assert!(parse(found, now()).is_err(), "{found:?}");
+        }
+        // Every unit at an i64's ends, both signs.
+        for unit in [
+            "s", "min", "h", "d", "w", "mo", "q", "y", "seconds", "weeks", "quarters", "years",
+        ] {
+            for count in [
+                "9223372036854775807",
+                "-9223372036854775807",
+                "4611686018427387904",
+            ] {
+                let text = format!("{count}{unit}");
+                assert!(parse(&text, now()).is_err(), "{text:?}");
+                assert!(parse_date(&text, now().date).is_err(), "{text:?}");
+            }
+        }
+        // More digits than an i64 holds was always refused.
+        assert!(parse("99999999999999999999d", now()).is_err());
+    }
+
+    #[test]
+    fn a_duration_stays_within_the_years_a_date_holds() {
+        // 2026-10-19: 7973 years to the end of 9999, 2025 back to year 1.
+        assert_eq!(day("7973y"), Date::new(9999, 10, 19));
+        assert!(parse("7974y", now()).is_err());
+        assert_eq!(day("-2025y"), Date::new(1, 10, 19));
+        assert!(parse("-2026y", now()).is_err());
+        assert_eq!(day("95678mo"), Date::new(9999, 12, 19));
+        assert!(parse("95679mo", now()).is_err());
+        assert!(parse("31893q", now()).is_err());
+        assert_eq!(day("31892q"), Date::new(9999, 10, 19));
+        let last = Date::new(9999, 12, 31).days() - now().date.days();
+        assert_eq!(day(&format!("{last}d")), Date::new(9999, 12, 31));
+        assert!(parse(&format!("{}d", last + 1), now()).is_err());
+        let first = now().date.days() - Date::new(1, 1, 1).days();
+        assert_eq!(day(&format!("-{first}d")), Date::new(1, 1, 1));
+        assert!(parse(&format!("-{}d", first + 1), now()).is_err());
+        // The last second of 9999, and the one after it.
+        let seconds = last * 86_400 + 43_199;
+        assert_eq!(
+            parse(&format!("{seconds}s"), now()).unwrap(),
+            Date::new(9999, 12, 31).at(Time::LAST)
+        );
+        assert!(parse(&format!("{}s", seconds + 1), now()).is_err());
+        // What worked still does.
+        assert_eq!(day("0d"), now().date);
+        assert_eq!(parse("-0y", now()).unwrap(), now());
     }
 }

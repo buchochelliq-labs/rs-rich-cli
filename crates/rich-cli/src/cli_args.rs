@@ -72,7 +72,10 @@ pub(crate) fn tokenize_with(
     args: Vec<String>,
     deprecated: &[(&str, &str)],
 ) -> Result<Tokens, String> {
-    let needs_work = args.iter().take_while(|arg| *arg != "--").any(|arg| {
+    // Every word is looked at, not only those before the first `--`: one
+    // that is an option's value (`--head -- --width=3`) ends nothing, and
+    // only the loop below knows which it is.
+    let needs_work = args.iter().any(|arg| {
         arg.starts_with("--")
             && (arg.contains('=') || deprecated.iter().any(|(old, _)| arg.get(2..) == Some(*old)))
     });
@@ -345,6 +348,40 @@ mod tests {
         );
         // An option no parser knows is left for its parser to refuse.
         assert_eq!(split(&["--bogus=1"]).unwrap(), words(&["--bogus=1"]));
+    }
+
+    /// The nightly `cli_files` fuzz target's finding (2026-12-15 and
+    /// 2026-12-19): a `--` that is an option's value ends nothing, as the
+    /// parsers read it (`--head` takes the next word, whatever it is). The
+    /// tokenizer split what followed only when an earlier word had an `=`.
+    #[test]
+    fn a_double_dash_that_is_a_value_ends_nothing() {
+        assert_eq!(
+            split(&["--head", "--", "--width=3"]).unwrap(),
+            words(&["--head", "--", "--width", "3"])
+        );
+        assert_eq!(
+            split(&["-h", "--", "--width=3"]).unwrap(),
+            words(&["-h", "--", "--width", "3"])
+        );
+        // The same line with an inline value before it always split.
+        assert_eq!(
+            split(&["--title=x", "--head", "--", "--width=3"]).unwrap(),
+            words(&["--title", "x", "--head", "--", "--width", "3"])
+        );
+        // The next `--` is the end, and what follows it is untouched.
+        assert_eq!(
+            split(&["--head", "--", "--", "--width=3"]).unwrap(),
+            words(&["--head", "--", "--", "--width=3"])
+        );
+        // The fuzzer's lines, each read twice to the same words.
+        for found in [
+            &["*e", "--jobs=2", "e", "--jobs", "--", "--width=3@"][..],
+            &["e --jobs=4", "pin", "-h", "--", "--width=8"][..],
+        ] {
+            let once = split(found).unwrap();
+            assert_eq!(tokenize(once.clone()).unwrap().args, once, "{found:?}");
+        }
     }
 
     #[test]

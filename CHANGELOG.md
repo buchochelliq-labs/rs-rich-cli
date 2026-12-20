@@ -9,6 +9,32 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Four findings of the nightly fuzzing**, which had failed every night
+  since 2026-12-07 (recorded in
+  [the fuzzing design](docs/design/fuzzing.md#known-findings), with the
+  date the 1.0 plan's four-week clock starts again). Each has a regression
+  test in its crate, and every input the fuzzer found is now a seed.
+  - **rs-rich-interact:** `dates::parse` (and `parse_with`, `parse_date`)
+    panicked in a build with overflow checks, and gave a wrong date
+    without them, on a duration in years or quarters too long to count
+    (`7777777777775775771y`). Every step is now checked. A duration that
+    leaves the years 1 to 9999, which is what a `Date` holds, is now a
+    `DateError` (`20000y` gave the year 22026 before).
+  - **noctiluca:** a page snapshot with no nodes (JSON that is not a
+    snapshot) made the page model index out of bounds. It is an empty
+    page.
+  - **rs-rich-cli:** `--opt=value` after a `--` that is itself an option's
+    value (`rich --head -- --width=3`) was split only when an earlier word
+    had an `=`. It is always split now, as the parsers read that line. The
+    `cli_files` fuzz target asserted that such a `--` ends the options; it
+    no longer does.
+  - **rs-rich-record:** a sixel colour in HLS whose hue has more digits
+    than a `u32` holds overflowed an addition (a panic with overflow
+    checks). The hue wraps, as an angle does; every other colour is
+    unchanged.
+
 ## 0.1.0 — to be published (planned about 2026-12-16)
 
 To be published from `main` by one `release.yml` run on rab v2.4.5 (tag

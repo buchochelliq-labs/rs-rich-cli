@@ -1351,21 +1351,27 @@ impl Dom {
             .map(|(_, v)| v.as_str())
     }
 
+    /// Node `i`'s layout object, when it has one. A snapshot with no
+    /// nodes has no node 0 either: none, not a panic.
+    fn layout_of(&self, i: usize) -> Option<usize> {
+        self.layout.get(i).copied().flatten()
+    }
+
     fn style(&self, i: usize, at: usize) -> &str {
-        self.layout[i]
+        self.layout_of(i)
             .and_then(|k| self.styles.get(k))
             .and_then(|s| s.get(at))
             .map_or("", String::as_str)
     }
 
     fn rect(&self, i: usize) -> Option<Rect> {
-        self.layout[i].and_then(|k| self.bounds.get(k).copied())
+        self.layout_of(i).and_then(|k| self.bounds.get(k).copied())
     }
 
     /// Node `i`'s scroll (left, top, width, height) and client box, when
     /// the snapshot has them.
     fn scroll(&self, i: usize) -> Option<(Rect, Rect)> {
-        let k = self.layout[i]?;
+        let k = self.layout_of(i)?;
         Some((*self.scrolls.get(k)?, *self.clients.get(k)?))
     }
 
@@ -4448,6 +4454,40 @@ mod tests {
     include!("model/source_projection_tests.rs");
     use super::*;
     use serde_json::json;
+
+    /// The nightly `noctiluca_model` fuzz target's finding (2026-12-07 to
+    /// 2026-12-19): a snapshot with no nodes (JSON that is not a snapshot,
+    /// a document with no `parentIndex`) asked for node 0's box, an index
+    /// out of bounds. It is an empty page.
+    #[test]
+    fn a_snapshot_with_no_nodes_is_an_empty_page() {
+        for dom in [
+            json!(null),
+            json!(0),
+            json!("P"),
+            json!([]),
+            json!({}),
+            json!({"documents": []}),
+            json!({"documents": [{}], "strings": []}),
+            json!({"documents": [{"nodes": {"parentIndex": []}}], "strings": []}),
+            // Layout rows for nodes the snapshot does not have.
+            json!({"documents": [{
+                "nodes": {"nodeName": [0], "nodeType": [1]},
+                "layout": {"nodeIndex": [0, 1], "bounds": [[0, 0, 10, 10]], "styles": [[0]]},
+            }], "strings": ["block"]}),
+        ] {
+            let snapshot = PageSnapshot {
+                dom: dom.clone(),
+                ax: json!(null),
+            };
+            let page = build(&snapshot, &mut Revisions::new());
+            assert!(page.blocks.is_empty(), "{dom}");
+            assert_eq!(page.text(), "", "{dom}");
+            assert_eq!(page.view_height, 0.0, "{dom}");
+            let source = build_source(&snapshot, &mut Revisions::new());
+            assert!(source.page.blocks.is_empty(), "{dom}");
+        }
+    }
 
     #[test]
     fn scrollback_keeps_only_what_the_page_dropped_from_the_start() {
