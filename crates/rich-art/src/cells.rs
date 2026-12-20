@@ -290,7 +290,10 @@ fn mark(
     let mut lumas: Vec<u32> = pixels.iter().map(|(_, l)| *l).collect();
     lumas.sort_unstable();
     let ground = lumas[count / 2];
-    let flat = lumas.iter().filter(|l| l.abs_diff(ground) <= GROUND).count();
+    let flat = lumas
+        .iter()
+        .filter(|l| l.abs_diff(ground) <= GROUND)
+        .count();
     if flat * 2 <= count {
         return None;
     }

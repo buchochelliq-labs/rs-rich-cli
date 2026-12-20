@@ -186,11 +186,18 @@ fn the_status_row_names_a_video_only_once_it_has_played() {
     // is named, and it stays named when the user pauses it.
     let mut driver = app(Box::new(engine()), options(View::Projection)).driver(100, 30);
     wait(&mut driver, "the video's keys", |d| {
-        d.screen().plain().last().is_some_and(|keys| keys.contains("p play/pause"))
+        d.screen()
+            .plain()
+            .last()
+            .is_some_and(|keys| keys.contains("p play/pause"))
     });
     driver.settle();
     assert!(!status(&driver).contains("media"), "{}", status(&driver));
-    assert!(!status(&driver).contains("sound off"), "{}", status(&driver));
+    assert!(
+        !status(&driver).contains("sound off"),
+        "{}",
+        status(&driver)
+    );
     driver.press("p");
     wait(&mut driver, "the video named playing", |d| {
         status(d).contains("media PLAYING")
@@ -206,7 +213,14 @@ fn the_status_row_names_a_video_the_page_left_part_played() {
     // Paused past its start (by the page, before it was read), a video
     // has played: it is named.
     let engine = engine();
-    engine.state.lock().unwrap().media.get_mut(&VIDEO).unwrap().time = 2.0;
+    engine
+        .state
+        .lock()
+        .unwrap()
+        .media
+        .get_mut(&VIDEO)
+        .unwrap()
+        .time = 2.0;
     let mut driver = app(Box::new(engine), options(View::Projection)).driver(100, 30);
     wait(&mut driver, "the video named paused", |d| {
         status(d).contains("media PAUSED 0:02 / 0:05")

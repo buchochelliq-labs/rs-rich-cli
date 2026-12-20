@@ -137,7 +137,10 @@ fn beside_text(cells: &Cells, runs: &[TextRun]) -> Vec<Vec<ColorCell>> {
             continue;
         };
         let after = run.column + cell_len(&run.text);
-        for column in [run.column.checked_sub(1), Some(after)].into_iter().flatten() {
+        for column in [run.column.checked_sub(1), Some(after)]
+            .into_iter()
+            .flatten()
+        {
             if let (Some(cell), Some(mean)) = (line.get_mut(column), read.get(column)) {
                 *cell = *mean;
             }

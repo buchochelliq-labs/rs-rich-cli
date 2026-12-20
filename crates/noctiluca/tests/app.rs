@@ -1683,6 +1683,14 @@ fn a_key_sequence_reads_as_one_key_in_the_key_row_and_the_actions() {
             .to_string()
     };
     assert!(row("Next tab").contains(" gt "), "{}", row("Next tab"));
-    assert!(row("Previous tab").contains(" gT "), "{}", row("Previous tab"));
-    assert!(row("Close this tab").contains(" gx "), "{}", row("Close this tab"));
+    assert!(
+        row("Previous tab").contains(" gT "),
+        "{}",
+        row("Previous tab")
+    );
+    assert!(
+        row("Close this tab").contains(" gx "),
+        "{}",
+        row("Close this tab")
+    );
 }
