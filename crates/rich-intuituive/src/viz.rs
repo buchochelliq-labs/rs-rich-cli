@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use rich::{Segment, Style};
+use rich::Segment;
 use rich_ext::chart::{
     Axis as ChartAxis, BarSpectrum, Chart, Layering, LevelMeter, PeakHold, Persistence, Sparkline,
     Spectrogram,
@@ -543,10 +543,10 @@ mod tests {
         driver.press("r");
         let rows = driver.screen().plain();
         assert_eq!(rows[0].trim_end(), "┌─╴╶─┐");
-        // Thirty cents flat: left of the centre, red.
+        // Thirty cents flat: left of the centre, in the error role.
         assert_eq!(rows[3].trim_end(), "b──●─┼────#");
         let styled = crate::testing::styled(&driver);
-        assert!(styled.contains("[red]●"), "{styled}");
+        assert!(styled.contains("[bold red]●"), "{styled}");
     }
 
     #[test]

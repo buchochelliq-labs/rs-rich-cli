@@ -1869,7 +1869,9 @@ impl Theme {
                 self.styles.push((role.name().to_string(), style));
             }
         }
-        for role in Role::ALL {
+        // (Not `shadow`: a preset leaves it to a panel's own shadow kind,
+        // and a theme over it may name it.)
+        for role in Role::ALL.into_iter().filter(|role| *role != Role::Shadow) {
             if own(&self, role.name()).is_none() {
                 let style = match role {
                     Role::Border => self.border.clone(),
@@ -2017,7 +2019,7 @@ impl Theme {
     pub fn role(&self, role: Role) -> Style {
         match role {
             Role::Border if !self.styles.iter().any(|(n, _)| n == "border") => self.border.clone(),
-            _ => self.named_style(role.name(), "none"),
+            _ => self.named_style(role.name(), role.name()),
         }
     }
 
@@ -2083,7 +2085,7 @@ impl Theme {
         ("steps.failed", "bold red"),
         ("input.error", "red"),
         ("panel.shadow", "grey35"),
-        ("shadow", "on grey15"),
+        ("shadow.dim", "on grey15"),
     ];
 
     /// For dark terminals: the 16-colour preset, the default before the

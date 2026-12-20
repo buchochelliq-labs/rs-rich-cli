@@ -853,7 +853,8 @@ pub(crate) fn last_resort(name: &str) -> Option<&'static str> {
         "border" => "blue",
         "selection" | "selected" | "selection-blur" | "solid" => "reverse",
         "key" => "bold",
-        "shadow" => "on grey15",
+        "shadow" | "shadow.dim" => "on grey15",
+        "panel.shadow" => "grey35",
         "backdrop" => "dim",
         _ => return None,
     })

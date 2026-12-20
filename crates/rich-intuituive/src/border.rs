@@ -360,12 +360,12 @@ impl Shadow {
     /// Its glyph, and the style it takes without a theme's `shadow`.
     fn look(self) -> (char, &'static str) {
         match self {
-            Shadow::LightShade => ('░', "faint"),
-            Shadow::MediumShade => ('▒', "faint"),
-            Shadow::DarkShade => ('▓', "faint"),
-            Shadow::Block => ('█', "faint"),
-            Shadow::Dim => (' ', "shadow"),
-            Shadow::Symbol(c) => (c, "faint"),
+            Shadow::LightShade => ('░', "panel.shadow"),
+            Shadow::MediumShade => ('▒', "panel.shadow"),
+            Shadow::DarkShade => ('▓', "panel.shadow"),
+            Shadow::Block => ('█', "panel.shadow"),
+            Shadow::Dim => (' ', "shadow.dim"),
+            Shadow::Symbol(c) => (c, "panel.shadow"),
         }
     }
 }
@@ -704,6 +704,8 @@ pub(crate) fn draw_shadow(
 
 /// The style a shadow takes: the theme's `shadow`, else its own grey.
 pub(crate) fn shadow_style(console: &Console, shadow: Shadow) -> Style {
+    // The theme's `shadow`; without one, its `panel.shadow` for a glyph
+    // and its `shadow.dim` for what `Dim` restyles (the presets').
     crate::widget::theme_style(console, "shadow", shadow.look().1)
 }
 

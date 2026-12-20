@@ -204,7 +204,9 @@ fn the_256_form_is_palette_entries_and_the_16_form_terminal_colours() {
         assert!(r >= 3.0, "{name}: the bar on the selection is {r:.2}");
         // Without colour: the mono preset.
         let none = theme.for_colors(None);
-        for role in Role::ALL {
+        // (Its shadow is the presets' grey, which a console without
+        // colour does not show.)
+        for role in Role::ALL.into_iter().filter(|role| *role != Role::Shadow) {
             let style = none.role(role);
             assert!(
                 style.color().is_none() && style.bgcolor().is_none(),
@@ -258,10 +260,14 @@ fn every_built_in_theme_names_every_role() {
         ] {
             let theme = theme.for_colors(depth);
             for role in Role::ALL {
+                // (A preset leaves `shadow` to each panel's own shadow
+                // kind; its role is the presets' last resort.)
                 assert!(
-                    role == Role::Border || theme.styles.iter().any(|(n, _)| n == role.name()),
+                    matches!(role, Role::Border | Role::Shadow)
+                        || theme.styles.iter().any(|(n, _)| n == role.name()),
                     "{name} {depth:?} has no {role}"
                 );
+                assert!(!theme.role(Role::Shadow).is_null(), "{name} {depth:?}");
             }
             // The older names are the roles.
             let get = |n: &str| {
@@ -475,7 +481,8 @@ fn a_modal_is_lifted_and_dims_what_is_behind_it_unless_told_not_to() {
     );
     assert!(plain.starts_with("below"), "{plain}");
     let no_backdrop = open(Some(ModalOptions::new().no_backdrop()));
-    assert!(no_backdrop.contains("on #050709") && !no_backdrop.contains("#090c11"));
+    // On the page itself the shadow is the page a step darker.
+    assert!(no_backdrop.contains("on #080a0e") && !no_backdrop.contains("#090c11"));
     assert_eq!(Elevation::Modal.ground(), Role::Panel);
     assert!(Elevation::Modal.backdrop() && !Elevation::Popup.backdrop());
 }
@@ -575,8 +582,9 @@ fn a_role_in_a_theme_without_it_falls_back_to_the_presets() {
             .driver(8, 1);
     driver.settle();
     assert!(styled(&driver).contains("bold red"), "{}", styled(&driver));
+    // A role the theme does not name is the presets' last resort.
     assert_eq!(
-        Style::parse("none").unwrap(),
+        Style::parse("dim").unwrap(),
         Theme::dark().styles(Vec::new()).role(Role::Muted)
     );
 }
