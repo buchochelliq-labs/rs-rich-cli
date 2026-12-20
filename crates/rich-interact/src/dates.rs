@@ -45,7 +45,7 @@
 //! keeps its meaning, case ignored; new words and forms may be added in a
 //! minor; it is English only. Unknown text is a [`DateError`].
 //!
-//! [`DateTime::now_local`] and [`Zone::Local`](crate::datetime::Zone::Local)
+//! [`DateTime::now_local`] and [`Zone::Local`]
 //! read the platform's zone; where the platform has no answer, `TZ` (a
 //! POSIX rule such as `CET-1CEST,M3.5.0,M10.5.0/3`, or a zone name such as
 //! `Europe/Berlin`, read from `TZDIR` or `/usr/share/zoneinfo`), then
