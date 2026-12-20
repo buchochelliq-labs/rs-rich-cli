@@ -315,6 +315,16 @@ fields, and the new rules are additions.
   paragraph's margin; a thread laid out as a table has each comment's
   header on its own line over its text. A table's row pushed down by a
   longer row above it keeps the blank row over it.
+- **A picture with nothing to show takes no cells.** A picture's box
+  is kept while its load is pending. When the load ends empty (the
+  element says it failed, or the picture is one flat colour or all
+  transparent), a picture with no name gives its rows back and one with
+  a name reads as its name.
+- **A code sample's line numbers stay on their lines.** An editor's
+  lines are consecutive rows, and the numbers Chrome set beside them at
+  the page's own pitch are part of their lines.
+- **Stacked pictures keep a blank row between them.** A picture of
+  three rows or more right under another starts a row further down.
 - **`captions` is off by default.** A picture's alt text stands in its
   box, wrapped, until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.
