@@ -2120,6 +2120,10 @@ fn project_part(
             BlockKind::Media(index)
                 if adapt.on(Rule::DecorativeImages) && crate::adapt::decoration(page, *index) => {}
             BlockKind::Media(index) if crate::indicator::instead(page, *index, adapt) => {}
+            // Nothing to show and no name: no cell of it.
+            BlockKind::Media(index)
+                if crate::adapt::nothing_to_show(&page.media[*index])
+                    && page.media[*index].alt.trim().is_empty() => {}
             BlockKind::Indicator(index) => {
                 // A piece of its own, placed as Chrome placed the box: one
                 // row (a bar, steps, stars) grows like a control's face;
@@ -2177,8 +2181,9 @@ fn project_part(
                 }
             }
             BlockKind::Media(index)
-                if adapt.on(Rule::TextOverPictures)
-                    && crate::adapt::picture_of_text(&page.media[*index], ch) =>
+                if crate::adapt::nothing_to_show(&page.media[*index])
+                    || (adapt.on(Rule::TextOverPictures)
+                        && crate::adapt::picture_of_text(&page.media[*index], ch)) =>
             {
                 // Its words, where it was, one row tall.
                 let media = &page.media[*index];
@@ -2189,7 +2194,16 @@ fn project_part(
                     rect,
                     media.rect.x,
                     media.rect.right(),
-                    vec![Span::new(media.alt.clone(), "bold")],
+                    vec![Span::new(
+                        media.alt.clone(),
+                        // A picture of words is those words; one that
+                        // never came is named, as its box would have been.
+                        if crate::adapt::nothing_to_show(media) {
+                            "italic"
+                        } else {
+                            "bold"
+                        },
+                    )],
                     Vec::new(),
                 ));
                 let (t0, t1) = snap(media.rect.x, media.rect.right());

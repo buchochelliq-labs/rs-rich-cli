@@ -7,6 +7,49 @@ use noctiluca::model::{Page, Revisions, build};
 
 /// The default rules with `captions` on, for the tests about that rule:
 /// it is off unless asked for.
+#[test]
+fn a_picture_that_ended_with_nothing_to_show_takes_no_cells_or_reads_as_its_name() {
+    let alt = "Boats at anchor";
+    let shown = |change: &dyn Fn(&mut noctiluca::model::Media)| -> Vec<String> {
+        let mut page = page("news");
+        let media = page
+            .media
+            .iter_mut()
+            .find(|m| m.alt.starts_with(alt))
+            .unwrap();
+        change(media);
+        projection(&page, 100, (8.0, 18.0), &Marks::default())
+            .iter()
+            .map(Line::plain)
+            .collect()
+    };
+    let boxes = |lines: &[String]| lines.iter().filter(|l| l.contains('░')).count();
+    // Its load pending: the box is kept, named or not.
+    let pending = shown(&|_| {});
+    let nameless = shown(&|m| m.alt.clear());
+    assert_eq!(nameless.len(), pending.len(), "{nameless:#?}");
+    let rows = boxes(&nameless)
+        - boxes(&shown(&|m| {
+            m.alt.clear();
+            m.rect.height = 0.0
+        }));
+    assert!(rows >= 3, "the fixture's picture is {rows} rows");
+    // The load ended empty, and it has no name: no cell of it is left,
+    // and its rows are given back.
+    let gone = shown(&|m| {
+        m.alt.clear();
+        m.empty = true;
+    });
+    assert_eq!(boxes(&gone), boxes(&nameless) - rows, "{gone:#?}");
+    assert!(gone.len() + rows <= pending.len() + 1, "{gone:#?}");
+    assert!(!gone.iter().any(|l| l.contains(alt)));
+    // With a name: the name, once, in no box.
+    let named = shown(&|m| m.empty = true);
+    assert_eq!(boxes(&named), boxes(&nameless) - rows, "{named:#?}");
+    assert_eq!(named.iter().filter(|l| l.contains(alt)).count(), 1);
+    assert!(named.len() < pending.len(), "{named:#?}");
+}
+
 fn captions() -> Marks {
     use noctiluca::__private::adapt::{Adapt, Rule};
     Marks {

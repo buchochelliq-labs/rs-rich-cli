@@ -445,6 +445,16 @@ pub fn decoration(page: &crate::model::Page, index: usize) -> bool {
     page.media.get(index).is_some_and(decorative) || page.word_icons.binary_search(&index).is_ok()
 }
 
+/// Whether `media` has nothing to show: a picture (an image, a drawing)
+/// whose load ended empty ([`Media::empty`]). Without a name it takes no
+/// cells; with one it reads as its name. A picture whose load is still
+/// pending keeps its box. A canvas (drawn later by a script), video,
+/// audio and frames never are.
+pub fn nothing_to_show(media: &Media) -> bool {
+    use crate::model::MediaKind;
+    media.empty && matches!(media.kind, MediaKind::Image | MediaKind::Svg)
+}
+
 /// [`decorative`] from a picture's size and whether it is marked
 /// decorative (`alt=""`, `aria-hidden`, `role=presentation`).
 pub fn is_decorative(width: f64, height: f64, marked: bool) -> bool {

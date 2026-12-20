@@ -431,6 +431,13 @@ pub trait Engine: Send + sealed::Sealed {
     fn image_ready(&mut self, _tab: TabId, _node: NodeId) -> io::Result<bool> {
         Ok(true)
     }
+    /// Whether an image element's load ended with no picture: it has a
+    /// source, is no longer loading, and has no pixels (a broken image).
+    /// One still loading, or waiting for a source, has not failed.
+    #[doc(hidden)]
+    fn image_failed(&mut self, _tab: TabId, _node: NodeId) -> io::Result<bool> {
+        Ok(false)
+    }
     /// Where the page is scrolled and how tall it is now.
     #[doc(hidden)]
     fn metrics(&mut self, _tab: TabId) -> io::Result<Metrics> {

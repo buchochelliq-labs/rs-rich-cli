@@ -79,6 +79,7 @@ fn media_key(media: &Media) -> impl PartialEq + '_ {
         revision,
         text,
         pending,
+        empty,
     } = media;
     (
         (node, kind, rect, alt, src, captioned, poster),
@@ -91,6 +92,7 @@ fn media_key(media: &Media) -> impl PartialEq + '_ {
             revision,
             text,
             pending,
+            empty,
         ),
     )
 }

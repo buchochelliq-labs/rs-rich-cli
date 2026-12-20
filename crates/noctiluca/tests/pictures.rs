@@ -282,6 +282,7 @@ fn tall_picture() -> noctiluca::model::Page {
         revision: 0,
         text: String::new(),
         pending: false,
+        empty: false,
     });
     page.blocks.push(Block {
         kind: BlockKind::Media(0),

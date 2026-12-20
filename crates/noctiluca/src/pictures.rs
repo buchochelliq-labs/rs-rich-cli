@@ -622,6 +622,7 @@ mod tests {
             revision: 0,
             text: String::new(),
             pending: false,
+            empty: false,
         });
         page
     }

@@ -542,6 +542,12 @@ pub struct Media {
     /// until its picture loads): a placeholder in its box, with its alt
     /// text or title, until it has one.
     pub pending: bool,
+    /// Its load ended with nothing to show: the element says its picture
+    /// failed to load, or the picture it gave is one flat colour (a
+    /// transparent spacer, a blank still). The tab sets it; a page built
+    /// from a snapshot alone has it off, its boxes kept for pictures that
+    /// may still come.
+    pub empty: bool,
 }
 
 /// What an [`Indicator`] is.
@@ -3201,6 +3207,7 @@ impl Walker<'_> {
             revision,
             text: truncate(&text, 500),
             pending: false,
+            empty: false,
         });
         self.block(BlockKind::Media(index), i, context);
     }

@@ -1255,6 +1255,7 @@ impl Worker<'_> {
             let (still, picture) = self.shown(media);
             media.still = still;
             media.picture = picture;
+            media.empty = self.ended_empty(media);
         }
         if !aside {
             self.probe(&mut page);
@@ -1403,6 +1404,15 @@ impl Worker<'_> {
             return (Some(accepted.bytes.clone()), Some(accepted.picture.clone()));
         }
         (self.stills.get(&key).cloned(), None)
+    }
+
+    /// Whether `media`'s load ended with nothing to show
+    /// ([`Media::empty`]): the element said its picture failed, or the
+    /// picture had is one flat colour.
+    fn ended_empty(&self, media: &Media) -> bool {
+        self.recovery
+            .get(&key_of(media))
+            .is_some_and(|state| state.empty)
     }
 
     /// Read the live logs' new and changed entries into `page`. An engine
@@ -1641,6 +1651,17 @@ impl Worker<'_> {
                 .image_ready(TabId(0), media.node)
                 .unwrap_or(true)
             {
+                // Not loading any more, and no picture: its load failed.
+                // It is not asked again (a new source is a new key).
+                if self
+                    .engine
+                    .image_failed(TabId(0), media.node)
+                    .unwrap_or(false)
+                {
+                    let mut state = StillRecovery::new(media.kind);
+                    state.empty = true;
+                    self.recovery.insert(key_of(media), state);
+                }
                 continue;
             }
             admitted += 1;
@@ -1708,6 +1729,7 @@ impl Worker<'_> {
             let (still, picture) = self.shown(media);
             media.still = still;
             media.picture = picture;
+            media.empty = self.ended_empty(media);
         }
         self.publish(Arc::new(next), None);
     }
@@ -1769,6 +1791,7 @@ impl Worker<'_> {
                         },
                     );
                 }
+                state.empty = flat(&picture);
                 self.stills.insert(key.clone(), bytes);
                 state.screenshot_due = None;
                 if origin == StillOrigin::Original {
@@ -1830,6 +1853,7 @@ impl Worker<'_> {
             let (still, picture) = self.shown(media);
             media.still = still;
             media.picture = picture;
+            media.empty = self.ended_empty(media);
         }
         self.dress_inline(&mut next);
         if next != *page {
@@ -2740,6 +2764,22 @@ struct StillRecovery {
     screenshot_due: Option<Instant>,
     original_failures: u8,
     screenshot_failures: u8,
+    /// Its load ended with nothing to show ([`Media::empty`]).
+    empty: bool,
+}
+
+/// Whether `picture` shows nothing: every pixel transparent, or every
+/// pixel the same colour. An animation is taken to show something.
+fn flat(picture: &Picture) -> bool {
+    if picture.frames().is_some_and(|frames| frames.len() > 1) {
+        return false;
+    }
+    let rgba = picture.image().rgba();
+    let mut pixels = rgba.chunks_exact(4);
+    let Some(first) = pixels.next() else {
+        return true;
+    };
+    rgba.chunks_exact(4).all(|p| p[3] == 0) || pixels.all(|p| p == first)
 }
 
 impl StillRecovery {
@@ -2752,6 +2792,7 @@ impl StillRecovery {
             screenshot_due: None,
             original_failures: 0,
             screenshot_failures: 0,
+            empty: false,
         }
     }
 
@@ -3253,6 +3294,8 @@ mod tests {
             for media in &mut page.media {
                 media.still = None;
                 media.picture = None;
+                // (What the pixels were may close a box: a blank still.)
+                media.empty = false;
             }
             page
         };
@@ -3445,6 +3488,77 @@ mod tests {
         worker.capture_stills_at(now + Duration::from_secs(1000));
         assert_eq!(state.lock().unwrap().resource_reads.len(), 1);
         assert_eq!(state.lock().unwrap().captures.len(), 4);
+    }
+
+    #[test]
+    fn a_load_that_ended_with_nothing_to_show_is_said_on_the_page() {
+        let png = |pixel: &dyn Fn(u32) -> [u8; 4]| {
+            let mut bytes = Vec::new();
+            image::RgbaImage::from_fn(4, 4, |x, _| image::Rgba(pixel(x)))
+                .write_to(
+                    &mut std::io::Cursor::new(&mut bytes),
+                    image::ImageFormat::Png,
+                )
+                .unwrap();
+            bytes
+        };
+        let engine = recovery_engine(4);
+        let state = engine.state.clone();
+        {
+            let mut state = state.lock().unwrap();
+            let mut put = |n: u32, bytes: Vec<u8>| {
+                state
+                    .resources
+                    .insert(format!("https://example.test/{n}.png"), bytes);
+            };
+            // One flat colour; all transparent; a picture.
+            put(1, png(&|_| [40, 40, 40, 255]));
+            put(2, png(&|x| [x as u8, 0, 0, 0]));
+            put(3, png(&|x| [x as u8 * 60, 0, 0, 255]));
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let now = Instant::now();
+        let nodes: Vec<_> = worker
+            .page
+            .as_ref()
+            .unwrap()
+            .media
+            .iter()
+            .map(|m| m.node)
+            .collect();
+        // The first is broken: no longer loading, no picture.
+        {
+            let mut state = state.lock().unwrap();
+            state.not_loaded.insert(nodes[0]);
+            state.failed.insert(nodes[0]);
+        }
+        let empty = |worker: &Worker| -> Vec<bool> {
+            worker
+                .page
+                .as_ref()
+                .unwrap()
+                .media
+                .iter()
+                .map(|m| m.empty)
+                .collect()
+        };
+        assert_eq!(empty(&worker), [false; 4], "pending: nothing is known yet");
+        worker.capture_stills_at(now);
+        assert_eq!(empty(&worker), [true, false, false, false]);
+        for _ in 0..3 {
+            complete_recovery(&jobs, &done);
+        }
+        worker.take_decoded_at(now);
+        assert_eq!(empty(&worker), [true, true, true, false]);
+        // The broken one is not asked about again, and stays said after
+        // the page is read again.
+        let asked = state.lock().unwrap().resource_reads.len();
+        worker.capture_stills_at(now + Duration::from_secs(1000));
+        assert_eq!(state.lock().unwrap().resource_reads.len(), asked);
+        worker.read().unwrap();
+        assert_eq!(empty(&worker), [true, true, true, false]);
     }
 
     #[test]
@@ -4406,7 +4520,9 @@ mod tests {
                         .as_chunks::<3>()
                         .0
                         .iter()
-                        .all(|p| *p == expected),
+                        // (The fake's capture has one pixel a shade off.)
+                        .all(|p| [p[0], p[1], p[2] | 1]
+                            == [expected[0], expected[1], expected[2] | 1]),
                     "{name}"
                 );
             }

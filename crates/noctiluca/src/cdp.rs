@@ -1369,6 +1369,17 @@ impl Engine for ChromeBackend {
         Ok(value.as_bool().unwrap_or(true))
     }
 
+    fn image_failed(&mut self, _tab: TabId, node: i64) -> io::Result<bool> {
+        let _wait = self.waiting(PERIODIC);
+        let value = self.call_on(
+            node,
+            "function() { return this instanceof HTMLImageElement && this.complete && \
+               this.naturalWidth === 0 && !!this.currentSrc; }",
+            vec![],
+        )?;
+        Ok(value.as_bool().unwrap_or(false))
+    }
+
     fn read_live(&mut self, _tab: TabId, node: i64, full: bool) -> io::Result<LiveRead> {
         let _wait = self.waiting(PERIODIC);
         let context = self
