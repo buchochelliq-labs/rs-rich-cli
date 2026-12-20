@@ -129,7 +129,9 @@ from 0.1.0: that is the point. Nothing in the API was removed.
   tab in the background stays loaded: it is a page of its own in Chrome,
   and comes back with its document, its scroll position and its fields'
   text; a switch shows the tab at once as it was last read, and the
-  reading from Chrome follows. A new tab's page is set up (scripts off
+  reading from Chrome follows. Sound in a background tab plays on; a
+  video with no sound is held by Chrome while its tab is behind and goes
+  on from there when it is back. A new tab's page is set up (scripts off
   with `--no-js`, the isolated world) before it goes to its address.
   Eight pages are kept; past that the page
   longest in the background ends and its tab is its address, marked `not

@@ -1035,40 +1035,71 @@ fn a_new_tab_has_its_settings_before_its_page_loads() {
     assert_eq!(page.title, "As written");
 }
 
-#[test]
-fn a_video_in_a_background_tab_plays_on_and_is_not_drawn() {
-    // A tab in the background is a page of its own: its video's clock
-    // goes on, and none of its frames are sent while another tab is in
-    // front.
-    use noctiluca::model::MediaKind;
-    let Some(binary) = chrome() else { return };
-    let backend = ChromeBackend::start(ChromeOptions::new(80, 30).binary(binary)).unwrap();
+/// What a tab's media did while another tab was in front.
+struct Behind {
+    /// How far the clock is, in seconds, from one that went on for the
+    /// whole time between its two readings.
+    went_on: f64,
+    /// How far it is from one that stood still while its tab was behind.
+    held: f64,
+    /// Whether it says it is paused, back in front.
+    paused: bool,
+    /// Frames of it sent while its tab was behind, and after.
+    frames_behind: usize,
+    frames_after: usize,
+}
+
+/// Open the page at `stream`, with one looping `kind` of media, start it as
+/// `start` says, put another tab in front and come back: what the media's
+/// clock did meanwhile, and the frames sent of it.
+///
+/// The media loops, so its clock says how far it went only up to its
+/// length. For a short one, the other tab stays in front for a whole
+/// number of lengths and a half: a clock that stood still is then half a
+/// length from one that went on, as far apart as the two can be.
+fn media_behind(
+    stream: String,
+    kind: noctiluca::model::MediaKind,
+    audio: bool,
+    start: Option<noctiluca::__private::engine::MediaOp>,
+) -> Option<Behind> {
+    let binary = chrome()?;
+    let options = ChromeOptions::new(80, 30).binary(binary).audio(audio);
+    let backend = ChromeBackend::start(options).unwrap();
     let (send, updates) = mpsc::channel();
     let tab = Tab::spawn(Box::new(backend), move |update| {
         let _ = send.send(update);
     });
-    let stream = fixture("stream-with-log.html");
     tab.send(Command::Open(stream.clone()));
-    // The video's node, its clock as last read, and frames of it seen.
+    // The media's node, its clock as last read (and when), and frames of
+    // it seen.
+    type Clock = Option<(f64, Option<f64>, bool, Instant)>;
     let mut node = None;
-    let mut clock: Option<(f64, Option<f64>, bool)> = None;
+    let mut clock: Clock = None;
     let mut frames = 0usize;
     let pump = |until: Instant,
                 node: &mut Option<i64>,
-                clock: &mut Option<(f64, Option<f64>, bool)>,
+                clock: &mut Clock,
                 frames: &mut usize,
                 url: &str| {
         while Instant::now() < until {
             match updates.recv_timeout(Duration::from_millis(10)) {
                 Ok(Update::Page(page)) if page.url == url => {
-                    if let Some(video) = page.media.iter().find(|m| m.kind == MediaKind::Video) {
-                        if let Some(p) = video.playback {
-                            *clock = Some((p.time, p.duration, p.paused));
+                    if let Some(media) = page.media.iter().find(|m| m.kind == kind) {
+                        if let Some(p) = media.playback {
+                            *clock = Some((p.time, p.duration, p.paused, Instant::now()));
                         }
-                        if *node != Some(video.node) {
-                            *node = Some(video.node);
+                        if *node != Some(media.node) {
+                            *node = Some(media.node);
+                            if let Some(op) = start {
+                                tab.send(Command::Media {
+                                    document: page.document,
+                                    node: media.node,
+                                    op,
+                                });
+                            }
                             tab.send(Command::Regions {
-                                on_screen: vec![video.node],
+                                on_screen: vec![media.node],
                                 intervals: Vec::new(),
                                 scale: 1.0,
                             });
@@ -1087,10 +1118,16 @@ fn a_video_in_a_background_tab_plays_on_and_is_not_drawn() {
         &mut frames,
         &stream,
     );
-    let (before, duration, paused) = clock.expect("the video's playback was read");
-    assert!(!paused, "the fixture's video plays");
-    assert!(frames > 0, "the video in front is drawn");
-    // Another tab in front, for four seconds.
+    let (before, duration, paused, read_before) = clock.expect("the playback was read");
+    assert!(!paused, "the fixture's media plays");
+    let length = duration.filter(|d| *d > 0.0).expect("the media's length");
+    let away_for = Duration::from_secs_f64(if length >= 20.0 {
+        5.0
+    } else {
+        ((5.0 / length).ceil() + 0.5) * length
+    });
+    let frames_before = frames;
+    // Another tab in front.
     let other = fixture("reader.html");
     tab.send(Command::TabShow {
         from: 0,
@@ -1107,16 +1144,12 @@ fn a_video_in_a_background_tab_plays_on_and_is_not_drawn() {
         &other,
     );
     frames = 0;
-    pump(
-        left + Duration::from_secs(4),
-        &mut node,
-        &mut clock,
-        &mut frames,
-        &other,
-    );
-    let behind = frames;
-    // Back: the clock moved on while it was behind.
+    pump(left + away_for, &mut node, &mut clock, &mut frames, &other);
+    let frames_behind = frames;
+    let away = left.elapsed().as_secs_f64();
+    // Back.
     clock = None;
+    frames = 0;
     tab.send(Command::TabShow {
         from: 1,
         tab: 0,
@@ -1129,21 +1162,113 @@ fn a_video_in_a_background_tab_plays_on_and_is_not_drawn() {
         &mut frames,
         &stream,
     );
-    let (after, _, paused) = clock.expect("the video's playback was read again");
-    let away = left.elapsed().as_secs_f64();
-    // (A short video that loops comes round: by its length.)
-    let moved = match duration {
-        Some(d) if d > 0.0 && after < before => after + d - before,
-        _ => after - before,
+    let (after, _, paused, read_after) = clock.expect("the playback was read again");
+    let between = (read_after - read_before).as_secs_f64();
+    // (Round the media's length: the nearer way.)
+    let round = |seconds: f64| {
+        let r = seconds.rem_euclid(length);
+        r.min(length - r)
     };
+    let went_on = round(after - before - between);
+    let held = round(after - before - (between - away));
     eprintln!(
-        "background-video: before={before:.2}s after={after:.2}s moved={moved:.2}s away={away:.2}s duration={duration:?} paused={paused} frames_while_behind={behind} frames_after={frames}"
+        "background-media {stream}: before={before:.2}s after={after:.2}s between={between:.2}s away={away:.2}s length={length} went_on={went_on:.2}s held={held:.2}s paused={paused} frames: {frames_before} before, {frames_behind} behind, {frames} after"
     );
-    assert_eq!(behind, 0, "frames of a video in a background tab");
-    assert!(!paused, "the video still plays");
+    Some(Behind {
+        went_on,
+        held,
+        paused,
+        frames_behind,
+        frames_after: frames,
+    })
+}
+
+#[test]
+fn a_silent_video_in_a_background_tab_is_held_and_not_drawn() {
+    // A tab in the background is a page of its own, and Chrome holds a
+    // video with no sound in a page that is not in front: its clock
+    // stands while another tab is, and goes on when its tab is back. None
+    // of its frames are sent meanwhile.
+    use noctiluca::model::MediaKind;
+    let Some(seen) = media_behind(
+        fixture("stream-with-log.html"),
+        MediaKind::Video,
+        false,
+        None,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        seen.frames_behind, 0,
+        "frames of a video in a background tab"
+    );
+    assert!(!seen.paused, "the video plays again, back in front");
     assert!(
-        moved > 2.0,
-        "the clock moved {moved:.2} s in {away:.2} s away"
+        seen.held < 1.0 && seen.held < seen.went_on,
+        "the clock is {:.2} s from one held while behind, {:.2} s from one that went on",
+        seen.held,
+        seen.went_on
     );
-    assert!(frames > 0, "back in front, the video is drawn again");
+    assert!(
+        seen.frames_after > 0,
+        "back in front, the video is drawn again"
+    );
+}
+
+#[test]
+fn sound_in_a_background_tab_plays_on() {
+    // What can be heard is not held: a tone the user started goes on
+    // while another tab is in front. The tone is a minute long, so its
+    // clock does not come round during the test; it is written here.
+    use noctiluca::__private::engine::MediaOp;
+    use noctiluca::model::MediaKind;
+    if chrome().is_none() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("noctiluca-tone-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // (A WAV file: 8-bit mono at 8 kHz, a 440 Hz sine.)
+    let (rate, seconds) = (8000u32, 60u32);
+    let samples = rate * seconds;
+    let mut wav = Vec::with_capacity(44 + samples as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + samples).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&8u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&samples.to_le_bytes());
+    wav.extend((0..samples).map(|i| {
+        let turn = f64::from(i) * 440.0 / f64::from(rate) * std::f64::consts::TAU;
+        (128.0 + 40.0 * turn.sin()) as u8
+    }));
+    std::fs::write(dir.join("tone.wav"), wav).unwrap();
+    let page = dir.join("tone.html");
+    std::fs::write(
+        &page,
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>A long tone</title>\
+         <h1>A long tone</h1>\
+         <audio controls loop aria-label=\"Test tone\" src=\"tone.wav\"></audio></html>",
+    )
+    .unwrap();
+    let seen = media_behind(
+        file_url(&page).unwrap(),
+        MediaKind::Audio,
+        true,
+        Some(MediaOp::Play),
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    let seen = seen.expect("a Chrome to test with");
+    assert!(!seen.paused, "the tone still plays");
+    assert!(
+        seen.went_on < 1.0 && seen.went_on < seen.held,
+        "the clock is {:.2} s from one that went on, {:.2} s from one held while behind",
+        seen.went_on,
+        seen.held
+    );
 }
