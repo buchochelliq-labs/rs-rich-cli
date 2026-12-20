@@ -84,6 +84,12 @@ detection. Now:
   smaller than a cell wraps as wide as the browser set it where there is
   room beside it, and one the view's edge cuts keeps its lines rather
   than wrap a word to a line.
+- **In block characters, the frame's picture of a line is not left
+  under it.** A text box seldom ends on a row's edge: the half of the
+  next row that holds its descenders (or the tops of its capitals) is
+  the ground's colour, and the other half stays the frame's. A box takes
+  as many lines as the browser set it in where there is room beside it,
+  and a button's name is written on the button's own fill.
 - **A picture is not cropped by the shape of the terminal's cells.** A
   region within a quarter of its picture's shape shows all of it, a
   little stretched (a gauge keeps the ends of its scale); a region of
