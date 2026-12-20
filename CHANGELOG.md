@@ -473,6 +473,19 @@ fields, and the new rules are additions.
   the row of the text beside it, not a row above. A run of icon buttons
   named in words that is too long for its row goes on, each whole, over
   the next row. A longer label still wraps whole (`wrap-action-labels`).
+- **A small picture sits on the row of the text beside it.** An avatar
+  or icon of three rows or fewer is on its name's row, not alone on the
+  row above it; a badge after the name comes with it.
+- **An icon's name beside a heading's words is not drawn.** A small
+  drawing in a heading with words of its own is decoration, as in a link
+  or a button: its title (`double quotation mark`) is not a line of the
+  card.
+- **A picture's name is not broken inside a word.** A name standing in a
+  narrow picture box (an avatar) with a word wider than the box is one
+  row, cut with `…`.
+- **Links a flex column stacks keep to rows of their own.** A channel's
+  name and its category, block links one under another, no longer run
+  together as one word.
 - **`captions` is off by default.** A picture's alt text stands in its
   box, wrapped, until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.
