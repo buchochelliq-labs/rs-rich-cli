@@ -5,9 +5,14 @@ What each release delivered, and where this goes next: the
 API review of
 [stage 3](plans/1.0.0.md#stage-3-api-review-and-stability-tooling-010)
 (tracked in
-[#968](https://github.com/buchochelliq-labs/rs-rich-cli/issues/968)), with
-0.1.1, [stage 4](plans/1.0.0.md#stage-4-hardening-01x)'s hardening, and
-`1.0.0-rc.1` next (about 23 December), then 1.0.0 (about 6 January 2027).
+[#968](https://github.com/buchochelliq-labs/rs-rich-cli/issues/968)). Next:
+0.1.1, [the overhaul of Noctiluca and Cornacai](plans/1.0.0.md#the-flagship-apps-overhaul-011)
+(about 6 January 2027); 0.1.2,
+[stage 4](plans/1.0.0.md#stage-4-hardening-01x)'s hardening (about 13
+January); `1.0.0-rc.1` (about 20 January); and 1.0.0 (about 3 February
+2027). The maintainer moved these dates on 2026-12-20, from an rc about
+23 December and 1.0.0 about 6 January, to overhaul the two flagship apps
+built on intuiTUIve before 1.0.
 Ordered by what unblocks people, not by what is most interesting to build.
 
 Two rules constrain everything here:
@@ -230,7 +235,7 @@ rules hold from here: a 0.1.x release is compatible with 0.1.0, and a
 breaking change needs 0.2.0. Rendered output is unchanged (see the
 [release notes](releases/0.1.0.md)). The two manual checks (Noctiluca on
 real sites, Cornacai with a real agent) were not made and are carried to
-0.1.1, stage 4's hardening, which follows it.
+0.1.1, the overhaul of the two apps, which follows it.
 
 ## 0.0.28 — Cornacai with Claude's adapter, pictures in real pixels (published 2026-12-03)
 
