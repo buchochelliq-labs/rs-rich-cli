@@ -403,7 +403,7 @@ pub fn fitted(width: f64, height: f64, cols: usize, rows: usize) -> (usize, usiz
 
 /// A screencast frame for the pixel view: cut into tiles and shown, if
 /// the view shows and the budget lets it through; else it waits
-/// ([`retry`]).
+/// (`retry`).
 pub fn frame(b: Browser, frame: &Arc<rich_embed::ScreencastFrame>) {
     if b.view.get_untracked() != crate::config::View::Pixels {
         return;
