@@ -285,7 +285,7 @@ pub struct Browser {
     /// middle, in theatre mode.
     pub(crate) screen_offset: Signal<(usize, usize)>,
     /// The pixel view's frame as block cells, where it is drawn in cells.
-    pub(crate) screen_cells: Signal<Rc<Vec<Vec<rich_art::cells::ColorCell>>>>,
+    pub(crate) screen_cells: Signal<Rc<crate::pixel_view::Cells>>,
     /// What the pixel view has sent.
     pub screen_stats: Signal<crate::pixel_view::ScreenStats>,
     /// Whether a command has said that the browser stopped, or its page

@@ -105,6 +105,47 @@ pub struct ScreenStats {
     pub bytes: u64,
 }
 
+/// A frame as block cells, twice: as the view draws it, its small marks
+/// kept ([`Pooling::Marks`]), and as the [text layer](text_layer) reads
+/// it, each cell's pixels averaged ([`Pooling::Mean`]): where the page's
+/// text has ink and what its ground is are read from the averages, which
+/// a word's strokes do not tip over, as they would a cell whose marks
+/// were kept.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cells {
+    /// What is drawn.
+    pub shown: Vec<Vec<ColorCell>>,
+    /// What the text layer reads.
+    pub read: Vec<Vec<ColorCell>>,
+}
+
+impl Cells {
+    /// Whether there are none: no frame yet.
+    pub fn is_empty(&self) -> bool {
+        self.shown.is_empty()
+    }
+}
+
+/// The cells drawn under the text layer's `runs`: the frame's, its marks
+/// kept, but for the cell each side of a run, which is averaged as the
+/// text layer reads it. A word's own picture runs a pixel or two past its
+/// box; kept as a mark, it would stand beside the written word as a bar.
+fn beside_text(cells: &Cells, runs: &[TextRun]) -> Vec<Vec<ColorCell>> {
+    let mut drawn = cells.shown.clone();
+    for run in runs {
+        let (Some(line), Some(read)) = (drawn.get_mut(run.row), cells.read.get(run.row)) else {
+            continue;
+        };
+        let after = run.column + cell_len(&run.text);
+        for column in [run.column.checked_sub(1), Some(after)].into_iter().flatten() {
+            if let (Some(cell), Some(mean)) = (line.get_mut(column), read.get(column)) {
+                *cell = *mean;
+            }
+        }
+    }
+    drawn
+}
+
 /// The pixel view's state: its tilers, the pace frames keep within the
 /// byte budget, the frame waiting for room, and what was sent.
 #[derive(Debug)]
@@ -116,7 +157,7 @@ pub struct Screen {
     pacer: Pacer,
     waiting: Option<Arc<rich_embed::ScreencastFrame>>,
     /// The frame as block cells, when the view is drawn in cells.
-    cells: Rc<Vec<Vec<ColorCell>>>,
+    cells: Rc<Cells>,
     /// Since when the frames that came are between two rows.
     between: Option<Instant>,
     tiles: Vec<Tile>,
@@ -202,13 +243,11 @@ impl Screen {
     fn update_tiles(&mut self, frame: &Raster, cut: Cut, now: Instant) -> usize {
         let (changed, bytes) = if cut.pixels == Pixels::Cells {
             self.tiles.clear();
-            self.cells = Rc::new(color_cells_with(
-                frame,
-                cut.cols,
-                cut.rows,
-                cut.glyphs,
-                Pooling::Marks,
-            ));
+            let pooled = |pooling| color_cells_with(frame, cut.cols, cut.rows, cut.glyphs, pooling);
+            self.cells = Rc::new(Cells {
+                shown: pooled(Pooling::Marks),
+                read: pooled(Pooling::Mean),
+            });
             // About forty bytes a cell: two colours and a character.
             (cut.cols * cut.rows, (cut.cols * cut.rows * 40) as u64)
         } else if cut.pixels == Pixels::Kitty {
@@ -2490,7 +2529,14 @@ pub fn view(b: Browser) -> Node {
             // Block characters from the frame, and the page's text over
             // them as text.
             let cells = b.screen_cells.get();
-            for (row, line) in cells.iter().enumerate() {
+            let top = b.screen_at.get();
+            let runs = b.page.with(|page| {
+                page.as_ref()
+                    .filter(|_| !cells.is_empty() && !theatre)
+                    .map(|page| text_layer(page, &cells.read, top, width, height))
+                    .unwrap_or_default()
+            });
+            for (row, line) in beside_text(&cells, &runs).iter().enumerate() {
                 let Some(target) = rows.get_mut(row + above) else {
                     break;
                 };
@@ -2500,13 +2546,6 @@ pub fn view(b: Browser) -> Node {
                 target.extend(cell_segments(line, width.saturating_sub(left)));
                 filled[row + above] = (left + line.len()).min(width);
             }
-            let top = b.screen_at.get();
-            let runs = b.page.with(|page| {
-                page.as_ref()
-                    .filter(|_| !cells.is_empty() && !theatre)
-                    .map(|page| text_layer(page, &cells, top, width, height))
-                    .unwrap_or_default()
-            });
             for run in runs {
                 written.push((run.row, run.column, run.text.clone()));
                 let Some(row) = rows.get_mut(run.row) else {
@@ -2940,6 +2979,34 @@ mod tests {
     }
 
     #[test]
+    fn the_cells_beside_written_text_are_averaged_not_marked() {
+        // A word's own picture runs past its box: beside a written run the
+        // cell is the averaged one (a tint), elsewhere the marked one.
+        let cell = |glyph, fg| ColorCell {
+            glyph,
+            fg,
+            bg: [255; 3],
+        };
+        let cells = Cells {
+            shown: vec![vec![cell('▌', [0; 3]); 8]],
+            read: vec![vec![cell('▌', [200; 3]); 8]],
+        };
+        let run = TextRun {
+            row: 0,
+            column: 2,
+            text: "ab".into(),
+            fg: [0; 3],
+            bg: [255; 3],
+            bold: false,
+            italic: false,
+            ink: None,
+        };
+        let drawn = beside_text(&cells, &[run]);
+        let fg: Vec<u8> = drawn[0].iter().map(|c| c.fg[0]).collect();
+        assert_eq!(fg, [0, 200, 0, 0, 200, 0, 0, 0]);
+    }
+
+    #[test]
     fn frames_for_block_characters_are_half_the_size() {
         assert_eq!(frame_scale(Pixels::Cells), CELLS_SCALE);
         assert_eq!(frame_scale(Pixels::Kitty), 1.0);
@@ -2957,11 +3024,13 @@ mod tests {
             Some(32)
         );
         assert!(screen.tiles().is_empty());
-        assert_eq!((screen.cells.len(), screen.cells[0].len()), (4, 8));
-        assert_eq!(screen.cells[0][0].bg, [0, 0, 0]);
-        assert_eq!(screen.cells[0][7].bg, [255, 255, 255]);
+        let shown = &screen.cells.shown;
+        assert_eq!((shown.len(), shown[0].len()), (4, 8));
+        assert_eq!(shown[0][0].bg, [0, 0, 0]);
+        assert_eq!(shown[0][7].bg, [255, 255, 255]);
+        assert_eq!(screen.cells.read, *shown);
         // Side by side cells of one colour are one segment.
-        assert_eq!(cell_segments(&screen.cells[0], 8).len(), 2);
+        assert_eq!(cell_segments(&shown[0], 8).len(), 2);
     }
 
     #[test]
