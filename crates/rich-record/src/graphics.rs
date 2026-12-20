@@ -1167,7 +1167,9 @@ const SIXEL_PALETTE: [(u8, u8, u8); 16] = [
 /// DEC's HLS (hue 0 blue, 120 red, 240 green; lightness and saturation in
 /// percent) as RGB.
 fn hls(h: u32, l: u32, s: u32) -> [u8; 3] {
-    let hue = ((h + 240) % 360) as f64;
+    // The hue is reduced first: a parameter of many digits is as large
+    // as a `u32` holds, and adding to it overflowed.
+    let hue = ((h % 360 + 240) % 360) as f64;
     let (l, s) = (f64::from(l.min(100)) / 100.0, f64::from(s.min(100)) / 100.0);
     let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
     let x = c * (1.0 - ((hue / 60.0) % 2.0 - 1.0).abs());
@@ -1398,6 +1400,22 @@ mod tests {
         );
         assert!(Image::rgba(5000, 5000, &[]).is_none());
         assert!(Image::png(b"not a png".to_vec()).is_none());
+    }
+
+    /// The nightly `vt` fuzz target's finding (2026-11-22): an HLS colour
+    /// whose hue has more digits than a `u32` holds overflowed an
+    /// addition. A hue is an angle: it wraps.
+    #[test]
+    fn sixel_hls_hue_of_any_size_wraps() {
+        for hue in [0, 119, 120, 240, 359, 360, 4_294_967_055, u32::MAX] {
+            assert_eq!(hls(hue, 50, 100), hls(hue % 360, 50, 100), "{hue}");
+        }
+        assert_eq!(hls(240, 50, 100), [0, 255, 0]);
+        assert_eq!(hls(240 + 360 * 1000, 50, 100), [0, 255, 0]);
+        // The fuzzer's colour: register 0, HLS, a hue of many digits.
+        let hue = "1".repeat(86);
+        let data = format!("#0;1;0{hue};0;100#0~");
+        assert!(decode_sixel(data.as_bytes()).is_some());
     }
 
     #[test]
