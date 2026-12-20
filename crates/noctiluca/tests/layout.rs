@@ -2900,3 +2900,67 @@ fn a_long_label_is_cut_to_a_few_rows() {
     assert!(rows.iter().all(|l| l.chars().count() <= 40), "{lines:#?}");
     assert!(!lines.iter().any(|l| l.contains("chapter30")), "{lines:#?}");
 }
+
+#[test]
+fn a_box_with_nothing_to_show_takes_no_row() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A short label right above a title is folded in front of the title's
+    // text, which empties the label's own box. The emptied box takes no
+    // row: the title starts where the label was, one blank row under the
+    // paragraph above (Chrome's gap), level with the text beside it. The
+    // empty box used to hold that row, and push both a row down.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/empty.html",
+        "Empty",
+        480.0,
+        600.0,
+    );
+    let body = p.body();
+    let first = p.element(body, "P", &[], &[], Some(Rect::new(0.0, 0.0, 480.0, 18.0)));
+    p.text(first, "Above the cards.", Rect::new(0.0, 0.0, 140.0, 18.0));
+    let label = p.element(body, "P", &[], &[], Some(Rect::new(0.0, 36.0, 200.0, 18.0)));
+    p.text(label, "Sponsored", Rect::new(0.0, 36.0, 72.0, 18.0));
+    let title = p.element(
+        body,
+        "H3",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 54.0, 200.0, 18.0)),
+    );
+    p.text(title, "Tidewell kettle", Rect::new(0.0, 54.0, 120.0, 18.0));
+    let beside = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(240.0, 36.0, 240.0, 36.0)),
+    );
+    p.text(
+        beside,
+        "Beside the card, two lines of text here.",
+        Rect::new(240.0, 36.0, 240.0, 36.0),
+    );
+    let last = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 108.0, 480.0, 18.0)),
+    );
+    p.text(last, "After the cards.", Rect::new(0.0, 108.0, 140.0, 18.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 60, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    let title = at("Sponsored · Tidewell kettle");
+    assert_eq!(title - at("Above the cards"), 2, "{lines:#?}");
+    assert_eq!(at("Beside the card"), title, "{lines:#?}");
+}
