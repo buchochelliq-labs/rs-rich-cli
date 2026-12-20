@@ -3218,3 +3218,96 @@ fn a_side_column_right_of_the_window_drops_under_the_main_one() {
         "{held:#?}"
     );
 }
+
+#[test]
+fn a_cells_paragraphs_stay_paragraphs_and_its_header_keeps_its_line() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A thread laid out as a table: each comment is a row whose cell
+    // holds a header line (author, age), the comment's paragraphs eight
+    // pixels apart, and a link under them. The header keeps its own
+    // line; paragraphs have an empty line between them, though eight
+    // pixels are under half a row; and the next comment keeps the blank
+    // row over it when the one above takes more rows than Chrome's
+    // pixels. The cell's text used to run on as one block.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/thread.html",
+        "Thread",
+        640.0,
+        600.0,
+    );
+    let body = p.body();
+    let table = p.element(
+        body,
+        "TABLE",
+        &[],
+        &[("display", "table")],
+        Some(Rect::new(0.0, 0.0, 640.0, 160.0)),
+    );
+    let mut y = 0.0;
+    for (who, paragraphs) in [
+        (
+            "ada 2 hours ago",
+            vec!["First point made.", "Second point made."],
+        ),
+        ("bob 1 hour ago", vec!["A short answer."]),
+    ] {
+        let height = 12.0 + 5.0 + 22.0 * paragraphs.len() as f64 + 11.0;
+        let row = p.element(
+            table,
+            "TR",
+            &[],
+            &[("display", "table-row")],
+            Some(Rect::new(0.0, y, 640.0, height)),
+        );
+        let cell = p.element(
+            row,
+            "TD",
+            &[],
+            &[("display", "table-cell")],
+            Some(Rect::new(0.0, y, 640.0, height)),
+        );
+        let head = p.element(cell, "DIV", &[], &[], Some(Rect::new(0.0, y, 640.0, 12.0)));
+        p.text(head, who, Rect::new(0.0, y, 120.0, 12.0));
+        let mut at = y + 17.0;
+        for text in paragraphs {
+            let para = p.element(cell, "P", &[], &[], Some(Rect::new(0.0, at, 640.0, 14.0)));
+            p.text(para, text, Rect::new(0.0, at, 160.0, 14.0));
+            at += 22.0;
+        }
+        let link = p.element(cell, "P", &[], &[], Some(Rect::new(0.0, at, 640.0, 11.0)));
+        let a = p.element(
+            link,
+            "A",
+            &[("href", "/reply")],
+            &[("display", "inline")],
+            Some(Rect::new(0.0, at, 30.0, 11.0)),
+        );
+        p.text(a, "reply", Rect::new(0.0, at, 30.0, 11.0));
+        y += height + 12.0;
+    }
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 80, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    assert_eq!(
+        lines[at("ada 2 hours ago")],
+        "ada 2 hours ago",
+        "{lines:#?}"
+    );
+    assert_eq!(at("First point"), at("ada 2 hours ago") + 1, "{lines:#?}");
+    assert_eq!(at("Second point"), at("First point") + 2, "{lines:#?}");
+    assert_eq!(lines[at("First point") + 1], "", "{lines:#?}");
+    // The next comment: a blank row over it, its header on its own line.
+    let bob = at("bob 1 hour ago");
+    assert_eq!(lines[bob - 1], "", "{lines:#?}");
+    assert!(lines[bob - 2].contains("reply"), "{lines:#?}");
+    assert_eq!(at("A short answer."), bob + 1, "{lines:#?}");
+}

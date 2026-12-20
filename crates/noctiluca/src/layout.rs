@@ -1357,6 +1357,10 @@ const LEVEL_GUTTER_CELLS: usize = 6;
 /// row (a label and its value).
 const LINE_GAP_CELLS: usize = 8;
 
+/// The room Chrome left over a table's row, as a part of a terminal row,
+/// that keeps a blank row over it when the rows above pushed it down.
+const PUSHED_GAP: f64 = 0.4;
+
 /// The most rows a media region takes in the projection.
 const MAX_MEDIA_ROWS: usize = 200;
 
@@ -3848,45 +3852,55 @@ fn project_part(
         // half apart) starts on the next row, with no blank row where
         // Chrome's pixels round to one: a float is a box of its own, with
         // no row beside it to stay level with.
-        let settle = |ranges: &[(usize, usize)], skyline: &[usize], under: &[f64]| {
-            let (mut sky, mut edge) = (0usize, f64::NEG_INFINITY);
-            for &(a, b) in ranges {
-                for c in a..b {
-                    if skyline[c] > sky {
-                        (sky, edge) = (skyline[c], under[c]);
-                    } else if skyline[c] == sky {
-                        edge = edge.max(under[c]);
+        let settle =
+            |ranges: &[(usize, usize)], skyline: &[usize], under: &[f64], in_table: bool| {
+                let (mut sky, mut edge) = (0usize, f64::NEG_INFINITY);
+                for &(a, b) in ranges {
+                    for c in a..b {
+                        if skyline[c] > sky {
+                            (sky, edge) = (skyline[c], under[c]);
+                        } else if skyline[c] == sky {
+                            edge = edge.max(under[c]);
+                        }
                     }
                 }
-            }
-            if sky == 0 || !collapse || !edge.is_finite() {
-                return sky.max(y0);
-            }
-            // Blocks pack upwards. Chrome's pixels are not rows: a card
-            // whose headline is at its top and whose summary is at its
-            // bottom, beside a tall picture, has eight blank rows in it
-            // when its pixels are carried over, and a column whose
-            // neighbour ended sooner starts fifteen rows down. Under the
-            // box above it, a box starts on the next row, or one blank row
-            // on when Chrome set it apart (a margin, most of a row or
-            // more); two, when it also starts a band of its own, with
-            // nothing beside it reaching lower (a new section). Never
-            // more.
-            let gap = top - edge;
-            let band = skyline.iter().copied().max().unwrap_or(0) <= sky;
-            if gap >= 2.5 * ch && band {
-                y0.clamp(sky + 1, sky + 2)
-            } else if gap >= 0.8 * ch {
-                sky + 1
-            } else if gap > -2.0 && float.is_some() {
-                sky
-            } else {
-                // (Or, where the rows above it took more than Chrome's
-                // pixels and it now starts over the box above it, right
-                // under that box.)
-                y0.clamp(sky, sky + 1)
-            }
-        };
+                if sky == 0 || !collapse || !edge.is_finite() {
+                    return sky.max(y0);
+                }
+                // Blocks pack upwards. Chrome's pixels are not rows: a card
+                // whose headline is at its top and whose summary is at its
+                // bottom, beside a tall picture, has eight blank rows in it
+                // when its pixels are carried over, and a column whose
+                // neighbour ended sooner starts fifteen rows down. Under the
+                // box above it, a box starts on the next row, or one blank row
+                // on when Chrome set it apart (a margin, most of a row or
+                // more); two, when it also starts a band of its own, with
+                // nothing beside it reaching lower (a new section). Never
+                // more.
+                let gap = top - edge;
+                let band = skyline.iter().copied().max().unwrap_or(0) <= sky;
+                if gap >= 2.5 * ch && band {
+                    y0.clamp(sky + 1, sky + 2)
+                } else if gap >= 0.8 * ch {
+                    sky + 1
+                } else if gap > -2.0 && float.is_some() {
+                    sky
+                } else if in_table && y0 < sky && gap >= PUSHED_GAP * ch {
+                    // A table's row pushed down by a row above it that took
+                    // more than Chrome's pixels (a cell's paragraphs set
+                    // apart, a text that wrapped longer): the room Chrome left
+                    // over it, less than a row but a margin all the same,
+                    // would be lost with the rounding that showed it. It
+                    // keeps its blank row. (Only a table's rows: they start
+                    // level whatever is above; cards side by side would part.)
+                    sky + 1
+                } else {
+                    // (Or, where the rows above it took more than Chrome's
+                    // pixels and it now starts over the box above it, right
+                    // under that box.)
+                    y0.clamp(sky, sky + 1)
+                }
+            };
         // What follows a box on its line (a time and the section after
         // it, a rank and its headline: Chrome's row, a few cells on) starts
         // on the row that box got, not on one counted again from what is
@@ -3925,7 +3939,7 @@ fn project_part(
                     sky.max(y0).max(row)
                 }
             }
-            None => settle(&[(x0, x1)], &skyline, &under),
+            None => settle(&[(x0, x1)], &skyline, &under, table_row.is_some()),
         };
         // A box follows the box Chrome put right above its text, though
         // its own box is wider than its text and something taller stands
@@ -3962,13 +3976,13 @@ fn project_part(
         if let Some(key) = table_row {
             let row_y = *row_tops
                 .entry(key)
-                .or_insert_with(|| settle(&table_rows[&key], &skyline, &under));
+                .or_insert_with(|| settle(&table_rows[&key], &skyline, &under, true));
             y = y.max(row_y);
         } else if let Some(line) = line {
             // So do the boxes of one line that stand together.
             let row_y = line_tops
                 .entry(line)
-                .or_insert_with(|| settle(&lines_of[line], &skyline, &under));
+                .or_insert_with(|| settle(&lines_of[line], &skyline, &under, false));
             // (The first of them placed may be lower still: the rest
             // follow it.)
             y = y.max(*row_y);

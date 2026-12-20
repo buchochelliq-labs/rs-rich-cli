@@ -1593,6 +1593,13 @@ fn veils(dom: &Dom, i: usize) -> bool {
     false
 }
 
+/// The least room, in CSS pixels, Chrome leaves between two texts of a
+/// table's cell for them to be paragraphs, with an empty line between
+/// them: half a line of small print, the least margin a page gives a
+/// paragraph. Lines set closer (a header over its text, a link under it)
+/// follow each other.
+const PARAGRAPH_GAP: f64 = 7.9;
+
 /// The gap, in CSS pixels, between the part of the page that fits the
 /// window and what is stacked under it ([`stack_right_of_window`]).
 const STACKED_GAP: f64 = 24.0;
@@ -3913,6 +3920,28 @@ impl Walker<'_> {
         // gone now: its range goes with them.
         self.contents.retain(|&(from, _, _)| from < blocks);
         let mut runs = Vec::new();
+        // What ends each block's text: a space before a box beside it,
+        // a new line before one under it, and an empty line too where
+        // Chrome left room between the two (a paragraph's margin, however
+        // small: paragraphs eight pixels apart are still paragraphs).
+        let ends: Vec<&'static str> = (0..made.len())
+            .map(|n| {
+                let (Some(next), rect) = (made.get(n + 1), made[n].rect) else {
+                    return " ";
+                };
+                let text = |b: &Block| {
+                    matches!(b.kind, BlockKind::Paragraph | BlockKind::Heading(_))
+                        && !b.rect.is_empty()
+                };
+                if !text(&made[n]) || !text(next) || next.rect.y < rect.bottom() - 2.0 {
+                    " "
+                } else if next.rect.y - rect.bottom() >= PARAGRAPH_GAP {
+                    "\n\n"
+                } else {
+                    "\n"
+                }
+            })
+            .collect();
         for (index, block) in made.into_iter().enumerate() {
             let original = self
                 .source
@@ -3946,13 +3975,13 @@ impl Walker<'_> {
                 }
                 _ => {
                     runs.extend(block.runs);
-                    runs.push(Run::plain(" "));
+                    runs.push(Run::plain(ends[index]));
                 }
             }
             if let Some(origins) = &mut origins {
                 if let Some(original) = original {
                     origins.extend(original);
-                    origins.push(vec![None]);
+                    origins.push(vec![None; ends[index].len()]);
                 } else {
                     origins.extend(
                         runs[start..]
