@@ -404,6 +404,13 @@ fields, and the new rules are additions.
   the page's own pitch are part of their lines.
 - **Stacked pictures keep a blank row between them.** A picture of
   three rows or more right under another starts a row further down.
+- **A button's label is not split over rows.** A bracketed label of at
+  most half a row stays whole: it takes cells from the text that runs up
+  to it (the title wraps before it), and is cut with `…` inside its
+  brackets where it cannot. A button in a box taller than a row is on
+  the row of the text beside it, not a row above. A run of icon buttons
+  named in words that is too long for its row goes on, each whole, over
+  the next row. A longer label still wraps whole (`wrap-action-labels`).
 - **`captions` is off by default.** A picture's alt text stands in its
   box, wrapped, until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.

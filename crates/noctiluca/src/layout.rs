@@ -2981,6 +2981,41 @@ fn project_part(
             let mut widths: Vec<usize> = at.iter().map(|(a, b)| b - a).collect();
             let total = |w: &[usize]| w.iter().sum::<usize>() + gaps.iter().sum::<usize>();
             let room = columns.saturating_sub(floor);
+            // A run of whole faces too long for its row (icon buttons
+            // named in words, a few cells each in Chrome) goes on over
+            // the rows under it, from its first column, each face whole,
+            // as a line's words do: shortened to fit one row, every one
+            // would read alike (`[Follow us on…]` six times).
+            if total(&widths) > room
+                && row.len() > 1
+                && row.iter().all(|&n| items[n].whole && !items[n].shrinks)
+                && widths.iter().all(|&w| w <= columns)
+            {
+                let widest = widths.iter().copied().max().unwrap_or(0);
+                let start = first.max(floor).min(columns - widest);
+                let row_top = (top / ch).round() * ch;
+                let (mut x, mut line) = (start, 0usize);
+                for (k, &n) in row.iter().enumerate() {
+                    if k > 0 {
+                        x += 1;
+                    }
+                    if x + widths[k] > columns && x > start {
+                        line += 1;
+                        x = start;
+                    }
+                    let item = &mut items[n];
+                    let height = item.bottom - item.top;
+                    item.x0 = x;
+                    item.x1 = x + widths[k];
+                    item.top = row_top + line as f64 * ch;
+                    item.bottom = item.top + height;
+                    if line > 0 {
+                        item.left = f64::NEG_INFINITY;
+                    }
+                    x = item.x1;
+                }
+                continue;
+            }
             if total(&widths) > room {
                 // The widest give way first, none under a few cells.
                 let mut cap = widths.iter().copied().max().unwrap_or(0);

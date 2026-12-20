@@ -3592,3 +3592,59 @@ fn a_controls_label_is_never_split_over_rows() {
     );
     assert!(strip.ends_with("[More]"), "{text}");
 }
+
+#[test]
+fn a_run_of_icon_buttons_named_in_words_goes_on_whole_over_the_next_row() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // Six 24 px icon buttons, 40 px apart, each named in words: 135 cells
+    // of faces for a row of 120. Each face is whole, the run going on
+    // over the next row from its first column; none is split over rows
+    // (`[Follow us on` / `harbourgram]`) or cut so that all read alike.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/follow.html",
+        "Follow",
+        960.0,
+        200.0,
+    );
+    let body = p.body();
+    let label = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(16.0, 40.0, 114.0, 19.0)),
+    );
+    p.text(label, "Follow us on:", Rect::new(16.0, 40.0, 104.0, 19.0));
+    let names = [
+        "x",
+        "tidebook",
+        "harbourgram",
+        "wavetok",
+        "pierlinked",
+        "glowtube",
+    ];
+    for (k, name) in names.iter().enumerate() {
+        let label = format!("Follow us on {name}");
+        p.element(
+            body,
+            "BUTTON",
+            &[("aria-label", label.as_str())],
+            &[],
+            Some(Rect::new(170.0 + 40.0 * k as f64, 38.0, 24.0, 24.0)),
+        );
+    }
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let text = lines.join("\n");
+    for name in names {
+        assert!(text.contains(&format!("[Follow us on {name}]")), "{text}");
+    }
+    let rows: Vec<&String> = lines.iter().filter(|l| l.contains("[Follow")).collect();
+    assert_eq!(rows.len(), 2, "{text}");
+    assert!(rows[0].starts_with("  Follow us on:"), "{text}");
+    assert!(!text.contains('…'), "{text}");
+}
