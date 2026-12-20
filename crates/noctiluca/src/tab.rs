@@ -309,8 +309,8 @@ pub enum Command {
     /// (a video's), which then fills the page area; `None` leaves it.
     Theatre(Option<Rect>),
     /// The pixel view's frames as this fraction of the viewport's size: 1
-    /// for a graphics protocol; a quarter for block characters, which
-    /// show two pixels a cell.
+    /// for a graphics protocol; a half for block characters, which show
+    /// four pixels a cell across.
     PixelScale(f64),
     /// Paint the page in this many device pixels a CSS pixel: the
     /// terminal's cell is that much wider than the page's

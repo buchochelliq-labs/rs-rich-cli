@@ -20,8 +20,10 @@
 //!
 //! **Without a graphics protocol** the view is drawn in block characters
 //! (`[media] blocks`: half blocks, quadrants or sextants; rs-rich-art's
-//! [`color_cells`]), from frames a quarter the size: the page's colours,
-//! its bars and its pictures, as Chrome paints them. Text in block
+//! [`color_cells_with`]), from frames half the size: the page's colours,
+//! its bars and its pictures, as Chrome paints them. Its small marks stay
+//! marks ([`Pooling::Marks`]): a list's bullet, a link's underline or a
+//! rule a pixel high is drawn in its ink, not as a tint of the ground. Text in block
 //! characters cannot be read, so the page's text is not drawn from the
 //! frame: each block of the model is written as terminal text where
 //! Chrome drew it, in its own colour on the colour the frame has under
@@ -47,7 +49,7 @@ use rich::Style;
 use rich::cells::cell_len;
 use rich::segment::Segment;
 use rich_art::Raster;
-use rich_art::cells::{CellGlyphs, ColorCell, color_cells};
+use rich_art::cells::{CellGlyphs, ColorCell, Pooling, color_cells_with};
 use rich_art::graphics::CellPixels;
 use rich_art::picture::{ByteBudget, Pacer, Pixels};
 use rich_art::tiles::{ScrollTiler, Tile, Tiler};
@@ -62,9 +64,11 @@ use crate::model::Page;
 use crate::tab::Command;
 
 /// The fraction of the viewport's size the frames are asked for when the
-/// view is drawn in block characters: two pixels a cell across, four and
-/// a half down.
-pub const CELLS_SCALE: f64 = 0.25;
+/// view is drawn in block characters: four pixels a cell across, nine
+/// down. Half, not less: a mark a pixel or two across (a bullet, an
+/// underline) is still ink in a frame this size, where a smaller one has
+/// already averaged it into the ground before the cells see it.
+pub const CELLS_SCALE: f64 = 0.5;
 
 /// The fraction of the viewport's size the view's frames are asked for,
 /// through `pixels`.
@@ -198,7 +202,13 @@ impl Screen {
     fn update_tiles(&mut self, frame: &Raster, cut: Cut, now: Instant) -> usize {
         let (changed, bytes) = if cut.pixels == Pixels::Cells {
             self.tiles.clear();
-            self.cells = Rc::new(color_cells(frame, cut.cols, cut.rows, cut.glyphs));
+            self.cells = Rc::new(color_cells_with(
+                frame,
+                cut.cols,
+                cut.rows,
+                cut.glyphs,
+                Pooling::Marks,
+            ));
             // About forty bytes a cell: two colours and a character.
             (cut.cols * cut.rows, (cut.cols * cut.rows * 40) as u64)
         } else if cut.pixels == Pixels::Kitty {
@@ -1133,6 +1143,8 @@ pub struct TextBox<'a> {
     pub heading: bool,
     /// Preformatted: its lines are kept.
     pub code: bool,
+    /// A list item's marker (`•`, `1.`): text Chrome paints before it.
+    pub marker: &'a str,
 }
 
 impl TextBox<'_> {
@@ -1158,6 +1170,7 @@ pub fn text_boxes(page: &Page) -> Vec<TextBox<'_>> {
                             runs: &cell.runs,
                             heading: cell.header,
                             code: false,
+                            marker: "",
                         });
                     }
                 }
@@ -1169,6 +1182,10 @@ pub fn text_boxes(page: &Page) -> Vec<TextBox<'_>> {
                         runs: &block.runs,
                         heading: matches!(kind, crate::model::BlockKind::Heading(_)),
                         code: matches!(kind, crate::model::BlockKind::Code),
+                        marker: match kind {
+                            crate::model::BlockKind::ListItem { marker, .. } => marker.trim(),
+                            _ => "",
+                        },
                     });
                 }
             }
@@ -1215,6 +1232,8 @@ pub fn text_layer(
         /// The rows just over and just under its own that hold an edge
         /// of its box: less than half of each, which rounding left out.
         edges: (Edge, Edge),
+        /// A list item's marker, written before its first line.
+        marker: String,
     }
     let (cw, ch) = (f64::from(CELL.0), f64::from(CELL.1));
     // A box's cells: its first column and row, its width and height, and
@@ -1346,6 +1365,7 @@ pub fn text_layer(
                 edges.0.filter(|(row, _)| Some(*row) != also),
                 edges.1.filter(|(row, _)| Some(*row) != also),
             ),
+            marker: text_box.marker.to_string(),
         });
     }
     // A button or a link whose words are not in any box (drawn by the
@@ -1394,6 +1414,7 @@ pub fn text_layer(
             also: None,
             around: ((width - cells) / 2 >= 1).then(|| (column, middle, (width - cells) / 2)),
             edges: edge_rows(line_y, line, middle, 1, rows),
+            marker: String::new(),
         });
     }
     // A text field has no box: its value, or its name, where it is.
@@ -1426,6 +1447,7 @@ pub fn text_layer(
             also: None,
             around: None,
             edges: (None, None),
+            marker: String::new(),
         });
     }
     // Which box claims each cell: a later one (nested deeper, painted
@@ -1788,6 +1810,42 @@ pub fn text_layer(
                 if cell_len(&text) > room {
                     text = cut_cells(&text, room);
                 }
+                // A list item's marker, before its first line, as
+                // Chrome paints an outside marker: ending a space before
+                // the item's words, on cells no other text has.
+                let marker = cell_len(&b.marker);
+                if row == first_row
+                    && marker > 0
+                    && !text.is_empty()
+                    && column > marker
+                    && (column - marker - 1..column)
+                        .all(|at| !inked[row][at] && [FREE, index].contains(&claim[row][at]))
+                {
+                    let mut from = column - marker - 1;
+                    // The frame's picture of it runs a cell further left
+                    // (a bullet is drawn smaller than a cell): that cell
+                    // is the ground's too, when no text has it.
+                    let wipe = from > 0
+                        && !inked[row][from - 1]
+                        && [FREE, index].contains(&claim[row][from - 1]);
+                    if wipe {
+                        from -= 1;
+                    }
+                    for at in from..column {
+                        claim[row][at] = index;
+                        inked[row][at] = true;
+                    }
+                    out.push(TextRun {
+                        row,
+                        column: from,
+                        text: format!("{}{} ", if wipe { " " } else { "" }, b.marker),
+                        fg,
+                        bg: ground,
+                        bold: false,
+                        italic: false,
+                        ink: None,
+                    });
+                }
                 if !text.is_empty() {
                     let cells = cell_len(&text);
                     for at in column..(column + cells).min(cols) {
@@ -1961,8 +2019,9 @@ fn other_row(y: f64, height: f64, middle: usize, rows: usize) -> Option<usize> {
 }
 
 /// How close to a row's edge, in CSS pixels, a box may end and still
-/// leave ink on the next row: a frame a quarter the size has a pixel for
-/// four of the page's, so ink that near the edge is on both rows.
+/// leave ink on the next row: a frame pixel covers several of the page's
+/// and type's ink runs past its box, so ink that near the edge is on
+/// both rows.
 const EDGE: f64 = 4.0;
 
 /// A row that holds an edge of a box, and whether the edge's ink is on
@@ -2881,7 +2940,7 @@ mod tests {
     }
 
     #[test]
-    fn frames_for_block_characters_are_a_quarter_the_size() {
+    fn frames_for_block_characters_are_half_the_size() {
         assert_eq!(frame_scale(Pixels::Cells), CELLS_SCALE);
         assert_eq!(frame_scale(Pixels::Kitty), 1.0);
         assert_eq!(frame_scale(Pixels::Sixel), 1.0);
