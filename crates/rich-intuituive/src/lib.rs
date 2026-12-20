@@ -162,7 +162,7 @@
 //! and tracing-subscriber (`tracing`; its install error is wrapped in
 //! `log::InstallError`). Downstream, rs-rich-embed, rs-rich-web,
 //! Noctiluca and Cornacai name this crate's types, so a major here is a
-//! major of each. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/tests/dependencies.rs) pins the list and checks the API
+//! major of each. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.1/crates/rich-intuituive/tests/dependencies.rs) pins the list and checks the API
 //! snapshot for private crates.
 //!
 //! # What is promised
@@ -193,9 +193,9 @@
 //! (signals, [`Ctx::quit_with`] values, a row's text) where you can.
 //!
 //! **Performance is not a SemVer promise.** CI gates it
-//! ([`tests/versus_ratatui.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/tests/versus_ratatui.rs): no slower than ratatui on a tick or a
+//! ([`tests/versus_ratatui.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.1/crates/rich-intuituive/tests/versus_ratatui.rs): no slower than ratatui on a tick or a
 //! selection move, within 1.5× on a log append, never more bytes;
-//! [`tests/paint_bench.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/tests/paint_bench.rs): the `best` paint strategy within 5% of the best
+//! [`tests/paint_bench.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.1/crates/rich-intuituive/tests/paint_bench.rs): the `best` paint strategy within 5% of the best
 //! fixed one), and a regression past those bars is a bug fixed in a
 //! patch. [`FrameStats`] and [`screen::PaintStats`] are informational.
 //!
@@ -249,7 +249,7 @@
 //!   [`finder::ItemFeed`], [`finder::FuzzySource`]) is `Send`, moved to it
 //!   rather than shared.
 //!
-//! [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/tests/auto_traits.rs) pins the table: a type that loses or gains
+//! [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.1/crates/rich-intuituive/tests/auto_traits.rs) pins the table: a type that loses or gains
 //! `Send` or `Sync` fails it.
 //!
 //! # Environment
