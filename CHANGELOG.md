@@ -62,6 +62,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   loaded` in the list. With more than one tab, the header shows the tabs
   in place of the title, the one in front always in view and the hidden
   ones counted at each end.
+- **A tab's page is its own.** A page coming in front is always a new
+  document (two tabs at one address no longer share one); readings are
+  dropped until every change of tab asked for is answered; a tab with
+  no page read yet shows an empty page, not the page of the tab left.
 - **History with search.** Every page opened is a visit, kept in
   `history.tsv`; `g h` searches it as you type, by every word, in the
   address or the title.
@@ -140,6 +144,16 @@ fields, and the new rules are additions.
 - **A small picture's name.** Where pictures are cells, a picture under
   three rows with a name (a masthead's logo) shows its name, when the
   name reads in its box. In Kitty, Sixel and iTerm2 it is drawn.
+- **Icons beside their words.** `decorative-images` also drops a drawing
+  with no name, of icon size, inside a link or a button that has words
+  of its own (a side menu's icons above their labels).
+- **An emptied box takes no row; a long label is cut.** A box with
+  nothing to show holds no row. A button's label takes at most three
+  rows more than the page gave its box, then ends with `…`.
+- **A long label moves no row.** On a line of boxes, one whose words are
+  longer than half the screen (a button whose label the page clips)
+  goes under the text before it instead of moving the whole line to the
+  left edge; a one-line text that long wraps in its box.
 - **`captions` is off by default.** A picture's alt text stands in its
   box, wrapped, until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.
