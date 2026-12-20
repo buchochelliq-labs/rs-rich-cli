@@ -172,6 +172,10 @@ pub enum Intent {
     SetRange(f64),
 }
 
+/// The most tabs whose pages stay loaded, the one in front among them:
+/// each is a renderer of its own in the browser.
+pub const MAX_LIVE_TABS: usize = 8;
+
 /// What the tab is asked to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
@@ -244,6 +248,22 @@ pub enum Command {
     Resize(u16, u16),
     /// Read the page again now.
     Refresh,
+    /// Show tab `tab` (the app's id for it), which is at `url`; `from` is
+    /// the tab in front until now. A tab whose page is loaded comes back
+    /// as it was left; one that has none (new, restored from a session,
+    /// or suspended) gets a page of its own at `url`. The page that was
+    /// in front stays loaded behind it.
+    TabShow {
+        /// The tab in front until now.
+        from: u64,
+        /// The tab to show.
+        tab: u64,
+        /// Its address, for a tab with no page.
+        url: String,
+    },
+    /// Tab `tab` was closed: its page, if it has one in the background,
+    /// ends.
+    TabClose(u64),
     /// The pixel view (#818) is shown, or left: while it is, the
     /// screencast runs at full scale and every frame comes as an
     /// [`Update::Screen`] (the video regions get none, as none are drawn).
@@ -315,6 +335,9 @@ pub enum Update {
     State(PageState),
     /// The command with this id finished.
     Done(u64, Result<(), Refusal>),
+    /// The tabs whose pages are loaded (the app's ids), the one in front
+    /// last: every other tab is an address, opened again when shown.
+    Tabs(Vec<u64>),
     /// Where the page is scrolled and how tall it is, read after a scroll.
     Metrics(Metrics),
     /// A download began, and waits in the quarantine.
@@ -603,6 +626,10 @@ struct Worker<'a> {
     /// The address last opened, until a page other than Chrome's error
     /// page is read: what the address bar keeps when it fails.
     asked: Option<String>,
+    /// The tabs with a page of their own in the browser: the app's id and
+    /// the engine's, the one in front last, the one longest in the
+    /// background first.
+    tab_pages: Vec<(u64, u64)>,
     /// When the screencast last started, and the viewport-only hold after
     /// a stall.
     cast: CastWatch,
@@ -2362,6 +2389,75 @@ impl Worker<'_> {
                 self.read();
                 Ok(())
             }
+            Command::TabShow { from, tab, url } => {
+                // The page in front is `from`'s, whatever tab had it.
+                let front = self.engine.tab_front();
+                self.tab_pages.retain(|(_, page)| *page != front);
+                self.tab_pages.push((from, front));
+                let known = self.tab_pages.iter().position(|(id, _)| *id == tab);
+                let shown = match known {
+                    Some(at) => {
+                        let (id, page) = self.tab_pages.remove(at);
+                        match self.engine.tab_switch(page) {
+                            Ok(()) => {
+                                self.tab_pages.push((id, page));
+                                Ok(())
+                            }
+                            // Its page went (the browser restarted): by
+                            // its address, in a page of its own.
+                            Err(_) => self.engine.tab_open(&url).map(|page| {
+                                self.tab_pages.push((tab, page));
+                            }),
+                        }
+                    }
+                    None => self.engine.tab_open(&url).map(|page| {
+                        self.tab_pages.push((tab, page));
+                    }),
+                };
+                match shown {
+                    Ok(()) => {
+                        // The pages kept are bounded: the one longest in
+                        // the background ends, and its tab is an address
+                        // again.
+                        while self.tab_pages.len() > MAX_LIVE_TABS {
+                            let (_, page) = self.tab_pages.remove(0);
+                            let _ = self.engine.tab_close(page);
+                        }
+                        (self.update)(Update::Tabs(
+                            self.tab_pages.iter().map(|(id, _)| *id).collect(),
+                        ));
+                        // The page in front is another document: read it
+                        // now, and again once it settles.
+                        self.asked = None;
+                        self.dirty.get_or_insert_with(Instant::now);
+                        self.read();
+                        Ok(())
+                    }
+                    // An engine with one page: the tab is gone to by its
+                    // address.
+                    Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {
+                        self.tab_pages.clear();
+                        self.asked = Some(url.clone());
+                        self.engine.open(TabId(0), &url).map_err(failed)
+                    }
+                    Err(e) => Err(failed(e)),
+                }
+            }
+            Command::TabClose(tab) => {
+                let front = self.engine.tab_front();
+                if let Some(at) = self
+                    .tab_pages
+                    .iter()
+                    .position(|(id, page)| *id == tab && *page != front)
+                {
+                    let (_, page) = self.tab_pages.remove(at);
+                    let _ = self.engine.tab_close(page);
+                    (self.update)(Update::Tabs(
+                        self.tab_pages.iter().map(|(id, _)| *id).collect(),
+                    ));
+                }
+                Ok(())
+            }
             Command::ScrollBox { document, node, by } => {
                 let page = self
                     .read_for_action()
@@ -2700,6 +2796,7 @@ fn run_with_source(
         screen_at: None,
         canvases: HashMap::new(),
         asked: None,
+        tab_pages: Vec::new(),
         cast: CastWatch::default(),
         aside: Aside::default(),
     };
@@ -2923,6 +3020,7 @@ mod tests {
             screen_at: None,
             canvases: HashMap::new(),
             asked: None,
+            tab_pages: Vec::new(),
             cast: CastWatch::default(),
             aside: Aside::default(),
         };
@@ -3885,6 +3983,7 @@ mod tests {
             screen_at: None,
             canvases: HashMap::new(),
             asked: None,
+            tab_pages: Vec::new(),
             cast: CastWatch::default(),
             aside: Aside::default(),
         };
@@ -4146,6 +4245,7 @@ mod tests {
                 screen_at: None,
                 canvases: HashMap::new(),
                 asked: None,
+                tab_pages: Vec::new(),
                 cast: CastWatch::default(),
                 aside: Aside::default(),
             };
@@ -4558,6 +4658,7 @@ mod tests {
             screen_at: None,
             canvases: HashMap::new(),
             asked: None,
+            tab_pages: Vec::new(),
             cast: CastWatch::default(),
             aside: Aside::default(),
         };
@@ -4658,6 +4759,7 @@ mod tests {
                 screen_at: None,
                 canvases: HashMap::new(),
                 asked: None,
+                tab_pages: Vec::new(),
                 cast: CastWatch::default(),
                 aside: Aside::default(),
             };
@@ -4797,6 +4899,7 @@ mod tests {
             screen_at: None,
             canvases: HashMap::new(),
             asked: None,
+            tab_pages: Vec::new(),
             cast: CastWatch::default(),
             aside: Aside::default(),
         };
@@ -5052,6 +5155,7 @@ mod tests {
             screen_at: None,
             canvases: HashMap::new(),
             asked: None,
+            tab_pages: Vec::new(),
             cast: CastWatch::default(),
             aside: Aside::default(),
         };

@@ -1193,7 +1193,9 @@ fn a_link_under_the_pointer_shows_as_a_link() {
 fn tabs_open_switch_close_and_reopen() {
     // One page is live: a tab is an address gone back to.
     let options = options(Config::default(), "second.html").view(View::Projection);
-    let mut driver = app(Box::new(engine()), options).driver(100, 30);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
     wait_for(&mut driver, "You followed the link");
     assert!(!screen(&driver).contains("tab 1/"), "one tab says nothing");
     // A new tab, from its prompt.
@@ -1203,10 +1205,23 @@ fn tabs_open_switch_close_and_reopen() {
     driver.press("enter");
     wait_for(&mut driver, "A lamp that glows");
     wait_for(&mut driver, "tab 2/2");
-    // The next tab, round the end, is the first.
+    // The new tab is a page of its own in the browser: the first one
+    // stays loaded behind it.
+    {
+        let state = state.lock().unwrap();
+        assert_eq!(state.opened.len(), 2, "{:?}", state.opened);
+        assert_eq!(state.background.len(), 1);
+    }
+    // The next tab, round the end, is the first: its page comes back, and
+    // no address is opened again.
     driver.press("g t");
     wait_for(&mut driver, "You followed the link");
     wait_for(&mut driver, "tab 1/2");
+    {
+        let state = state.lock().unwrap();
+        assert_eq!(state.opened.len(), 2, "{:?}", state.opened);
+        assert_eq!(state.background.len(), 1);
+    }
     // The list names both, the one in front marked.
     driver.press("g l");
     wait_for(&mut driver, "Enter goes to it");
@@ -1219,6 +1234,13 @@ fn tabs_open_switch_close_and_reopen() {
     wait_for(&mut driver, "A lamp that glows");
     driver.settle();
     assert!(!screen(&driver).contains("tab 1/"), "{}", screen(&driver));
+    // Its page ended; the other's was never opened again.
+    {
+        let state = state.lock().unwrap();
+        assert_eq!(state.closed.len(), 1);
+        assert!(state.background.is_empty());
+        assert_eq!(state.opened.len(), 2, "{:?}", state.opened);
+    }
     // The last tab stays.
     driver.press("g x");
     driver.settle();

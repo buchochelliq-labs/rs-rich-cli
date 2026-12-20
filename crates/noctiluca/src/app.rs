@@ -201,6 +201,11 @@ pub struct Browser {
     /// Another tab was brought in front and its page is not here yet:
     /// what the page still shown says is not that tab's.
     pub tab_switch: Signal<bool>,
+    /// The tabs whose pages are loaded in the browser, by their numbers
+    /// (empty until a second tab is shown): the rest are addresses.
+    pub tabs_live: Signal<Vec<u64>>,
+    /// Where each tab left its page scrolled, by its number.
+    pub tab_scroll: Signal<HashMap<u64, u64>>,
     pub images: Signal<Images>,
     /// How images show where no site says otherwise.
     pub images_default: Signal<Images>,
@@ -860,27 +865,19 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
         "open_tab" => open_tab_prompt(b, cx),
         "tab.next" | "tab.previous" => {
             let by = if id == "tab.next" { 1 } else { -1 };
-            let mut to = None;
-            b.tabs
-                .update(|t| to = t.step(by).map(|tab| tab.url.clone()));
-            show_tab(b, to);
-        }
-        "tab.close" => {
-            let mut result = Ok(None);
+            let from = b.tabs.with_untracked(|t| t.current().id);
             b.tabs.update(|t| {
-                let at = t.active();
-                result = t.close(at).map(|tab| tab.map(|tab| tab.url.clone()));
+                t.step(by);
             });
-            match result {
-                Ok(to) => show_tab(b, to),
-                Err(why) => b.say(why.to_string()),
-            }
+            show_tab(b, from);
         }
+        "tab.close" => close_tab(b, b.tabs.with_untracked(|t| t.active())),
         "tab.reopen" => {
-            let mut to = None;
-            b.tabs
-                .update(|t| to = t.reopen().map(|tab| tab.url.clone()));
-            show_tab(b, to);
+            let from = b.tabs.with_untracked(|t| t.current().id);
+            b.tabs.update(|t| {
+                t.reopen();
+            });
+            show_tab(b, from);
         }
         "adapt" => {
             b.faithful.update(|f| *f = !*f);
@@ -2344,18 +2341,51 @@ fn bookmarks_list(b: Browser, cx: &mut Ctx) {
     );
 }
 
-/// The tab now in front is at `url`: open it. One page is live, so a tab
-/// is gone back to by its address.
-fn show_tab(b: Browser, url: Option<String>) {
-    let Some(url) = url else {
+/// Another tab came in front (the one numbered `from` was, until now):
+/// show its page. A tab whose page is loaded comes back as it was left;
+/// one with no page gets one, at its address.
+fn show_tab(b: Browser, from: u64) {
+    let (tab, url) = b
+        .tabs
+        .with_untracked(|t| (t.current().id, t.current().url.clone()));
+    if tab == from {
+        return;
+    }
+    // Where the tab left is scrolled, for when it comes back.
+    let scroll = b.scroll.get_untracked();
+    b.tab_scroll.update(|s| {
+        s.insert(from, scroll);
+    });
+    b.tab_switch.set(true);
+    let url = if url.is_empty() {
+        "about:blank".to_string()
+    } else {
+        url
+    };
+    b.send(Command::TabShow { from, tab, url });
+}
+
+/// Close the tab at `index`: its page ends. The tab in front closed, the
+/// one after it (else the one before) comes in front.
+fn close_tab(b: Browser, index: usize) {
+    let from = b.tabs.with_untracked(|t| t.current().id);
+    let Some(closed) = b
+        .tabs
+        .with_untracked(|t| t.tabs().get(index).map(|tab| tab.id))
+    else {
         return;
     };
-    b.tab_switch.set(true);
-    if url.is_empty() {
-        b.send(Command::Open("about:blank".into()));
-    } else {
-        b.send(Command::Open(url));
+    let mut refused = None;
+    b.tabs.update(|t| refused = t.close(index).err());
+    if let Some(why) = refused {
+        b.say(why.to_string());
+        return;
     }
+    show_tab(b, from);
+    b.send(Command::TabClose(closed));
+    b.tab_scroll.update(|s| {
+        s.remove(&closed);
+    });
 }
 
 /// Ask for an address and open it in a new tab.
@@ -2372,8 +2402,9 @@ fn open_tab_prompt(b: Browser, cx: &mut Ctx) {
                     .with_untracked(|m| c.destination(&typed, &url, &m.items))
             });
             let url = destination.url().to_string();
+            let from = b.tabs.with_untracked(|t| t.current().id);
             b.tabs.update(|t| t.open(&url));
-            show_tab(b, Some(url));
+            show_tab(b, from);
         },
     );
 }
@@ -2381,13 +2412,14 @@ fn open_tab_prompt(b: Browser, cx: &mut Ctx) {
 /// The tabs, in a list: Enter goes to one, `d` closes one.
 fn tabs_list(b: Browser, cx: &mut Ctx) {
     let items: Rc<dyn Fn() -> Vec<Entry>> = Rc::new(move || {
+        let live = b.tabs_live.get();
         b.tabs.with(|t| {
             t.tabs()
                 .iter()
                 .enumerate()
                 .map(|(i, tab)| Entry {
                     text: format!(
-                        "{}{}  [dim]{}[/]",
+                        "{}{}  [dim]{}{}[/]",
                         if i == t.active() {
                             "[bold]● [/]"
                         } else {
@@ -2395,6 +2427,13 @@ fn tabs_list(b: Browser, cx: &mut Ctx) {
                         },
                         markup(tab.name()),
                         markup(&tab.url),
+                        // A tab with no page in the browser says so: it
+                        // opens its address again when shown.
+                        if i == t.active() || live.contains(&tab.id) {
+                            ""
+                        } else {
+                            "  · not loaded"
+                        },
                     ),
                     unavailable: None,
                 })
@@ -2402,20 +2441,14 @@ fn tabs_list(b: Browser, cx: &mut Ctx) {
         })
     });
     let go: Choose = Rc::new(move |i, cx| {
-        let mut to = None;
-        b.tabs.update(|t| to = t.go(i).map(|tab| tab.url.clone()));
+        let from = b.tabs.with_untracked(|t| t.current().id);
+        b.tabs.update(|t| {
+            t.go(i);
+        });
         cx.pop();
-        show_tab(b, to);
+        show_tab(b, from);
     });
-    let close: Choose = Rc::new(move |i, _| {
-        let mut result = Ok(None);
-        b.tabs
-            .update(|t| result = t.close(i).map(|tab| tab.map(|tab| tab.url.clone())));
-        match result {
-            Ok(to) => show_tab(b, to),
-            Err(why) => b.say(why.to_string()),
-        }
-    });
+    let close: Choose = Rc::new(move |i, _| close_tab(b, i));
     chooser(
         "Tabs",
         "Enter goes to it · d closes it · Esc closes",
@@ -2725,8 +2758,13 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 .page
                 .with_untracked(|p| p.as_ref().map(|p| p.title.clone()))
                 .unwrap_or_default();
-            if new_document {
+            if new_document && b.tab_switch.get_untracked() {
                 b.tab_switch.set(false);
+                // The tab is back where it was left.
+                let tab = b.tabs.with_untracked(|t| t.current().id);
+                if let Some(row) = b.tab_scroll.with_untracked(|s| s.get(&tab).copied()) {
+                    b.scroll.set(row);
+                }
             }
             if !b.tab_switch.get_untracked()
                 && !b.start.get_untracked()
@@ -2746,6 +2784,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             b.state.set(state);
         }
         Update::Metrics(metrics) => b.chrome_y.set(metrics.scroll_y),
+        Update::Tabs(live) => b.tabs_live.set(live),
         Update::Done(id, result) => {
             let mut then = None;
             b.waiting.update(|w| then = w.remove(&id));
@@ -4191,6 +4230,8 @@ pub fn app_with_presentation(
             history: signal(history),
             tabs: signal(tabs),
             tab_switch: signal(false),
+            tabs_live: signal(Vec::new()),
+            tab_scroll: signal(HashMap::new()),
             images: images_signal,
             images_default: signal(images),
             viewport: port,

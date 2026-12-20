@@ -191,6 +191,9 @@ pub struct TabEntry {
     pub url: String,
     /// Its page's title (empty: none yet).
     pub title: String,
+    /// Its number in this run, never used twice: what its page in the
+    /// browser is known by. Not kept in the session file.
+    pub id: u64,
 }
 
 impl TabEntry {
@@ -212,6 +215,8 @@ pub struct Tabs {
     active: usize,
     closed: Vec<TabEntry>,
     path: Option<PathBuf>,
+    /// The next tab's number.
+    next_id: u64,
 }
 
 impl Default for Tabs {
@@ -221,6 +226,7 @@ impl Default for Tabs {
             active: 0,
             closed: Vec::new(),
             path: None,
+            next_id: 1,
         }
     }
 }
@@ -256,7 +262,7 @@ impl Tabs {
             let entry = |fields: &mut std::str::SplitN<'_, char>| {
                 let url = fields.next()?.to_string();
                 let title = fields.next().unwrap_or("").to_string();
-                kept(&url).then_some(TabEntry { url, title })
+                kept(&url).then_some(TabEntry { url, title, id: 0 })
             };
             match fields.next() {
                 Some("active") => active = fields.next().and_then(|n| n.parse().ok()).unwrap_or(0),
@@ -270,6 +276,10 @@ impl Tabs {
         if out.tabs.is_empty() {
             out.tabs.push(TabEntry::default());
         }
+        for (n, tab) in out.tabs.iter_mut().enumerate() {
+            tab.id = n as u64;
+        }
+        out.next_id = out.tabs.len() as u64;
         out.active = active.min(out.tabs.len() - 1);
         out
     }
@@ -306,7 +316,11 @@ impl Tabs {
         if tab.url == url && tab.title == title {
             return;
         }
-        *tab = TabEntry { url, title };
+        *tab = TabEntry {
+            url,
+            title,
+            id: tab.id,
+        };
         self.save();
     }
 
@@ -318,8 +332,10 @@ impl Tabs {
             TabEntry {
                 url: field(url),
                 title: String::new(),
+                id: self.next_id,
             },
         );
+        self.next_id += 1;
         self.save();
     }
 
@@ -374,7 +390,10 @@ impl Tabs {
     /// Open the tab closed last again, after the one in front, now in
     /// front. `None` when none was closed.
     pub fn reopen(&mut self) -> Option<&TabEntry> {
-        let tab = self.closed.pop()?;
+        let mut tab = self.closed.pop()?;
+        // (A tab of its own again: the page it had is gone.)
+        tab.id = self.next_id;
+        self.next_id += 1;
         self.active += 1;
         self.tabs.insert(self.active, tab);
         self.save();
