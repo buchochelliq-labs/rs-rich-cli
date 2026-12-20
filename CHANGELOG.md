@@ -51,6 +51,9 @@ detection. Now:
   the frame's.
 - **Theatre mode** (`F`, `media.theatre`): the playing video fills the
   page area, in any of those; the status rows show the media keys.
+- The pixel view's hint and find labels use the styles the projection's
+  do, and a meter's band in block characters is the terminal's green,
+  yellow or red, so both follow the theme.
 - **The row of keys never cuts a key.** Where the terminal is too narrow
   for all of them, whole keys leave (theatre first, then mute, seek,
   reader, open, play/pause, hints); the actions list and quit stay.
