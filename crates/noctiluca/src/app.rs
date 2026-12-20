@@ -2887,6 +2887,9 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 b.scroll.set(0);
                 b.hints.set(None);
                 b.find_at.set(usize::MAX);
+                // Where the browser said the words are was of the document
+                // left (another tab's, at a switch): asked again for this.
+                b.painted.set((String::new(), Vec::new()));
                 b.page_keys.set(false);
                 b.pixel_focus.set(None);
                 b.pixel_target.set(None);
