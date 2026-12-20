@@ -2093,6 +2093,26 @@ fn shows_content(dom: &Dom, i: usize) -> bool {
 
 /// A boxless link's footprint comes from its visible content, never an
 /// empty wrapper's box or the hidden words of its accessible name.
+/// Whether flex or grid box `parent` stacks child `i` with another of its
+/// laid-out children, one wholly under the other where their columns
+/// meet: a column, not a row.
+fn stacked(dom: &Dom, parent: usize, i: usize) -> bool {
+    let Some(own) = dom.rect(i) else {
+        return false;
+    };
+    dom.children[parent].iter().any(|&c| {
+        c != i
+            && dom.kind[c] == 1
+            && dom.rect(c).is_some_and(|r| {
+                r.width > 0.0
+                    && r.height > 0.0
+                    && r.x < own.right()
+                    && own.x < r.right()
+                    && (r.bottom() <= own.y + 1.0 || own.bottom() <= r.y + 1.0)
+            })
+    })
+}
+
 fn visible_footprint(dom: &Dom, i: usize) -> Option<Rect> {
     dom.descendants(i)
         .into_iter()
@@ -2834,12 +2854,15 @@ impl Walker<'_> {
                 // under another, not run together (`SyntaxExamplesNotes`).
                 // Its text stays in the block it is in. A flex or grid
                 // item is a block too, side by side with the others: not.
+                // (Not a flex box that stacks its items in a column, one
+                // under another as Chrome laid them out: a lead's channel
+                // name over its category, which ran together.)
                 let display = dom.style(i, 0);
                 let in_row = usize::try_from(dom.parent[i]).is_ok_and(|p| {
                     matches!(
                         dom.style(p, 0),
                         "flex" | "inline-flex" | "grid" | "inline-grid"
-                    )
+                    ) && !stacked(dom, p, i)
                 });
                 let block = laid_out
                     && !in_row

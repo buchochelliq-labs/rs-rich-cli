@@ -3875,3 +3875,73 @@ fn a_pictures_name_too_long_for_its_box_is_cut_on_one_row_not_broken_over_rows()
     assert!(!text.contains("Streams"), "{text}");
     assert!(!text.contains("atStr"), "{text}");
 }
+
+#[test]
+fn links_a_column_stacks_one_under_another_do_not_run_together() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A lead's channel name and its category, two block links in a flex
+    // box that stacks its items in a column (Chrome put the second under
+    // the first): each on a row of its own, never run together
+    // (`HarbourLightsNight swims`).
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/lead-column.html",
+        "Lead",
+        960.0,
+        400.0,
+    );
+    let body = p.body();
+    let column = p.element(
+        body,
+        "DIV",
+        &[],
+        &[("display", "flex")],
+        Some(Rect::new(726.0, 74.0, 140.0, 59.0)),
+    );
+    let name = p.element(
+        column,
+        "A",
+        &[("href", "/harbour")],
+        &[],
+        Some(Rect::new(726.0, 74.0, 87.0, 20.0)),
+    );
+    let strong = p.element(
+        name,
+        "STRONG",
+        &[],
+        &[("display", "inline")],
+        Some(Rect::new(726.0, 75.0, 87.0, 17.0)),
+    );
+    p.text(strong, "HarbourLights", Rect::new(726.0, 75.0, 87.0, 17.0));
+    let category = p.element(
+        column,
+        "A",
+        &[("href", "/night-swims")],
+        &[("overflow-x", "hidden")],
+        Some(Rect::new(726.0, 94.0, 140.0, 20.0)),
+    );
+    p.text(category, "Night swims", Rect::new(726.0, 95.0, 87.0, 17.0));
+    let count = p.element(
+        column,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(726.0, 113.0, 85.0, 20.0)),
+    );
+    p.text(count, "8.6K viewers", Rect::new(726.0, 114.0, 85.0, 17.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let text = lines.join("\n");
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {text}"))
+    };
+    assert!(!text.contains("LightsNight"), "{text}");
+    assert!(at("HarbourLights") < at("Night swims"), "{text}");
+    assert!(at("Night swims") < at("8.6K viewers"), "{text}");
+}
