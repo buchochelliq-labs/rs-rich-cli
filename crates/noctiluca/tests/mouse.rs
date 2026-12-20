@@ -271,3 +271,56 @@ fn hint_labels_and_the_hints_badge_read_in_the_theme() {
         assert!(!styled.contains("black on yellow"), "{view:?}: {styled}");
     }
 }
+
+/// A reader form on a narrow terminal: a field keeps its columns
+/// whatever its label's length. A label longer than the caption's column
+/// stands above its field (it would otherwise take the row and leave the
+/// field none); a short one shares the row.
+#[test]
+fn a_field_keeps_its_columns_under_any_label_on_a_narrow_terminal() {
+    const SENTENCE: &str = "Your full legal name as it is on the passport";
+    const PHRASE: &str = "Name of the traveller";
+    fn relabel(value: &mut serde_json::Value, to: &str) {
+        match value {
+            serde_json::Value::String(text) if text.trim() == "Name" => {
+                *text = format!("{to} ");
+            }
+            serde_json::Value::Array(items) => items.iter_mut().for_each(|v| relabel(v, to)),
+            serde_json::Value::Object(map) => map.values_mut().for_each(|v| relabel(v, to)),
+            _ => {}
+        }
+    }
+    for label in [SENTENCE, PHRASE] {
+        for width in [24u16, 30, 36, 40, 60, 100] {
+            let engine = engine();
+            {
+                let mut state = engine.state.lock().unwrap();
+                let form = state.pages.get_mut("form").unwrap();
+                relabel(&mut form.dom, label);
+                relabel(&mut form.ax, label);
+            }
+            let mut driver =
+                app(Box::new(engine), options(View::Reader, "form.html")).driver(width, 30);
+            wait_for(&mut driver, "Sign up");
+            let start = &label[..9];
+            wait_for(&mut driver, start);
+            let rows = driver.screen().plain();
+            let all = rows.join("\n");
+            // The field is drawn, with its value.
+            let at = rows
+                .iter()
+                .position(|row| row.contains("Ada"))
+                .unwrap_or_else(|| panic!("no field for {label:?} at {width}:\n{all}"));
+            let named = rows.iter().position(|row| row.contains(start)).unwrap();
+            // Under its label, on a row of its own.
+            assert!(named < at, "{width}:\n{all}");
+            assert!(!rows[at].contains(start), "{width}: {}", rows[at]);
+        }
+    }
+    // A short label shares the row with its field, as before.
+    let mut driver = app(Box::new(engine()), options(View::Reader, "form.html")).driver(40, 30);
+    wait_for(&mut driver, "Ada");
+    let rows = driver.screen().plain();
+    let name = rows.iter().find(|row| row.contains("Name")).unwrap();
+    assert!(name.contains("Ada"), "{name}");
+}

@@ -1557,8 +1557,13 @@ fn a_huge_answer_is_cut_and_the_app_goes_on() {
     wait_for(&mut driver, "Thinking", Duration::from_secs(60));
     // Folded, the thought shows its last line: the note that it was cut.
     wait_for(&mut driver, "Cut at 8 MiB", Duration::from_secs(60));
-    finish(&mut driver, &handle);
+    // The app goes on: the turn ends and the prompt takes the next
+    // message. Looked for while the agent is still there: `finish` closes
+    // it, and from then on the prompt box says the agent disconnected, so
+    // "Prompt" after it showed only when the screen was read between the
+    // turn's end and the disconnection.
     wait_for(&mut driver, "╭─ Prompt", Duration::from_secs(60));
+    finish(&mut driver, &handle);
     assert!(
         started.elapsed() < Duration::from_secs(60),
         "{:?}",

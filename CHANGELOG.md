@@ -152,7 +152,9 @@ page's.
   address row with them. The status row's parts are `·` apart, and the
   key row is key hints in the accent. In the reader, a form's labels keep
   one column and each field starts right after its label, where a label
-  and its field stood a third of the width apart.
+  and its field stood a third of the width apart. A label longer than
+  that column stands above its field, so a sentence of a label on a
+  narrow terminal leaves the field its columns.
 - **Hints read in every scheme.** Noctiluca's link hint labels and its
   find matches were styled `black on yellow`: the terminal's own black
   on its own yellow, which is grey on mustard in more than one scheme

@@ -447,14 +447,19 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
             // after it (and in one column with the form's other
             // controls); the field's state stands beside the field where
             // there is room, else under it.
-            row([
-                caption(&name),
-                grid([], [field, text(move || status.get()).auto()])
-                    .adaptive_columns(28, 2)
-                    .rows([Size::Auto])
-                    .gap(1)
-                    .flex(1),
-            ])
+            let field = grid([], [field, text(move || status.get()).auto()])
+                .adaptive_columns(28, 2)
+                .rows([Size::Auto])
+                .gap(1);
+            // A label that fits the caption's column shares the row with
+            // its field. A longer one would take the row on a narrow
+            // terminal and leave the field no columns: it stands on rows
+            // of its own, the field under it at the full width.
+            if rich::cells::cell_len(control.name.trim()) >= usize::from(CAPTION_CELLS) {
+                column([label(name.clone()).auto(), field.auto()])
+            } else {
+                row([caption(&name), field.flex(1)])
+            }
         }
     };
     // Link hints label widgets too: the hint of each control of the group.
@@ -494,7 +499,8 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
 }
 
 /// The fewest cells a control's label takes: short labels (`Name`,
-/// `Secret`) then end in one column, and their controls start in one.
+/// `Secret`) then end in one column, and their controls start in one. A
+/// text field's label that does not fit them stands above its field.
 const CAPTION_CELLS: u16 = 10;
 
 /// The most cells a select takes in the reader.
