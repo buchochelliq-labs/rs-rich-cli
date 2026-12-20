@@ -2809,3 +2809,42 @@ fn a_small_pictures_name_reads_in_its_box_or_the_picture_stays() {
     assert!(!name_reads("", 17, 2));
     assert!(!name_reads("Fixture Daily", 17, 3));
 }
+
+#[test]
+fn rows_saved_under_a_capped_picture_never_reorder_a_column() {
+    // sidebar-gaps.html, as Chrome lays it out: a sticky sidebar whose
+    // tall picture is capped, beside a column of a paragraph, code, a
+    // paragraph, code and a paragraph. The rows the picture saves move
+    // what is under its old bottom up, and "After the code." is beside
+    // it, above that bottom: the code after it stops under it, and the
+    // column reads in the page's order.
+    let lines: Vec<String> = projection(&page("sidebar-gaps"), 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    let order = [
+        "Before the code",
+        "let total",
+        "println!",
+        "After the code",
+        "let words",
+        "max_by_key",
+        "The last paragraph",
+    ];
+    for pair in order.windows(2) {
+        assert!(at(pair[0]) < at(pair[1]), "{pair:?}: {lines:#?}");
+    }
+    // And packed: each follows the one before it two rows on at most.
+    assert!(at("After the code") <= at("println!") + 2, "{lines:#?}");
+    assert!(at("let words") <= at("After the code") + 2, "{lines:#?}");
+    assert!(
+        at("The last paragraph") <= at("max_by_key") + 2,
+        "{lines:#?}"
+    );
+}
