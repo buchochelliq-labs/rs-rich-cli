@@ -136,14 +136,14 @@ fn a_click_on_a_canvas_reaches_the_page_where_the_pointer_was() {
         let mut driver = app(Box::new(engine), options(view)).driver(80, 30);
         // The projection draws the canvas where Chrome lays it out (its
         // still of Chrome's pixels, in half blocks at `--images ansi`);
-        // reader mode names a picture, then draws it in the rows under
-        // its name.
+        // reader mode draws a picture, then names it in the row under
+        // it.
         let (column, top) = if view == View::Reader {
             wait(&mut driver, "the picture", |d| {
                 screen(d).contains("image: Field")
             });
             let (column, name) = find(&driver, "image: Field");
-            (column, name + 1)
+            (column, name - 6)
         } else {
             wait(&mut driver, "the canvas", |d| screen(d).contains('▀'));
             find(&driver, "▀")

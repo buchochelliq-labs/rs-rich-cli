@@ -48,6 +48,87 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   merge for it: CI's `public API and SemVer` job checks each crate
   against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
 
+### Noctiluca: the projection overhaul
+
+From an audit of 0.1.0 on real sites: the default view gave a poor first
+impression on most front pages. Not breaking: `Page` gains hidden
+fields, and the new rules are additions.
+
+- **Search boxes take typing.** An accessibility `combobox` is read by
+  what its element is: a text or search box on an input (YouTube's search
+  box was a select with no options, and trapped the keyboard), a text box
+  on an editable element, a button on anything else, a select only on a
+  `<select>`. A page-made list box is read as what it holds, and an
+  `option` is a control chosen with a click.
+- **Popups keep the leaving keys.** The chords bound to quitting and to
+  the address bar work inside every popup.
+- **Grids Chrome fitted stay.** `snap-grids` no longer makes a designed
+  arrangement into equal columns (BBC News's lead at 120 columns moved
+  its picture left and dropped its side column 18 rows). Alike cards
+  flow into fewer columns only under 24 cells each.
+- **Nothing cut at the right.** The page's text has every column but the
+  scroll bar's, in Chrome's layout and in the projection.
+- **Whole words.** New rule `whole-words`, on: a box narrower than its
+  longest word takes cells from what is at its right; a one-word label
+  that cannot fit is shortened with `…`, never broken.
+- **Carousels are cards.** A live region whose entries stand side by side
+  is not a log: its cards are blocks and pictures, and a shelf when it
+  scrolls (The Guardian's highlights were six lines of run-on text).
+- **Floats.** New rule `floats`, on: the snapshot reads `float`, a float
+  is placed whole, and text runs beside it by the terminal's rows and
+  goes on at the whole width under it. A table with a picture in it is
+  read as the boxes it lays out (an infobox's photograph is a picture).
+- **Spacing.** A box the page set apart from the one above it keeps a
+  blank row when the rows above it grew; what is under a capped picture
+  moves up across the page, by rows.
+- **Blocks pack upwards.** `collapse-gaps` no longer carries Chrome's
+  pixels over as blank rows: under the box above it a box starts on the
+  next row, one blank row on when the page set it apart, two when it
+  starts a band of its own. A card whose summary sits at its bottom
+  beside a tall picture had eight blank rows in it; a column whose
+  neighbour ended sooner started fifteen rows down.
+- **Rows stay level.** Boxes the page started at one height, side by
+  side (a grid's row of cards, a lead's headline and its picture, a
+  sidebar and the paragraph beside it), start on one row, under the
+  lowest of what is above their columns.
+- **A search box searches.** Enter in a search box sets its value and
+  presses Enter in the page, for a box a script submits and not a form.
+  A field's editor opens over a dimmed page.
+- **Reader pictures.** In reader mode a picture's name stands under it,
+  as a caption. The status row offers reader mode only on a page with an
+  article: three paragraphs of prose or more.
+- **A link under the pointer.** A link the page draws as plain text (a
+  headline) keeps that look; under the pointer it takes the link colour
+  and an underline. Its hint and a click use it as before.
+- **A small picture's name.** Where pictures are cells, a picture under
+  three rows with a name (a masthead's logo) shows its name, when the
+  name reads in its box. In Kitty, Sixel and iTerm2 it is drawn.
+- **`captions` is off by default.** A picture's alt text stands in its
+  box, wrapped, until the picture is drawn over it. The rule still adds
+  the `Image: …` line when switched on.
+- **Links.** Only a link in running text is underlined; a link that is
+  its whole block keeps its block's weight and the page's colour. A box
+  in a line (`inline-block`: a headline's kicker) keeps a space from the
+  words around it.
+- **Page grounds.** `page-colors` keeps the saturated ground of a bar or
+  a button (six rows tall at most), with black or white text on it,
+  whichever reads: 4.5 to 1 at least, tested over the colour cube.
+- **Colour scheme.** Pages are asked for the terminal's
+  (`prefers-color-scheme`).
+- **Reader mode.** The model finds the page's article (its `<article>`,
+  else its main part, by how much prose each holds); the reader shows it
+  alone, headline first, in an 80-cell column centred in a wide window,
+  and the status row says when a page has one. A table with no header
+  whose rows leave cells empty reads as lines (Hacker News).
+- **For work on the layout:** the `capture` example takes real addresses,
+  and a new `project` example prints a saved snapshot's layout as text.
+- **Tests:** an encyclopedia fixture and snapshot (`infobox.html`) for
+  floats; role mapping, grids, floats, links, grounds, the article and
+  the reader's measure.
+- **Not done from the audit's list for this part:** tabs, history and
+  session restore; the three-row chrome; a heading hierarchy; Twitch
+  chat's badges as glyphs; fixtures for Reddit, Google and Speedtest.
+
 ### Plan: the 1.0 dates moved (2026-12-20)
 
 - The maintainer put an overhaul of Noctiluca and Cornacai before 1.0,

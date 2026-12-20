@@ -2,8 +2,8 @@
 //! (Chrome's saved snapshots of the fixture pages, the pictures from the
 //! fixture files): the projection draws each picture over its region,
 //! in Sixel, iTerm2 or Kitty, or half blocks; an uncaptioned picture gets
-//! its `Image:` line; animated GIFs step within the byte budget, and
-//! freezing stops their bytes.
+//! its `Image:` line with the captions rule, and none without; animated
+//! GIFs step within the byte budget, and freezing stops their bytes.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -60,7 +60,7 @@ fn news_with_gif(images: Images, bandwidth: u64) -> Driver {
     let mut driver = app.driver(100, 90);
     // Every picture drawn, the GIF among them.
     let (_, ready) = run_until(&mut driver, Duration::from_secs(30), |_, screen| {
-        screen.contains("Why the tides") && screen.contains("Image: Lightning")
+        screen.contains("Why the tides") && screen.contains("Storms expected")
     });
     assert!(ready, "{}", screen(&driver));
     // Its first pictures out: what follows is the GIF's.
@@ -120,13 +120,17 @@ fn the_projection_draws_each_picture_over_its_region() {
         out.contains("\x1bP") && screen.contains('▀')
     });
     assert!(drawn, "no picture drawn:\n{}", screen(&driver));
-    // The picture's cells are half blocks under the Sixel; its alt text
-    // is under it, not in it.
+    // The picture's cells are half blocks under the Sixel: its alt text,
+    // which stood in its box until it was drawn, is gone, and no `Image:`
+    // line says it again.
     let text = screen(&driver);
-    let (above, _) = text
-        .split_once("Image: Boats at anchor")
-        .expect("its caption");
-    assert!(!above.contains('░'), "a placeholder left:\n{text}");
+    let above: Vec<&str> = text.lines().skip(3).take(6).collect();
+    assert!(
+        above.iter().all(|l| l.contains('▀') && !l.contains('░')),
+        "a placeholder left:\n{text}"
+    );
+    assert!(!text.contains("Boats at anchor"), "alt text left:\n{text}");
+    assert!(!text.contains("Image:"), "{text}");
     assert!(out.contains("\x1bP"));
 }
 
@@ -297,7 +301,10 @@ fn a_capped_pictures_caption_wraps_to_its_box_and_the_rule_switches_it_off() {
     use noctiluca::__private::adapt::{Adapt, Rule};
     use noctiluca::__private::layout::{Marks, project};
     let page = tall_picture();
-    let marks = Marks::default();
+    let marks = Marks {
+        adapt: Adapt::default().with(Rule::Captions, true),
+        ..Marks::default()
+    };
     let projection = project(&page, 100, (8.0, 18.0), &marks);
     let region = projection.regions[0];
     // Capped: fewer rows, narrowed to keep its shape.

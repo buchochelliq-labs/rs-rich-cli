@@ -1,19 +1,19 @@
  NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Form fixture
  https://fixture.example/form.html
-Sign up
-Name                             Ada Lovelace                     ● edited · Enter applies
-Secret
-[ ] Send news
+         Sign up
+         Name                          Ada Lovelace                  ● edited · Enter applies
+         Secret
+         [ ] Send news
 
-Size
-( ) Small
-(•) Large
-Mirror First mirror                                                                                ▾
-Volume ╭──────────────────────────────────────────╮
- Send  │ First mirror                             │
- Unavai│ Unavailable mirror disabled on the page  │
- Schedu│ Second mirror                            │
-       ╰──────────────────────────────────────────╯
+         Size
+         ( ) Small
+         (•) Large
+         Mirror First mirror                                                                       ▾
+         Volume ╭──────────────────────────────────────────╮
+          Send  │ First mirror                             │
+          Unavai│ Unavailable mirror disabled on the page  │
+          Schedu│ Second mirror                            │
+                ╰──────────────────────────────────────────╯
 
 
 

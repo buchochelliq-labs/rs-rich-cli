@@ -2,8 +2,8 @@
  https://fixture.example/form.html
  Sign up
 
-      Name [Ada_]                  Secret [••••••••]
-                                                            [ ] Send news
+      Name [Ada_]                  Secret [••••••••]        [ ] Send news
+
    Size
     ( ) Small       (•) Large
 

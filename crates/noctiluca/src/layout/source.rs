@@ -477,14 +477,17 @@ pub(super) fn allocate(
             }
             let x0 = ((target.x / cw).round().max(0.0) as usize).min(columns - 1);
             let x1 = ((target.right() / cw).round().max(0.0) as usize).clamp(x0 + 1, columns);
-            let unequal = !paired
-                && boxes.iter().any(|r| {
-                    (r.width - first.width).abs() > 1.0 || (r.height - first.height).abs() > 1.0
-                });
-            let minimum = if paired {
-                32
+            let widths_differ =
+                !paired && boxes.iter().any(|r| (r.width - first.width).abs() > 1.0);
+            let heights_differ =
+                !paired && boxes.iter().any(|r| (r.height - first.height).abs() > 1.0);
+            let (minimum, fits) = if paired {
+                (32, 32)
             } else {
-                crate::adapt::MIN_GRID_CELLS
+                (
+                    crate::adapt::MIN_GRID_CELLS,
+                    crate::adapt::FITTED_GRID_CELLS,
+                )
             };
             // A row of short one-line pieces (a result's `23M` and
             // `11y ago`, chips) is not cards: snapped to card columns,
@@ -495,20 +498,35 @@ pub(super) fn allocate(
             {
                 continue;
             }
-            let narrow_track = boxes.iter().any(|r| r.width / cw < minimum as f64);
-            // Spanning/unequal groups retain source columns when they fit. At a
-            // narrower allocation each actual item is one vertical unit.
-            if unequal && !narrow_track && target.width <= (x1 - x0) as f64 * cw + 1.0 {
-                continue;
-            }
-            let fit = if unequal {
+            // A grid Chrome fitted stays as Chrome arranged it: the rule is
+            // for columns too narrow to read in cells, never a second
+            // opinion on a layout that works. Items of unequal widths are a
+            // designed arrangement (a lead story's headline, picture and
+            // side column): it keeps its columns unless one that holds
+            // more than a label is under `fits` cells, and only then is
+            // each item a vertical unit. Alike cards keep theirs when each
+            // has `fits` cells, and otherwise flow into fewer columns.
+            let in_room = target.width <= (x1 - x0) as f64 * cw + 1.0;
+            // The cells an item has where the grid now is: an allocation
+            // above it (a grid it is an item of) may have narrowed it.
+            let scale = (target.width / rect.width.max(1.0)).min(1.0);
+            let narrow = |r: &Rect| r.width * scale / cw < fits as f64;
+            let fit = if widths_differ {
+                if in_room && !boxes.iter().any(|r| narrow(r) && r.height > 2.0 * ch) {
+                    continue;
+                }
                 1
             } else {
+                if !paired && in_room && !boxes.iter().any(narrow) {
+                    continue;
+                }
                 adaptive_columns((x1 - x0) as u16, minimum as u16, 1, count)
             };
             // Fewer columns than Chrome's rows have: the grid gains rows, and
             // what follows it moves down by them once they are measured.
-            if fit < count {
+            // Cards of unequal heights are measured too: a row is as tall
+            // as its tallest.
+            if fit < count || (heights_differ && !widths_differ) {
                 stacked.push((grid.node, target.bottom(), fit));
             }
             let tracks = vec![Track::new(Size::Flex(1)); fit];
