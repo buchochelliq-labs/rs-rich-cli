@@ -291,9 +291,9 @@ fn the_keys_and_clicks_change_tabs() {
     {
         driver.press(key);
         let rows = rows(&driver);
-        // The selected title is drawn black on cyan.
+        // The selected title is drawn in the theme's selected tab.
         let at = column_of(&rows[0], &format!(" {}", TABS[i])) + 1;
-        assert!(style_at(&driver, at, 0).contains("on cyan"), "{key}");
+        assert!(style_at(&driver, at, 0).contains("bold"), "{key}");
     }
     // " Block  Text  List": a click on List.
     click(&mut driver, 15, 0);

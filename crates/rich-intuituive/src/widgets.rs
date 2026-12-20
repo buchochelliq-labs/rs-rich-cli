@@ -1815,7 +1815,11 @@ impl Table {
             (None, Some(symbol)) if options.highlight_spacing.keeps(selected) => {
                 markup_width(symbol)
             }
-            _ => 0,
+            (None, Some(_)) => 0,
+            // No symbol of its own: the column the theme keeps for the
+            // selection's bar.
+            (None, None) if options.highlight_spacing == HighlightSpacing::Never || marker > 0 => 0,
+            (None, None) => crate::design::look().gutter,
         };
         (gutter, marker, symbol)
     }
@@ -2509,6 +2513,11 @@ impl Widget for Table {
         let row_gap = self.options.row_gap as usize;
         let layer = self.options.highlight_layer;
         let label_style = cx.style("table.row_label", "bold");
+        // The bar marks the selected row of the table with the focus.
+        let edge =
+            (self.options.symbol.is_none() && self.options.symbols.is_none() && cx.focused())
+                .then(|| crate::widget::selection_bar(console))
+                .flatten();
         for ((i, y, h), cells) in placed.iter().zip(&rows) {
             let is_selected = selected == Some(*i);
             let lines_tall = (*h as usize).saturating_sub(row_gap).max(1);
@@ -2572,6 +2581,13 @@ impl Widget for Table {
             let room = height.saturating_sub(*y + footer_lines);
             let shown = (out_lines.len() as u16).min(room);
             canvas.lines_at(left, *y, content_width, shown, &out_lines);
+            // The selection's bar, in the column the theme keeps for it.
+            if let (true, Some(style)) = (is_selected && symbol > 0 && window.is_none(), &edge) {
+                let style = crate::widget::bar_on(style, &highlight);
+                for line in 0..shown {
+                    canvas.print(left, *y + line, "▌", Some(&style));
+                }
+            }
             // The marker column, outside the row's style and highlight.
             if marker_cells > 0 {
                 let mark = vec![Segment::new(" ", self.mark_of(console, *i))];
@@ -2978,7 +2994,7 @@ impl Widget for Tabs {
         } else {
             cx.style("tabs.selected.blur", "bold underline")
         };
-        let divider_style = cx.style("tabs.divider", "bright_black");
+        let divider_style = cx.style("tabs.divider", "border");
         let unselected = cx.style("tabs.unselected", "");
         let console = cx.console();
         let titles = (self.titles)();

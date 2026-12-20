@@ -1,0 +1,30 @@
+
+  intuiTUIve design  roles, levels, controls
+
+  text  muted  faint  primary  accent  success  warning  error  link
+   background  surface  panel  boost  selection  solid  added  removed
+
+  Base                    Surface                 Raised panel            Pop-up and modal
+  The page. No border.    A background step.      A border, same ground.  Lifted: step and shadow.
+                                                  ╭─ Panel ────────────╮  ╭─ Dialog ─────────────╮
+  Body text sits on the     Sidebars, cards,      │ A group with a     │  │ Menus, prompts.      │
+  page.                     fields.               │ name.              │  │ alt+m opens one.     │
+                                                  │ Focus tints it.    │  │                      │
+                         ╭─────────────── Delete notes.md? ───────────────╮──────────────────────╯
+                         │              It cannot be undone.              │
+  Buttons                │                                                │ction
+                         │             [Y]es             (N)o             │
+   Save   Cancel   Delete╰────────────────────────────────────────────────╯box
+                                                                       ▌ Drafts
+  One row tall. Only the main            not-an-email                    Sent
+  action is solid.                       Enter an email address          Archive
+
+
+
+
+
+
+
+
+  tab focus  alt+m dialog  alt+t toast  ctrl+q quit
+

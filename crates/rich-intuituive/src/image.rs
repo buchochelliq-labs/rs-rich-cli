@@ -392,7 +392,7 @@ fn image_from(input: impl Fn() -> Option<Input> + 'static, view: ImageView) -> N
         let image = match current {
             Decoded::Empty => return Vec::new(),
             Decoded::Loading => return note("loading…", "dim"),
-            Decoded::Failed(error) => return note(&format!("cannot show image: {error}"), "red"),
+            Decoded::Failed(error) => return note(&format!("cannot show image: {error}"), "error"),
             Decoded::Ready(image) => image,
         };
         draw_cached(&drawn, console, &image, view, width, height)

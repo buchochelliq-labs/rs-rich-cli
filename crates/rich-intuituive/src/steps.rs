@@ -42,8 +42,8 @@ impl StepState {
         match self {
             StepState::Pending => ("○", "[ ]", "steps.pending", "dim"),
             StepState::Current => ("▸", "[>]", "steps.current", "bold"),
-            StepState::Done => ("✓", "[x]", "steps.done", "green"),
-            StepState::Failed => ("✗", "[!]", "steps.failed", "bold red"),
+            StepState::Done => ("✓", "[x]", "steps.done", "success"),
+            StepState::Failed => ("✗", "[!]", "steps.failed", "error"),
         }
     }
 

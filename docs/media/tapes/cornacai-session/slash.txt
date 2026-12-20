@@ -30,7 +30,7 @@ The build passes; the docs fetch failed, so I used what I know.
 
 
 
-  compact   Summarise the conversation
+ ▌compact   Summarise the conversation
   init              Write an AGENTS.md
 P review    Review the current changes  opens it
 ╭─ Prompt ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮

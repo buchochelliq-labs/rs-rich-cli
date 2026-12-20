@@ -900,12 +900,40 @@ pub(crate) fn named_style(console: &Console, name: &str) -> Option<Style> {
         .ok()
 }
 
-/// A theme style by name, or `fallback` parsed.
+/// The style of the bar at the left edge of a selected row, in a theme
+/// that draws one (the design language's): its `selection.bar`.
+pub(crate) fn selection_bar(console: &Console) -> Option<Style> {
+    (crate::design::look().gutter > 0)
+        .then(|| named_style(console, "selection.bar"))
+        .flatten()
+}
+
+/// The bar's style on a row drawn in `highlight`: the bar's colour on the
+/// row's own ground, so a row an app restyles keeps one ground.
+pub(crate) fn bar_on(bar: &Style, highlight: &Style) -> Style {
+    match highlight.bgcolor() {
+        Some(ground) => Style::from_color(bar.color().cloned(), Some(ground.clone())),
+        None => bar.clone(),
+    }
+}
+
+/// A theme style by name, or `fallback`: a style's definition (`"bold"`,
+/// `"reverse"`), or a role's name (`"muted"`, `"error"`), which is the
+/// theme's style of that name, or, in a theme without it, the role's
+/// last resort.
 pub(crate) fn theme_style(console: &Console, name: &str, fallback: &str) -> Style {
     console
         .get_style(&rich::style::StyleType::Name(name.to_string()))
         .ok()
-        .or_else(|| Style::parse(fallback).ok())
+        .unwrap_or_else(|| fallback_style(console, fallback))
+}
+
+/// What a missing theme style falls back on (see [`theme_style`]).
+pub(crate) fn fallback_style(console: &Console, fallback: &str) -> Style {
+    console
+        .get_style(&rich::style::StyleType::Name(fallback.to_string()))
+        .ok()
+        .or_else(|| crate::design::last_resort(fallback).and_then(|d| Style::parse(d).ok()))
         .unwrap_or_default()
 }
 
@@ -1306,6 +1334,20 @@ impl Canvas<'_> {
             for row in area.y..area.bottom() {
                 for column in area.x..area.right() {
                     self.screen.restyle(column, row, style);
+                }
+            }
+            self.written.push(area);
+        }
+    }
+
+    /// Lay `style` under the cells at `x`, `y`, `width` x `height`: each
+    /// takes what its own style leaves unset (a ground under text drawn
+    /// without one).
+    pub fn underlay(&mut self, x: u16, y: u16, width: u16, height: u16, style: &Style) {
+        if let Some(area) = self.area(x, y, width, height) {
+            for row in area.y..area.bottom() {
+                for column in area.x..area.right() {
+                    self.screen.underlay(column, row, style);
                 }
             }
             self.written.push(area);

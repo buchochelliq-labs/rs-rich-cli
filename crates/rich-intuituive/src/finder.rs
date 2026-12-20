@@ -381,7 +381,7 @@ pub fn fuzzy_list_with<T: Clone + Send + 'static>(
     let status = text(move || {
         let (total, all) = (ranked.with(|r| r.total), labels.with(Vec::len));
         let going = if streaming.get() { " (loading…)" } else { "" };
-        format!("[bright_black]  {total}/{all}{going}")
+        format!("[muted]  {total}/{all}{going}")
     })
     .no_wrap()
     .fixed(1);
@@ -488,7 +488,7 @@ fn highlight(text: &str, positions: &[usize]) -> String {
     for (i, c) in text.chars().enumerate() {
         let c = escape(&c.to_string());
         if positions.binary_search(&i).is_ok() {
-            out.push_str(&format!("[bold yellow]{c}[/]"));
+            out.push_str(&format!("[key]{c}[/]"));
         } else {
             out.push_str(&c);
         }

@@ -250,8 +250,8 @@ impl Widget for ProgressBar {
         let tail_width = rich::cells::cell_len(&tail) as u16;
         let bar = width.saturating_sub(if tail.is_empty() { 0 } else { tail_width + 1 });
         let (on, track) = (
-            cx.style("progress.bar", "magenta"),
-            cx.style("progress.track", "grey23"),
+            cx.style("progress.bar", "primary"),
+            cx.style("progress.track", "border"),
         );
         match share {
             Some(share) => {
@@ -850,6 +850,7 @@ pub enum PlaceholderVariant {
 }
 
 /// Textual's placeholder colours, in turn.
+// roles-guard: allow (a prototype's blocks are meant to clash; Textual's own twelve)
 const PLACEHOLDER_COLOURS: [&str; 12] = [
     "#881177", "#aa3355", "#cc6666", "#ee9944", "#eedd00", "#99dd55", "#44dd88", "#22ccbb",
     "#00bbcc", "#0099cc", "#3366bb", "#663399",
@@ -884,6 +885,7 @@ pub(crate) struct Placeholder {
 /// ```
 pub fn placeholder(label: impl Into<String>) -> Node {
     let n = NEXT_COLOUR.with(|next| next.replace(next.get().wrapping_add(1)));
+    // roles-guard: allow (the placeholder's own colours, as above)
     let colour = Style::parse(&format!(
         "white on {}",
         PLACEHOLDER_COLOURS[n % PLACEHOLDER_COLOURS.len()]

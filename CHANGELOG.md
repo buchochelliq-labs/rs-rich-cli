@@ -117,6 +117,80 @@ Kitty's shared-memory transmission for cheaper video frames.
   merge for it: CI's `public API and SemVer` job checks each crate
   against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
 
+### intuiTUIve: a design language and a default theme, "Tide"
+
+Part of the 0.1.1 overhaul. An app that sets no theme looks different
+from 0.1.0: that is the point. Nothing in the API was removed.
+
+- **The default theme is Tide** (`Theme::tide_dark()`, the new
+  `Theme::default()`; `Theme::tide_light()`; `tide-dark` and `tide-light`
+  by name, first in `Theme::builtin_names()`), built on the palette system
+  (`Palette::tide`). A page and three grounds above it, blue for the
+  focus, links and the one main action, amber for keys. The 16-colour
+  `Theme::dark()`, `light()` and `mono()` stay as presets and draw as
+  they did.
+- **Roles** (`intuituive::design::Role`, `Theme::role`): `background`,
+  `surface`, `panel`, `boost`, `selection`, `selection-blur`, `backdrop`,
+  `shadow`, `border`, `text`, `muted`, `faint`, `disabled`, `primary`,
+  `focus`, `solid`, `accent`, `key`, `success`, `warning`, `error`,
+  `link`, `diff-added`, `diff-removed`. Every built-in theme defines
+  them all. The older names are kept and are the roles: `good`, `warn`,
+  `bad`, `selected`.
+- **Forms for fewer colours**: each Tide theme has a 256-colour form of
+  chosen xterm entries, a 16-colour form and `mono` for none, and an app
+  draws in the one its console shows (`Theme::for_colors`). Contrast is
+  tested for text, muted text and the primary colour on every ground in
+  true colour and 256 colours. Against the design's starting values, the
+  dark muted text and solid ground and the light muted and faint text,
+  primary, accent, success, warning and error were moved to pass.
+- **The page is painted** under every cell of a full-screen app in a
+  theme that asks for it (Tide, and themes from a palette), by the
+  painter (rs-rich-ext's new `Painter::set_ground`), not in the screen:
+  `Driver::screen()` and `testing::styled` are what the app drew, and the
+  new `Driver::ground()` has the colours under it. `Theme::ground(false)`
+  turns it off. rs-rich-web's DOM renderer and SVG screenshots
+  (`Driver::to_svg`) put the ground under their cells too.
+- **Selection** is the `selection` ground under a bar (`▌`) at the row's
+  left edge in lists, tables, trees, menus, completions and the command
+  palette, never reverse video. Those widgets keep two cells at the left
+  of each row for the bar in a theme that draws one, unless the app sets
+  a symbol or `HighlightSpacing::Never`.
+- **Focus**: the focused panel's border and title take the focus colour
+  (`title.focused`); a one-line field sits on `surface` and shows the
+  focus, or an error, on its underline.
+- **Levels** (`design::Elevation`, `Node::elevation`): pop-ups and
+  modals sit on the `panel` ground and cast a shadow, and modals dim
+  what is behind them, by default. `ModalOptions::no_shadow`,
+  `no_backdrop` and `plain` opt out. Toasts float on their own ground
+  with a shadow, inside the screen's margin and off the lines of the
+  panel at their corner.
+- **Buttons** are one row tall whatever room the layout gives; only
+  `Primary` is solid. Chips sit on `boost`.
+- **Spacing**: `design::space` (0, 1, 2, 4 across; 0, 1 down, and the
+  panel, surface and dialog paddings), the same as `$space-…` and
+  `$pad-…` in stylesheets. A bordered panel pads its content one cell
+  either side by default, unless the content keeps its own inset (a
+  list, table, tree, scroll view, text area, or a padding from code).
+- **No colour in component code**: built-in widgets' fallbacks name
+  roles, and a test (`component_code_holds_no_colour`) fails on a colour
+  in a component's source. The `files` plugin's file-type, git and
+  marker colours (Yazi's scheme) are a listed exception.
+- **From the environment**, for an app run on a terminal: a theme where
+  code sets none (`INTUITUIVE_THEME`), and the terminal's colour depth
+  (`INTUITUIVE_COLORS`, a `TERM` of 16 colours, Apple's Terminal). True
+  colour is still assumed otherwise.
+- **Tests**: `INTUITUIVE_TEST_THEME` names the theme a headless driver
+  uses when code sets none. The repository pins `dark` in
+  `.cargo/config.toml`, so the existing suites keep asserting the
+  preset's cells; Tide's own tests are `tests/tide_theme.rs`.
+- **Changed for themes from a palette** (`Theme::from_palette`, `nord`
+  and the rest): they take the same look (roles, bar, lifted boxes,
+  painted page), and `success`, `warning` and `error` in markup are now
+  the palette's colours as text (`text-success`, …), as `good`, `warn`
+  and `bad` were.
+- Docs: [the design language](docs/guide/intuituive/design.md), with
+  each theme's picture from `docs/tapes/design.tape`.
+
 ### Noctiluca: the projection overhaul
 
 From an audit of 0.1.0 on real sites: the default view gave a poor first
