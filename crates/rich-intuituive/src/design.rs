@@ -666,6 +666,8 @@ impl Roles {
         put("tag_input.caret", caret.clone());
         put("color_picker.caret", caret.clone());
         put("text_area.placeholder", on(&r.faint, ""));
+        // A mark over text: a link's hint label, a badge that must be seen.
+        put("highlight", with("bold", &on(knockout, &r.accent)));
         put("text_area.search", on(knockout, &r.warning));
         put(
             "text_area.search.current",
@@ -853,6 +855,7 @@ pub(crate) fn last_resort(name: &str) -> Option<&'static str> {
         "border" => "blue",
         "selection" | "selected" | "selection-blur" | "solid" => "reverse",
         "key" => "bold",
+        "highlight" => "bold black on yellow",
         "shadow" | "shadow.dim" => "on grey15",
         "panel.shadow" => "grey35",
         "backdrop" => "dim",

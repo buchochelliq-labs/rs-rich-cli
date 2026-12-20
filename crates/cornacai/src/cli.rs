@@ -228,7 +228,7 @@ fn start(args: Args) -> Result<(), String> {
     if let Some(path) = &path
         && let Some(moved) = move_from_home(path, &[".config", "cornacai", "config.toml"])
     {
-        notices.push(format!("[yellow]{}[/]", crate::clean::markup(&moved)));
+        notices.push(format!("[warning]{}[/]", crate::clean::markup(&moved)));
     }
     let config = match &path {
         Some(path) => Config::load(path).map_err(|e| e.to_string())?,
@@ -237,9 +237,9 @@ fn start(args: Args) -> Result<(), String> {
     for warning in config.warnings() {
         let what = crate::clean::markup(&warning.text);
         notices.push(if warning.loud {
-            format!("[b red]config.toml:[/] [red]{what}[/]")
+            format!("[b][error]config.toml:[/][/] [error]{what}[/]")
         } else {
-            format!("[yellow]config.toml:[/] {what}")
+            format!("[warning]config.toml:[/] {what}")
         });
     }
     let cwd = match args.cwd {
@@ -278,7 +278,7 @@ fn start(args: Args) -> Result<(), String> {
         if let Some(moved) =
             move_from_home(&path, &[".local", "state", "cornacai", "sessions.jsonl"])
         {
-            notices.push(format!("[yellow]{}[/]", crate::clean::markup(&moved)));
+            notices.push(format!("[warning]{}[/]", crate::clean::markup(&moved)));
         }
         options = options
             .session_file(path)

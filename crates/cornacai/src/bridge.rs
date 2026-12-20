@@ -211,7 +211,7 @@ impl rich_acp::Client for Bridge {
                 self.notice(
                     &request.session_id,
                     format!(
-                        "[yellow]Refused[/] the read of {}",
+                        "[warning]Refused[/] the read of {}",
                         markup(&display(&path, self.workspace.cwd()))
                     ),
                 );
@@ -240,7 +240,7 @@ impl rich_acp::Client for Bridge {
                 self.notice(
                     &request.session_id,
                     format!(
-                        "[yellow]Not written:[/] {shown} is not a text file (it is not UTF-8), \
+                        "[warning]Not written:[/] {shown} is not a text file (it is not UTF-8), \
                          and Cornacai writes text files only."
                     ),
                 );
@@ -285,15 +285,15 @@ impl rich_acp::Client for Bridge {
                     fs::write_text_file_if(&self.workspace, &accepted_write, reviewed.as_deref());
                 let what = match (&written, accepted) {
                     (Err(fs::WriteError::Changed { .. }), _) => format!(
-                        "[yellow]Not written:[/] {shown_path} changed while the edit was \
+                        "[warning]Not written:[/] {shown_path} changed while the edit was \
                          reviewed. Nothing was overwritten."
                     ),
                     (Err(e), _) => format!(
-                        "[red]Writing {shown_path} failed:[/] {}",
+                        "[error]Writing {shown_path} failed:[/] {}",
                         markup(&e.to_string())
                     ),
-                    (Ok(_), (a, n)) if a == n => format!("[green]Wrote[/] {shown_path}"),
-                    (Ok(_), (a, n)) => format!("[green]Wrote[/] {shown_path}: {a} of {n} hunks"),
+                    (Ok(_), (a, n)) if a == n => format!("[success]Wrote[/] {shown_path}"),
+                    (Ok(_), (a, n)) => format!("[success]Wrote[/] {shown_path}: {a} of {n} hunks"),
                 };
                 self.notice(&request.session_id, what);
                 written.map_err(RpcError::from)
@@ -301,7 +301,7 @@ impl rich_acp::Client for Bridge {
             Some(Review::Reject) | None => {
                 self.notice(
                     &request.session_id,
-                    format!("[yellow]Rejected[/] the write to {shown_path}"),
+                    format!("[warning]Rejected[/] the write to {shown_path}"),
                 );
                 Err(refused("the write"))
             }
@@ -329,7 +329,7 @@ impl rich_acp::Client for Bridge {
             self.notice(
                 &request.session_id,
                 format!(
-                    "[yellow]Refused[/] the command {}",
+                    "[warning]Refused[/] the command {}",
                     markup(&request.command_line())
                 ),
             );
@@ -431,7 +431,7 @@ pub(crate) fn where_it_is(path: &Path, cwd: &Path) -> String {
         out.push_str(&format!(" [b]→[/] {}", markup(&display(target, cwd))));
     }
     if !resolved.as_deref().unwrap_or(&path).starts_with(cwd) {
-        out.push_str(" [b yellow](outside the workspace)[/]");
+        out.push_str(" [b][warning](outside the workspace)[/][/]");
     }
     out
 }

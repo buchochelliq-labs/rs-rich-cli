@@ -184,13 +184,13 @@ fn check_state(checked: Option<Check>) -> CheckState {
 fn status_of(state: &DraftState<String>) -> String {
     match state {
         DraftState::Clean => String::new(),
-        DraftState::Dirty => "[dim]● edited · Enter applies[/]".into(),
-        DraftState::Pending => "[dim]… applying[/]".into(),
+        DraftState::Dirty => "[muted]● edited · Enter applies[/]".into(),
+        DraftState::Pending => "[muted]… applying[/]".into(),
         DraftState::Conflict { remote } => format!(
             "[bold yellow]⚠ the page changed it to {:?} · Ctrl+R takes it[/]",
             markup(&crate::clean::truncate(remote, 30))
         ),
-        DraftState::Failed(why) => format!("[red]✗ {}[/]", markup(why)),
+        DraftState::Failed(why) => format!("[error]✗ {}[/]", markup(why)),
     }
 }
 
@@ -204,7 +204,7 @@ fn act(browser: Browser, web: &Rc<WebControl>, node: NodeId, intent: Intent, cx:
     let page = browser.page.with_untracked(Clone::clone);
     let Some(page) = page else { return };
     let Some(control) = page.control(node) else {
-        cx.toast("[red]That control is gone from the page.[/]");
+        cx.toast("[error]That control is gone from the page.[/]");
         return;
     };
     web.pending.set(true);
@@ -469,7 +469,7 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                             .get(*i)
                             .is_some_and(|c| nodes.contains(&c.node))
                     })
-                    .map(|(label, _)| format!("[bold black on yellow]\\[{label}][/]"))
+                    .map(|(label, _)| format!("[highlight]\\[{label}][/]"))
                     .collect()
             })
         })
@@ -501,7 +501,7 @@ fn commit(browser: Browser, web: &Rc<WebControl>, node: NodeId, password: bool, 
     let commit = match request {
         Ok(commit) => commit,
         Err(why) => {
-            cx.toast(format!("[yellow]{}[/]", markup(&why)));
+            cx.toast(format!("[warning]{}[/]", markup(&why)));
             return;
         }
     };

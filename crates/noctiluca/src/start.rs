@@ -238,7 +238,7 @@ fn title_block(art: AnimatedBanner, play: BannerPlay) -> Node {
     let (art_w, _) = art.size();
     let port = viewport();
     let tagline = label(format!(
-        "[b]{TAGLINE}[/] [dim]· Noctiluca {}[/]",
+        "[b]{TAGLINE}[/] [muted]· Noctiluca {}[/]",
         env!("CARGO_PKG_VERSION")
     ))
     .fixed(1);
@@ -305,7 +305,7 @@ fn hints(keymap: &Keymap) -> Node {
     })
     .collect();
     label(format!(
-        "{} [dim]· Tab: the lanternfish[/]",
+        "{} [muted]· Tab: the lanternfish[/]",
         parts.join(" · ")
     ))
 }
@@ -343,7 +343,7 @@ fn bookmarks(start: StartPage) -> Node {
         .flex(1);
     let add = keys_label(&start.keymap, "bookmark");
     let empty = label(format!(
-        "[dim]No bookmarks yet: on a page, {} keeps it.[/]",
+        "[muted]No bookmarks yet: on a page, {} keeps it.[/]",
         crate::clean::markup(&add)
     ))
     .fixed(1);

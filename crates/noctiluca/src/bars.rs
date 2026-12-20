@@ -89,14 +89,14 @@ pub fn header(b: Browser) -> Node {
         let back = if state.can_go_back {
             "◀"
         } else {
-            "[dim]◀[/]"
+            "[muted]◀[/]"
         };
         let forward = if state.can_go_forward {
             "▶"
         } else {
-            "[dim]▶[/]"
+            "[muted]▶[/]"
         };
-        let loading = if state.loading { " [yellow]…[/]" } else { "" };
+        let loading = if state.loading { " [warning]…[/]" } else { "" };
         let title = b
             .page
             .with(|p| p.as_ref().map(|p| p.title.clone()))
@@ -148,7 +148,7 @@ pub fn status(b: Browser) -> Node {
                 "type a label"
             };
             return format!(
-                " [bold black on yellow] hints [/] {what}: {}  [dim]Esc cancels[/]",
+                " [highlight] hints [/] {what}: {}  [muted]Esc cancels[/]",
                 markup(&hints.typed)
             );
         }
@@ -158,7 +158,7 @@ pub fn status(b: Browser) -> Node {
         }
         if let Some(find) = b.find.get() {
             return format!(
-                " find: {}  [dim]{} next · {} previous[/]",
+                " find: {}  [muted]{} next · {} previous[/]",
                 markup(&find),
                 markup(&keys_for("find.next")),
                 markup(&keys_for("find.previous"))
@@ -171,7 +171,7 @@ pub fn status(b: Browser) -> Node {
                 .with(|p| p.as_ref().is_some_and(|p| p.article.is_some()))
         {
             parts.push(format!(
-                "[dim]article: {} reads it[/]",
+                "[muted]article: {} reads it[/]",
                 markup(&keys_for("reader"))
             ));
         }
@@ -181,7 +181,7 @@ pub fn status(b: Browser) -> Node {
         }
         // A page with more than the model reads says so.
         if b.page.with(|p| p.as_ref().is_some_and(|p| p.truncated)) {
-            parts.push("[yellow]page cut: too long to read whole[/]".into());
+            parts.push("[warning]page cut: too long to read whole[/]".into());
         }
         if let Some((node, playback)) = current_media(b) {
             let stalled = crate::app::picture_stalled(b, node);
@@ -206,7 +206,7 @@ pub fn status(b: Browser) -> Node {
         format!(" {}", markup(&parts.join(" | ")))
     })
     .no_wrap()
-    .style("dim")
+    .style("muted")
     .fixed(1)
     // A click on a key runs its action.
     .on_click_at(move |cx, column, _| {

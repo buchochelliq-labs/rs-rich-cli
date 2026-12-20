@@ -712,7 +712,7 @@ pub(super) fn details(b: Browser) -> Node {
                         .map(|(_, c)| {
                             format!(
                                 "{}{}",
-                                if c.disabled { "[dim](disabled) " } else { "" },
+                                if c.disabled { "[muted](disabled) " } else { "" },
                                 format_args!(
                                     "{}{}",
                                     markup(&c.name),

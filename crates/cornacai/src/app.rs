@@ -184,7 +184,7 @@ fn keys_row(keys: &str) -> Node {
         if ready.get() {
             keys.clone()
         } else {
-            "[dim]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
+            "[muted]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
         }
     })
 }
@@ -743,7 +743,7 @@ fn show_kept(hub: &Hub, s: Session, id: &str) -> bool {
         });
     }
     s.notice(
-        "[yellow]Shown from Cornacai's own record of this session.[/] The agent starts a new \
+        "[warning]Shown from Cornacai's own record of this session.[/] The agent starts a new \
          session below it, and does not remember what is above.",
     );
     true
@@ -932,7 +932,7 @@ impl Ui {
                 ""
             };
             s.notice(format!(
-                "[red]{what}:[/] {}.{during} [b]Ctrl+R[/] restarts it; this conversation and \
+                "[error]{what}:[/] {}.{during} [b]Ctrl+R[/] restarts it; this conversation and \
                  your draft stay.",
                 markup(&why)
             ));
@@ -1114,14 +1114,14 @@ impl Ui {
             };
             let mut parts = vec![gone_line(gone)];
             if several {
-                parts.push(label(format!("[dim]In the tab[/] {}", markup(&title))).auto());
+                parts.push(label(format!("[muted]In the tab[/] {}", markup(&title))).auto());
             }
             // A command: where it runs, then the command itself, set apart
             // as a block.
             let command = command_of(&call, &cwd).filter(|_| !change);
             match &command {
                 Some((line, dir)) => {
-                    parts.push(label(format!("[dim]In[/] {}", markup(dir))).auto());
+                    parts.push(label(format!("[muted]In[/] {}", markup(dir))).auto());
                     parts.push(command_block(line));
                 }
                 None => {
@@ -1132,11 +1132,11 @@ impl Ui {
             if let Some(reason) = &reason {
                 let quoted: Vec<String> = reason
                     .lines()
-                    .map(|l| format!("[dim]│[/] [i]{}[/]", markup(l)))
+                    .map(|l| format!("[muted]│[/] [i]{}[/]", markup(l)))
                     .collect();
                 parts.push(
                     label(format!(
-                        "[dim]Why, in the agent's words:[/]\n{}",
+                        "[muted]Why, in the agent's words:[/]\n{}",
                         quoted.join("\n")
                     ))
                     .auto(),
@@ -1156,7 +1156,7 @@ impl Ui {
                     .auto(),
                 );
                 if let Some(differs) = differs {
-                    parts.push(label(format!("[b yellow]{differs}[/]")).auto());
+                    parts.push(label(format!("[b][warning]{differs}[/][/]")).auto());
                 }
                 parts.push(
                     diff_view_with(
@@ -1172,7 +1172,7 @@ impl Ui {
                 );
             }
             if let Some(plan) = &plan {
-                parts.push(label("[b]The plan[/] [dim](the agent's words)[/]").auto());
+                parts.push(label("[b]The plan[/] [muted](the agent's words)[/]").auto());
                 parts.push(
                     scroll(
                         markdown(signal(plan.clone()))
@@ -1202,7 +1202,7 @@ impl Ui {
             // A change shows its files and its diff: the detail would only
             // take the diff's rows.
             if !detail.is_empty() && !change {
-                parts.push(column(detail).auto().style("dim"));
+                parts.push(column(detail).auto().style("muted"));
             }
             let more_keys = if change {
                 format!(
@@ -1299,7 +1299,7 @@ impl Ui {
                 }
             };
             let warning = if executes {
-                " [b red]⚠ this file controls what runs (hooks, settings)[/]"
+                " [b][error]⚠ this file controls what runs (hooks, settings)[/][/]"
             } else {
                 ""
             };
@@ -1312,7 +1312,7 @@ impl Ui {
             let body = if whole {
                 let size = |n: usize| format!("{:.1} MiB", n as f64 / (1 << 20) as f64);
                 label(format!(
-                    "[b yellow]Too large to review line by line[/] ({} now, {} after): \
+                    "[b][warning]Too large to review line by line[/][/] ({} now, {} after): \
                      {added} lines added, {removed} removed. It is taken or left whole.",
                     size(old.len()),
                     size(new.len())
@@ -1340,7 +1340,7 @@ impl Ui {
                     return "[b]y[/] writes it whole".to_string();
                 }
                 if same {
-                    return "[dim]The file already holds this text:[/] [b]y[/] writes it as it is"
+                    return "[muted]The file already holds this text:[/] [b]y[/] writes it as it is"
                         .to_string();
                 }
                 match decisions.with(|d| review_of(d)) {
@@ -1350,7 +1350,7 @@ impl Ui {
                         total,
                     } if total > 0 => format!("All {total} rejected: [b]y[/] refuses the write"),
                     Tally { accepted: 0, .. } => {
-                        "[dim]Nothing accepted yet:[/] [b]a[/] accepts this hunk, [b]A[/] all"
+                        "[muted]Nothing accepted yet:[/] [b]a[/] accepts this hunk, [b]A[/] all"
                             .to_string()
                     }
                     Tally {
@@ -1362,15 +1362,15 @@ impl Ui {
                 }
             });
             let keys = if whole {
-                "[b]y[/] [dim]write it whole[/]   [b]n[/] [dim]or[/] [b]esc[/] [dim]refuse the \
+                "[b]y[/] [muted]write it whole[/]   [b]n[/] [muted]or[/] [b]esc[/] [muted]refuse the \
                  write[/]"
             } else {
-"[b]\\[ ][/] [dim]hunk[/]  [b]a[/] [dim]accept[/]  [b]r[/] [dim]reject[/]  [b]A R[/] \
-                 [dim]all[/]  [b]y[/] [dim]write[/]  [b]n[/] [dim]refuse[/]"
+"[b]\\[ ][/] [muted]hunk[/]  [b]a[/] [muted]accept[/]  [b]r[/] [muted]reject[/]  [b]A R[/] \
+                 [muted]all[/]  [b]y[/] [muted]write[/]  [b]n[/] [muted]refuse[/]"
             };
             let mut head = format!("[b]The agent wants to {what}[/] {shown}{place}{warning}");
             if several {
-                head.push_str(&format!(" [dim]· in the tab {}[/]", markup(&title)));
+                head.push_str(&format!(" [muted]· in the tab {}[/]", markup(&title)));
             }
             let write = {
                 let (finish, old, new) = (finish.clone(), old.clone(), new.clone());
@@ -1473,8 +1473,8 @@ impl Ui {
         let mut warnings = Vec::new();
         if !flagged.is_empty() {
             warnings.push(format!(
-                "[b yellow]It sets variables that change which program runs or what it \
-                 does:[/] {}",
+                "[b][warning]It sets variables that change which program runs or what it \
+                 does:[/][/] {}",
                 markup(&crate::clean::clean(&flagged.join(", ")))
             ));
         }
@@ -1483,7 +1483,7 @@ impl Ui {
         let program = Path::new(&request.command);
         if !program.is_absolute() && request.command.contains(['/', '\\']) {
             warnings.push(
-                "[b yellow]The program is given by a relative path:[/] it is a file in the \
+                "[b][warning]The program is given by a relative path:[/][/] it is a file in the \
                  directory it runs in, not one found on PATH."
                     .to_string(),
             );
@@ -1519,14 +1519,14 @@ impl Ui {
             };
             let mut body = vec![gone_line(gone)];
             if several {
-                body.push(label(format!("[dim]In the tab[/] {}", markup(&title))).auto());
+                body.push(label(format!("[muted]In the tab[/] {}", markup(&title))).auto());
             }
-            body.push(label(format!("[dim]In[/] {}", markup(&dir))).auto());
+            body.push(label(format!("[muted]In[/] {}", markup(&dir))).auto());
             body.push(command_block(&line));
             if let Some(warning) = &warning {
                 body.push(label(warning.clone()).auto());
             }
-            body.push(label(format!("[dim]{}[/]", capitalised(&limit))).auto());
+            body.push(label(format!("[muted]{}[/]", capitalised(&limit))).auto());
             prompt::prompt(
                 Prompt {
                     title: "The agent wants to run a command".to_string(),
@@ -1550,7 +1550,7 @@ impl Ui {
             return;
         };
         let shown = format!(
-            "{} [dim]({})[/]",
+            "{} [muted]({})[/]",
             markup(&display(path, &self.cwd_of())),
             size_words(bytes as u64)
         );
@@ -1603,7 +1603,7 @@ impl Ui {
                         gone_line(gone),
                         label(format!("[b]Read[/] {shown}")).auto(),
                         label(
-                            "[yellow]Files of this name usually hold secrets[/] (keys, tokens, \
+                            "[warning]Files of this name usually hold secrets[/] (keys, tokens, \
                              passwords). What it reads goes to the agent, and from it to its \
                              provider.",
                         )
@@ -1736,7 +1736,7 @@ fn gone_line(gone: Signal<Option<String>>) -> Node {
         gone.get()
             .map(|why| {
                 format!(
-                    "[b red]This no longer asks anything:[/] {}. Nothing you choose is sent; \
+                    "[b][error]This no longer asks anything:[/][/] {}. Nothing you choose is sent; \
                      Esc closes it.",
                     markup(&why)
                 )
@@ -1849,12 +1849,12 @@ fn describe(call: &ToolCall, cwd: &Path, with_command: bool) -> Option<Node> {
     let mut lines = Vec::new();
     for location in &call.locations {
         let mut line = format!(
-            "[dim]file[/] {}{}",
+            "[muted]file[/] {}{}",
             markup(&display(&location.path, cwd)),
             where_it_is(&location.path, cwd)
         );
         if let Some(n) = location.line {
-            line.push_str(&format!("[dim]:{n}[/]"));
+            line.push_str(&format!("[muted]:{n}[/]"));
         }
         lines.push(line);
     }
@@ -1874,7 +1874,7 @@ fn describe(call: &ToolCall, cwd: &Path, with_command: bool) -> Option<Node> {
                 diff.new_text.lines().count(),
             );
             lines.push(format!(
-                "[dim]diff[/] {} [dim]({old} → {new} lines)[/]",
+                "[muted]diff[/] {} [muted]({old} → {new} lines)[/]",
                 markup(&display(&diff.path, cwd))
             ));
         }
@@ -1989,7 +1989,7 @@ fn wide_workspace(cwd: &Path) -> Option<String> {
         return None;
     };
     Some(format!(
-        "[b yellow]The workspace is {what}:[/] the agent's reads and writes through Cornacai \
+        "[b][warning]The workspace is {what}:[/][/] the agent's reads and writes through Cornacai \
          reach every file under it, dotfiles and keys among them. Start Cornacai in a \
          project's directory, or give one with --cwd."
     ))
@@ -2023,7 +2023,7 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
             ui.agent.set("no agent".into());
             ui.link.set(Link::Lost(what.clone()));
             ui.current().notice(format!(
-                "[red]{}[/] [dim]Ctrl+R tries again.[/]",
+                "[error]{}[/] [muted]Ctrl+R tries again.[/]",
                 markup(&what)
             ));
         });
@@ -2152,7 +2152,7 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
                 Some(_) => {
                     first.notice_from(
                         &proxy,
-                        "[yellow]This agent cannot reopen a session[/] (it does not offer \
+                        "[warning]This agent cannot reopen a session[/] (it does not offer \
                          session/load): a new one is open instead.",
                     );
                     Open::New
@@ -2179,7 +2179,7 @@ fn restart(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
     match ui.link.get_untracked() {
         Link::Starting | Link::Restarting => {
             ui.current()
-                .notice("[dim]The agent is starting; Ctrl+R waits for it.[/]");
+                .notice("[muted]The agent is starting; Ctrl+R waits for it.[/]");
         }
         Link::Lost(_) => restart_now(cx, hub, ui),
         Link::Ready => {
@@ -2260,7 +2260,7 @@ fn restart_now(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
         s.pause_queue("the agent was restarted");
         if ui.abandon_turn(s) && !was_lost {
             s.notice(
-                "[yellow]The agent was restarted during this turn:[/] what it finished is not \
+                "[warning]The agent was restarted during this turn:[/] what it finished is not \
                  known, and nothing is sent again.",
             );
         }
@@ -2269,7 +2269,7 @@ fn restart_now(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
             s.id.set(None);
         }
     }
-    ui.current().notice("[dim]Restarting the agent…[/]");
+    ui.current().notice("[muted]Restarting the agent…[/]");
     let (hub, proxy) = (hub.clone(), cx.proxy());
     thread::spawn(move || {
         // Closing the old agent first: it may hold what the new one needs.
@@ -2306,7 +2306,7 @@ fn watch_for_an_answer(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui, generation: u64) {
                 ANSWER_WAIT.as_secs()
             ));
             on_current(&hub, &proxy, generation, move || {
-                ui.current().notice(format!("[yellow]{}[/]", markup(&what)))
+                ui.current().notice(format!("[warning]{}[/]", markup(&what)))
             });
         });
 }
@@ -2403,7 +2403,7 @@ fn open_session(
                         if restored {
                             session.previous.set(None);
                             session.notice(
-                                "[yellow]Reconnected in a new session:[/] this agent cannot \
+                                "[warning]Reconnected in a new session:[/] this agent cannot \
                                  reopen sessions (it does not offer session/load), so it does \
                                  not remember the conversation above.",
                             );
@@ -2418,7 +2418,7 @@ fn open_session(
                 Err(e) => {
                     let what = markup(&hub.with_agent_said(control_error(&e)));
                     on_current(hub, proxy, generation, move || {
-                        session.notice(format!("[red]The session did not open:[/] {what}"))
+                        session.notice(format!("[error]The session did not open:[/] {what}"))
                     });
                 }
             }
@@ -2482,12 +2482,12 @@ fn open_session(
                         if restored {
                             session.previous.set(None);
                             session.notice(
-                                "[green]Reconnected:[/] the agent reopened this session. What \
+                                "[success]Reconnected:[/] the agent reopened this session. What \
                                  it replayed of it is not shown again.",
                             );
                         } else {
                             session.notice(
-                                "[dim]Reopened: the conversation so far, as the agent kept it.[/]",
+                                "[muted]Reopened: the conversation so far, as the agent kept it.[/]",
                             );
                         }
                         // Queued, or resumed, while it reopened: goes now.
@@ -2507,7 +2507,7 @@ fn open_session(
                         session.id.set(None);
                         session.previous.set(None);
                         session.notice(format!(
-                            "[yellow]The agent did not reopen this session:[/] {message}. It \
+                            "[warning]The agent did not reopen this session:[/] {message}. It \
                              goes on in a new one, which does not remember the conversation \
                              above."
                         ));
@@ -2524,7 +2524,7 @@ fn open_session(
                         session.replaying.set(false);
                         session.id.set(None);
                         session.notice(format!(
-                            "[red]The session did not reopen:[/] {message}. Ctrl+N opens a new one."
+                            "[error]The session did not reopen:[/] {message}. Ctrl+N opens a new one."
                         ));
                     });
                 }
@@ -2593,7 +2593,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
         return;
     }
     let Ok(Some(method)) = rx.recv() else {
-        let notice = "[yellow]Not signed in.[/] Ctrl+N asks again.".to_string();
+        let notice = "[warning]Not signed in.[/] Ctrl+N asks again.".to_string();
         on_current(hub, proxy, generation, give_up(notice));
         return;
     };
@@ -2621,7 +2621,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
         }
         match ended.recv() {
             Ok(Ok(Some(0))) => {
-                session.notice_from(proxy, format!("[green]Signed in[/] with {name}."));
+                session.notice_from(proxy, format!("[success]Signed in[/] with {name}."));
                 retry.run(hub, proxy, generation);
             }
             Ok(result) => {
@@ -2631,7 +2631,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
                     Err(e) => markup(&e.to_string()),
                 };
                 let notice = format!(
-                    "[red]Signing in with {name} failed:[/] `{shown}`: {why}. Ctrl+N tries again."
+                    "[error]Signing in with {name} failed:[/] `{shown}`: {why}. Ctrl+N tries again."
                 );
                 on_current(hub, proxy, generation, give_up(notice));
             }
@@ -2639,15 +2639,15 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
         }
         return;
     }
-    session.notice_from(proxy, format!("[dim]Signing in with {name}…[/]"));
+    session.notice_from(proxy, format!("[muted]Signing in with {name}…[/]"));
     match connection.authenticate(method.id.clone()) {
         Ok(_) => {
-            session.notice_from(proxy, format!("[green]Signed in[/] with {name}."));
+            session.notice_from(proxy, format!("[success]Signed in[/] with {name}."));
             retry.run(hub, proxy, generation);
         }
         Err(e) => {
             let message = markup(&control_error(&e));
-            let notice = format!("[red]Signing in with {name} failed:[/] {message}");
+            let notice = format!("[error]Signing in with {name} failed:[/] {message}");
             on_current(hub, proxy, generation, give_up(notice));
         }
     }
@@ -2657,7 +2657,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
 /// method Cornacai can run: the methods it named, with what each says,
 /// and how the agent signs in by itself when Cornacai knows it.
 fn how_to_sign_in(hub: &Hub, methods: &[AuthMethod]) -> String {
-    let mut out = String::from("[red]The agent needs you to sign in first.[/]");
+    let mut out = String::from("[error]The agent needs you to sign in first.[/]");
     let terminal_only = !methods.is_empty() && methods.iter().all(AuthMethod::in_terminal);
     if methods.is_empty() {
         out.push_str(" It offers no way to sign in from here.");
@@ -2666,7 +2666,7 @@ fn how_to_sign_in(hub: &Hub, methods: &[AuthMethod]) -> String {
         for method in methods {
             out.push_str(&format!("\n  • {}", markup(&clean(&method.name))));
             if let Some(about) = &method.description {
-                out.push_str(&format!(" [dim]· {}[/]", markup(&clean(about))));
+                out.push_str(&format!(" [muted]· {}[/]", markup(&clean(about))));
             }
         }
         if terminal_only {
@@ -2730,7 +2730,7 @@ fn ask_sign_in(
                         crate::clean::shell_line(&[argv.clone(), method.args.clone()].concat());
                     body.push(
                         label(format!(
-                            "[dim]{} runs[/] [b]$[/] {}",
+                            "[muted]{} runs[/] [b]$[/] {}",
                             markup(&clean(&method.name)),
                             markup(&runs)
                         ))
@@ -2869,7 +2869,7 @@ fn status_row(ui: Ui, cwd: &Path) -> Node {
     let mode = seg(move || {
         let s = shown(ui);
         match s.mode_name() {
-            Some(mode) => format!(" [dim]mode[/] {} ", markup(&mode)),
+            Some(mode) => format!(" [muted]mode[/] {} ", markup(&mode)),
             None => String::new(),
         }
     })
@@ -2884,7 +2884,7 @@ fn status_row(ui: Ui, cwd: &Path) -> Node {
     });
     let agent = seg(move || match ui.link.get() {
         Link::Lost(_) => {
-            " [b red]the agent disconnected[/] [dim](Ctrl+R restarts it)[/] ".to_string()
+            " [b][error]the agent disconnected[/][/] [muted](Ctrl+R restarts it)[/] ".to_string()
         }
         _ => format!(" {} ", markup(&ui.agent.get())),
     });
@@ -2910,7 +2910,7 @@ fn status_row(ui: Ui, cwd: &Path) -> Node {
     let used = seg(move || {
         shown(ui).usage.with(|u| match u {
             Some(u) if u.size > 0 => {
-                format!(" [dim]{} of {}[/] ", tokens(u.used), tokens(u.size))
+                format!(" [muted]{} of {}[/] ", tokens(u.used), tokens(u.size))
             }
             _ => String::new(),
         })
@@ -2971,10 +2971,10 @@ fn interrupt(hub: &Arc<Hub>, ui: Ui, cx: &mut Ctx) {
     cx.modal_with(prompt::width(80), Size::Auto, prompt::modal(), move || {
         let what = match working {
             0 => "Ctrl+O reopens a session the next time, when the agent kept it.".to_string(),
-            1 => "[b yellow]A turn is running in another tab:[/] quitting stops the agent."
+            1 => "[b][warning]A turn is running in another tab:[/][/] quitting stops the agent."
                 .to_string(),
             n => format!(
-                "[b yellow]{n} turns are running in other tabs:[/] quitting stops the agent."
+                "[b][warning]{n} turns are running in other tabs:[/][/] quitting stops the agent."
             ),
         };
         prompt::prompt(
@@ -3024,7 +3024,7 @@ fn close_tab(
 ) {
     if ui.sessions.with_untracked(Vec::len) < 2 {
         ui.current()
-            .notice("[dim]The last tab stays open: Ctrl+Q quits.[/]");
+            .notice("[muted]The last tab stays open: Ctrl+Q quits.[/]");
         return;
     }
     let s = ui.current();
@@ -3062,7 +3062,7 @@ fn close_tab(
                 title: "Close this tab?".to_string(),
                 body: vec![
                     label(
-                        "[b yellow]A turn is running in it:[/] closing the tab asks the agent \
+                        "[b][warning]A turn is running in it:[/][/] closing the tab asks the agent \
                          to cancel it.",
                     )
                     .auto(),
@@ -3243,7 +3243,7 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             move |cx| {
                 if !has_shell {
                     ui.current()
-                        .notice("[yellow]No shell pane:[/] no shell is configured.");
+                        .notice("[warning]No shell pane:[/] no shell is configured.");
                     return;
                 }
                 let open = !ui.shell_open.get_untracked();
@@ -3341,7 +3341,7 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
                 scroll(text(move || {
                     let logs = ui.logs.get();
                     if logs.is_empty() {
-                        "[dim]The agent has written nothing to its log.[/]".to_string()
+                        "[muted]The agent has written nothing to its log.[/]".to_string()
                     } else {
                         markup(&logs.join("\n"))
                     }
@@ -3358,7 +3358,7 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             let s = ui.current();
             match s.selected.get_untracked().or_else(|| last_tool(s)) {
                 Some(i) => inspect(cx, s, i),
-                None => s.notice("[dim]No tool call to inspect yet.[/]"),
+                None => s.notice("[muted]No tool call to inspect yet.[/]"),
             }
         })
         .bind_id("agent.restart", "ctrl+r", "restart the agent", move |cx| {
@@ -3373,11 +3373,11 @@ fn ready(ui: Ui) -> bool {
         Link::Ready => true,
         Link::Lost(_) => {
             ui.current()
-                .notice("[yellow]The agent is not connected:[/] Ctrl+R restarts it.");
+                .notice("[warning]The agent is not connected:[/] Ctrl+R restarts it.");
             false
         }
         Link::Starting | Link::Restarting => {
-            ui.current().notice("[dim]The agent is starting.[/]");
+            ui.current().notice("[muted]The agent is starting.[/]");
             false
         }
     }
@@ -3471,10 +3471,10 @@ fn plan_view(s: Session) -> Node {
         };
         let fold = if plan_open(s) { "folds" } else { "opens" };
         if done == total {
-            format!("[b]Plan[/] [green]✓[/] {done}/{total} done [dim]· F6 {fold} it[/]")
+            format!("[b]Plan[/] [success]✓[/] {done}/{total} done [muted]· F6 {fold} it[/]")
         } else {
             format!(
-                "[b]Plan[/] {done}/{total} [dim]·[/] {} [dim]· F6 {fold} it[/]",
+                "[b]Plan[/] {done}/{total} [muted]·[/] {} [muted]· F6 {fold} it[/]",
                 markup(&step)
             )
         }
@@ -3572,9 +3572,9 @@ fn session_view(
         .shown_when(move || s.entries.with(Vec::is_empty));
     // Away from the end: what has arrived below, and the way back.
     let below = text(move || match s.unseen() {
-        0 => "[dim]↑ reading back · End returns to the latest[/]".to_string(),
-        1 => "[b yellow]↓ 1 new entry below[/] [dim]· End jumps to the latest[/]".to_string(),
-        n => format!("[b yellow]↓ {n} new entries below[/] [dim]· End jumps to the latest[/]"),
+        0 => "[muted]↑ reading back · End returns to the latest[/]".to_string(),
+        1 => "[b][warning]↓ 1 new entry below[/][/] [muted]· End jumps to the latest[/]".to_string(),
+        n => format!("[b][warning]↓ {n} new entries below[/][/] [muted]· End jumps to the latest[/]"),
     })
     .fixed(1)
     .shown_when(move || !s.follow.get());
@@ -3645,10 +3645,10 @@ fn session_view(
         });
         let head = match s.paused.get() {
             Some(why) => format!(
-                "[b yellow]Queued, paused[/] [dim]({}; Alt+Q or r in F5 resumes)[/]",
+                "[b][warning]Queued, paused[/][/] [muted]({}; Alt+Q or r in F5 resumes)[/]",
                 markup(&why)
             ),
-            None => "[b]Queued[/] [dim](sent one at a time; F5 edits)[/]".to_string(),
+            None => "[b]Queued[/] [muted](sent one at a time; F5 edits)[/]".to_string(),
         };
         let list: Vec<String> = items
             .iter()
@@ -3657,7 +3657,7 @@ fn session_view(
             .map(|(i, line)| format!("  {}. {line}", i + 1))
             .collect();
         let more = match items.len() {
-            n if n > 3 => format!("\n  [dim]and {} more[/]", n - 3),
+            n if n > 3 => format!("\n  [muted]and {} more[/]", n - 3),
             _ => String::new(),
         };
         format!("{head}\n{}{more}", list.join("\n"))
@@ -3756,25 +3756,25 @@ fn session_view(
 fn prompt_status(link: Link, s: Session) -> String {
     match link {
         Link::Lost(_) => {
-            return "[b red]the agent disconnected[/] [dim](Ctrl+R restarts it; your draft \
+            return "[b][error]the agent disconnected[/][/] [muted](Ctrl+R restarts it; your draft \
                     stays)[/]"
                 .to_string();
         }
-        Link::Restarting => return "[dim]restarting the agent…[/]".to_string(),
+        Link::Restarting => return "[muted]restarting the agent…[/]".to_string(),
         Link::Starting | Link::Ready => {}
     }
     match (s.id.get(), s.turn.get(), s.busy.get()) {
-        (None, ..) => "[dim]waiting for the agent…[/]".to_string(),
+        (None, ..) => "[muted]waiting for the agent…[/]".to_string(),
         (Some(_), Turn::Running, _) => {
-            "[yellow]the agent is working[/] [dim](Esc cancels · Enter queues)[/]".to_string()
+            "[warning]the agent is working[/] [muted](Esc cancels · Enter queues)[/]".to_string()
         }
         (Some(_), Turn::Cancelling, _) => {
-            "[yellow]cancelling…[/] [dim](until the agent ends the turn)[/]".to_string()
+            "[warning]cancelling…[/] [muted](until the agent ends the turn)[/]".to_string()
         }
-        (Some(_), Turn::Stalled, _) => "[b red]the agent has not stopped[/] [dim](Esc asks \
+        (Some(_), Turn::Stalled, _) => "[b][error]the agent has not stopped[/][/] [muted](Esc asks \
                                         again · Ctrl+R restarts it)[/]"
             .to_string(),
-        (Some(_), Turn::Idle, true) => "[dim]opening…[/]".to_string(),
+        (Some(_), Turn::Idle, true) => "[muted]opening…[/]".to_string(),
         (Some(_), Turn::Idle, false) => "Prompt".to_string(),
     }
 }
@@ -3793,7 +3793,7 @@ fn cancel(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
     };
     if let Err(e) = sent {
         s.notice(format!(
-            "[red]The cancel was not sent:[/] {}. The turn goes on: Esc tries again, Ctrl+R \
+            "[error]The cancel was not sent:[/] {}. The turn goes on: Esc tries again, Ctrl+R \
              restarts the agent.",
             markup(&e.to_string())
         ));
@@ -3803,9 +3803,9 @@ fn cancel(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
     s.turn.set(Turn::Cancelling);
     invalidate_dialogs(|d| d.session == id, "the turn was cancelled");
     s.notice(if again {
-        "[dim]Asked the agent again to cancel…[/]"
+        "[muted]Asked the agent again to cancel…[/]"
     } else {
-        "[dim]Cancelling…[/]"
+        "[muted]Cancelling…[/]"
     });
     let (turn, grace) = (s.turn_id.get_untracked(), hub.cancel_grace);
     let _ = cx.after(grace, move |_| {
@@ -3818,7 +3818,7 @@ fn cancel(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
             n => format!("all {n} tabs use"),
         };
         s.notice(format!(
-            "[yellow]The agent has not stopped[/] {} s after the cancel. The turn stays open \
+            "[warning]The agent has not stopped[/] {} s after the cancel. The turn stays open \
              until it ends it: wait, Esc asks again, or Ctrl+R restarts the agent ({tabs} \
              it; nothing is sent again).",
             grace.as_secs_f32()
@@ -3837,13 +3837,13 @@ fn send(hub: &Arc<Hub>, ui: Ui, s: Session, text: &str, cx: &mut Ctx) {
         Link::Ready => {}
         Link::Lost(_) => {
             s.notice(
-                "[yellow]The agent is not connected:[/] Ctrl+R restarts it. Your prompt is kept.",
+                "[warning]The agent is not connected:[/] Ctrl+R restarts it. Your prompt is kept.",
             );
             return;
         }
         Link::Starting | Link::Restarting => {
             s.notice(
-                "[yellow]The agent is starting:[/] your prompt is kept; send it once it is ready.",
+                "[warning]The agent is starting:[/] your prompt is kept; send it once it is ready.",
             );
             return;
         }
@@ -3857,7 +3857,7 @@ fn send(hub: &Arc<Hub>, ui: Ui, s: Session, text: &str, cx: &mut Ctx) {
         return;
     }
     let Some(id) = s.id.get_untracked() else {
-        s.notice("[yellow]The session has not opened yet.[/]");
+        s.notice("[warning]The session has not opened yet.[/]");
         return;
     };
     let request = prompt_request(id, &text, &hub.cwd);
@@ -3961,23 +3961,23 @@ fn end_turn(
     }
     match result {
         Ok(done) if done.stop_reason == StopReason::EndTurn && asked_to_cancel => {
-            s.notice("[dim]The turn ended before the cancel took effect.[/]")
+            s.notice("[muted]The turn ended before the cancel took effect.[/]")
         }
         Ok(done) if done.stop_reason == StopReason::EndTurn => {}
         Ok(done) if done.stop_reason == StopReason::Cancelled => {
-            s.notice("[dim]The turn was cancelled.[/]")
+            s.notice("[muted]The turn was cancelled.[/]")
         }
         Ok(done) => s.notice(format!(
-            "[yellow]The turn ended early:[/] {}",
+            "[warning]The turn ended early:[/] {}",
             stop_words(&done.stop_reason)
         )),
         Err(e @ rich_acp::Error::Io(_)) => s.notice(format!(
-            "[red]The prompt may not have reached the agent:[/] {}. It is not sent again; \
+            "[error]The prompt may not have reached the agent:[/] {}. It is not sent again; \
              Ctrl+R restarts the agent.",
             markup(&e.to_string())
         )),
         Err(e) => s.notice(format!(
-            "[red]The prompt failed:[/] {}",
+            "[error]The prompt failed:[/] {}",
             markup(&e.to_string())
         )),
     }
@@ -4025,7 +4025,7 @@ fn enqueue(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
     let text = s.prompt.get_untracked().trim_end().to_string();
     if text.trim().is_empty() {
         if s.queue.with_untracked(Vec::is_empty) {
-            s.notice("[dim]Nothing to queue: write a prompt, then Alt+Q.[/]");
+            s.notice("[muted]Nothing to queue: write a prompt, then Alt+Q.[/]");
         } else {
             resume_queue(hub, ui, s, cx);
         }
@@ -4046,7 +4046,7 @@ fn enqueue(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
 /// ready.
 fn resume_queue(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
     if ui.link.get_untracked() != Link::Ready {
-        s.notice("[yellow]The agent is not connected:[/] the queue waits. Ctrl+R restarts it.");
+        s.notice("[warning]The agent is not connected:[/] the queue waits. Ctrl+R restarts it.");
         return;
     }
     s.paused.set(None);
@@ -4057,7 +4057,7 @@ fn resume_queue(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
 /// resume.
 fn queue_list(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui, s: Session) {
     if s.queue.with_untracked(Vec::is_empty) {
-        s.notice("[dim]Nothing queued: Alt+Q queues the prompt you are writing.[/]");
+        s.notice("[muted]Nothing queued: Alt+Q queues the prompt you are writing.[/]");
         return;
     }
     let picked = signal(0usize);
@@ -4065,13 +4065,13 @@ fn queue_list(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui, s: Session) {
     cx.modal(Size::Percent(80), Size::Percent(60), move || {
         let state = text(move || match s.paused.get() {
             Some(why) => format!(
-                "[b yellow]Paused:[/] {}. [dim]r resumes; nothing is sent until then.[/]",
+                "[b][warning]Paused:[/][/] {}. [muted]r resumes; nothing is sent until then.[/]",
                 markup(&why)
             ),
             None if s.busy.get() => {
-                "[dim]Sent one at a time, after the running turn.[/]".to_string()
+                "[muted]Sent one at a time, after the running turn.[/]".to_string()
             }
-            None => "[dim]Sent one at a time.[/]".to_string(),
+            None => "[muted]Sent one at a time.[/]".to_string(),
         });
         let rows = list(
             move || {
@@ -4101,7 +4101,7 @@ fn queue_list(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui, s: Session) {
             state.auto(),
             rows,
             label(
-                "[dim]K/J move up or down · d remove · e edit (back in the prompt) · r resume · \
+                "[muted]K/J move up or down · d remove · e edit (back in the prompt) · r resume · \
                  Esc close[/]",
             )
             .fixed(1),
@@ -4127,7 +4127,7 @@ fn queue_list(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui, s: Session) {
         .on_key("e", move |cx| {
             if !s.prompt.with_untracked(|p| p.trim().is_empty()) {
                 s.notice(
-                    "[yellow]The prompt holds a draft:[/] send or clear it to edit a queued one.",
+                    "[warning]The prompt holds a draft:[/] send or clear it to edit a queued one.",
                 );
                 return cx.pop();
             }
@@ -4173,10 +4173,10 @@ fn next_mode(hub: &Arc<Hub>, s: Session, cx: &mut Ctx) {
     if modes.len() < 2 {
         let more = s.modes.with_untracked(Vec::len) > modes.len();
         s.notice(if more {
-            "[dim]Shift+Tab steps through the modes you have used: Alt+M picks another, and \
+            "[muted]Shift+Tab steps through the modes you have used: Alt+M picks another, and \
              says what each does.[/]"
         } else {
-            "[dim]This agent offers no modes to switch between.[/]"
+            "[muted]This agent offers no modes to switch between.[/]"
         });
         return;
     }
@@ -4193,7 +4193,7 @@ fn next_mode(hub: &Arc<Hub>, s: Session, cx: &mut Ctx) {
 fn choose_mode(hub: &Arc<Hub>, s: Session, cx: &mut Ctx) {
     let modes = s.modes.get_untracked();
     if modes.is_empty() {
-        s.notice("[dim]This agent offers no modes.[/]");
+        s.notice("[muted]This agent offers no modes.[/]");
         return;
     }
     let current = s.mode.get_untracked();
@@ -4211,7 +4211,7 @@ fn choose_mode(hub: &Arc<Hub>, s: Session, cx: &mut Ctx) {
             );
             if let Some(about) = m.description.as_deref().filter(|d| !d.trim().is_empty()) {
                 item.push_str(&format!(
-                    " [dim]· {}[/]",
+                    " [muted]· {}[/]",
                     markup(&clean(about).replace('\n', " "))
                 ));
             }
@@ -4229,7 +4229,7 @@ fn choose_mode(hub: &Arc<Hub>, s: Session, cx: &mut Ctx) {
 /// hand joins those Shift+Tab steps through.
 fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, picked: bool, cx: &mut Ctx) {
     let Some(session_id) = s.id.get_untracked() else {
-        s.notice("[yellow]The session has not opened yet.[/]");
+        s.notice("[warning]The session has not opened yet.[/]");
         return;
     };
     if s.mode.get_untracked().as_ref() == Some(&id.0) {
@@ -4254,10 +4254,10 @@ fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, picked: boo
                     s.picked_mode(&id.0);
                 }
                 s.mode.set(Some(id.0));
-                s.notice(format!("[dim]Now in {name} mode.[/]"));
+                s.notice(format!("[muted]Now in {name} mode.[/]"));
             }
             Err(e) => s.notice(format!(
-                "[red]The mode did not change to {name}:[/] {}",
+                "[error]The mode did not change to {name}:[/] {}",
                 markup(&e)
             )),
         });
@@ -4279,14 +4279,14 @@ fn reopen_list(
     let can_load = hub.can_load.load(Ordering::SeqCst);
     if hub.store.is_none() {
         ui.current()
-            .notice("[yellow]No session store:[/] Cornacai keeps no sessions in this run.");
+            .notice("[warning]No session store:[/] Cornacai keeps no sessions in this run.");
         return;
     }
     let mut stored = hub.stored();
     stored.truncate(REOPEN_SHOWN);
     if stored.is_empty() {
         ui.current()
-            .notice("[dim]No earlier sessions of this agent in this workspace.[/]");
+            .notice("[muted]No earlier sessions of this agent in this workspace.[/]");
         return;
     }
     let now = now();
@@ -4299,7 +4299,7 @@ fn reopen_list(
                 markup(&s.title)
             };
             format!(
-                "{title} [dim]· {} · {}[/]",
+                "{title} [muted]· {} · {}[/]",
                 ago(s.last_used, now),
                 markup(&s.id)
             )
@@ -4331,7 +4331,7 @@ fn reopen_list(
             } else {
                 if !show_kept(&hub, session, id.as_str()) {
                     session.notice(
-                        "[yellow]This agent cannot reopen sessions[/] (it does not offer \
+                        "[warning]This agent cannot reopen sessions[/] (it does not offer \
                          session/load), and Cornacai kept no record of this one: a new \
                          session is open instead.",
                     );
@@ -4405,11 +4405,11 @@ fn last_tool(s: Session) -> Option<usize> {
 /// A tool call's status, as a mark and as words.
 fn status_of(status: &ToolCallStatus) -> (&'static str, &'static str) {
     match status {
-        ToolCallStatus::Pending => ("[dim]○[/]", "pending"),
-        ToolCallStatus::InProgress => ("[yellow]◌[/]", "running"),
-        ToolCallStatus::Completed => ("[green]✓[/]", "done"),
-        ToolCallStatus::Failed => ("[red]✗[/]", "failed"),
-        _ => ("[dim]?[/]", "status unknown"),
+        ToolCallStatus::Pending => ("[muted]○[/]", "pending"),
+        ToolCallStatus::InProgress => ("[warning]◌[/]", "running"),
+        ToolCallStatus::Completed => ("[success]✓[/]", "done"),
+        ToolCallStatus::Failed => ("[error]✗[/]", "failed"),
+        _ => ("[muted]?[/]", "status unknown"),
     }
 }
 
@@ -4442,7 +4442,7 @@ fn activity(cx: &mut Ctx, s: Session) {
                         .count();
                     let face = format!("{} {word} ({count})", n + 1);
                     if *which == show.get() {
-                        format!("[reverse] {face} [/]")
+                        format!("[selection] {face} [/]")
                     } else {
                         format!(" {face} ")
                     }
@@ -4465,16 +4465,16 @@ fn activity(cx: &mut Ctx, s: Session) {
                         );
                         let line = summary(call, s.took(&call.tool_call_id.0));
                         if !line.is_empty() {
-                            row.push_str(&format!(" [dim]· {}[/]", markup(&line)));
+                            row.push_str(&format!(" [muted]· {}[/]", markup(&line)));
                         }
                         if asking.contains(&call.tool_call_id.0) {
-                            row.push_str(" [b yellow]asking you[/]");
+                            row.push_str(" [b][warning]asking you[/][/]");
                         }
                         row
                     })
                     .collect();
                 if rows.is_empty() {
-                    vec!["[dim]No tool call here.[/]".to_string()]
+                    vec!["[muted]No tool call here.[/]".to_string()]
                 } else {
                     rows
                 }
@@ -4500,7 +4500,7 @@ fn activity(cx: &mut Ctx, s: Session) {
         let mut root = column([
             filters.fixed(1),
             rows,
-            label("[dim]1–4 or Tab filter · Enter go to it · i inspect it · Esc close[/]").fixed(1),
+            label("[muted]1–4 or Tab filter · Enter go to it · i inspect it · Esc close[/]").fixed(1),
         ])
         .padding(0, 1)
         .panel(&title)
@@ -4566,7 +4566,7 @@ fn detail_rows(s: Session, call: &ToolCall) -> Vec<Detail> {
     if let Some(input) = &call.raw_input {
         head(
             &mut rows,
-            "[b]Arguments[/] [dim]· as the agent sent them[/]".into(),
+            "[b]Arguments[/] [muted]· as the agent sent them[/]".into(),
         );
         rows.extend(json_lines(input));
     }
@@ -4577,7 +4577,7 @@ fn detail_rows(s: Session, call: &ToolCall) -> Vec<Detail> {
                 head(
                     &mut rows,
                     format!(
-                        "[b]Output[/] [dim]· {} lines: all the agent sent (it may have shortened \
+                        "[b]Output[/] [muted]· {} lines: all the agent sent (it may have shortened \
                          it itself; the protocol does not say)[/]",
                         text.lines().count()
                     ),
@@ -4595,7 +4595,7 @@ fn detail_rows(s: Session, call: &ToolCall) -> Vec<Detail> {
                 head(
                     &mut rows,
                     format!(
-                        "[b]{}[/] [dim]· {what}, +{added} −{removed}[/]",
+                        "[b]{}[/] [muted]· {what}, +{added} −{removed}[/]",
                         markup(&display(&diff.path, &cwd))
                     ),
                 );
@@ -4609,19 +4609,19 @@ fn detail_rows(s: Session, call: &ToolCall) -> Vec<Detail> {
                 match out {
                     None => head(
                         &mut rows,
-                        "[b]Terminal[/] [dim]· running, no output read yet[/]".into(),
+                        "[b]Terminal[/] [muted]· running, no output read yet[/]".into(),
                     ),
                     Some(out) => {
                         head(
                             &mut rows,
                             format!(
-                                "[b]Terminal[/] [dim]· {} lines, as the agent last read them[/]",
+                                "[b]Terminal[/] [muted]· {} lines, as the agent last read them[/]",
                                 out.lines().count()
                             ),
                         );
                         if cut {
                             rows.push(Detail::Line(
-                                "[yellow]Its start is gone:[/] the terminal kept only its last \
+                                "[warning]Its start is gone:[/] the terminal kept only its last \
                                  bytes (the agent's output limit), so no fuller output exists."
                                     .into(),
                             ));
@@ -4632,19 +4632,19 @@ fn detail_rows(s: Session, call: &ToolCall) -> Vec<Detail> {
             }
             other => head(
                 &mut rows,
-                format!("[dim]{} content: not shown here[/]", markup(other.kind())),
+                format!("[muted]{} content: not shown here[/]", markup(other.kind())),
             ),
         }
     }
     if let Some(output) = &call.raw_output {
         head(
             &mut rows,
-            "[b]Raw output[/] [dim]· as the agent sent it[/]".into(),
+            "[b]Raw output[/] [muted]· as the agent sent it[/]".into(),
         );
         rows.extend(json_lines(output));
     }
     if rows.is_empty() {
-        rows.push(Detail::Line("[dim](nothing yet)[/]".into()));
+        rows.push(Detail::Line("[muted](nothing yet)[/]".into()));
     }
     rows
 }
@@ -4664,7 +4664,7 @@ fn inspect(cx: &mut Ctx, s: Session, i: usize) {
             call.with(|c| {
                 let (mark, words) = status_of(&c.status);
                 format!(
-                    "{mark} [dim]{}[/] [b]{}[/] [dim]· {words}[/]",
+                    "{mark} [muted]{}[/] [b]{}[/] [muted]· {words}[/]",
                     markup(c.kind.as_str()),
                     markup(&c.title.replace('\n', " "))
                 )
@@ -4702,7 +4702,7 @@ fn inspect(cx: &mut Ctx, s: Session, i: usize) {
         column([
             head.auto(),
             body,
-            label("[dim]↑↓ PgUp/PgDn Home/End scroll · Esc close[/]").fixed(1),
+            label("[muted]↑↓ PgUp/PgDn Home/End scroll · Esc close[/]").fixed(1),
         ])
         .padding(0, 1)
         .panel("Tool call")
@@ -4758,10 +4758,10 @@ fn entry_view(s: Session, i: usize) -> Node {
     };
     match entry {
         Entry::User { text, mentions } => {
-            let mut shown = format!("[b cyan]❯[/] {}", markup(&text));
+            let mut shown = format!("[b][primary]❯[/][/] {}", markup(&text));
             if !mentions.is_empty() {
                 shown.push_str(&format!(
-                    "\n  [dim]with {}[/]",
+                    "\n  [muted]with {}[/]",
                     mentions
                         .iter()
                         .map(|m| format!("@{}", markup(m)))
@@ -4775,19 +4775,19 @@ fn entry_view(s: Session, i: usize) -> Node {
             markdown(doc).source_filter(crate::links::safe_links),
         )),
         Entry::Thought { doc, open, .. } => collapsible_with(
-            || "[dim i]Thinking[/]".to_string(),
+            || "[i][muted]Thinking[/][/]".to_string(),
             open,
             markdown(doc)
                 .source_filter(crate::links::safe_links)
-                .style("dim"),
+                .style("muted"),
         )
         .summary(move || {
             let width = usize::from(screen_size().0.min(MEASURE));
             doc.with(|d| last_line(d, width.saturating_sub(8).max(20)))
         }),
         Entry::Tool { call, open } => tool_view(s, i, call, open),
-        Entry::Notice(markup) => label(markup).style("dim"),
-        Entry::Kept(line) => label(format!("  [dim]{}[/]", markup(&line))),
+        Entry::Notice(markup) => label(markup).style("muted"),
+        Entry::Kept(line) => label(format!("  [muted]{}[/]", markup(&line))),
         Entry::Reads(reads) => {
             const SHOWN: usize = 8;
             let mut line = format!(
@@ -4797,7 +4797,7 @@ fn entry_view(s: Session, i: usize) -> Node {
             if reads.len() > SHOWN {
                 line.push_str(&format!(" and {} more", reads.len() - SHOWN));
             }
-            label(line).style("dim")
+            label(line).style("muted")
         }
     }
 }
@@ -5064,16 +5064,16 @@ fn tool_view(s: Session, i: usize, call: Signal<ToolCall>, open: Signal<bool>) -
             let result = markup(&cut_cells(&result(), room));
             let with = |mark: &str| match result.as_str() {
                 "" => mark.to_string(),
-                result => format!("[dim]{result}[/] {mark}"),
+                result => format!("[muted]{result}[/] {mark}"),
             };
             match call.with(|c| c.status.clone()) {
                 ToolCallStatus::Pending | ToolCallStatus::InProgress if stopped => {
-                    Status::Markup(with("[dim]■[/]"))
+                    Status::Markup(with("[muted]■[/]"))
                 }
-                ToolCallStatus::Pending => Status::Markup(with("[dim]pending[/]")),
+                ToolCallStatus::Pending => Status::Markup(with("[muted]pending[/]")),
                 ToolCallStatus::InProgress => Status::Spinner("dots"),
-                ToolCallStatus::Completed => Status::Markup(with("[green]✓[/]")),
-                ToolCallStatus::Failed => Status::Markup(with("[red]✗ failed[/]")),
+                ToolCallStatus::Completed => Status::Markup(with("[success]✓[/]")),
+                ToolCallStatus::Failed => Status::Markup(with("[error]✗ failed[/]")),
                 _ => Status::Markup(with("")),
             }
         }
@@ -5191,7 +5191,7 @@ fn tool_body(s: Session, call: Signal<ToolCall>) -> Node {
     nodes.push(
         text(move || {
             note()
-                .map(|why| format!("[yellow]{}[/]", markup(&capitalised(&why))))
+                .map(|why| format!("[warning]{}[/]", markup(&capitalised(&why))))
                 .unwrap_or_default()
         })
         .auto()
@@ -5231,18 +5231,18 @@ fn tool_body(s: Session, call: Signal<ToolCall>) -> Node {
                     text(move || {
                         s.terminals.with(|t| match t.get(&id) {
                             Some(out) if !out.is_empty() => tail(out),
-                            Some(_) => "[dim](no output)[/]".to_string(),
-                            None => "[dim](running…)[/]".to_string(),
+                            Some(_) => "[muted](no output)[/]".to_string(),
+                            None => "[muted](running…)[/]".to_string(),
                         })
                     })
                     .auto(),
                 );
             }
-            other => nodes.push(label(format!("[dim][{}][/]", markup(other.kind()))).auto()),
+            other => nodes.push(label(format!("[muted][{}][/]", markup(other.kind()))).auto()),
         }
     }
     if nodes.len() == 1 {
-        nodes.push(label("[dim](nothing yet)[/]").auto());
+        nodes.push(label("[muted](nothing yet)[/]").auto());
     }
     column(nodes).auto().padding(0, 2)
 }
@@ -5257,7 +5257,7 @@ fn tail(text: &str) -> String {
     }
     let skipped = lines.len() - OUTPUT_LINES;
     format!(
-        "[dim]… {skipped} lines above (F4 shows them all)[/]\n{}",
+        "[muted]… {skipped} lines above (F4 shows them all)[/]\n{}",
         rich_intuituive::rich::markup::escape(&lines[skipped..].join("\n"))
     )
 }

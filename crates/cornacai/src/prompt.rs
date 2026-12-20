@@ -173,7 +173,7 @@ pub(crate) fn prompt(spec: Prompt, pick: impl Fn(&mut Ctx, Option<usize>) + 'sta
                 let pad = " ".repeat(width.saturating_sub(c.key.chars().count()));
                 let note = match c.note.as_str() {
                     "" => String::new(),
-                    note => format!("  [dim]{note}[/]"),
+                    note => format!("  [muted]{note}[/]"),
                 };
                 format!("[b]{}[/]{pad}  {}{note}", markup(&c.key), c.label)
             })
@@ -221,20 +221,20 @@ fn keys_row(more: &str) -> Node {
         more => format!("   {more}"),
     };
     let keys = format!(
-        "[b]↑↓[/] [dim]choose[/]   [b]enter[/] [dim]confirm[/]   [b]esc[/] [dim]deny[/]{more}"
+        "[b]↑↓[/] [muted]choose[/]   [b]enter[/] [muted]confirm[/]   [b]esc[/] [muted]deny[/]{more}"
     );
     text(move || {
         if ready.get() {
             keys.clone()
         } else {
-            "[dim]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
+            "[muted]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
         }
     })
 }
 
 /// A hint for [`Prompt::more_keys`]: `key` and what it does.
 pub(crate) fn key_hint(key: &str, what: &str) -> String {
-    format!("[b]{key}[/] [dim]{what}[/]")
+    format!("[b]{key}[/] [muted]{what}[/]")
 }
 
 #[cfg(test)]
