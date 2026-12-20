@@ -85,9 +85,20 @@ pub struct Options {
     /// The control socket the app answers, with `--control` or
     /// `--read-only` ([`crate::control`]).
     control: Option<crate::control::ControlLink>,
+    /// Why pictures are drawn as they are, when the terminal was asked
+    /// ([`rich_intuituive::ImagePresentation::probe`]).
+    graphics_why: Option<String>,
 }
 
 impl Options {
+    /// Why pictures are drawn as they are: what the terminal answered.
+    #[must_use]
+    #[doc(hidden)]
+    pub fn graphics_why(mut self, why: impl Into<String>) -> Options {
+        self.graphics_why = Some(why.into());
+        self
+    }
+
     /// The settings ([`Config::load`]); else the defaults.
     #[must_use]
     pub fn config(mut self, config: Config) -> Options {
@@ -233,6 +244,9 @@ pub struct Browser {
     /// Whether a command has said that the browser stopped, or its page
     /// crashed: the next ones fail the same way, silently.
     stop_told: Signal<bool>,
+    /// Why pictures are in cells though the terminal answered: what it
+    /// said it lacks. Empty when a protocol is in use or nothing is known.
+    pub graphics_why: Signal<String>,
 }
 
 impl std::fmt::Debug for Browser {
@@ -3547,7 +3561,7 @@ fn video_pacing(
     Pacing::with_formats(
         budget,
         Pacing::start_for(
-            asked.map(|p| presentation.with_pixels(p).pixels()),
+            asked.map(|p| presentation.asserted(p).pixels()),
             presentation.pixels(),
         ),
         presentation.formats(),
@@ -3659,12 +3673,23 @@ fn on_the_way_out() {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn app(engine: Box<dyn Engine>, options: Options) -> App {
-    app_with_presentation(
-        engine,
-        options,
-        rich_intuituive::ImagePresentation::detect(),
-    )
+    // The terminal is asked what graphics it has (a Kitty query, XTVERSION,
+    // the device attributes), before the app takes it over; an explicit
+    // `--images` is obeyed whatever it answers.
+    let (presentation, why) = rich_intuituive::ImagePresentation::probe(GRAPHICS_WAIT);
+    let answered = !why.ends_with(')');
+    let options = if answered && options.graphics_why.is_none() {
+        options.graphics_why(why)
+    } else {
+        options
+    };
+    app_with_presentation(engine, options, presentation)
 }
+
+/// How long the terminal has to answer the graphics queries at start-up.
+/// Its device-attributes reply ends the wait at once; this only bounds a
+/// terminal that answers nothing.
+const GRAPHICS_WAIT: Duration = Duration::from_millis(400);
 
 /// Construct with explicit independent terminal features, useful for embedded
 /// clients and deterministic tests without changing the process environment.
@@ -3683,6 +3708,7 @@ pub fn app_with_presentation(
         images,
         tunnel,
         control,
+        graphics_why,
     } = options;
     let start_page = url.is_none() && config.home.is_none();
     let start = url
@@ -3694,7 +3720,7 @@ pub fn app_with_presentation(
     let media_presentation = if images == Images::Auto {
         media_presentation
     } else {
-        media_presentation.with_pixels(pictures::pixels(images))
+        media_presentation.asserted(pictures::pixels(images))
     };
     let app = App::new(move || {
         let (keymap, warnings) = actions::keymap(config.preset, &config.keys);
@@ -3823,7 +3849,7 @@ pub fn app_with_presentation(
             adapt,
             faithful,
             logs,
-            pixels: memo(move || { let images = images_signal.get(); if images == Images::Auto { media_presentation.pixels() } else { media_presentation.with_pixels(pictures::pixels(images)).pixels() } }),
+            pixels: memo(move || { let images = images_signal.get(); if images == Images::Auto { media_presentation.pixels() } else { media_presentation.asserted(pictures::pixels(images)).pixels() } }),
             frozen: signal(false),
             media_target: signal(None),
             live: signal(Rc::new(HashMap::new())),
@@ -3845,6 +3871,12 @@ pub fn app_with_presentation(
             screen_tiles: signal(Vec::new()),
             screen_stats: signal(crate::pixel_view::ScreenStats::default()),
             stop_told: signal(false),
+            graphics_why: signal(
+                graphics_why
+                    .clone()
+                    .filter(|_| images == Images::Auto && media_presentation.pixels() == Pixels::Cells)
+                    .unwrap_or_default(),
+            ),
         };
         #[cfg(test)]
         TEST_BROWSER.with(|slot| slot.set(Some(b)));

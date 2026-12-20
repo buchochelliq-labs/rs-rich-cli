@@ -38,6 +38,17 @@ pub fn pixels_name(images: Images, pixels: rich_intuituive::Pixels) -> String {
     }
 }
 
+/// [`pixels_name`], and why when the terminal was asked and pictures
+/// stepped down to cells: `CELLS (xterm answered no graphics query)`.
+fn pixels_shown(b: Browser) -> String {
+    let name = pixels_name(b.images.get(), b.pixels.get());
+    let why = b.graphics_why.get();
+    if why.is_empty() || b.pixels.get() != rich_intuituive::Pixels::Cells {
+        return name;
+    }
+    format!("{name} ({})", truncate(&why, 56))
+}
+
 /// The media state as the status bar says it: `media PLAYING 0:03 / 0:05`,
 /// with `muted` when it is.
 pub fn media_state(playback: &Playback) -> String {
@@ -65,7 +76,7 @@ pub fn clock(seconds: f64) -> String {
 /// The header's band before its buttons, as plain text: where they start.
 fn band_prefix(b: Browser) -> String {
     let view = b.view.get().name().to_uppercase();
-    let pixels = pixels_name(b.images.get(), b.pixels.get());
+    let pixels = pixels_shown(b);
     format!(" NOCTILUCA   {view} + {pixels}   ")
 }
 
@@ -102,7 +113,7 @@ pub fn header(b: Browser) -> Node {
             .with(|p| p.as_ref().map(|p| p.title.clone()))
             .unwrap_or_default();
         let view = b.view.get().name().to_uppercase();
-        let pixels = pixels_name(b.images.get(), b.pixels.get());
+        let pixels = markup(&pixels_shown(b));
         format!(
             " [bold]NOCTILUCA[/]   {view} + {pixels}   {back} {forward} ↻{loading}   [bold]{}[/]",
             markup(&truncate(&title, 80))

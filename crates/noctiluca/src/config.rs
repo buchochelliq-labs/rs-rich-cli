@@ -75,7 +75,7 @@ pub enum Images {
     /// What the terminal is likely to speak.
     #[default]
     Auto,
-    /// Half blocks: any terminal with colour.
+    /// Block characters (`blocks`, or `ansi`): any terminal with colour.
     Ansi,
     /// The Kitty graphics protocol.
     Kitty,
@@ -88,11 +88,11 @@ pub enum Images {
 }
 
 impl Images {
-    /// `auto`, `ansi`, `kitty`, `sixel`, `iterm2` or `none`.
+    /// `auto`, `blocks` (or `ansi`), `kitty`, `sixel`, `iterm2` or `none`.
     pub fn parse(text: &str) -> Option<Images> {
         Some(match text {
             "auto" => Images::Auto,
-            "ansi" => Images::Ansi,
+            "ansi" | "blocks" => Images::Ansi,
             "kitty" => Images::Kitty,
             "sixel" => Images::Sixel,
             "iterm2" => Images::Iterm2,
@@ -776,7 +776,7 @@ impl Config {
                             ("images", toml::Value::String(s)) => match Images::parse(s) {
                                 Some(i) => images = i,
                                 None => warn(format!(
-                                    "media.images: {s:?} is not auto, ansi, kitty, sixel, iterm2 or none"
+                                    "media.images: {s:?} is not auto, blocks, kitty, sixel, iterm2 or none"
                                 )),
                             },
                             ("bandwidth", value) => match parse_bytes(value) {
