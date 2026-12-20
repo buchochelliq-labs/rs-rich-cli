@@ -5,25 +5,25 @@ dotfiles and keys among them. Start Cornacai in a project's directory, or give o
 ❯ Greet by name in @src/main.rs please
   with @src/main.rs
 ▸ Thinking
-  ╭─ Review the edit · +2 −1 ──────────────────────────────────────────────────────────────────────────────╮
+  The program prints a fixed greeting; the name can come from the first argument.
+
+Th╭─ Review the edit · +2 −1 ──────────────────────────────────────────────────────────────────────────────╮
   │ The agent wants to change src/main.rs                                                                  │
-Th│ ▌── Hunk 1 · lines 2-3 ─────────────────────────────────────────────────────────────────────────────── │
+ma│ ▌── Hunk 1 · lines 2-3 ─────────────────────────────────────────────────────────────────────────────── │
   │ ▌1 1   fn main() {                                                                                     │
-ma│ ▌2   -     println!("Hello");                                                                          │
-  │ ▌  2 +     let name = std::env::args().nth(1).unwrap_or("world".into());                               │
+  │ ▌2   -     println!("Hello");                                                                          │
+ l│ ▌  2 +     let name = std::env::args().nth(1).unwrap_or("world".into());                               │
   │ ▌  3 +     println!("Hello, {name}!");                                                                 │
- l│ ▌3 4   }                                                                                               │
-  │                                                                                                        │
-  │                                                                                                        │
+  │ ▌3 4   }                                                                                               │
   │                                                                                                        │
 ▸ │                                                                                                        │ ⠋
-  │                                                                                                        │
-  │                                                                                                        │
   │                                                                                                        │
   │ hunk 1 of 1 · 0 of 1 decided                                                                           │
   │ Nothing accepted yet: a accepts this hunk, A all                                                       │
   │ [ ] hunk  a accept  r reject  A R all  y write  n refuse                                               │
-Pl╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+Plan 1/3 · Take the name from the arguments · F6 folds it
  ✓ Read src/main.rs
  ▸ Take the name from the arguments
  ○ Run the tests

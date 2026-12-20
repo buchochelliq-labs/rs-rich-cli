@@ -15,7 +15,7 @@
  -    println!("Hello");                                                                                               │
  +    println!("Hello, {name}!");                                                                                      │
                     ╭─ Quit Cornacai? ─────────────────────────────────────────────────────────────╮                   │
-                    │ Each conversation is kept: Ctrl+O reopens one the next time.                 │                   │
+                    │ Ctrl+O reopens a session the next time, when the agent kept it.              │                   │
 --------------------│                                                                              │                   │
                     │   y  Quit  Ctrl+C again does too                                             │                   │
 Term : A definition-│ ▌ n  Stay                                                                    │                   │

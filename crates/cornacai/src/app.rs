@@ -276,7 +276,9 @@ fn diff_rows(old: &str, new: &str) -> usize {
     let lines = old.lines().count().max(new.lines().count());
     // Each run of changes brings its header, its context and a fold.
     let runs = (added + removed).clamp(1, 12);
-    (added + removed + runs * 8).min(lines + added + removed + 4) + 1
+    // No more than the whole file with its removed lines and a header.
+    let whole = new.lines().count().max(lines.min(1)) + removed + 2;
+    (added + removed + runs * 8).min(whole) + 1
 }
 
 /// A command set apart as a block: `$` and the line, in full.
@@ -1063,7 +1065,7 @@ impl Ui {
                 .iter()
                 .map(|d| diff_rows(d.old_text.as_deref().unwrap_or(""), &d.new_text) + 2)
                 .sum();
-            prompt::height(rows + options.len() + 12)
+            prompt::height(rows + options.len() + 9)
         } else if plan.is_some() {
             prompt::height(usize::MAX)
         } else {

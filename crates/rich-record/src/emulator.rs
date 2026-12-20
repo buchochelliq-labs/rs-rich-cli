@@ -665,6 +665,7 @@ impl Terminal {
     }
 
     /// Whether the program asked for pastes to be bracketed (mode 2004).
+    #[cfg(feature = "record")]
     pub(crate) fn bracketed_paste(&self) -> bool {
         self.parser.screen().bracketed_paste()
     }

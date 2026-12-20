@@ -194,7 +194,14 @@ impl Default for Config {
 }
 
 /// The keys each table knows.
-const TOP_KEYS: &[&str] = &["agent", "shell", "capabilities", "terminal", "turn"];
+const TOP_KEYS: &[&str] = &[
+    "agent",
+    "shell",
+    "capabilities",
+    "terminal",
+    "sessions",
+    "turn",
+];
 
 impl Config {
     /// Reads a configuration: unknown keys warn ([`Config::warnings`]), a

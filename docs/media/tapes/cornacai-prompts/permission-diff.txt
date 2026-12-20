@@ -4,13 +4,16 @@
 
 I need to run the test-suite to check that the change did not break anything.
 ▸ Run cargo test --workspace --all-features -- --nocapture                                              1 line · 0.0 s ✓
-  ╭─ The agent wants to change a file ───────────────────────────────────────────────────────────────────────────────╮
-Al│ Edit src/main.rs: 2 lines added, 1 removed                                                                       │
-  │                                                                                                                  │
-❯ │ Why, in the agent's words:                                                                                       │
-  │ │ The greeting should take a name.                                                                               │
+
+All 128 tests pass.
+
+❯ ╭─ The agent wants to change a file ───────────────────────────────────────────────────────────────────────────────╮
+  │ Edit src/main.rs: 2 lines added, 1 removed                                                                       │
 Th│                                                                                                                  │
-▸ │ src/main.rs                                                                                                      │ng
+▸ │ Why, in the agent's words:                                                                                       │ng
+  │ │ The greeting should take a name.                                                                               │
+  │                                                                                                                  │
+  │ src/main.rs                                                                                                      │
   │ ▌@@ -2 +2,2 @@                                                                                                   │
   │ ▌1 1   fn main() {                                                                                               │
   │ ▌2   -     println!("Hello");                                                                                    │
@@ -20,18 +23,15 @@ Th│                                                                           
   │                                                                                                                  │
   │                                                                                                                  │
   │                                                                                                                  │
-  │                                                                                                                  │
-  │                                                                                                                  │
-  │                                                                                                                  │
-  │ “Edit src/main.rs” (the agent's words)                                                                           │
-  │ diff src/main.rs (3 → 4 lines)                                                                                   │
-  │                                                                                                                  │
   │   y  Yes  accept this change; it asks again next time                                                            │
   │   a  Yes, allow all edits during this session  and such changes without asking from now on (the agent keeps tha… │
   │ ▌ n  No, and tell the agent what to do differently  the agent is told, and may try another way                   │
   │                                                                                                                  │
   │ ↑↓ choose   enter confirm   esc deny   tab the diff   [ ] its hunks                                              │
   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
 
 ╭─ the agent is working (Esc cancels · Enter queues) ──────────────────────────────────────────────────────────────────╮
 │Ask the agent…   @ a file   / a command   ? the keys                                                                  │
