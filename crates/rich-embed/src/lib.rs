@@ -78,7 +78,7 @@
 //! is in the API, so a major of any of them is not a major here.
 //! Downstream, Noctiluca and Cornacai name this crate's types in their own
 //! APIs, so a major here is a major of each, and a breaking release of
-//! rs-rich-web. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-embed-v0.1.0/crates/rich-embed/tests/dependencies.rs) pins the list.
+//! rs-rich-web. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-embed-v0.1.1/crates/rich-embed/tests/dependencies.rs) pins the list.
 //!
 //! # Lifecycle
 //!
@@ -156,7 +156,7 @@
 //! [`ReplayHost`], [`ReplayHandle`], [`WebHandle`], `DevTools`, [`Command`],
 //! [`ExitStatus`] and the data types are `Send` and `Sync`. The panes
 //! ([`TerminalPane`], [`WebView`]) and [`ProgramEngine`] are neither: they
-//! live on the app's thread. [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-embed-v0.1.0/crates/rich-embed/tests/auto_traits.rs) pins this.
+//! live on the app's thread. [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-embed-v0.1.1/crates/rich-embed/tests/auto_traits.rs) pins this.
 //!
 //! # Environment
 //!

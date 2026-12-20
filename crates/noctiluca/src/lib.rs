@@ -24,7 +24,7 @@
 //! [config]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/config/
 //! [privacy]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/privacy/
 //! [library]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/library/
-//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/noctiluca-v0.1.0/docs/formats
+//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/noctiluca-v0.1.1/docs/formats
 //! [design]: https://buchochelliq-labs.github.io/rs-rich-cli/design/browser/
 //!
 //! # The library
@@ -148,7 +148,7 @@
 //! is the browser underneath ([`ChromeBackend`](cdp::ChromeBackend)): an
 //! embed major is a major here too. serde_json, image, toml, toml_edit,
 //! rs-rich, rs-rich-art, rs-rich-ext and libc are private.
-//! [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/noctiluca-v0.1.0/crates/noctiluca/tests/dependencies.rs) pins the set.
+//! [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/noctiluca-v0.1.1/crates/noctiluca/tests/dependencies.rs) pins the set.
 //!
 //! # Lifecycle
 //!

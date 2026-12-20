@@ -3,7 +3,31 @@
 Status: handoff note, updated when a session ends mid-round. The loop and its
 rules are in [the demo gaps](intuituive-demo-gaps.md).
 
-## Where things stand (2026-12-09)
+## Where things stand (2026-12-20)
+
+- **0.1.0 is published** (21 crates and `rs-rich` 0.1.0 on PyPI from
+  `main` at `778433b1`, `release-0.1.0`, on 2026-12-09, by one run on
+  rab v2.4.5; see the [0.1.0 release notes](../releases/0.1.0.md#publication)).
+  Its `api/semver-breaks.toml` entries are spent and removed.
+- **The 0.1.1 versions are open**: every package at 0.1.1, with `rs-rich`
+  0.1.1 on PyPI. 0.1.1 is compatible with 0.1.0: a breaking change does
+  not merge for it.
+- **Not done for 0.1.0, carried to 0.1.1's checks:** the walk of
+  Noctiluca's real-site checklist, and the Cornacai run with a real agent
+  (not recorded for 0.0.26 to 0.1.0).
+- **Next: 0.1.1, the overhaul of Noctiluca and Cornacai**, about
+  6 January 2027 ([the plan to 1.0.0](../plans/1.0.0.md#the-flagship-apps-overhaul-011);
+  the maintainer's decision of 2026-12-20, which moved the dates): a
+  default intuiTUIve design language and theme, both apps on the theme
+  system, Noctiluca's render defects fixed against real sites. Then
+  0.1.2, stage 4's hardening, about 13 January; `1.0.0-rc.1` about
+  20 January; 1.0.0 about 3 February 2027.
+- **Seen while writing these notes:** the `nightly fuzzing` workflow has
+  failed on `main` every night since 2026-12-07, before the release and
+  after it (the `noctiluca_model`, `interact_dates` and, some nights,
+  `cli_files` targets). Not looked into here.
+
+## Where things stood (2026-12-09)
 
 - **0.1.0's API review is done** (#949 to #967 merged and closed, tracked
   in #968; [the plan to 1.0.0](../plans/1.0.0.md), stage 3).

@@ -9,6 +9,28 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Versions: 0.1.1 opened
+
+- Every package moves to 0.1.1 after 0.1.0's publication, for the
+  overhaul of Noctiluca and Cornacai (below): the internal requirements are written
+  `"0.1.1"` (Cargo's caret holds them to `>=0.1.1, <0.2.0`), with
+  rs-rich-macros's and rs-rich-marketplace's exact (`=0.1.1`), and
+  `rs-rich` on PyPI is 0.1.1. `rab.yml` names the release 0.1.1. A 0.1.1
+  is compatible with 0.1.0 under Cargo's rules, so nothing breaking may
+  merge for it: CI's `public API and SemVer` job checks each crate
+  against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
+
+### Plan: the 1.0 dates moved (2026-12-20)
+
+- The maintainer put an overhaul of Noctiluca and Cornacai before 1.0,
+  because they are the flagship apps built on intuiTUIve: a default
+  intuiTUIve design language and theme, both apps on the theme system,
+  and Noctiluca's render defects fixed against real sites. It is 0.1.1,
+  about 6 January 2027. Stage 4's hardening moves to 0.1.2 (about 13
+  January), `1.0.0-rc.1` from about 23 December to about 20 January, and
+  1.0.0 from about 6 January to about 3 February 2027
+  ([the plan](docs/plans/1.0.0.md), decision 16).
+
 ## 0.1.0 — published 2026-12-09
 
 Published from `main` at `778433b1` (#1007's merge) by one `release.yml`

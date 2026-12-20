@@ -92,7 +92,7 @@
 //! `micro` features. Everything else (`image` for pixel work, `serde_json`,
 //! `pulldown-cmark`, `zip`, `flate2`, `sha2`, `libc`) is private:
 //! [`PackageSpec::manifest`](create::PackageSpec::manifest) gives the
-//! manifest's bytes. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-micro-v0.1.0/crates/rich-micro/tests/dependencies.rs) keeps the list. It turns on
+//! manifest's bytes. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-micro-v0.1.1/crates/rich-micro/tests/dependencies.rs) keeps the list. It turns on
 //! rs-rich-art's `image`, `image-interop`, `animation`, `sixel`, `kitty` and
 //! `iterm` features, which Cargo adds to a program's own rs-rich-art.
 //!
@@ -106,7 +106,7 @@
 //! # Types and traits
 //!
 //! Every public type is `Send + Sync` (`MicroView<R>`, `MarkdownView<R>` and
-//! `MicroRows<R>` when `R` is), and [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-micro-v0.1.0/crates/rich-micro/tests/auto_traits.rs) keeps it so.
+//! `MicroRows<R>` when `R` is), and [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-micro-v0.1.1/crates/rich-micro/tests/auto_traits.rs) keeps it so.
 //! Every enum is `#[non_exhaustive]`: a `match` needs a `_` arm. Option
 //! structs ([`PackageLimits`], [`MicroRoots`],
 //! [`Pipeline`](pipeline::Pipeline), [`FallbackRenderer`]) have `Default` and
