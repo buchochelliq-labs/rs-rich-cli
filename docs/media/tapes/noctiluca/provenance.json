@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "tape": "docs/tapes/noctiluca.tape",
-  "tape_fnv1a64": "06322d0394d0f745",
-  "recorder": "rs-rich-record 0.1.0",
-  "rich": "rich (rs-rich-cli) 0.1.0",
-  "commit": "72d6d2b9674cfe254372ea55646314020c1d52ae",
+  "tape_fnv1a64": "73c4c490f220d52d",
+  "recorder": "rs-rich-record 0.1.1",
+  "rich": "rich (rs-rich-cli) 0.1.1",
+  "commit": "7c3ab2277ca55f133c3be082904190c5a78788b9",
   "screenshots": [
     "reader",
     "hints",

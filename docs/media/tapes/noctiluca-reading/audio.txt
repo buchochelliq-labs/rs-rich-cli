@@ -1,11 +1,11 @@
  NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Audio fixture
  https://fixture.example/audio.html
-A test tone
+         A test tone
 
-audio: Test tone
- Play   Mute  Volume ━━━━━━━━━━━━━━━●not ready
+         audio: Test tone
+          Play   Mute  Volume ━━━━━━━━━━━━━━━●not ready
 
-Sound plays on the machine Chrome runs on.
+         Sound plays on the machine Chrome runs on.
 
 
 
