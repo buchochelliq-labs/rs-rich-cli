@@ -240,6 +240,11 @@ pub struct Config {
     /// `[startup] transparent`: where a page sets no background of its
     /// own, the terminal's own background shows (see `--transparent`).
     pub(crate) transparent: bool,
+    /// `[startup] history`: the pages visited are kept (on).
+    pub(crate) history: bool,
+    /// `[startup] restore`: the tabs of the last session come back when
+    /// no address is given (on).
+    pub(crate) restore: bool,
     /// `[agent]`: the control socket and "send to agent".
     pub(crate) agent: Agent,
     /// What was not understood, for the user.
@@ -374,6 +379,8 @@ impl Default for Config {
             sites: Vec::new(),
             adapt: Adapt::default(),
             transparent: false,
+            history: true,
+            restore: true,
             agent: Agent::default(),
             warnings: Vec::new(),
             path: None,
@@ -578,6 +585,17 @@ impl Config {
         self.transparent
     }
 
+    /// `[startup] history`: whether the pages visited are kept.
+    pub fn history(&self) -> bool {
+        self.history
+    }
+
+    /// `[startup] restore`: whether the last session's tabs come back
+    /// when no address is given. Off with the history off.
+    pub fn restore(&self) -> bool {
+        self.restore && self.history
+    }
+
     /// `[media] audio`: whether pages may play sound.
     pub fn audio(&self) -> bool {
         self.audio
@@ -654,6 +672,7 @@ impl Config {
         let mut keys = Vec::new();
         let (mut home, mut view) = (None, View::Projection);
         let mut transparent = false;
+        let (mut history, mut restore) = (true, true);
         let (mut audio, mut fps, mut images) = (false, 30u32, Images::Auto);
         let mut bandwidth = None;
         let mut profile = None;
@@ -751,6 +770,14 @@ impl Config {
                             match value.as_bool() {
                                 Some(on) => transparent = on,
                                 None => warn("startup.transparent: expected true or false".into()),
+                            }
+                            continue;
+                        }
+                        if key == "history" || key == "restore" {
+                            match value.as_bool() {
+                                Some(on) if key == "history" => history = on,
+                                Some(on) => restore = on,
+                                None => warn(format!("startup.{key}: expected true or false")),
                             }
                             continue;
                         }
@@ -864,6 +891,8 @@ impl Config {
         config.sites = sites;
         config.adapt = adapt;
         config.transparent = transparent;
+        config.history = history;
+        config.restore = restore;
         config.agent = agent;
         Ok(config)
     }

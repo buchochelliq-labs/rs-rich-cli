@@ -30,6 +30,7 @@ use crate::cdp::CELL;
 use crate::clean::{markup, truncate};
 use crate::config::{Config, Images, Site, Target, View, remove_site_key, save_site_key};
 use crate::engine::{Engine, HistoryStep, MediaOp, NodeId, Playback};
+use crate::history::{History, Tabs};
 use crate::layout::{
     self, Line, LogScroll, Marks, Piece, Projection, hint_labels, matches, scroll_log, to_text,
 };
@@ -76,6 +77,8 @@ pub struct Hints {
 pub struct Options {
     config: Config,
     bookmarks: Bookmarks,
+    history: History,
+    tabs: Tabs,
     url: Option<String>,
     view: Option<View>,
     images: Option<Images>,
@@ -99,6 +102,21 @@ impl Options {
     #[must_use]
     pub fn bookmarks(mut self, bookmarks: Bookmarks) -> Options {
         self.bookmarks = bookmarks;
+        self
+    }
+
+    /// The history ([`History::load`]); else one kept for this run only.
+    #[must_use]
+    pub fn history(mut self, history: History) -> Options {
+        self.history = history;
+        self
+    }
+
+    /// The session's tabs ([`Tabs::load`], restored when no address is
+    /// given, or [`Tabs::fresh`]); else one tab, kept for this run only.
+    #[must_use]
+    pub fn tabs(mut self, tabs: Tabs) -> Options {
+        self.tabs = tabs;
         self
     }
 
@@ -176,6 +194,13 @@ pub struct Browser {
     pub config: Signal<Config>,
     pub keymap: Signal<Keymap>,
     pub bookmarks: Signal<Bookmarks>,
+    /// The pages visited.
+    pub history: Signal<History>,
+    /// The tabs: one page is live, the others are addresses to go back to.
+    pub tabs: Signal<Tabs>,
+    /// Another tab was brought in front and its page is not here yet:
+    /// what the page still shown says is not that tab's.
+    pub tab_switch: Signal<bool>,
     pub images: Signal<Images>,
     /// How images show where no site says otherwise.
     pub images_default: Signal<Images>,
@@ -627,9 +652,10 @@ pub fn availability(b: Browser, id: &str) -> Result<(), String> {
     match id {
         "back" if !state.can_go_back => Err("Nothing to go back to.".into()),
         "forward" if !state.can_go_forward => Err("Nothing to go forward to.".into()),
-        "open_tab" | "tab.next" | "tab.previous" => {
-            Err("One tab for now: tabs come with rs-rich-embed's several pages.".into())
+        "tab.next" | "tab.previous" | "tab.close" if b.tabs.with(|t| t.tabs().len() < 2) => {
+            Err("One tab is open.".into())
         }
+        "tab.reopen" if b.tabs.with(|t| t.closed().is_empty()) => Err("No tab was closed.".into()),
         "hints"
             if !b.page.with(|p| {
                 p.as_ref()
@@ -829,6 +855,33 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
             }
         }
         "bookmarks" => bookmarks_list(b, cx),
+        "history" => history_list(b, cx),
+        "tabs" => tabs_list(b, cx),
+        "open_tab" => open_tab_prompt(b, cx),
+        "tab.next" | "tab.previous" => {
+            let by = if id == "tab.next" { 1 } else { -1 };
+            let mut to = None;
+            b.tabs
+                .update(|t| to = t.step(by).map(|tab| tab.url.clone()));
+            show_tab(b, to);
+        }
+        "tab.close" => {
+            let mut result = Ok(None);
+            b.tabs.update(|t| {
+                let at = t.active();
+                result = t.close(at).map(|tab| tab.map(|tab| tab.url.clone()));
+            });
+            match result {
+                Ok(to) => show_tab(b, to),
+                Err(why) => b.say(why.to_string()),
+            }
+        }
+        "tab.reopen" => {
+            let mut to = None;
+            b.tabs
+                .update(|t| to = t.reopen().map(|tab| tab.url.clone()));
+            show_tab(b, to);
+        }
         "adapt" => {
             b.faithful.update(|f| *f = !*f);
             if b.faithful.get_untracked() {
@@ -2291,6 +2344,188 @@ fn bookmarks_list(b: Browser, cx: &mut Ctx) {
     );
 }
 
+/// The tab now in front is at `url`: open it. One page is live, so a tab
+/// is gone back to by its address.
+fn show_tab(b: Browser, url: Option<String>) {
+    let Some(url) = url else {
+        return;
+    };
+    b.tab_switch.set(true);
+    if url.is_empty() {
+        b.send(Command::Open("about:blank".into()));
+    } else {
+        b.send(Command::Open(url));
+    }
+}
+
+/// Ask for an address and open it in a new tab.
+fn open_tab_prompt(b: Browser, cx: &mut Ctx) {
+    prompt(
+        b,
+        "Open in a new tab: an address, a keyword, or words to search",
+        String::new(),
+        cx,
+        move |typed, _| {
+            let url = b.url();
+            let destination = b.config.with_untracked(|c| {
+                b.bookmarks
+                    .with_untracked(|m| c.destination(&typed, &url, &m.items))
+            });
+            let url = destination.url().to_string();
+            b.tabs.update(|t| t.open(&url));
+            show_tab(b, Some(url));
+        },
+    );
+}
+
+/// The tabs, in a list: Enter goes to one, `d` closes one.
+fn tabs_list(b: Browser, cx: &mut Ctx) {
+    let items: Rc<dyn Fn() -> Vec<Entry>> = Rc::new(move || {
+        b.tabs.with(|t| {
+            t.tabs()
+                .iter()
+                .enumerate()
+                .map(|(i, tab)| Entry {
+                    text: format!(
+                        "{}{}  [dim]{}[/]",
+                        if i == t.active() {
+                            "[bold]● [/]"
+                        } else {
+                            "  "
+                        },
+                        markup(tab.name()),
+                        markup(&tab.url),
+                    ),
+                    unavailable: None,
+                })
+                .collect()
+        })
+    });
+    let go: Choose = Rc::new(move |i, cx| {
+        let mut to = None;
+        b.tabs.update(|t| to = t.go(i).map(|tab| tab.url.clone()));
+        cx.pop();
+        show_tab(b, to);
+    });
+    let close: Choose = Rc::new(move |i, _| {
+        let mut result = Ok(None);
+        b.tabs
+            .update(|t| result = t.close(i).map(|tab| tab.map(|tab| tab.url.clone())));
+        match result {
+            Ok(to) => show_tab(b, to),
+            Err(why) => b.say(why.to_string()),
+        }
+    });
+    chooser(
+        "Tabs",
+        "Enter goes to it · d closes it · Esc closes",
+        items,
+        vec![("enter", go), ("d", close)],
+        cx,
+    );
+}
+
+/// The history, searched as you type: every word, in the address or the
+/// title. Enter opens the row; Ctrl+D forgets its address.
+fn history_list(b: Browser, cx: &mut Ctx) {
+    cx.modal_with(
+        Size::Percent(90),
+        Size::Percent(85),
+        rich_intuituive::ModalOptions::new().backdrop("dim"),
+        move || {
+            let query = signal(String::new());
+            let selected = signal(0usize);
+            let found = move || -> Vec<(String, String)> {
+                let query = query.get();
+                b.history.with(|h| {
+                    h.search(&query)
+                        .into_iter()
+                        .map(|v| (v.url.clone(), v.title.clone()))
+                        .collect()
+                })
+            };
+            let room = (viewport().get_untracked().1 as usize * 85 / 100)
+                .saturating_sub(5)
+                .max(3);
+            let list = text(move || {
+                let all = found();
+                let at = selected.get().min(all.len().saturating_sub(1));
+                let first = at.saturating_sub(room.saturating_sub(2));
+                let mut out: Vec<String> = all
+                    .iter()
+                    .enumerate()
+                    .skip(first)
+                    .take(room)
+                    .map(|(i, (url, title))| {
+                        let (mark, end) = if i == at {
+                            ("[reverse]▸", "[/]")
+                        } else {
+                            (" ", "")
+                        };
+                        let name = if title.trim().is_empty() { url } else { title };
+                        format!("{mark} {}  [dim]{}[/]{end}", markup(name), markup(url))
+                    })
+                    .collect();
+                if out.is_empty() {
+                    out.push(if query.with(String::is_empty) {
+                        "[dim]No page visited yet.[/]".into()
+                    } else {
+                        "[dim]No page matches.[/]".into()
+                    });
+                }
+                out.join("\n")
+            })
+            .live();
+            let line = text(move || format!("search: {}█", markup(&query.get())));
+            column([
+                line.fixed(1),
+                list.flex(1),
+                label("[dim]type to search · Enter opens · Ctrl+D forgets · Esc closes[/]")
+                    .fixed(1),
+            ])
+            .focusable()
+            .autofocus()
+            .on_any_key(move |cx, key| {
+                let n = found().len();
+                let ctrl = key.modifiers.ctrl;
+                match key.code {
+                    KeyCode::Escape => cx.pop(),
+                    KeyCode::Up => selected.update(|s| *s = s.saturating_sub(1)),
+                    KeyCode::Down => selected.update(|s| *s = (*s + 1).min(n.saturating_sub(1))),
+                    KeyCode::Enter => {
+                        let at = selected.get_untracked().min(n.saturating_sub(1));
+                        if let Some((url, _)) = found().into_iter().nth(at) {
+                            cx.pop();
+                            b.send(Command::Open(url));
+                        }
+                    }
+                    KeyCode::Char('d') if ctrl => {
+                        let at = selected.get_untracked().min(n.saturating_sub(1));
+                        if let Some((url, _)) = found().into_iter().nth(at) {
+                            b.history.update(|h| {
+                                let _ = h.remove(&url);
+                            });
+                        }
+                    }
+                    KeyCode::Backspace => {
+                        query.update(|q| {
+                            q.pop();
+                        });
+                        selected.set(0);
+                    }
+                    KeyCode::Char(c) if !ctrl && !key.modifiers.alt => {
+                        query.update(|q| q.push(c));
+                        selected.set(0);
+                    }
+                    _ => return false,
+                }
+                true
+            })
+            .panel("History")
+        },
+    );
+}
+
 /// A new document's site settings: its view, whether images show, and the
 /// width Chrome lays it out at. (`audio` and `fps` are read, and wait for
 /// the media phase: sound is a switch of the browser's launch.)
@@ -2484,6 +2719,26 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             b.refresh_controls();
             if new_document {
                 apply_site(b, &url);
+            }
+            // The tab in front is this page, and the page is a visit.
+            let title = b
+                .page
+                .with_untracked(|p| p.as_ref().map(|p| p.title.clone()))
+                .unwrap_or_default();
+            if new_document {
+                b.tab_switch.set(false);
+            }
+            if !b.tab_switch.get_untracked()
+                && !b.start.get_untracked()
+                && b.tabs.with_untracked(|t| {
+                    let tab = t.current();
+                    tab.url != url || tab.title != title
+                })
+            {
+                b.tabs.update(|t| t.set_current(&url, &title));
+                b.history.update(|h| {
+                    let _ = h.record(&url, &title);
+                });
             }
         }
         Update::State(state) => {
@@ -3781,14 +4036,26 @@ pub fn app_with_presentation(
     let Options {
         config,
         bookmarks,
+        history,
+        mut tabs,
         url,
         view,
         images,
         tunnel,
         control,
     } = options;
-    let start_page = url.is_none() && config.home.is_none();
+    // With no address asked for, the session's tabs come back, the one
+    // that was in front first. An address asked for opens in a tab of
+    // its own, in front of them.
+    let restored = (url.is_none() && tabs.restorable()).then(|| tabs.current().url.clone());
+    if let Some(url) = &url
+        && tabs.restorable()
+    {
+        tabs.open(url);
+    }
+    let start_page = url.is_none() && restored.is_none() && config.home.is_none();
     let start = url
+        .or(restored)
         .or_else(|| config.home.clone())
         .unwrap_or_else(|| "about:blank".into());
     let first_view = view.unwrap_or(config.view);
@@ -3921,6 +4188,9 @@ pub fn app_with_presentation(
             config: signal(config),
             keymap: signal(keymap.clone()),
             bookmarks: signal(bookmarks),
+            history: signal(history),
+            tabs: signal(tabs),
+            tab_switch: signal(false),
             images: images_signal,
             images_default: signal(images),
             viewport: port,
@@ -4166,6 +4436,8 @@ mod tests {
             Options {
                 config: Config::default(),
                 bookmarks: Bookmarks::default(),
+                history: History::default(),
+                tabs: Tabs::default(),
                 url: None,
                 view: Some(View::Projection),
                 images: Some(Images::None),
@@ -4315,6 +4587,8 @@ mod tests {
             Options {
                 config: Config::default(),
                 bookmarks: Bookmarks::default(),
+                history: History::default(),
+                tabs: Tabs::default(),
                 url: Some("product-grid.html".into()),
                 view: Some(View::Projection),
                 images: Some(Images::Ansi),
@@ -4466,6 +4740,8 @@ mod tests {
             Options {
                 config: Config::default(),
                 bookmarks: Bookmarks::default(),
+                history: History::default(),
+                tabs: Tabs::default(),
                 url: Some("reader.html".into()),
                 view: Some(View::Projection),
                 images: Some(Images::None),
@@ -4594,6 +4870,8 @@ mod tests {
             Options {
                 config: Config::default(),
                 bookmarks: Bookmarks::default(),
+                history: History::default(),
+                tabs: Tabs::default(),
                 url: Some("dialog-scroll.html".into()),
                 view: Some(View::Projection),
                 images: Some(Images::None),
@@ -4815,6 +5093,8 @@ mod tests {
             images: Some(Images::Kitty),
             config: Config::default(),
             bookmarks: Bookmarks::default(),
+            history: History::default(),
+            tabs: Tabs::default(),
             tunnel: None,
             control: None,
         };
@@ -5301,6 +5581,8 @@ mod update_measurements {
         let options = Options {
             config: Config::default(),
             bookmarks: Bookmarks::default(),
+            history: History::default(),
+            tabs: Tabs::default(),
             url: None,
             view: Some(View::Projection),
             images: Some(images),

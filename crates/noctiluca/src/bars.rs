@@ -82,6 +82,78 @@ pub fn header_button(b: Browser, column: usize) -> Option<&'static str> {
         .map(|(_, id)| *id)
 }
 
+/// The widest a tab's name is in the strip.
+const TAB_NAME_CELLS: usize = 24;
+
+/// The tabs `names` as a strip `width` cells wide, as markup: each tab
+/// its number and its name, the one in front (`active`) bold. When they
+/// do not all fit, the tab in front and as many of its neighbours as do
+/// are shown, with the count of the tabs hidden at each end (`‹3`, `2›`):
+/// the strip never grows past its width, and the tab in front is always
+/// in it.
+pub fn tab_strip(names: &[&str], active: usize, width: usize) -> String {
+    let name = |i: usize| {
+        let text = names[i].trim();
+        format!("{} {}", i + 1, truncate(text, TAB_NAME_CELLS))
+    };
+    let cells = |from: usize, to: usize| -> usize {
+        // (Each tab, the separators between them, and the two counts.)
+        let tabs: usize = (from..to).map(|i| cell_len(&name(i))).sum();
+        let ends = if from > 0 {
+            cell_len(&format!("‹{from} "))
+        } else {
+            0
+        } + if to < names.len() {
+            cell_len(&format!(" {}›", names.len() - to))
+        } else {
+            0
+        };
+        tabs + 3 * (to - from).saturating_sub(1) + ends
+    };
+    let active = active.min(names.len().saturating_sub(1));
+    // Grow from the tab in front, to its right first, then to its left.
+    let (mut from, mut to) = (active, active + 1);
+    loop {
+        if to < names.len() && cells(from, to + 1) <= width {
+            to += 1;
+        } else if from > 0 && cells(from - 1, to) <= width {
+            from -= 1;
+        } else {
+            break;
+        }
+    }
+    // Alone and still too wide: its name is cut to the columns the
+    // counts leave, and the counts go when there is no room for both.
+    let alone = from + 1 == to;
+    let ends = cells(from, to) - (from..to).map(|i| cell_len(&name(i))).sum::<usize>();
+    let counts = !alone || width >= ends + 4;
+    let mut out = String::new();
+    if from > 0 && counts {
+        out.push_str(&format!("[dim]‹{from}[/] "));
+    }
+    for i in from..to {
+        if i > from {
+            out.push_str(" [dim]│[/] ");
+        }
+        if i == active {
+            let room = if !alone {
+                usize::MAX
+            } else if counts {
+                width - ends
+            } else {
+                width.max(4)
+            };
+            out.push_str(&format!("[bold]{}[/]", markup(&truncate(&name(i), room))));
+        } else {
+            out.push_str(&format!("[dim]{}[/]", markup(&name(i))));
+        }
+    }
+    if to < names.len() && counts {
+        out.push_str(&format!(" [dim]{}›[/]", names.len() - to));
+    }
+    out
+}
+
 /// The header: two rows.
 pub fn header(b: Browser) -> Node {
     let band = text(move || {
@@ -103,10 +175,21 @@ pub fn header(b: Browser) -> Node {
             .unwrap_or_default();
         let view = b.view.get().name().to_uppercase();
         let pixels = pixels_name(b.images.get(), b.pixels.get());
-        format!(
-            " [bold]NOCTILUCA[/]   {view} + {pixels}   {back} {forward} ↻{loading}   [bold]{}[/]",
-            markup(&truncate(&title, 80))
-        )
+        // With more than one tab, the tabs stand where the title does
+        // (the tab in front is named by it), in the columns left.
+        let prefix = cell_len(&band_prefix(b)) + 5 + 3 + usize::from(state.loading) * 2;
+        let room = usize::from(rich_intuituive::viewport().get().0).saturating_sub(prefix);
+        let strip = b.tabs.with(|t| {
+            (t.tabs().len() > 1).then(|| {
+                let names: Vec<&str> = t.tabs().iter().map(|tab| tab.name()).collect();
+                tab_strip(&names, t.active(), room)
+            })
+        });
+        let rest = match strip {
+            Some(strip) => strip,
+            None => format!("[bold]{}[/]", markup(&truncate(&title, 80))),
+        };
+        format!(" [bold]NOCTILUCA[/]   {view} + {pixels}   {back} {forward} ↻{loading}   {rest}")
     })
     .no_wrap()
     .style(BAND)
@@ -165,6 +248,11 @@ pub fn status(b: Browser) -> Node {
             );
         }
         let mut parts = vec![b.view.get().name().to_string()];
+        // With more than one tab, which is in front.
+        let (at, tabs) = b.tabs.with(|t| (t.active() + 1, t.tabs().len()));
+        if tabs > 1 {
+            parts.push(format!("tab {at}/{tabs}"));
+        }
         // A page with an article says the reader has it, quietly: one key.
         if b.view.get() == crate::config::View::Projection
             && b.page
@@ -275,6 +363,35 @@ pub(crate) fn sound_off(far: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tab_strip_keeps_the_tab_in_front_and_counts_what_it_hides() {
+        let plain = |markup: &str| rich::Text::from_markup(markup).unwrap().plain().to_string();
+        let names = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"];
+        // All of them fit.
+        let all = plain(&tab_strip(&names, 1, 80));
+        assert_eq!(all, "1 Alpha │ 2 Beta │ 3 Gamma │ 4 Delta │ 5 Epsilon");
+        // Too narrow: the tab in front, its neighbours that fit, and the
+        // count hidden at each end. Never wider than asked.
+        for width in [6, 12, 20, 30, 40] {
+            for active in 0..names.len() {
+                let strip = plain(&tab_strip(&names, active, width));
+                assert!(cell_len(&strip) <= width.max(4), "{strip:?} at {width}");
+                let first = format!("{} ", active + 1);
+                assert!(strip.contains(&first), "{strip:?} at {width}");
+            }
+        }
+        let narrow = plain(&tab_strip(&names, 2, 20));
+        assert!(
+            narrow.starts_with('‹') && narrow.ends_with('›'),
+            "{narrow:?}"
+        );
+        assert!(narrow.contains("3 Gamma"), "{narrow:?}");
+        // A long name is cut, not the strip's width passed.
+        let long = ["A very long page title that goes on and on and on", "B"];
+        let strip = plain(&tab_strip(&long, 0, 30));
+        assert!(cell_len(&strip) <= 30 && strip.contains('…'), "{strip:?}");
+    }
 
     #[test]
     fn the_status_says_why_sound_is_off() {

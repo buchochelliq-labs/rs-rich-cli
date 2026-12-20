@@ -1188,3 +1188,109 @@ fn a_link_under_the_pointer_shows_as_a_link() {
     let hinted = driver.screen().plain();
     assert!(hinted.iter().any(|l| l.contains("]Ferry")), "{hinted:#?}");
 }
+
+#[test]
+fn tabs_open_switch_close_and_reopen() {
+    // One page is live: a tab is an address gone back to.
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let mut driver = app(Box::new(engine()), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    assert!(!screen(&driver).contains("tab 1/"), "one tab says nothing");
+    // A new tab, from its prompt.
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "A lamp that glows");
+    wait_for(&mut driver, "tab 2/2");
+    // The next tab, round the end, is the first.
+    driver.press("g t");
+    wait_for(&mut driver, "You followed the link");
+    wait_for(&mut driver, "tab 1/2");
+    // The list names both, the one in front marked.
+    driver.press("g l");
+    wait_for(&mut driver, "Enter goes to it");
+    let list = screen(&driver);
+    assert!(list.contains("https://fixture.example/docs.html"), "{list}");
+    assert!(list.contains("● "), "{list}");
+    driver.press("esc");
+    // Closing the tab in front shows the other; one tab says nothing.
+    driver.press("g x");
+    wait_for(&mut driver, "A lamp that glows");
+    driver.settle();
+    assert!(!screen(&driver).contains("tab 1/"), "{}", screen(&driver));
+    // The last tab stays.
+    driver.press("g x");
+    driver.settle();
+    assert!(screen(&driver).contains("A lamp that glows"));
+    // The closed tab comes back, in front.
+    driver.press("g u");
+    wait_for(&mut driver, "You followed the link");
+    wait_for(&mut driver, "tab 2/2");
+}
+
+#[test]
+fn the_history_is_searched_as_you_type_and_opens_a_page() {
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let mut driver = app(Box::new(engine()), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    driver.press("o");
+    wait_for(&mut driver, "Open: an address");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "A lamp that glows");
+    driver.press("g h");
+    wait_for(&mut driver, "type to search");
+    let all = screen(&driver);
+    assert!(
+        all.contains("second.html") && all.contains("docs.html"),
+        "{all}"
+    );
+    // Words narrow it; a key that is an action elsewhere is typed here.
+    driver.type_text("second");
+    driver.settle();
+    let found = screen(&driver);
+    assert!(found.contains("search: second"), "{found}");
+    assert!(
+        !found
+            .lines()
+            .any(|l| l.contains('│') && l.contains("docs.html")),
+        "{found}"
+    );
+    driver.press("enter");
+    wait_for(&mut driver, "You followed the link");
+}
+
+#[test]
+fn the_last_sessions_tabs_come_back_when_no_address_is_given() {
+    use noctiluca::history::Tabs;
+    let dir = std::env::temp_dir().join(format!("noctiluca-restore-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("session.tsv");
+    std::fs::write(
+        &path,
+        "active\t1\ntab\thttps://fixture.example/second.html\tSecond\n\
+         tab\thttps://fixture.example/docs.html\tDocs\n",
+    )
+    .unwrap();
+    let restore = Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .tabs(Tabs::load(&path))
+        .view(View::Projection);
+    let mut driver = app(Box::new(engine()), restore).driver(100, 30);
+    // The tab that was in front, and the other behind it.
+    wait_for(&mut driver, "A lamp that glows");
+    wait_for(&mut driver, "tab 2/2");
+    driver.press("g T");
+    wait_for(&mut driver, "You followed the link");
+    drop(driver);
+    // An address asked for opens in a tab of its own, in front.
+    let asked = options(Config::default(), "https://fixture.example/reader.html")
+        .tabs(Tabs::load(&path))
+        .view(View::Projection);
+    let mut driver = app(Box::new(engine()), asked).driver(100, 30);
+    wait_for(&mut driver, "Plankton");
+    wait_for(&mut driver, "/3");
+    let _ = std::fs::remove_dir_all(&dir);
+}
