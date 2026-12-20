@@ -1,4 +1,4 @@
- Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom
+ Block ▌Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom
 ╭─ Centred ──────────────╮╭─ Right ────────────────╮╭─ Justified ──────────────╮
 │       Each line        ││              Each line ││ Each line but  the  last │
 │   sits in the middle   ││      sits at the right ││ is spread to  the  whole │

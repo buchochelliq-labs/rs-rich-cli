@@ -210,7 +210,7 @@ every terminal answers and which end the wait. From the answers:
 | Nothing at all | The environment's hints, as before (`TERM`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`) |
 
 `RICH_GRAPHICS`, `RICH_SIXEL` and `RICH_KITTY_PLACEHOLDERS` still win over
-the answers. The header's first row names the protocol in use
+the answers. The header's address row names the protocol in use
 (`PIXELS + KITTY`). The query is asked only from the foreground and only
 when no input is waiting, as the cell-size query always was.
 

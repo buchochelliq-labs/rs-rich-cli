@@ -1,4 +1,4 @@
- 1 edit the lib …
+▌1 edit the lib …
 
 ❯ edit the lib
 
@@ -7,30 +7,30 @@ I'll make three changes to src/lib.rs.
 Wr╭─ Review the edit · +2 −1 ────────────────────────────────────────────────────────────────────────────────────────╮
   │ The agent wants to change src/lib.rs                                                                             │
 Wr│        ⋯ 17 unchanged lines                                                                                      │
-  │ ▌── Hunk 1 · lines 21-22 ─────────────────────────────────────────────────────────────────────────────────────── │
-❯ │ ▌18 18   line 18                                                                                                 │
-  │ ▌19 19   line 19                                                                                                 │
-I'│ ▌20 20   line 20                                                                                                 │
-  │ ▌   21 + inserted after twenty                                                                                   │
-  │ ▌   22 + and another                                                                                             │
-  │ ▌21 23   line 21╭─ Nothing is accepted yet ────────────────────────────────────────────────────╮                 │
-  │ ▌22 24   line 22│ No hunk of this edit is accepted, so there is nothing to write. What should  │                 │
-  │ ▌23 25   line 23│ happen to it?                                                                │                 │
-  │        ⋯ 11 unch│                                                                              │                 │
-  │  ── Hunk 2 · aft│   y  Write every hunk  the agent's text, whole                               │──────────────── │
-  │  35 37   line 35│ ▌ b  Go back  to the review, to decide hunk by hunk                          │                 │
-  │  36 38   line 36│   n  Refuse the write  the agent is told                                     │                 │
-  │  37 39   line 37│                                                                              │                 │
-  │  38    - line 38│ ↑↓ choose   enter confirm   esc deny                                         │                 │
-  │  39 40   line 39╰──────────────────────────────────────────────────────────────────────────────╯                 │
-  │  40 41   line 40                                                                                                 │
-  │                                                                                                                  │
-  │                                                                                                                  │
+  │ ╭─ Hunk 1 · lines 21-22 ───────────────────────────────────────────────────────────────────────────────────────╮ │
+❯ │ │ 18 18   line 18                                                                                              │ │
+  │ │ 19 19   line 19                                                                                              │ │
+I'│ │ 20 20   line 20                                                                                              │ │
+  │ │    21 + inserted after twenty                                                                                │ │
+  │ │    22 + and another                                                                                          │ │
+  │ │ 21 23   line 2╭─ Nothing is accepted yet ────────────────────────────────────────────────────╮               │ │
+  │ │ 22 24   line 2│ No hunk of this edit is accepted, so there is nothing to write. What should  │               │ │
+  │ │ 23 25   line 2│ happen to it?                                                                │               │ │
+  │ ╰───────────────│                                                                              │───────────────╯ │
+  │        ⋯ 11 unch│   y  Write every hunk  the agent's text, whole                               │                 │
+  │ ╭─ Hunk 2 · afte│ ▌ b  Go back  to the review, to decide hunk by hunk                          │───────────────╮ │
+  │ │ 35 37   line 3│   n  Refuse the write  the agent is told                                     │               │ │
+  │ │ 36 38   line 3│                                                                              │               │ │
+  │ │ 37 39   line 3│ ↑↓ choose   enter confirm   esc deny                                         │               │ │
+  │ │ 38    - line 3╰──────────────────────────────────────────────────────────────────────────────╯               │ │
+  │ │ 39 40   line 39                                                                                              │ │
+  │ │ 40 41   line 40                                                                                              │ │
+  │ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
   │                                                                                                                  │
   │                                                                                                                  │
   │ hunk 1 of 2 · 0 of 2 decided                                                                                     │
   │ Nothing accepted yet: a accepts this hunk, A all                                                                 │
-  │ [ ] hunk  a accept  r reject  A R all  y write  n refuse                                                         │
+  │ [ ] hunk   a accept   r reject   A R all   y write   n refuse                                                    │
   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 ╭─ the agent is working (Esc cancels · Enter queues) ──────────────────────────────────────────────────────────────────╮

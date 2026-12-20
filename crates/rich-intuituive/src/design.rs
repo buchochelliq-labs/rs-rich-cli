@@ -53,6 +53,7 @@ use rich::{Color, Style};
 /// | `solid` | The main action's face: text on the primary ground. |
 /// | `accent` | Highlights. |
 /// | `key` | A key in a hint (`[key]q[/] [muted]quit[/]`). |
+/// | `hint` | A label over content that must be read at once (a link's hint, a badge): the page's ink on the accent ground, bold. |
 /// | `success`, `warning`, `error` | States only. |
 /// | `link` | A link's text. |
 /// | `diff-added`, `diff-removed` | The grounds of added and removed lines. |
@@ -95,6 +96,8 @@ pub enum Role {
     Accent,
     /// A key in a hint.
     Key,
+    /// A label over content that must be read at once: a link's hint.
+    Hint,
     /// Done, added.
     Success,
     /// Needs a decision.
@@ -111,7 +114,7 @@ pub enum Role {
 
 impl Role {
     /// Every role, grounds first.
-    pub const ALL: [Role; 24] = [
+    pub const ALL: [Role; 25] = [
         Role::Background,
         Role::Surface,
         Role::Panel,
@@ -123,6 +126,7 @@ impl Role {
         Role::DiffAdded,
         Role::DiffRemoved,
         Role::Solid,
+        Role::Hint,
         Role::Border,
         Role::Text,
         Role::Muted,
@@ -160,6 +164,7 @@ impl Role {
             Role::Solid => "solid",
             Role::Accent => "accent",
             Role::Key => "key",
+            Role::Hint => "hint",
             Role::Success => "success",
             Role::Warning => "warning",
             Role::Error => "error",
@@ -186,6 +191,7 @@ impl Role {
                 | Role::DiffAdded
                 | Role::DiffRemoved
                 | Role::Solid
+                | Role::Hint
         )
     }
 }
@@ -423,7 +429,7 @@ impl Roles {
             solid: pick("#2874ca", "#105cb6"),
             on_solid: "#ffffff".to_string(),
             accent: pick("#f0b35c", "#8f5406"),
-            success: pick("#73d19a", "#16763f"),
+            success: pick("#73d19a", "#126d39"),
             warning: pick("#ecc04e", "#846000"),
             error: pick("#f2777a", "#b92833"),
             link: pick("#8ccaff", "#105cb6"),
@@ -537,6 +543,28 @@ impl Roles {
     }
 
     /// The role's style definition.
+    /// Text on `ink` used as a ground (a hint's label, a search match, a
+    /// gauge's filled part): the page's own colour on it, which is as
+    /// far from an ink as the theme goes. In 16 colours, where the page
+    /// is the terminal's own, black on the dark theme's bright inks and
+    /// bright white on the light theme's dark ones; without colour,
+    /// reverse video. Never a named colour on a named colour where the
+    /// theme has values: a terminal's scheme decides what those look like.
+    pub(crate) fn on_ink(&self, ink: &str) -> String {
+        let named = |ink: &str| Style::parse(ink).is_ok_and(|style| style.color().is_some());
+        if !named(ink) {
+            // No colour to stand on: the mono form.
+            return "reverse".to_string();
+        }
+        match self.background.as_str() {
+            // (The dark 16-colour theme's inks are the bright ones.)
+            "" if self.solid.is_empty() => "reverse".to_string(),
+            "" if named(&self.primary) && self.primary.starts_with("bright_") => on("black", ink),
+            "" => on("bright_white", ink),
+            ground => on(ground, ink),
+        }
+    }
+
     pub(crate) fn definition(&self, role: Role) -> String {
         let ground = |ground: &str| on("", ground);
         match role {
@@ -558,6 +586,7 @@ impl Roles {
             Role::DiffAdded => ground(&self.diff_added),
             Role::DiffRemoved => ground(&self.diff_removed),
             Role::Solid => with("bold", &on(&self.on_solid, &self.solid)),
+            Role::Hint => with("bold", &self.on_ink(&self.accent)),
             Role::Border => on(&self.border, ""),
             Role::Text => on(&self.text, ""),
             Role::Muted => on(&self.muted, ""),
@@ -590,11 +619,7 @@ impl Roles {
         let solid = r.definition(Role::Solid);
         // The ink that reads on an ink used as a ground (a caret, a
         // search match): the page's colour, else black or white.
-        let knockout = match r.background.as_str() {
-            "" => "black",
-            ground => ground,
-        };
-        let caret = on(knockout, &r.primary);
+        let caret = r.on_ink(&r.primary);
         let focus = with("bold", &on(&r.text, &r.selection));
         // A face that must show as a block: on the boost, or, where there
         // is none (16 colours), in reverse video.
@@ -666,11 +691,16 @@ impl Roles {
         put("tag_input.caret", caret.clone());
         put("color_picker.caret", caret.clone());
         put("text_area.placeholder", on(&r.faint, ""));
-        put("text_area.search", on(knockout, &r.warning));
-        put(
-            "text_area.search.current",
-            with("bold", &on(knockout, &r.accent)),
-        );
+        // A mark over text: a link's hint label, a badge that must be seen.
+        let hint = r.definition(Role::Hint);
+        put("highlight", hint.clone());
+        put("text_area.search", r.on_ink(&r.warning));
+        put("text_area.search.current", hint.clone());
+        // A match of a search over content, and the one the search is on.
+        put("find.match", r.on_ink(&r.warning));
+        put("find.current", hint.clone());
+        // The part of a hint's label already typed: quieter, same pair.
+        put("hint.typed", with("dim", &r.on_ink(&r.accent)));
         // Buttons: one row; only the main action is solid.
         put("button", block(&r.text));
         put("button.primary", solid.clone());
@@ -706,7 +736,7 @@ impl Roles {
         put("breadcrumb", on(&r.muted, ""));
         put("breadcrumb.separator", on(&r.faint, ""));
         put("status_bar.gauge.rest", block(&r.text));
-        put("status_bar.gauge", on(knockout, &r.success));
+        put("status_bar.gauge", r.on_ink(&r.success));
         put("marker.selected", on("", &r.warning));
         put("marker.visual", on("", &r.primary));
         put("marker.unset", on("", &r.error));
@@ -770,7 +800,7 @@ impl Roles {
         put("diff.added", r.definition(Role::DiffAdded));
         put("diff.removed", r.definition(Role::DiffRemoved));
         put("inspector.selected", selection);
-        put("inspector.cursor", on(knockout, &r.warning));
+        put("inspector.cursor", r.on_ink(&r.warning));
         put("inspector.flash", r.definition(Role::DiffAdded));
         out
     }
@@ -853,6 +883,9 @@ pub(crate) fn last_resort(name: &str) -> Option<&'static str> {
         "border" => "blue",
         "selection" | "selected" | "selection-blur" | "solid" => "reverse",
         "key" => "bold",
+        "highlight" | "hint" | "find.current" => "bold black on yellow",
+        "find.match" => "black on yellow",
+        "hint.typed" => "dim black on yellow",
         "shadow" | "shadow.dim" => "on grey15",
         "panel.shadow" => "grey35",
         "backdrop" => "dim",

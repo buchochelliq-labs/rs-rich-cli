@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + CELLS   ◀ ▶ ↻   Reader fixture
- file:///noctiluca/fixtures/reader.html
+ ◐ ▌Reader fixture
+ ◀ ▶ ↻  file:///noctiluca/fixtures/reader.html                                  PROJECTION + CELLS
  Plankton                                                                                          ┃
                                                                                                    ┃
  Tiny drifters of the open sea, with light of their own.                                           ┃
@@ -27,4 +27,4 @@ Noctiluca 1 mm                                                                  
  ▀▀▀▀▀                                                                                             ┃
                                                                                                    │
  projection view
- f1 actions | f hints | o open | r reader | q quit
+ f1 actions · f hints · o open · r reader · q quit

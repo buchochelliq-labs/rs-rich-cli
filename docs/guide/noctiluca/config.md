@@ -80,6 +80,13 @@ The command line wins over the file: `--reader` over `[startup] view`,
 | `restore` | boolean | `true` | With no address given, open the last session's tabs again. Off, every start is one tab |
 | `transparent` | boolean | `false` | Where a page sets no background of its own, let the terminal's background show: in the faithful projection (a page with a background keeps it), and in Chrome's pixels, whose transparency Kitty keeps. `--transparent` sets it for one run |
 
+## `[look]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `theme` | `"auto"`, `"tide-dark"`, `"tide-light"`, `"dark"`, `"light"`, `"mono"`, or a palette theme's name (`"nord"`, `"gruvbox"`, `"dracula"`, …) | `"auto"` | The theme of Noctiluca's own rows, dialogs and form widgets, from intuiTUIve's [design language](../intuituive/design.md). `auto` is `tide-light` when the terminal's background is light, `tide-dark` otherwise: the terminal is asked for its background colour (`OSC 11`, a fifth of a second at most), then the `COLORFGBG` variable is read, and with neither it is dark. A page's own colours stay the page's. `--theme NAME` sets it for one run |
+| `stylesheet` | string | none | A [stylesheet](../../formats/stylesheet.md) over the theme, read again when it changes. A relative path starts at the config file's directory, `~/` is the home directory. `--stylesheet FILE` names one for a run |
+
 ## `[search]`
 
 | Key | Type | Default | Meaning |

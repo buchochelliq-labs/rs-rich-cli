@@ -216,6 +216,6 @@ mod tests {
 
     #[test]
     fn markup_is_escaped() {
-        assert_eq!(markup("[red]x[/]"), "\\[red]x\\[/]");
+        assert_eq!(markup("[error]x[/]"), "\\[error]x\\[/]");
     }
 }

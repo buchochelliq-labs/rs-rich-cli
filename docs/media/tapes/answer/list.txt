@@ -2,9 +2,9 @@
 
 Three steps, in order:
 
-
  1 Read the old file from ~/.app.toml.
    Keep its comments: the new reader keeps them too.
+
 
 
 

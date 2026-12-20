@@ -1,5 +1,5 @@
- NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Audio fixture
- https://fixture.example/audio.html
+ ◐ ▌Audio fixture
+ ◀ ▶ ↻  https://fixture.example/audio.html                                          READER + CELLS
          A test tone
          audio: Test tone
           Play   Mute  Volume ━━━━━━━━━━━━━━━●not ready
@@ -27,4 +27,4 @@
 
 
  opening https://fixture.example/audio.html
- f1 actions | f hints | o open | r reader | q quit
+ f1 actions · f hints · o open · r reader · q quit

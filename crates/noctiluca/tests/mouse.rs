@@ -105,16 +105,16 @@ fn a_click_on_a_link_follows_it_and_the_header_goes_back_and_forward() {
         wait_for(&mut driver, "The second page");
         assert_eq!(clicks(&state), 1, "{view:?}");
         // The header's buttons: back, then forward.
-        let header = driver.screen().plain()[0].clone();
+        // (They stand in the address row, the header's second.)
+        let header = driver.screen().plain()[1].clone();
         assert!(header.contains("◀ ▶ ↻"), "{header}");
         let back = rich::cells::cell_len(&header[..header.find('◀').unwrap()]) as u16;
-        driver.click(back, 0);
+        driver.click(back, 1);
         wait_for(&mut driver, "Tiny drifters");
-        driver.click(back + 2, 0);
+        driver.click(back + 2, 1);
         wait_for(&mut driver, "You followed the link");
-        // Reload, and nothing else in the band, keeps the page.
-        driver.click(back + 4, 0);
-        driver.click(back + 1, 0);
+        // Reload keeps the page.
+        driver.click(back + 4, 1);
         wait_for(&mut driver, "You followed the link");
     }
 }
@@ -180,7 +180,7 @@ fn the_address_row_and_the_status_keys_take_clicks() {
     let mut driver = app(Box::new(engine()), options(View::Reader, "reader.html")).driver(100, 30);
     wait_for(&mut driver, "Tiny drifters");
     // The address row edits the address.
-    driver.click(5, 1);
+    driver.click(20, 1);
     wait_for(&mut driver, "Open: an address");
     driver.press("esc");
     // The status bar's keys: `r reader` switches the view.
@@ -188,7 +188,7 @@ fn the_address_row_and_the_status_keys_take_clicks() {
     let at = keys.find("r reader").unwrap_or_else(|| panic!("{keys}"));
     driver.click(rich::cells::cell_len(&keys[..at]) as u16 + 2, 29);
     wait(&mut driver, "the projection", |d| {
-        d.screen().plain()[0].contains("PROJECTION")
+        d.screen().plain()[1].contains("PROJECTION")
     });
     // `F1 actions` opens the actions, and a click there runs one.
     assert!(driver.click_text("actions"));
@@ -228,4 +228,99 @@ fn a_click_selects_a_bookmark_and_a_second_opens_it() {
     wait(&mut driver, "the list closed and a page opened", |d| {
         !screen(d).contains('▸')
     });
+}
+
+/// Hints are how links are followed: their labels and the "hints" badge
+/// read at once in the theme, in both views. They are the theme's `hint`
+/// role, made of its own values: "bold black on yellow" was the
+/// terminal's black on its yellow, grey on mustard in some schemes.
+#[test]
+fn hint_labels_and_the_hints_badge_read_in_the_theme() {
+    use rich_intuituive::design::{Role, contrast};
+    let theme = rich_intuituive::Theme::tide_dark();
+    let hint = theme.role(Role::Hint);
+    let (ink, ground) = (hint.color().unwrap(), hint.bgcolor().unwrap());
+    assert!(contrast(ink, ground).unwrap() >= 7.0);
+    // (Neither is one of the terminal's 16 colours.)
+    for colour in [ink, ground] {
+        assert!(colour.get_truecolor().is_some() && !colour.is_system_defined());
+    }
+    let look = format!("[{}]", hint.definition());
+    for view in [View::Reader, View::Projection] {
+        let mut driver = app(Box::new(engine()), options(view, "reader.html"))
+            .theme(theme.clone())
+            .driver(100, 30);
+        wait_for(&mut driver, "Tiny drifters");
+        driver.press("f");
+        wait_for(&mut driver, "type a label");
+        let styled = rich_intuituive::testing::styled(&driver);
+        // The link's label, and the badge on the status row.
+        let label = styled
+            .lines()
+            .find(|l| l.contains("open sea"))
+            .unwrap_or_else(|| panic!("{view:?}: {styled}"));
+        assert!(
+            label.contains(&format!("{look}\\[a][/]")),
+            "{view:?}: {label}"
+        );
+        let status = styled.lines().find(|l| l.contains("type a label")).unwrap();
+        assert!(
+            status.contains(&format!("{look} hints [/]")),
+            "{view:?}: {status}"
+        );
+        assert!(!styled.contains("black on yellow"), "{view:?}: {styled}");
+    }
+}
+
+/// A reader form on a narrow terminal: a field keeps its columns
+/// whatever its label's length. A label longer than the caption's column
+/// stands above its field (it would otherwise take the row and leave the
+/// field none); a short one shares the row.
+#[test]
+fn a_field_keeps_its_columns_under_any_label_on_a_narrow_terminal() {
+    const SENTENCE: &str = "Your full legal name as it is on the passport";
+    const PHRASE: &str = "Name of the traveller";
+    fn relabel(value: &mut serde_json::Value, to: &str) {
+        match value {
+            serde_json::Value::String(text) if text.trim() == "Name" => {
+                *text = format!("{to} ");
+            }
+            serde_json::Value::Array(items) => items.iter_mut().for_each(|v| relabel(v, to)),
+            serde_json::Value::Object(map) => map.values_mut().for_each(|v| relabel(v, to)),
+            _ => {}
+        }
+    }
+    for label in [SENTENCE, PHRASE] {
+        for width in [24u16, 30, 36, 40, 60, 100] {
+            let engine = engine();
+            {
+                let mut state = engine.state.lock().unwrap();
+                let form = state.pages.get_mut("form").unwrap();
+                relabel(&mut form.dom, label);
+                relabel(&mut form.ax, label);
+            }
+            let mut driver =
+                app(Box::new(engine), options(View::Reader, "form.html")).driver(width, 30);
+            wait_for(&mut driver, "Sign up");
+            let start = &label[..9];
+            wait_for(&mut driver, start);
+            let rows = driver.screen().plain();
+            let all = rows.join("\n");
+            // The field is drawn, with its value.
+            let at = rows
+                .iter()
+                .position(|row| row.contains("Ada"))
+                .unwrap_or_else(|| panic!("no field for {label:?} at {width}:\n{all}"));
+            let named = rows.iter().position(|row| row.contains(start)).unwrap();
+            // Under its label, on a row of its own.
+            assert!(named < at, "{width}:\n{all}");
+            assert!(!rows[at].contains(start), "{width}: {}", rows[at]);
+        }
+    }
+    // A short label shares the row with its field, as before.
+    let mut driver = app(Box::new(engine()), options(View::Reader, "form.html")).driver(40, 30);
+    wait_for(&mut driver, "Ada");
+    let rows = driver.screen().plain();
+    let name = rows.iter().find(|row| row.contains("Name")).unwrap();
+    assert!(name.contains("Ada"), "{name}");
 }

@@ -1,17 +1,21 @@
-//! The header and the status bar, as the PoC drew them:
+//! The header and the status bar, in the theme's roles (no colour is
+//! written here):
 //!
-//! - the header's first row, on a violet band: the browser, the view and
-//!   how pictures reach the terminal, then the page's title; its second
-//!   row, on a dark band, the address;
-//! - the status bar's first row: a message, else the media state
-//!   (`media PLAYING 0:03 / 0:05`), the row in view and the sound; its
-//!   second row the main keys.
+//! - the header's first row, the tab strip: the browser's mark and the
+//!   tabs, the one in front drawn as the theme draws a selection (with
+//!   one tab, the page's title alone, the same way); its second row the address row:
+//!   back, forward and reload, the address, and at the right edge a quiet
+//!   chip with the view and how pictures reach the terminal;
+//! - the status bar's first row: a message, else the view, the media
+//!   state (`media PLAYING 0:03 / 0:05`), the row in view and the sound;
+//!   its second row the main keys, as key hints (the key in the theme's
+//!   `key_hints.key`, what it does in `key_hints.desc`).
 //!
 //! Each row is an intuiTUIve `text` node over the app's signals, so it
 //! follows the page, the view and the media as they change. The mouse
-//! uses them as a toolbar: `◀` `▶` `↻` in the header go back, forward and
-//! reload, the address row edits the address, and each key in the status
-//! bar's second row runs its action.
+//! uses them as a toolbar: `◀` `▶` `↻` in the address row go back,
+//! forward and reload, the rest of that row edits the address, and each
+//! key in the status bar's second row runs its action.
 
 use rich_intuituive::prelude::*;
 
@@ -23,10 +27,10 @@ use crate::clean::{markup, truncate};
 use crate::config::Images;
 use crate::engine::Playback;
 
-/// The header's band.
-const BAND: &str = "white on rgb(53,31,83)";
-/// The address's and the status bar's band.
-const DARK: &str = "rgb(200,203,215) on rgb(24,26,35)";
+/// The chrome's rows: a surface, a step off the page.
+const BAR: &str = "elevation.surface";
+/// Between the parts of a row.
+const DOT: &str = " [key_hints.separator]·[/] ";
 
 /// How the view's pictures reach the terminal, as the header says it:
 /// the protocol in use (`auto` resolved to what the terminal speaks), or
@@ -73,24 +77,24 @@ pub fn clock(seconds: f64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-/// The header's band before its buttons, as plain text: where they start.
-fn band_prefix(b: Browser) -> String {
-    let view = b.view.get().name().to_uppercase();
-    let pixels = pixels_shown(b);
-    format!(" NOCTILUCA   {view} + {pixels}   ")
-}
+/// The address row's buttons, `◀ ▶ ↻`: each one's column, and the action
+/// it runs.
+const BUTTONS: [(usize, &str); 3] = [(1, "back"), (3, "forward"), (5, "reload")];
 
-/// The header's buttons, `◀ ▶ ↻`: each one's column after the band's
-/// prefix, and the action it runs.
-const BUTTONS: [(usize, &str); 3] = [(0, "back"), (2, "forward"), (4, "reload")];
-
-/// The action of the header's button at `column`, if one is there.
-pub fn header_button(b: Browser, column: usize) -> Option<&'static str> {
-    let start = cell_len(&band_prefix(b));
+/// The action of the address row's button at `column`, if one is there.
+pub fn header_button(column: usize) -> Option<&'static str> {
     BUTTONS
         .iter()
-        .find(|(at, _)| column == start + at)
+        .find(|(at, _)| column == *at)
         .map(|(_, id)| *id)
+}
+
+/// The chip at the address row's right edge, as plain text: the view and
+/// how its pictures reach the terminal.
+fn mode_chip(b: Browser) -> String {
+    let view = b.view.get().name().to_uppercase();
+    let pixels = pixels_shown(b);
+    format!(" {view} + {pixels} ")
 }
 
 /// The widest a tab's name is in the strip.
@@ -101,8 +105,8 @@ const TAB_NAME_CELLS: usize = 24;
 /// theme draws a selection: on the `selection` ground, under the bar at
 /// its left edge, with a cell of that ground after its name. The others
 /// are in the theme's `muted`, the lines between them in its `border`: no
-/// colour is named here. When they do not all fit, the tab in front and as many of its neighbours as do
-/// are shown, with the count of the tabs hidden at each end (`‹3`, `2›`):
+/// colour is named here. When they do not all fit, the tab in front and
+/// as many of its neighbours as do are shown, with the count of the tabs hidden at each end (`‹3`, `2›`):
 /// the strip never grows past its width, and the tab in front is always
 /// in it.
 pub fn tab_strip(names: &[&str], active: usize, width: usize) -> String {
@@ -180,31 +184,16 @@ pub fn tab_strip(names: &[&str], active: usize, width: usize) -> String {
     out
 }
 
-/// The header: two rows.
+/// The header: two rows, the tab strip and the address row.
 pub fn header(b: Browser) -> Node {
-    let band = text(move || {
-        let state = b.state.get();
-        let back = if state.can_go_back {
-            "◀"
-        } else {
-            "[dim]◀[/]"
-        };
-        let forward = if state.can_go_forward {
-            "▶"
-        } else {
-            "[dim]▶[/]"
-        };
-        let loading = if state.loading { " [yellow]…[/]" } else { "" };
+    let tabs = text(move || {
         let title = b
             .page
             .with(|p| p.as_ref().map(|p| p.title.clone()))
             .unwrap_or_default();
-        let view = b.view.get().name().to_uppercase();
-        let pixels = markup(&pixels_shown(b));
-        // With more than one tab, the tabs stand where the title does
-        // (the tab in front is named by it), in the columns left.
-        let prefix = cell_len(&band_prefix(b)) + 5 + 3 + usize::from(state.loading) * 2;
-        let room = usize::from(rich_intuituive::viewport().get().0).saturating_sub(prefix);
+        // The tabs, the one in front as the theme draws a selection;
+        // with one tab, its title alone, drawn the same way.
+        let room = usize::from(rich_intuituive::viewport().get().0).saturating_sub(4);
         let strip = b.tabs.with(|t| {
             (t.tabs().len() > 1).then(|| {
                 let names: Vec<&str> = t.tabs().iter().map(|tab| tab.name()).collect();
@@ -213,37 +202,70 @@ pub fn header(b: Browser) -> Node {
         });
         let rest = match strip {
             Some(strip) => strip,
-            None => format!("[bold]{}[/]", markup(&truncate(&title, 80))),
+            None => {
+                let title = match title.trim() {
+                    "" => "Noctiluca".to_string(),
+                    title => truncate(title, room.saturating_sub(2).clamp(4, 80)),
+                };
+                format!("[selection.bar]▌[/][selection]{} [/]", markup(&title))
+            }
         };
-        format!(" [bold]NOCTILUCA[/]   {view} + {pixels}   {back} {forward} ↻{loading}   {rest}")
+        format!(" [primary]◐[/] {rest}")
     })
     .no_wrap()
-    .style(BAND)
+    .style(BAR)
     .fixed(1)
-    .on_click_at(move |cx, column, _| {
-        header_button(b, usize::from(column)).is_some_and(|id| {
-            run(b, id, cx);
-            true
-        })
-    })
     .name("header");
     let address = text(move || {
+        let state = b.state.get();
+        let back = if state.can_go_back {
+            "◀"
+        } else {
+            "[control.disabled]◀[/]"
+        };
+        let forward = if state.can_go_forward {
+            "▶"
+        } else {
+            "[control.disabled]▶[/]"
+        };
+        let loading = if state.loading {
+            " [warning]…[/]"
+        } else {
+            ""
+        };
         let url = b
             .page
             .with(|p| p.as_ref().map(|p| p.url.clone()))
             .unwrap_or_default();
-        format!(" {}", markup(&truncate(&url, 200)))
+        // The chip keeps the right edge; the address has what is left.
+        let chip = mode_chip(b);
+        let width = usize::from(rich_intuituive::viewport().get().0);
+        let before = 8 + usize::from(state.loading) * 2;
+        let room = width.saturating_sub(before + cell_len(&chip) + 2);
+        let url = truncate(&url, room.min(200));
+        let pad = room.saturating_sub(cell_len(&url)) + 1;
+        format!(
+            " {back} {forward} ↻{loading}  {}{}[chip][muted] {} [/][/] ",
+            markup(&url),
+            " ".repeat(pad),
+            markup(chip.trim())
+        )
     })
     .no_wrap()
-    .style(DARK)
+    .style(BAR)
     .fixed(1)
-    // A click edits the address, as Ctrl+L does.
-    .on_click_at(move |cx, _, _| {
-        run(b, "address", cx);
+    // A click on a button runs it; elsewhere it edits the address, as
+    // Ctrl+L does.
+    .on_click_at(move |cx, column, _| {
+        run(
+            b,
+            header_button(usize::from(column)).unwrap_or("address"),
+            cx,
+        );
         true
     })
     .name("address");
-    column([band, address]).fixed(2)
+    column([tabs, address]).fixed(2)
 }
 
 /// The status bar: two rows.
@@ -257,7 +279,7 @@ pub fn status(b: Browser) -> Node {
                 "type a label"
             };
             return format!(
-                " [bold black on yellow] hints [/] {what}: {}  [dim]Esc cancels[/]",
+                " [hint] hints [/] {what}: {}  [muted]Esc cancels[/]",
                 markup(&hints.typed)
             );
         }
@@ -267,7 +289,7 @@ pub fn status(b: Browser) -> Node {
         }
         if let Some(find) = b.find.get() {
             return format!(
-                " find: {}  [dim]{} next · {} previous[/]",
+                " find: {}  [muted]{} next · {} previous[/]",
                 markup(&find),
                 markup(&keys_for("find.next")),
                 markup(&keys_for("find.previous"))
@@ -293,7 +315,7 @@ pub fn status(b: Browser) -> Node {
                 .with(|p| p.as_ref().is_some_and(|p| p.article.is_some()))
         {
             parts.push(format!(
-                "[dim]article: {} reads it[/]",
+                "[muted]article: {} reads it[/]",
                 markup(&keys_for("reader"))
             ));
         }
@@ -303,7 +325,7 @@ pub fn status(b: Browser) -> Node {
         }
         // A page with more than the model reads says so.
         if b.page.with(|p| p.as_ref().is_some_and(|p| p.truncated)) {
-            parts.push("[yellow]page cut: too long to read whole[/]".into());
+            parts.push("[warning]page cut: too long to read whole[/]".into());
         }
         if let Some((node, playback)) = current_media(b) {
             let stalled = crate::app::picture_stalled(b, node);
@@ -317,18 +339,26 @@ pub fn status(b: Browser) -> Node {
         let rows = b.layout.with(|l| l.lines.len());
         let row = b.scroll.get() + 1;
         parts.push(format!("row {row}/{}", rows.max(1)));
-        format!(" {}", parts.join(" | "))
+        format!(" {}", parts.join(DOT))
     })
     .no_wrap()
-    .style(DARK)
+    .style(BAR)
     .fixed(1)
     .name("status");
     let keys = text(move || {
-        let parts: Vec<String> = key_parts(b).into_iter().map(|(text, _)| text).collect();
-        format!(" {}", markup(&parts.join(" | ")))
+        // Each part is its key, then what it does.
+        let parts: Vec<String> = key_parts(b)
+            .into_iter()
+            .map(|(keys, what, _)| {
+                format!(
+                    "[key_hints.key]{}[/] [key_hints.desc]{what}[/]",
+                    markup(&keys)
+                )
+            })
+            .collect();
+        format!(" {}", parts.join(DOT))
     })
     .no_wrap()
-    .style("dim")
     .fixed(1)
     // A click on a key runs its action.
     .on_click_at(move |cx, column, _| {
@@ -342,41 +372,71 @@ pub fn status(b: Browser) -> Node {
     column([state, keys]).fixed(2)
 }
 
-/// The status bar's keys, as it shows them, each with the action it runs
-/// when clicked. The seek pair runs the forward seek.
-fn key_parts(b: Browser) -> Vec<(String, &'static str)> {
+/// The status bar's keys, as it shows them: each one's keys, what it
+/// does, and the action it runs when clicked. The seek pair runs the
+/// forward seek.
+fn key_parts(b: Browser) -> Vec<KeyPart> {
     let keys_for = move |id: &str| b.keymap.with(|k| keys_label(k, id));
+    // The start page has its own: what opens a page, and its mascot.
+    if b.start.get() {
+        let mut parts: Vec<_> = crate::start::KEYS
+            .iter()
+            .map(|(id, what)| (keys_for(id), *what, *id))
+            .filter(|(keys, _, _)| !keys.is_empty())
+            .collect();
+        parts.push(("Tab".to_string(), "the lanternfish", ""));
+        // Too narrow for them all: whole keys go, opening and quitting last.
+        let width = usize::from(b.viewport.get().0);
+        for id in ["", "about", "actions", "bookmarks"] {
+            if key_cells(&parts) <= width {
+                break;
+            }
+            parts.retain(|(_, _, part)| *part != id);
+        }
+        return parts;
+    }
     let mut parts = vec![
-        (format!("{} actions", keys_for("actions")), "actions"),
-        (format!("{} hints", keys_for("hints")), "hints"),
-        (format!("{} open", keys_for("open")), "open"),
-        (format!("{} reader", keys_for("reader")), "reader"),
+        (keys_for("actions"), "actions", "actions"),
+        (keys_for("hints"), "hints", "hints"),
+        (keys_for("open"), "open", "open"),
+        (keys_for("reader"), "reader", "reader"),
     ];
     // With more than one tab, the key to the next.
     if b.tabs.with(|t| t.tabs().len() > 1) {
-        parts.push((format!("{} next tab", keys_for("tab.next")), "tab.next"));
+        parts.push((keys_for("tab.next"), "next tab", "tab.next"));
     }
     if current_media(b).is_some() {
         parts.push((
-            format!("{} play/pause", keys_for("media.play_pause")),
+            keys_for("media.play_pause"),
+            "play/pause",
             "media.play_pause",
         ));
         parts.push((
             format!(
-                "{}/{} seek",
+                "{}/{}",
                 keys_for("media.seek_back"),
                 keys_for("media.seek_forward")
             ),
+            "seek",
             "media.seek_forward",
         ));
-        parts.push((format!("{} mute", keys_for("media.mute")), "media.mute"));
-        parts.push((
-            format!("{} theatre", keys_for("media.theatre")),
-            "media.theatre",
-        ));
+        parts.push((keys_for("media.mute"), "mute", "media.mute"));
+        parts.push((keys_for("media.theatre"), "theatre", "media.theatre"));
     }
-    parts.push((format!("{} quit", keys_for("quit")), "quit"));
+    parts.push((keys_for("quit"), "quit", "quit"));
     fit_keys(parts, usize::from(b.viewport.get().0))
+}
+
+/// A key of the row: its keys, what it does, and the action it runs.
+type KeyPart = (String, &'static str, &'static str);
+
+/// The cells a row of `parts` takes: a space, then the parts ` · ` apart.
+fn key_cells(parts: &[KeyPart]) -> usize {
+    1 + parts
+        .iter()
+        .map(|(keys, what, _)| cell_len(keys) + 1 + cell_len(what))
+        .sum::<usize>()
+        + 3 * parts.len().saturating_sub(1)
 }
 
 /// The actions whose keys leave the row first when it is too narrow for
@@ -396,31 +456,28 @@ const KEYS_TO_DROP: [&str; 8] = [
 ];
 
 /// The keys of `parts` that fit a row `width` cells wide (a space, then
-/// the parts joined by ` | `): whole parts are dropped, in
+/// the parts joined by ` · `): whole parts are dropped, in
 /// [`KEYS_TO_DROP`]'s order, until the rest fit, so none is cut.
-fn fit_keys(mut parts: Vec<(String, &'static str)>, width: usize) -> Vec<(String, &'static str)> {
-    let needs = |parts: &[(String, &'static str)]| {
-        1 + parts.iter().map(|(text, _)| cell_len(text)).sum::<usize>()
-            + 3 * parts.len().saturating_sub(1)
-    };
+fn fit_keys(mut parts: Vec<KeyPart>, width: usize) -> Vec<KeyPart> {
     for id in KEYS_TO_DROP {
-        if needs(&parts) <= width {
+        if key_cells(&parts) <= width {
             break;
         }
-        parts.retain(|(_, part)| *part != id);
+        parts.retain(|(_, _, part)| *part != id);
     }
     parts
 }
 
 /// The action of the key at `column` of the status bar's second row.
 fn key_at(b: Browser, column: usize) -> Option<&'static str> {
-    // After the leading space, the parts joined by " | ".
+    // After the leading space, the parts joined by " · ".
     let mut at = 1;
-    key_parts(b).into_iter().find_map(|(text, id)| {
-        let width = cell_len(&text);
+    key_parts(b).into_iter().find_map(|(keys, what, id)| {
+        let width = cell_len(&keys) + 1 + cell_len(what);
         let hit = (at..at + width).contains(&column);
         at += width + 3;
-        hit.then_some(id)
+        // (A key with no action of its own, `Tab`, takes no click.)
+        (hit && !id.is_empty()).then_some(id)
     })
 }
 
@@ -484,7 +541,7 @@ mod tests {
 
     #[test]
     fn a_row_of_keys_too_wide_drops_whole_keys_and_keeps_actions_and_quit() {
-        let all: Vec<(String, &'static str)> = [
+        let all: Vec<KeyPart> = [
             ("f1 actions", "actions"),
             ("f hints", "hints"),
             ("o open", "open"),
@@ -496,12 +553,15 @@ mod tests {
             ("q quit", "quit"),
         ]
         .into_iter()
-        .map(|(text, id)| (text.to_string(), id))
+        .map(|(text, id): (&'static str, &'static str)| {
+            let (keys, what) = text.rsplit_once(' ').unwrap();
+            (keys.to_string(), what, id)
+        })
         .collect();
         let row = |width: usize| {
             let parts: Vec<String> = fit_keys(all.clone(), width)
                 .into_iter()
-                .map(|(text, _)| text)
+                .map(|(keys, what, _)| format!("{keys} {what}"))
                 .collect();
             format!(" {}", parts.join(" | "))
         };
@@ -539,11 +599,11 @@ mod tests {
         // With more than one tab the row has the key to the next, and
         // it is the first to go: the tabs are in the header.
         let mut tabs = all.clone();
-        tabs.insert(4, ("g/t next tab".to_string(), "tab.next"));
+        tabs.insert(4, ("g/t".to_string(), "next tab", "tab.next"));
         let row = |width: usize| {
             let parts: Vec<String> = fit_keys(tabs.clone(), width)
                 .into_iter()
-                .map(|(text, _)| text)
+                .map(|(keys, what, _)| format!("{keys} {what}"))
                 .collect();
             format!(" {}", parts.join(" | "))
         };

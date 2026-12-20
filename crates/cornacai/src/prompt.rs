@@ -173,14 +173,19 @@ pub(crate) fn prompt(spec: Prompt, pick: impl Fn(&mut Ctx, Option<usize>) + 'sta
                 let pad = " ".repeat(width.saturating_sub(c.key.chars().count()));
                 let note = match c.note.as_str() {
                     "" => String::new(),
-                    note => format!("  [dim]{note}[/]"),
+                    note => format!("  [muted]{note}[/]"),
                 };
-                format!("[b]{}[/]{pad}  {}{note}", markup(&c.key), c.label)
+                format!(
+                    "[key_hints.key]{}[/]{pad}  {}{note}",
+                    markup(&c.key),
+                    c.label
+                )
             })
             .collect()
     };
     let count = choices.len();
     let options = list(move || rows.clone(), selected)
+        // The bar of the design language: the theme gives it its colour.
         .symbol("▌ ")
         .name("prompt.options")
         .autofocus()
@@ -221,20 +226,22 @@ fn keys_row(more: &str) -> Node {
         more => format!("   {more}"),
     };
     let keys = format!(
-        "[b]↑↓[/] [dim]choose[/]   [b]enter[/] [dim]confirm[/]   [b]esc[/] [dim]deny[/]{more}"
+        "[key_hints.key]↑↓[/] [key_hints.desc]choose[/]   [key_hints.key]enter[/] \
+         [key_hints.desc]confirm[/]   [key_hints.key]esc[/] [key_hints.desc]deny[/]{more}"
     );
     text(move || {
         if ready.get() {
             keys.clone()
         } else {
-            "[dim]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
+            "[muted]Keys in a moment: what was typed before this opened is not taken.[/]"
+                .to_string()
         }
     })
 }
 
 /// A hint for [`Prompt::more_keys`]: `key` and what it does.
 pub(crate) fn key_hint(key: &str, what: &str) -> String {
-    format!("[b]{key}[/] [dim]{what}[/]")
+    format!("[key_hints.key]{key}[/] [key_hints.desc]{what}[/]")
 }
 
 #[cfg(test)]

@@ -33,14 +33,17 @@ pub(crate) fn empty_state(
             .iter()
             .map(|(key, what)| {
                 let pad = " ".repeat(width - key.chars().count());
-                format!("[b]{}[/]{pad}   [dim]{what}[/]", markup(key))
+                format!("[b]{}[/]{pad}   [muted]{what}[/]", markup(key))
             })
             .collect::<Vec<_>>()
             .join("\n")
     });
-    let wait = row([spinner("dots").fixed(2), label("[dim]one moment[/]").auto()])
-        .fixed(1)
-        .shown_when(busy);
+    let wait = row([
+        spinner("dots").fixed(2),
+        label("[muted]one moment[/]").auto(),
+    ])
+    .fixed(1)
+    .shown_when(busy);
     let block = column([text(head).auto(), wait, label("").fixed(1), keys.auto()]).auto();
     column([row([block.auto()]).justify(Justify::Center).auto()]).justify(Justify::Center)
 }
@@ -57,17 +60,18 @@ pub(crate) fn welcome(ui: Ui, s: Session, cwd: &Path) -> Node {
     };
     let head = move || {
         let agent = match ui.link.get() {
-            Link::Starting => "[dim]starting the agent…[/]".to_string(),
-            Link::Restarting => "[dim]restarting the agent…[/]".to_string(),
+            Link::Starting => "[muted]starting the agent…[/]".to_string(),
+            Link::Restarting => "[muted]restarting the agent…[/]".to_string(),
             Link::Lost(_) => {
-                "[b red]the agent is not connected[/] [dim]· Ctrl+R starts it again[/]".to_string()
+                "[b][error]the agent is not connected[/][/] [muted]· Ctrl+R starts it again[/]"
+                    .to_string()
             }
             Link::Ready if s.id.with(Option::is_none) => {
-                format!("{} [dim]· opening a session…[/]", markup(&ui.agent.get()))
+                format!("{} [muted]· opening a session…[/]", markup(&ui.agent.get()))
             }
             Link::Ready => match s.mode_name() {
                 Some(mode) => format!(
-                    "{} [dim]· mode[/] {}",
+                    "{} [muted]· mode[/] {}",
                     markup(&ui.agent.get()),
                     markup(&mode)
                 ),
@@ -75,7 +79,7 @@ pub(crate) fn welcome(ui: Ui, s: Session, cwd: &Path) -> Node {
             },
         };
         format!(
-            "[b]Cornacai[/] [dim]{}[/]\n{agent}\n[dim]in[/] {workspace}",
+            "[b]Cornacai[/] [muted]{}[/]\n{agent}\n[muted]in[/] {workspace}",
             env!("CARGO_PKG_VERSION")
         )
     };

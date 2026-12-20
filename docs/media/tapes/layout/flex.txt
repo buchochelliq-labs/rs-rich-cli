@@ -1,4 +1,4 @@
- Explorer │ Sizes │ Flex │ Beyond
+ Explorer │ Sizes │▌Flex │ Beyond
 Start, gap 0                                                                                       ┃
 ╭─ Fixed 20 ───────╮╭─ Percent 20% ───╮╭─ Fix… ─╮                                                  ┃
 │     18 wide      ││     17 wide     ││ 8 wide │                                                  ┃

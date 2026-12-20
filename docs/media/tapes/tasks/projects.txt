@@ -1,4 +1,4 @@
- Tasks   Projects   Timesheet   Calendar                                                           next [none]
+ Tasks  ▌Projects   Timesheet   Calendar                                                           next [none]
 
   Project  Tasks
 ▌ (none)       1

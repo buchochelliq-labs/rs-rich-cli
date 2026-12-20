@@ -1,5 +1,5 @@
- NOCTILUCA   PROJECTION + CELLS   ◀ ▶ ↻   Form fixture
- https://fixture.example/form.html
+ ◐ ▌Form fixture
+ ◀ ▶ ↻  https://fixture.example/form.html                                       PROJECTION + CELLS
  Sign up
 
       Name [Ada_]                  Secret [••••••••]        [ ] Send news
@@ -27,4 +27,4 @@
 
 
  projection view
- f1 actions | f hints | o open | r reader | q quit
+ f1 actions · f hints · o open · r reader · q quit

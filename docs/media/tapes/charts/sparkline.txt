@@ -1,4 +1,4 @@
- Gauge │ Sparkline │ Bars │ Groups │ Chart │ Canvas
+ Gauge │▌Sparkline │ Bars │ Groups │ Chart │ Canvas
 ╭─ Left to right ──────────────────────────────────────────╮╭─ The same values, as bars ───────────╮
 │     ▂▁        ▃█     ▄       ▇ ▁       ▅           ▂ ▆   ││                                      │
 │  ▂ ███        ██     █      ▁█ █       █  ▃  ▆ ▅ ▂ █▂█   ││                                      │

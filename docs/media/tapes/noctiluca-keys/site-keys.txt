@@ -1,5 +1,5 @@
- NOCTILUCA   READER + CELLS   ◀ ▶ ↻   Reader fixture
- https://fixture.example/reader.html
+ ◐ ▌Reader fixture
+ ◀ ▶ ↻  https://fixture.example/reader.html                                         READER + CELLS
      ╭─ Site shortcuts ───────────────────────────────────────────────────────────────────────╮    ┃
      │ ▸          n  link "the second page"  [fixture.example]                                │    ┃
      │                                                                                        │    ┃
@@ -26,5 +26,5 @@
      │ Enter tests · d removes · e binds another key · s: this host or *.host · Esc closes    │    ┃
      ╰────────────────────────────────────────────────────────────────────────────────────────╯    │
          image: A glowing wave                                                                     │
- reader | row 1/28
- f1 actions | f hints | o open | r reader | q quit
+ reader · row 1/28
+ f1 actions · f hints · o open · r reader · q quit

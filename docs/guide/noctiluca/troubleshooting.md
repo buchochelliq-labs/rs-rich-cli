@@ -89,7 +89,7 @@ one is). #890, a live stream's overlay frame hiding its video, is fixed
 in 0.0.27.
 
 **Blocky pictures.** Noctiluca asks your terminal what it can show, and
-falls back to block characters. The header's first row names what it
+falls back to block characters. The header's address row names what it
 uses (`KITTY`, `ITERM2`, `SIXEL` or `CELLS`), and says why where the
 terminal has pixels it cannot use. In a terminal with Kitty graphics,
 Sixel or iTerm2 images that did not answer (some multiplexers swallow
@@ -195,7 +195,7 @@ program's (sound plays on the server). Or run it here with `--ssh HOST`,
 and Chrome makes its requests through the server. See [Over SSH](ssh.md).
 
 **Can I use the mouse?** Yes: click a link or a control, turn the wheel
-to scroll, and click the header's `◀ ▶ ↻`, the address, the keys in the
+to scroll, and click the address row's `◀ ▶ ↻`, the address, the keys in the
 status bar and the rows of a list. See [the mouse](keys.md#the-mouse).
 A drag over text still selects and copies it; `--no-mouse` leaves the
 mouse to your terminal instead.

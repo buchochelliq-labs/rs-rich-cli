@@ -521,7 +521,9 @@ impl Block {
 }
 
 /// `source` rendered by rs-rich's Markdown at `width`, without its blank
-/// last lines.
+/// first and last lines: the view puts one row between blocks, so a
+/// block's own blank rows (a heading's line above, a table's blank top
+/// edge) would make the gaps uneven.
 fn render(console: &Console, source: &str, width: u16, theme: Option<&str>) -> Vec<Vec<Segment>> {
     let mut md = rich::markdown::Markdown::new(source);
     if let Some(theme) = theme {
@@ -537,6 +539,8 @@ fn render(console: &Console, source: &str, width: u16, theme: Option<&str>) -> V
     while lines.last().is_some_and(blank) {
         lines.pop();
     }
+    let lead = lines.iter().take_while(|line| blank(line)).count();
+    lines.drain(..lead);
     lines
 }
 

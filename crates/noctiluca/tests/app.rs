@@ -1176,7 +1176,7 @@ fn a_shops_banner_label_and_shelf_arrows_take_no_rows_of_their_own() {
         .unwrap_or_else(|| panic!("{all}"));
     assert!(rows[banner].contains("[ Accept ]"), "{all}");
     assert!(rows[banner].contains("[ Decline ]"), "{all}");
-    assert!(rows[banner + 1].contains("projection |"), "{all}");
+    assert!(rows[banner + 1].contains("projection ·"), "{all}");
     // The card's label goes in front of its title.
     assert!(all.contains("Sponsored · Tidewell 1.7 L"), "{all}");
     // The header's cart is on the header's row.

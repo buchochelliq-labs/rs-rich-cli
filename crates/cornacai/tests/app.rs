@@ -312,10 +312,7 @@ fn modes_show_by_name_and_change_with_shift_tab_or_the_picker() {
     assert!(screen(&driver).contains("Now in Accept edits mode."));
     // A mode other than the first and plan mode shows as a warning.
     let styled = rich_intuituive::testing::styled(&driver);
-    assert!(
-        styled.contains("[bold yellow] Accept edits [/]"),
-        "{styled}"
-    );
+    assert!(styled.contains("[yellow] Accept edits [/]"), "{styled}");
     // Picked once, it is in Shift+Tab's round: the next is plan mode.
     driver.press("shift+tab");
     wait_for(&mut driver, "mode Plan", WAIT);
@@ -928,7 +925,7 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     };
     let shown = rows(&driver);
     assert!(
-        shown[0].starts_with("[reverse] 1 Session 1   [/]"),
+        shown[0].starts_with("[bold underline] 1 Session 1   [/]"),
         "{}",
         shown[0]
     );
@@ -947,7 +944,7 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     wait_for(&mut driver, "2 Session 2", WAIT);
     wait_for(&mut driver, "Prompt", WAIT);
     assert!(
-        rows(&driver)[0].starts_with(" 1 Session 1   [reverse] 2 Session 2   [/]"),
+        rows(&driver)[0].starts_with(" 1 Session 1   [bold underline] 2 Session 2   [/]"),
         "{}",
         rows(&driver)[0]
     );
@@ -957,7 +954,7 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     assert!(driver.click_text("1 Session 1"));
     driver.settle();
     assert!(!screen(&driver).contains("Answer from two."));
-    assert!(rows(&driver)[0].starts_with("[reverse] 1 Session 1   [/]"));
+    assert!(rows(&driver)[0].starts_with("[bold underline] 1 Session 1   [/]"));
     send(&mut driver, "First");
     wait_for(&mut driver, "Answer from one.", WAIT);
     finish(&mut driver, &handle);
@@ -1560,8 +1557,13 @@ fn a_huge_answer_is_cut_and_the_app_goes_on() {
     wait_for(&mut driver, "Thinking", Duration::from_secs(60));
     // Folded, the thought shows its last line: the note that it was cut.
     wait_for(&mut driver, "Cut at 8 MiB", Duration::from_secs(60));
-    finish(&mut driver, &handle);
+    // The app goes on: the turn ends and the prompt takes the next
+    // message. Looked for while the agent is still there: `finish` closes
+    // it, and from then on the prompt box says the agent disconnected, so
+    // "Prompt" after it showed only when the screen was read between the
+    // turn's end and the disconnection.
     wait_for(&mut driver, "╭─ Prompt", Duration::from_secs(60));
+    finish(&mut driver, &handle);
     assert!(
         started.elapsed() < Duration::from_secs(60),
         "{:?}",
@@ -1705,7 +1707,8 @@ fn the_review_opens_on_its_first_hunk_and_y_can_write_every_hunk() {
     wait_for(&mut driver, "Review the edit · +1 −1", WAIT);
     // A hunk is selected as it opens, headed as a panel.
     let text = screen(&driver);
-    assert!(text.contains("▌── Hunk 1 · line 2"), "{text}");
+    assert!(text.contains("╭─ Hunk 1 · line 2 ─"), "{text}");
+    assert!(text.contains("│ 2   - two"), "{text}");
     // Nothing accepted: `y` asks, and its `y` writes every hunk.
     answer(&mut driver, "y");
     wait_for(&mut driver, "Nothing is accepted yet", WAIT);
@@ -1870,6 +1873,25 @@ fn ctrl_c_asks_before_quitting_and_cancels_a_running_turn() {
     finish(&mut driver, &handle);
 }
 
+/// A cancel asked the moment a prompt is sent, before the prompt (which
+/// goes from a thread of its own) is written: it reaches the agent after
+/// the prompt, not before it, where it would cancel nothing and the turn
+/// would run on under "cancelling…".
+#[test]
+fn a_cancel_right_after_sending_reaches_the_agent_after_the_prompt() {
+    for round in 0..20 {
+        let dir = workspace(&format!("cancel-at-once-{round}"));
+        let (mut driver, handle) = start("cancel.jsonl", &dir);
+        wait_for(&mut driver, "Prompt", WAIT);
+        send(&mut driver, "Do it");
+        // No wait: the turn is open as soon as it is sent.
+        driver.press("ctrl+c");
+        wait_for(&mut driver, "The turn was cancelled.", WAIT);
+        assert!(!driver.is_done());
+        finish(&mut driver, &handle);
+    }
+}
+
 #[test]
 fn a_call_left_open_when_its_turn_ends_stops_spinning() {
     let transcript = turn(&[
@@ -2031,10 +2053,10 @@ fn a_tab_keeps_its_width_while_its_turn_runs() {
             .to_string()
     };
     // The busy mark has its cell whether it shows or not.
-    assert!(styled(&driver).starts_with("[reverse] 1 Session 1   [/]"));
+    assert!(styled(&driver).starts_with("[bold underline] 1 Session 1   [/]"));
     send(&mut driver, "First");
     wait_for(&mut driver, "the agent is working", WAIT);
-    assert!(styled(&driver).starts_with("[reverse] 1 Session 1 … [/]"));
+    assert!(styled(&driver).starts_with("[bold underline] 1 Session 1 … [/]"));
 }
 
 #[test]

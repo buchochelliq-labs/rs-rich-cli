@@ -30,6 +30,10 @@ Options:
   --pty             run the agent's commands on a PTY (else as configured;
                     pipes when a PTY cannot be opened)
   --no-color        draw with attributes only, no colour (as NO_COLOR does)
+  --theme NAME      the theme: auto (by the terminal's background, the
+                    default), tide-dark, tide-light, dark, light, mono, or
+                    a palette theme such as nord (else as configured)
+  --stylesheet FILE a stylesheet over the theme (else as configured)
   --keep-conversations
                     keep each conversation and the prompts typed on disk,
                     beside the session file (else as configured; off)
@@ -61,6 +65,8 @@ struct Args {
     no_write: bool,
     no_terminal: bool,
     no_color: bool,
+    theme: Option<String>,
+    stylesheet: Option<PathBuf>,
     keep_conversations: bool,
     pty: bool,
     resume: Option<String>,
@@ -98,6 +104,17 @@ fn parse(args: &[String]) -> Result<Run, String> {
             "--no-write" => parsed.no_write = true,
             "--no-terminal" => parsed.no_terminal = true,
             "--no-color" => parsed.no_color = true,
+            "--theme" => {
+                let name = value("--theme")?;
+                if !rich_intuituive::Theme::is_choice(&name) {
+                    return Err(format!(
+                        "--theme `{name}`: {}",
+                        crate::config::theme_names()
+                    ));
+                }
+                parsed.theme = Some(name);
+            }
+            "--stylesheet" => parsed.stylesheet = Some(PathBuf::from(value("--stylesheet")?)),
             "--keep-conversations" => parsed.keep_conversations = true,
             "--" => {
                 parsed.agent = Some(it.by_ref().cloned().collect());
@@ -228,7 +245,7 @@ fn start(args: Args) -> Result<(), String> {
     if let Some(path) = &path
         && let Some(moved) = move_from_home(path, &[".config", "cornacai", "config.toml"])
     {
-        notices.push(format!("[yellow]{}[/]", crate::clean::markup(&moved)));
+        notices.push(format!("[warning]{}[/]", crate::clean::markup(&moved)));
     }
     let config = match &path {
         Some(path) => Config::load(path).map_err(|e| e.to_string())?,
@@ -237,9 +254,9 @@ fn start(args: Args) -> Result<(), String> {
     for warning in config.warnings() {
         let what = crate::clean::markup(&warning.text);
         notices.push(if warning.loud {
-            format!("[b red]config.toml:[/] [red]{what}[/]")
+            format!("[b][error]config.toml:[/][/] [error]{what}[/]")
         } else {
-            format!("[yellow]config.toml:[/] {what}")
+            format!("[warning]config.toml:[/] {what}")
         });
     }
     let cwd = match args.cwd {
@@ -278,7 +295,7 @@ fn start(args: Args) -> Result<(), String> {
         if let Some(moved) =
             move_from_home(&path, &[".local", "state", "cornacai", "sessions.jsonl"])
         {
-            notices.push(format!("[yellow]{}[/]", crate::clean::markup(&moved)));
+            notices.push(format!("[warning]{}[/]", crate::clean::markup(&moved)));
         }
         options = options
             .session_file(path)
@@ -289,8 +306,33 @@ fn start(args: Args) -> Result<(), String> {
     }
     let (app, _handle) = app(options.notices(notices));
     // A keys file beside the configuration remaps the bindings by id.
-    let app = match path.as_deref().and_then(Path::parent) {
+    let config_dir = path.as_deref().and_then(Path::parent);
+    let app = match config_dir {
         Some(dir) => app.keymap_file(dir.join("keys.toml")),
+        None => app,
+    };
+    // The look: the flag's theme, else the file's; with neither, the
+    // light theme on a terminal that says its background is light, and
+    // otherwise intuiTUIve's default (which `INTUITUIVE_THEME` may name).
+    // Then the user's stylesheet.
+    let theme = match args.theme.or(config.theme) {
+        Some(name) => rich_intuituive::Theme::chosen(&name),
+        None if rich_intuituive::Theme::terminal_is_dark() == Some(false) => {
+            Some(rich_intuituive::Theme::tide_light())
+        }
+        None => None,
+    };
+    let app = match theme {
+        Some(theme) => app.theme(theme),
+        None => app,
+    };
+    let sheet = match (&args.stylesheet, &config.stylesheet) {
+        (Some(given), _) => Some(crate::config::sheet_path(given, None)),
+        (None, Some(written)) => Some(crate::config::sheet_path(written, config_dir)),
+        (None, None) => None,
+    };
+    let app = match sheet {
+        Some(sheet) => app.stylesheet_file(sheet),
         None => app,
     };
     // `NO_COLOR` (any value but the empty one) or `--no-color`: attributes

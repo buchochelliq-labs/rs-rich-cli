@@ -1,5 +1,5 @@
- Explorer │ Sizes │ Flex │ Beyond
- Fixed │ Percent │ Ratio │ Flex │ Min │ Max
+ Explorer │▌Sizes │ Flex │ Beyond
+ Fixed │ Percent │ Ratio │ Flex │ Min │▌Max
 ←/→ the kind · each block shows the width it got
 
 At most 20, the rest flex

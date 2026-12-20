@@ -194,6 +194,68 @@ Kitty's shared-memory transmission for cheaper video frames.
   merge for it: CI's `public API and SemVer` job checks each crate
   against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
 
+### Cornacai and Noctiluca on the theme system
+
+Both apps draw in the design language's roles: no colour and no reverse
+video is written in their chrome, and a guard test in each crate
+(`tests/roles_guard.rs`, over `intuituive::testing::colour_literals`)
+keeps it so. A page's own colours in Noctiluca are content, and stay the
+page's.
+
+- **A theme and a stylesheet for each app.** `[look] theme` and
+  `[look] stylesheet` in `cornacai/config.toml` and
+  `noctiluca/config.toml`, `--theme NAME` and `--stylesheet FILE` on both
+  command lines. A theme is `auto` (the default), `tide-dark`,
+  `tide-light`, `dark`, `light`, `mono`, or a palette theme (`nord`,
+  `gruvbox`, …). `auto` is `tide-light` where the terminal's background is
+  light and `tide-dark` otherwise: the terminal is asked for its
+  background colour (`OSC 11`, a fifth of a second at most, only when the
+  app owns the terminal), then the `COLORFGBG` variable is read, and with
+  neither the theme is dark.
+- **Cornacai.** The session tabs are the theme's tabs: the selected one a
+  tinted ground under a bar, where it was a reverse-video block. The
+  review of an edit draws each hunk as a panel with its border all round,
+  the one under the cursor in the focus colour. The keys of a prompt and
+  of the review are key hints in the accent, said once. The status bar is
+  a surface. An answer's Markdown has one row between its blocks.
+- **Noctiluca.** The header is a tab strip (the browser's mark and the
+  page's title as the tab in front) over an address row: back, forward
+  and reload, the address, and at the right edge a quiet chip with the
+  view and how pictures reach the terminal. The start page's keys moved
+  from a line of its own to the key row, as on every page. The buttons moved to the
+  address row with them. The status row's parts are `·` apart, and the
+  key row is key hints in the accent. In the reader, a form's labels keep
+  one column and each field starts right after its label, where a label
+  and its field stood a third of the width apart. A label longer than
+  that column stands above its field, so a sentence of a label on a
+  narrow terminal leaves the field its columns.
+- **Hints read in every scheme.** Noctiluca's link hint labels and its
+  find matches were styled `black on yellow`: the terminal's own black
+  on its own yellow, which is grey on mustard in more than one scheme
+  (the theme cannot know a terminal's 16 colours). They are now the
+  theme's new `hint` role (the page's ink on the accent ground, bold) and
+  its `find.match` and `find.current` styles, made of the theme's own
+  values; the "hints" badge and the reader's labels use the role too. A
+  test holds every text-on-a-solid-ground style of both Tide themes to
+  4.5:1 in true colour and in 256 colours, and to naming no terminal
+  colour. It found one below the line: the light theme's success ink
+  (4.49:1 on a raised button), now a step darker.
+- **Cornacai: a cancel asked the moment a prompt is sent** reached the
+  agent before the prompt, which goes from a thread of its own; the
+  agent then had nothing to cancel, and the turn ran on under
+  "cancelling…". The cancel now goes right after the prompt. (This was
+  the Ctrl+C test that failed now and then.)
+- **rs-rich-interact** (additive): `terminal_background()`, the
+  terminal's background colour as it answers `OSC 11`.
+- **rs-rich-intuituive** (additive): `Theme::chosen` (a theme by the name
+  a user gave, `auto` included), `Theme::is_choice`,
+  `Theme::terminal_is_dark`, `design::Role::Hint`,
+  `DiffOptions::hunk_panels`, and `testing::colour_literals` (the colour
+  guard's scan, for an app's own guard). A selected tab has the selection
+  bar in a theme that draws one, in the first cell of its padding. The
+  Markdown view drops a block's blank first rows (a heading's line above,
+  a table's blank top edge), so the gaps between blocks are even.
+
 ### intuiTUIve: a design language and a default theme, "Tide"
 
 Part of the 0.1.1 overhaul. An app that sets no theme looks different
