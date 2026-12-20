@@ -1171,7 +1171,18 @@ impl Dom {
         };
         let document = &snapshot["documents"][0];
         let nodes = &document["nodes"];
-        let parent = ints(&nodes["parentIndex"]);
+        // A parent comes before its child in a snapshot's order. One
+        // that does not (itself, a later node, one the snapshot does not
+        // have) is no parent: every walk up the tree then ends, inside
+        // the nodes there are.
+        let parent: Vec<i64> = ints(&nodes["parentIndex"])
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| match usize::try_from(p) {
+                Ok(at) if at < i => p,
+                _ => -1,
+            })
+            .collect();
         let n = parent.len();
         let column = |key: &str| -> Vec<Value> {
             let mut all = nodes[key].as_array().cloned().unwrap_or_default();
@@ -4486,6 +4497,46 @@ mod tests {
             assert_eq!(page.view_height, 0.0, "{dom}");
             let source = build_source(&snapshot, &mut Revisions::new());
             assert!(source.page.blocks.is_empty(), "{dom}");
+        }
+    }
+
+    /// Found by the same target once the first finding was fixed
+    /// (2026-12-20, locally): a parent index past the nodes, or one that
+    /// is not before its child, was followed up the tree, out of bounds
+    /// or round a cycle. Such a node has no parent.
+    #[test]
+    fn a_parent_that_is_not_before_its_child_is_no_parent() {
+        let strings = json!(["#document", "FORM", "INPUT", "A", "/x"]);
+        for parents in [
+            json!([21, 0, 1, 1]),
+            json!([-1, 9, 1, 1]),
+            json!([-1, 2, 1, 1]),
+            json!([-1, 1, 2, 3]),
+            json!([0, 0, 3, 2]),
+            json!([-1, 0, 1, i64::MAX]),
+            json!([-1, 0, 1, i64::MIN]),
+        ] {
+            let dom = json!({"documents": [{
+                "nodes": {
+                    "parentIndex": parents,
+                    "nodeType": [9, 1, 1, 1],
+                    "nodeName": [0, 1, 2, 3],
+                    "backendNodeId": [1, 2, 3, 4],
+                    "attributes": [[], [], [], [3, 4]],
+                },
+                "layout": {
+                    "nodeIndex": [0, 1, 2, 3],
+                    "bounds": [[0, 0, 800, 600], [0, 0, 800, 40], [0, 0, 200, 20], [0, 20, 200, 20]],
+                    "styles": [[], [], [], []],
+                },
+            }], "strings": strings});
+            let snapshot = PageSnapshot {
+                dom,
+                ax: json!(null),
+            };
+            let page = build(&snapshot, &mut Revisions::new());
+            let _ = page.text();
+            let _ = build_source(&snapshot, &mut Revisions::new());
         }
     }
 
