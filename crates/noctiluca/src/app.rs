@@ -30,6 +30,7 @@ use crate::cdp::CELL;
 use crate::clean::{markup, truncate};
 use crate::config::{Config, Images, Site, Target, View, remove_site_key, save_site_key};
 use crate::engine::{Engine, HistoryStep, MediaOp, NodeId, Playback};
+use crate::history::{History, Tabs};
 use crate::layout::{
     self, Line, LogScroll, Marks, Piece, Projection, hint_labels, matches, scroll_log, to_text,
 };
@@ -76,6 +77,8 @@ pub struct Hints {
 pub struct Options {
     config: Config,
     bookmarks: Bookmarks,
+    history: History,
+    tabs: Tabs,
     url: Option<String>,
     view: Option<View>,
     images: Option<Images>,
@@ -110,6 +113,21 @@ impl Options {
     #[must_use]
     pub fn bookmarks(mut self, bookmarks: Bookmarks) -> Options {
         self.bookmarks = bookmarks;
+        self
+    }
+
+    /// The history ([`History::load`]); else one kept for this run only.
+    #[must_use]
+    pub fn history(mut self, history: History) -> Options {
+        self.history = history;
+        self
+    }
+
+    /// The session's tabs ([`Tabs::load`], restored when no address is
+    /// given, or [`Tabs::fresh`]); else one tab, kept for this run only.
+    #[must_use]
+    pub fn tabs(mut self, tabs: Tabs) -> Options {
+        self.tabs = tabs;
         self
     }
 
@@ -187,6 +205,25 @@ pub struct Browser {
     pub config: Signal<Config>,
     pub keymap: Signal<Keymap>,
     pub bookmarks: Signal<Bookmarks>,
+    /// The pages visited.
+    pub history: Signal<History>,
+    /// The tabs: one page is live, the others are addresses to go back to.
+    pub tabs: Signal<Tabs>,
+    /// Another tab was brought in front and its page is not here yet:
+    /// what the page still shown says is not that tab's.
+    pub tab_switch: Signal<bool>,
+    /// The tabs whose pages are loaded in the browser, by their numbers
+    /// (empty until a second tab is shown): the rest are addresses.
+    pub tabs_live: Signal<Vec<u64>>,
+    /// Where each tab left its page scrolled, by its number.
+    pub tab_scroll: Signal<HashMap<u64, u64>>,
+    /// Each tab's page as it was last read (and its source), by the tab's
+    /// number: shown at once when the tab comes back in front.
+    pub(crate) tab_models: Signal<HashMap<u64, TabModel>>,
+    /// How many times a tab came in front that the tab's worker has not
+    /// taken yet: until it has taken them all, the readings it sends are
+    /// of a page that is not the one in front.
+    pub(crate) tab_wait: Signal<u32>,
     pub images: Signal<Images>,
     /// How images show where no site says otherwise.
     pub images_default: Signal<Images>,
@@ -674,9 +711,10 @@ pub fn availability(b: Browser, id: &str) -> Result<(), String> {
     match id {
         "back" if !state.can_go_back => Err("Nothing to go back to.".into()),
         "forward" if !state.can_go_forward => Err("Nothing to go forward to.".into()),
-        "open_tab" | "tab.next" | "tab.previous" => {
-            Err("One tab for now: tabs come with rs-rich-embed's several pages.".into())
+        "tab.next" | "tab.previous" | "tab.close" if b.tabs.with(|t| t.tabs().len() < 2) => {
+            Err("One tab is open.".into())
         }
+        "tab.reopen" if b.tabs.with(|t| t.closed().is_empty()) => Err("No tab was closed.".into()),
         "hints"
             if !b.page.with(|p| {
                 p.as_ref()
@@ -902,6 +940,25 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
             }
         }
         "bookmarks" => bookmarks_list(b, cx),
+        "history" => history_list(b, cx),
+        "tabs" => tabs_list(b, cx),
+        "open_tab" => open_tab_prompt(b, cx),
+        "tab.next" | "tab.previous" => {
+            let by = if id == "tab.next" { 1 } else { -1 };
+            let from = b.tabs.with_untracked(|t| t.current().id);
+            b.tabs.update(|t| {
+                t.step(by);
+            });
+            show_tab(b, from, cx);
+        }
+        "tab.close" => close_tab(b, b.tabs.with_untracked(|t| t.active()), cx),
+        "tab.reopen" => {
+            let from = b.tabs.with_untracked(|t| t.current().id);
+            b.tabs.update(|t| {
+                t.reopen();
+            });
+            show_tab(b, from, cx);
+        }
         "adapt" => {
             b.faithful.update(|f| *f = !*f);
             if b.faithful.get_untracked() {
@@ -1952,16 +2009,16 @@ fn chooser(
             let first = at.saturating_sub(room.saturating_sub(2));
             let mut out = Vec::new();
             for (i, entry) in all.iter().enumerate().skip(first).take(room) {
-                let mark = if i == at { "[reverse]▸" } else { " " };
+                let mark = if i == at { "[selection]▸" } else { " " };
                 let end = if i == at { "[/]" } else { "" };
                 let body = match &entry.unavailable {
                     None => entry.text.clone(),
-                    Some(why) => format!("[dim]{}  — {}[/]", entry.text, markup(why)),
+                    Some(why) => format!("[muted]{}  — {}[/]", entry.text, markup(why)),
                 };
                 out.push(format!("{mark} {body}{end}"));
             }
             if out.is_empty() {
-                out.push("[dim]Nothing here yet.[/]".into());
+                out.push("[muted]Nothing here yet.[/]".into());
             }
             out.join("\n")
         })
@@ -2386,6 +2443,291 @@ fn bookmarks_list(b: Browser, cx: &mut Ctx) {
     );
 }
 
+/// Another tab came in front (the one numbered `from` was, until now):
+/// show its page. A tab whose page is loaded comes back as it was left;
+/// one with no page gets one, at its address.
+fn show_tab(b: Browser, from: u64, cx: &mut Ctx) {
+    let (tab, url) = b
+        .tabs
+        .with_untracked(|t| (t.current().id, t.current().url.clone()));
+    if tab == from {
+        return;
+    }
+    // Where the tab left is scrolled, and its page as last read, for
+    // when it comes back.
+    let scroll = b.scroll.get_untracked();
+    b.tab_scroll.update(|s| {
+        s.insert(from, scroll);
+    });
+    let left = b
+        .page
+        .with_untracked(Clone::clone)
+        .map(|page| (page, b.source.with_untracked(Clone::clone)));
+    b.tab_models.update(|m| match left {
+        Some(left) => drop(m.insert(from, left)),
+        None => drop(m.remove(&from)),
+    });
+    b.tab_switch.set(true);
+    // What the tab's worker says of a page, until it has taken this
+    // change (and every one before it), is not this tab's: a second
+    // change asked for before the first is answered is still waited for
+    // when the first's answer comes.
+    b.tab_wait.update(|n| *n += 1);
+    // The pixel view's tiles, its scroll target, the field that had the
+    // keyboard and theatre mode are the tab left's: none of them is the
+    // new tab's. Its own pixels come once the worker has it in front.
+    crate::pixel_view::left_tab(b);
+    // The tab's page as it was last read shows at once: the reading from
+    // the browser follows, and replaces it where the page moved on. A tab
+    // with none kept shows an empty page until its own is read, never
+    // the page of the tab left (which would be kept as this tab's, were
+    // it left in turn before its reading came).
+    let (page, source) = b
+        .tab_models
+        .with_untracked(|m| m.get(&tab).cloned())
+        .unwrap_or_else(|| {
+            let title = b.tabs.with_untracked(|t| t.current().title.clone());
+            let empty = Page {
+                url: url.clone(),
+                title,
+                ..Page::default()
+            };
+            (Arc::new(empty), None)
+        });
+    apply_page(b, page, source, cx);
+    let url = if url.is_empty() {
+        "about:blank".to_string()
+    } else {
+        url
+    };
+    let id = b.send(Command::TabShow { from, tab, url });
+    b.after(id, move |result, cx| {
+        b.tab_wait.update(|n| *n = n.saturating_sub(1));
+        // The tab is in front: its pixels are asked for again, in case
+        // its page paints nothing more (the worker shows the frame it
+        // has of this page, and none of another's).
+        if b.tab_wait.get_untracked() == 0 && b.view.get_untracked() == View::Pixels {
+            b.send(Command::Pixels(true));
+        }
+        if let Err(refusal) = result {
+            b.refused(&refusal, cx);
+        }
+    });
+}
+
+/// Close the tab at `index`: its page ends. The tab in front closed, the
+/// one after it (else the one before) comes in front.
+fn close_tab(b: Browser, index: usize, cx: &mut Ctx) {
+    let from = b.tabs.with_untracked(|t| t.current().id);
+    let Some(closed) = b
+        .tabs
+        .with_untracked(|t| t.tabs().get(index).map(|tab| tab.id))
+    else {
+        return;
+    };
+    let mut refused = None;
+    b.tabs.update(|t| refused = t.close(index).err());
+    if let Some(why) = refused {
+        b.say(why.to_string());
+        return;
+    }
+    show_tab(b, from, cx);
+    b.send(Command::TabClose(closed));
+    b.tab_scroll.update(|s| {
+        s.remove(&closed);
+    });
+    b.tab_models.update(|m| {
+        m.remove(&closed);
+    });
+}
+
+/// Ask for an address and open it in a new tab.
+fn open_tab_prompt(b: Browser, cx: &mut Ctx) {
+    prompt(
+        b,
+        "Open in a new tab: an address, a keyword, or words to search",
+        String::new(),
+        cx,
+        move |typed, cx| {
+            let url = b.url();
+            let destination = b.config.with_untracked(|c| {
+                b.bookmarks
+                    .with_untracked(|m| c.destination(&typed, &url, &m.items))
+            });
+            let url = destination.url().to_string();
+            // From the start page there is no page to keep behind the
+            // new one: the address opens in the tab that is there.
+            if b.start.get_untracked() {
+                b.send(Command::Open(url));
+                return;
+            }
+            let from = b.tabs.with_untracked(|t| t.current().id);
+            b.tabs.update(|t| t.open(&url));
+            show_tab(b, from, cx);
+        },
+    );
+}
+
+/// The tabs, in a list: Enter goes to one, `d` closes one.
+fn tabs_list(b: Browser, cx: &mut Ctx) {
+    let items: Rc<dyn Fn() -> Vec<Entry>> = Rc::new(move || {
+        let live = b.tabs_live.get();
+        b.tabs.with(|t| {
+            t.tabs()
+                .iter()
+                .enumerate()
+                .map(|(i, tab)| Entry {
+                    text: format!(
+                        "{}{}  [muted]{}{}[/]",
+                        if i == t.active() {
+                            "[bold]● [/]"
+                        } else {
+                            "  "
+                        },
+                        // (One row each: a long title is cut.)
+                        markup(&crate::clean::truncate(tab.name(), 56)),
+                        markup(&crate::clean::truncate(&tab.url, 44)),
+                        // A tab with no page in the browser says so: it
+                        // opens its address again when shown.
+                        if i == t.active() || live.contains(&tab.id) {
+                            ""
+                        } else {
+                            "  · not loaded"
+                        },
+                    ),
+                    unavailable: None,
+                })
+                .collect()
+        })
+    });
+    let go: Choose = Rc::new(move |i, cx| {
+        let from = b.tabs.with_untracked(|t| t.current().id);
+        b.tabs.update(|t| {
+            t.go(i);
+        });
+        cx.pop();
+        show_tab(b, from, cx);
+    });
+    let close: Choose = Rc::new(move |i, cx| close_tab(b, i, cx));
+    chooser(
+        "Tabs",
+        "Enter goes to it · d closes it · Esc closes",
+        items,
+        vec![("enter", go), ("d", close)],
+        cx,
+    );
+}
+
+/// The history, searched as you type: every word, in the address or the
+/// title. Enter opens the row; Ctrl+D forgets its address.
+fn history_list(b: Browser, cx: &mut Ctx) {
+    cx.modal_with(
+        Size::Percent(90),
+        Size::Percent(85),
+        rich_intuituive::ModalOptions::new().backdrop("dim"),
+        move || {
+            let query = signal(String::new());
+            let selected = signal(0usize);
+            let found = move || -> Vec<(String, String)> {
+                let query = query.get();
+                b.history.with(|h| {
+                    h.search(&query)
+                        .into_iter()
+                        .map(|v| (v.url.clone(), v.title.clone()))
+                        .collect()
+                })
+            };
+            let room = (viewport().get_untracked().1 as usize * 85 / 100)
+                .saturating_sub(5)
+                .max(3);
+            // The columns a row has: the box's, less its border and mark.
+            let wide = (viewport().get_untracked().0 as usize * 90 / 100)
+                .saturating_sub(6)
+                .max(20);
+            let list = text(move || {
+                let all = found();
+                let at = selected.get().min(all.len().saturating_sub(1));
+                let first = at.saturating_sub(room.saturating_sub(2));
+                let mut out: Vec<String> = all
+                    .iter()
+                    .enumerate()
+                    .skip(first)
+                    .take(room)
+                    .map(|(i, (url, title))| {
+                        let (mark, end) = if i == at {
+                            ("[selection]▸", "[/]")
+                        } else {
+                            (" ", "")
+                        };
+                        let name = if title.trim().is_empty() { url } else { title };
+                        // One row each: a long title is cut, and the
+                        // address has what is left.
+                        let name = crate::clean::truncate(name, wide * 6 / 10);
+                        let rest = wide.saturating_sub(rich::cells::cell_len(&name) + 2);
+                        let url = crate::clean::truncate(url, rest.max(8));
+                        format!("{mark} {}  [muted]{}[/]{end}", markup(&name), markup(&url))
+                    })
+                    .collect();
+                if out.is_empty() {
+                    out.push(if query.with(String::is_empty) {
+                        "[muted]No page visited yet.[/]".into()
+                    } else {
+                        "[muted]No page matches.[/]".into()
+                    });
+                }
+                out.join("\n")
+            })
+            .live();
+            let line = text(move || format!("search: {}█", markup(&query.get())));
+            column([
+                line.fixed(1),
+                list.flex(1),
+                label("[muted]type to search · Enter opens · Ctrl+D forgets · Esc closes[/]")
+                    .fixed(1),
+            ])
+            .focusable()
+            .autofocus()
+            .on_any_key(move |cx, key| {
+                let n = found().len();
+                let ctrl = key.modifiers.ctrl;
+                match key.code {
+                    KeyCode::Escape => cx.pop(),
+                    KeyCode::Up => selected.update(|s| *s = s.saturating_sub(1)),
+                    KeyCode::Down => selected.update(|s| *s = (*s + 1).min(n.saturating_sub(1))),
+                    KeyCode::Enter => {
+                        let at = selected.get_untracked().min(n.saturating_sub(1));
+                        if let Some((url, _)) = found().into_iter().nth(at) {
+                            cx.pop();
+                            b.send(Command::Open(url));
+                        }
+                    }
+                    KeyCode::Char('d') if ctrl => {
+                        let at = selected.get_untracked().min(n.saturating_sub(1));
+                        if let Some((url, _)) = found().into_iter().nth(at) {
+                            b.history.update(|h| {
+                                let _ = h.remove(&url);
+                            });
+                        }
+                    }
+                    KeyCode::Backspace => {
+                        query.update(|q| {
+                            q.pop();
+                        });
+                        selected.set(0);
+                    }
+                    KeyCode::Char(c) if !ctrl && !key.modifiers.alt => {
+                        query.update(|q| q.push(c));
+                        selected.set(0);
+                    }
+                    _ => return false,
+                }
+                true
+            })
+            .panel("History")
+        },
+    );
+}
+
 /// A new document's site settings: its view, whether images show, and the
 /// width Chrome lays it out at. (`audio` and `fps` are read, and wait for
 /// the media phase: sound is a switch of the browser's launch.)
@@ -2474,6 +2816,18 @@ fn apply(b: Browser, update: Update, cx: &mut Ctx) {
     apply_pair(b, update, None, cx);
 }
 
+/// A tab's page as last read, and its source.
+pub(crate) type TabModel = (Arc<Page>, Option<crate::model::SourcePage>);
+
+/// Show `page` as a reading of the tab in front, whatever the tab's
+/// worker is still sending.
+fn apply_page(b: Browser, page: Arc<Page>, source: Option<crate::model::SourcePage>, cx: &mut Ctx) {
+    let wait = b.tab_wait.get_untracked();
+    b.tab_wait.set(0);
+    apply_pair(b, Update::Page(page), source, cx);
+    b.tab_wait.set(wait);
+}
+
 fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePage>, cx: &mut Ctx) {
     assert!(
         source
@@ -2492,6 +2846,8 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
         }
     }
     match update {
+        // (A reading of the page a tab switch left behind.)
+        Update::Page(_) if b.tab_wait.get_untracked() > 0 => {}
         Update::Page(page) => {
             let new_document =
                 b.page.with_untracked(|p| p.as_ref().map(|p| p.document)) != Some(page.document);
@@ -2596,6 +2952,31 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             if new_document {
                 apply_site(b, &url);
             }
+            // The tab in front is this page, and the page is a visit.
+            let title = b
+                .page
+                .with_untracked(|p| p.as_ref().map(|p| p.title.clone()))
+                .unwrap_or_default();
+            if new_document && b.tab_switch.get_untracked() {
+                b.tab_switch.set(false);
+                // The tab is back where it was left.
+                let tab = b.tabs.with_untracked(|t| t.current().id);
+                if let Some(row) = b.tab_scroll.with_untracked(|s| s.get(&tab).copied()) {
+                    b.scroll.set(row);
+                }
+            }
+            if !b.tab_switch.get_untracked()
+                && !b.start.get_untracked()
+                && b.tabs.with_untracked(|t| {
+                    let tab = t.current();
+                    tab.url != url || tab.title != title
+                })
+            {
+                b.tabs.update(|t| t.set_current(&url, &title));
+                b.history.update(|h| {
+                    let _ = h.record(&url, &title);
+                });
+            }
         }
         Update::State(state) => {
             b.notice(&state);
@@ -2609,6 +2990,9 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 b.chrome_y.set(metrics.scroll_y)
             }
         }
+        // (Not the end of the wait: this may answer an earlier change
+        // than the last one asked for. The command's own answer is.)
+        Update::Tabs(live) => b.tabs_live.set(live),
         Update::Done(id, result) => {
             let mut then = None;
             b.waiting.update(|w| then = w.remove(&id));
@@ -2630,6 +3014,8 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 ));
             }
         }
+        // (The pixels of the page a tab switch left behind.)
+        Update::Screen(_) if b.tab_wait.get_untracked() > 0 => {}
         Update::Screen(frame) => crate::pixel_view::frame(b, &frame),
         Update::Still(node) => {
             b.pacing.with_untracked(|p| p.borrow_mut().still(node));
@@ -3934,6 +4320,8 @@ pub fn app_with_presentation(
     let Options {
         config,
         bookmarks,
+        history,
+        mut tabs,
         url,
         view,
         images,
@@ -3941,8 +4329,18 @@ pub fn app_with_presentation(
         control,
         graphics_why,
     } = options;
-    let start_page = url.is_none() && config.home.is_none();
+    // With no address asked for, the session's tabs come back, the one
+    // that was in front first. An address asked for opens in a tab of
+    // its own, in front of them.
+    let restored = (url.is_none() && tabs.restorable()).then(|| tabs.current().url.clone());
+    if let Some(url) = &url
+        && tabs.restorable()
+    {
+        tabs.open(url);
+    }
+    let start_page = url.is_none() && restored.is_none() && config.home.is_none();
     let start = url
+        .or(restored)
         .or_else(|| config.home.clone())
         .unwrap_or_else(|| "about:blank".into());
     let images = images.unwrap_or(config.images);
@@ -4087,6 +4485,13 @@ pub fn app_with_presentation(
             config: signal(config),
             keymap: signal(keymap.clone()),
             bookmarks: signal(bookmarks),
+            history: signal(history),
+            tabs: signal(tabs),
+            tab_switch: signal(false),
+            tabs_live: signal(Vec::new()),
+            tab_scroll: signal(HashMap::new()),
+            tab_models: signal(HashMap::new()),
+            tab_wait: signal(0),
             images: images_signal,
             images_default: signal(images),
             viewport: port,
@@ -4409,6 +4814,8 @@ mod tests {
             Options {
                 config: Config::default(),
                 bookmarks: Bookmarks::default(),
+                history: History::default(),
+                tabs: Tabs::default(),
                 url: None,
                 view: Some(View::Projection),
                 images: Some(Images::None),
@@ -4559,6 +4966,8 @@ mod tests {
             Options {
                 config: Config::default(),
                 bookmarks: Bookmarks::default(),
+                history: History::default(),
+                tabs: Tabs::default(),
                 url: Some("product-grid.html".into()),
                 view: Some(View::Projection),
                 images: Some(Images::Ansi),
@@ -4711,6 +5120,8 @@ mod tests {
             Options {
                 config: Config::default(),
                 bookmarks: Bookmarks::default(),
+                history: History::default(),
+                tabs: Tabs::default(),
                 url: Some("reader.html".into()),
                 view: Some(View::Projection),
                 images: Some(Images::None),
@@ -4840,6 +5251,8 @@ mod tests {
             Options {
                 config: Config::default(),
                 bookmarks: Bookmarks::default(),
+                history: History::default(),
+                tabs: Tabs::default(),
                 url: Some("dialog-scroll.html".into()),
                 view: Some(View::Projection),
                 images: Some(Images::None),
@@ -5062,6 +5475,8 @@ mod tests {
             images: Some(Images::Kitty),
             config: Config::default(),
             bookmarks: Bookmarks::default(),
+            history: History::default(),
+            tabs: Tabs::default(),
             tunnel: None,
             control: None,
             graphics_why: None,
@@ -5549,6 +5964,8 @@ mod update_measurements {
         let options = Options {
             config: Config::default(),
             bookmarks: Bookmarks::default(),
+            history: History::default(),
+            tabs: Tabs::default(),
             url: None,
             view: Some(View::Projection),
             images: Some(images),
@@ -5571,6 +5988,39 @@ mod update_measurements {
         driver.settle();
         (driver, b, page, proxy)
     }
+    #[test]
+    fn a_reading_of_the_page_keeps_what_was_typed_before_the_draft_heard_of_it() {
+        // Keys typed into a field change its text at once; its draft
+        // hears of them a moment later. A reading of the page that is
+        // applied between the two is of the page before the keys: the
+        // text stays as typed, and the draft is an edit, not clean.
+        let (mut driver, b, _, proxy) = setup();
+        let seen = Arc::new(std::sync::Mutex::new(None));
+        proxy.run_with({
+            let seen = seen.clone();
+            move |_| {
+                let page = b.page.with_untracked(Clone::clone).unwrap();
+                let control = page
+                    .controls
+                    .iter()
+                    .find(|c| c.role.is_text())
+                    .cloned()
+                    .expect("the fixture's message field");
+                let web = b.web_control(&control);
+                let was = web.text.get_untracked();
+                web.text.set(format!("{was} typed"));
+                // (The reading, before any `on_write` of the field ran.)
+                b.refresh_controls();
+                let dirty = web.draft.borrow().is_dirty();
+                *seen.lock().unwrap() = Some((was, web.text.get_untracked(), dirty));
+            }
+        });
+        driver.settle();
+        let (was, now, dirty) = seen.lock().unwrap().clone().expect("the closure ran");
+        assert_eq!(now, format!("{was} typed"));
+        assert!(dirty, "the draft is an edit");
+    }
+
     #[test]
     fn source_pair_is_atomic_and_external_legacy_replacement_cannot_reuse_it() {
         let (mut driver, b, _, proxy) = setup();

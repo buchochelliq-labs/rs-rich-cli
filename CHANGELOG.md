@@ -109,6 +109,12 @@ Kitty's shared-memory transmission for cheaper video frames.
     (`7777777777775775771y`). Every step is now checked. A duration that
     leaves the years 1 to 9999, which is what a `Date` holds, is now a
     `DateError` (`20000y` gave the year 22026 before).
+  - **noctiluca:** keys typed into a page's text field could be lost. The
+    field's draft heard of them a moment after the keys, and a reading
+    of the page applied between the two found the draft clean and put
+    the field back to the page's value. The reading now takes what is
+    in the field as the draft first. (It was the cause of a test of the
+    search box failing about once in a hundred runs on a busy machine.)
   - **noctiluca:** a page snapshot with no nodes (JSON that is not a
     snapshot) made the page model index out of bounds. It is an empty
     page. A node whose parent index is not before it (a later node, one
@@ -208,6 +214,48 @@ from 0.1.0: that is the point. Nothing in the API was removed.
   and `bad` were.
 - Docs: [the design language](docs/guide/intuituive/design.md), with
   each theme's picture from `docs/tapes/design.tape`.
+
+### Noctiluca: tabs, history, the session
+
+- **Tabs.** `O` opens an address in a new tab; `g t` and `g T` switch,
+  `g x` closes, `g u` reopens the tab closed last, `g l` lists them. A
+  tab in the background stays loaded: it is a page of its own in Chrome,
+  and comes back with its document, its scroll position and its fields'
+  text; a switch shows the tab at once as it was last read, and the
+  reading from Chrome follows. Sound in a background tab plays on; a
+  video with no sound is held by Chrome while its tab is behind and goes
+  on from there when it is back. In the pixel view a tab's pixels are
+  its own: another tab coming in front, the tiles on screen go and the
+  new tab's come with its page's next frame; theatre mode ends, and the
+  keyboard comes back from the page. A new tab's page is set up (scripts off
+  with `--no-js`, the isolated world) before it goes to its address.
+  Eight pages are kept; past that the page
+  longest in the background ends and its tab is its address, marked `not
+  loaded` in the list. With more than one tab, the header shows the tabs
+  in place of the title, the one in front always in view and the hidden
+  ones counted at each end.
+- **History with search.** Every page opened is a visit, kept in
+  `history.tsv`; `g h` searches it as you type, by every word, in the
+  address or the title.
+- **The session comes back.** The tabs open are kept in `session.tsv`
+  and restored, by address, when Noctiluca starts with no address.
+  `[startup] restore = false` and `history = false` turn them off.
+- `Options::history` and `Options::tabs`; the `history` module (`History`,
+  `Tabs`). Not breaking.
+
+### rs-rich-embed: several pages in one `ChromeEngine`
+
+- `ChromeEngine::new_page`, `activate_page`, `close_page`, `page` and
+  `pages`, and `PageId`. Each page is a Chrome target of its own; the one
+  in front is the one every other method is about. A page in the
+  background stays loaded, is not cast, and its events reach no
+  listener. Additive: an engine used with one page works as before.
+- A `DevTools::call` goes to the page that was in front when it was
+  made, whichever page the browser's thread has in front when it sends
+  it: to a background page on its own session, to a page still being
+  opened once it is attached. One made for a page closed since fails
+  with the new `DevToolsError::PageClosed`. A viewport answer from the
+  page left no longer marks the new front page's viewport as applied.
 
 ### Noctiluca: the projection overhaul
 
