@@ -164,6 +164,27 @@ pub const CANVAS_BUSY: Duration = Duration::from_secs(2);
 /// nearest Chrome's view (a page of animated adverts costs no more).
 pub const MAX_LIVE_CANVASES: usize = 4;
 
+/// How long one turn of the tab may spend starting stills: while a video
+/// is cast ([`STILLS_TURN`]) and while none is ([`STILLS_TURN_IDLE`]).
+/// `None` is no limit. A turn always starts one still, whatever the
+/// time, so stills arrive however slow the machine or the browser is; a
+/// test sets the times (none, or no limit) so that what a turn starts
+/// does not depend on the clock.
+#[derive(Clone, Copy, Debug)]
+struct StillsTurn {
+    cast: Option<Duration>,
+    idle: Option<Duration>,
+}
+
+impl Default for StillsTurn {
+    fn default() -> StillsTurn {
+        StillsTurn {
+            cast: Some(STILLS_TURN),
+            idle: Some(STILLS_TURN_IDLE),
+        }
+    }
+}
+
 /// What an action does to its control.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Intent {
@@ -637,6 +658,8 @@ struct Worker<'a> {
     /// The `<img>`s whose put-off fetch was asked for, so each is asked
     /// once ([`Engine::wake_image`]).
     woken: HashSet<NodeId>,
+    /// How long a turn may spend starting stills.
+    turn: StillsTurn,
     /// The pixel view's frames as a fraction of the viewport's size.
     pixel_scale: f64,
     /// Theatre mode's box of the document, while it is on.
@@ -1636,12 +1659,14 @@ impl Worker<'_> {
         // spends at most a frame's slot on stills, the rest wait for the
         // next turn. On a busy page each call takes 50 to 400 ms, and
         // eight stills a turn stopped the frames for 1 to 2.5 s.
-        let began = Instant::now();
-        let budget = if self.frames.on {
-            STILLS_TURN
+        // When this turn's time for stills ends, if it does.
+        let until = if self.frames.on {
+            self.turn.cast
         } else {
-            STILLS_TURN_IDLE
-        };
+            self.turn.idle
+        }
+        .and_then(|budget| Instant::now().checked_add(budget));
+        let over = |until: Option<Instant>| until.is_some_and(|until| Instant::now() >= until);
         let most = STILLS_PER_READ;
         let mut tried = 0;
         let mut shots: Vec<(StillKey, StillRecovery, Rect)> = Vec::new();
@@ -1658,7 +1683,7 @@ impl Worker<'_> {
                 self.originals_pending |= from_file;
                 break;
             }
-            if tried > 0 && began.elapsed() >= budget {
+            if tried > 0 && over(until) {
                 self.stills_pending = true;
                 self.originals_pending |= from_file;
                 break;
@@ -1743,7 +1768,7 @@ impl Worker<'_> {
             }
             self.recovery.insert(key, state);
         }
-        for (key, mut state, bytes) in self.screenshots_of(shots, now, began + budget) {
+        for (key, mut state, bytes) in self.screenshots_of(shots, now, until) {
             if let Some(bytes) = bytes {
                 self.submit_still(
                     page.document,
@@ -1802,17 +1827,19 @@ impl Worker<'_> {
     /// one each. One alone, or a band whose capture cannot be cut, is
     /// captured by its own box.
     ///
-    /// The turn's time for stills ends at `until`: the first capture is
-    /// always taken, and after `until` the boxes left get none, are due
-    /// again at once and wait for another turn ([`Self::stills_pending`]),
+    /// The turn's time for stills ends at `until` (never, when `None`):
+    /// the first capture is always taken, and after `until` the boxes
+    /// left get none, are due again at once and wait for another turn
+    /// ([`Self::stills_pending`]),
     /// so a busy browser's slow captures do not hold the tab's commands
     /// and a video's frames for the sum of them.
     fn screenshots_of(
         &mut self,
         mut shots: Vec<(StillKey, StillRecovery, Rect)>,
         now: Instant,
-        until: Instant,
+        until: Option<Instant>,
     ) -> Vec<(StillKey, StillRecovery, Option<Vec<u8>>)> {
+        let over = || until.is_some_and(|until| Instant::now() >= until);
         shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
         let mut out = Vec::new();
         let mut shots = shots.into_iter().peekable();
@@ -1823,7 +1850,7 @@ impl Worker<'_> {
             out.push((key, state, None));
         };
         while let Some(first) = shots.next() {
-            if captured_any && Instant::now() >= until {
+            if captured_any && over() {
                 self.stills_pending = true;
                 put_off(&mut out, first);
                 for rest in shots.by_ref() {
@@ -1869,7 +1896,7 @@ impl Worker<'_> {
                     Some(bytes) => Some(bytes),
                     // Captures by its own box, of a band that could not
                     // be cut, end with the turn's time too.
-                    None if own > 0 && Instant::now() >= until => {
+                    None if own > 0 && over() => {
                         self.stills_pending = true;
                         put_off(&mut out, (key, state, rect));
                         continue;
@@ -3036,6 +3063,7 @@ fn run_with_source(
         stills_pending: false,
         originals_pending: false,
         woken: HashSet::new(),
+        turn: StillsTurn::default(),
         pixel_scale: 1.0,
         screen_last: None,
         theatre: None,
@@ -3289,6 +3317,12 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            // No limit with no video cast: what a turn of these tests
+            // starts does not depend on the clock.
+            turn: StillsTurn {
+                idle: None,
+                ..StillsTurn::default()
+            },
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -3338,11 +3372,17 @@ mod tests {
                     .resources
                     .insert(format!("https://example.test/{n}.png"), recovery_png());
             }
-            state.resource_cost = Duration::from_millis(50);
         }
         let update = |_: Update| {};
         let (mut worker, _jobs, _done) = recovery_worker(engine, &update);
         worker.read().unwrap();
+        // The turn's time is up after any still while a video is cast,
+        // and never while none is: what a turn starts is then the same
+        // on a slow machine and a fast one.
+        worker.turn = StillsTurn {
+            cast: Some(Duration::ZERO),
+            idle: None,
+        };
         worker.frames.on = true;
         let now = Instant::now();
         worker.capture_stills_at(now);
@@ -3782,19 +3822,17 @@ mod tests {
         let update = |_: Update| {};
         let (mut worker, jobs, done) = recovery_worker(engine, &update);
         worker.read().unwrap();
-        // A busy browser: each capture takes longer than a turn's time for
-        // stills while a video is cast.
-        let cost = STILLS_TURN * 2;
-        state.lock().unwrap().capture_cost = cost;
+        // A busy browser: the turn's time for stills is up after any
+        // capture.
+        worker.turn = StillsTurn {
+            cast: Some(Duration::ZERO),
+            idle: None,
+        };
         worker.frames.on = true;
-        let began = Instant::now();
-        worker.capture_stills_at(began);
-        let spent = began.elapsed();
-        let first = state.lock().unwrap().captures.len();
+        worker.capture_stills_at(Instant::now());
         // One capture, not eight in a row: the tab's turn ends, and its
         // commands and the video's frames are looked at.
-        assert_eq!(first, 1, "captures in the first turn");
-        assert!(spent < cost * 3, "the turn took {spent:?}");
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
         assert!(worker.stills_pending, "the rest are still wanted");
         // The turns after it take the rest, one each.
         let mut turns = 1;
@@ -4481,6 +4519,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -4747,6 +4786,7 @@ mod tests {
                 stills_pending: false,
                 originals_pending: false,
                 woken: HashSet::new(),
+                turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
                 theatre: None,
@@ -5164,6 +5204,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -5269,6 +5310,7 @@ mod tests {
                 stills_pending: false,
                 originals_pending: false,
                 woken: HashSet::new(),
+                turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
                 theatre: None,
@@ -5413,6 +5455,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
@@ -5673,6 +5716,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
             theatre: None,
