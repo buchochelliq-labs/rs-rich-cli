@@ -106,6 +106,9 @@ pub struct FakeState {
     pub woken: Vec<i64>,
     /// Scripted capture bytes or failures, consumed before the default paint.
     pub capture_steps: VecDeque<Option<Vec<u8>>>,
+    /// How long each capture of Chrome's pixels takes: a busy browser's
+    /// are slow.
+    pub capture_cost: std::time::Duration,
     /// Why the browser stopped, as rs-rich-embed's state says it: while it
     /// is set, every call fails as one to a browser that has gone, until a
     /// navigation starts another ([`restarts`](Self::restarts)).
@@ -970,6 +973,10 @@ impl Engine for FakeEngine {
     fn capture(&mut self, _tab: TabId, region: Rect, format: Format) -> io::Result<Frame> {
         // A blue picture of the region's size (or the test's colour), as
         // PNG.
+        let cost = self.lock().capture_cost;
+        if !cost.is_zero() {
+            std::thread::sleep(cost);
+        }
         let paint = {
             let mut state = self.lock();
             state.answers()?;

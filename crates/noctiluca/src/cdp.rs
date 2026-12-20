@@ -1058,24 +1058,77 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
 /// the range over it, when it is drawn. At most 500. A read: it leaves
 /// the page, its selection and its scroll as they were.
 const FIND_SCRIPT: &str = r"q => {
-  const out = [], needle = q.toLowerCase(), range = document.createRange();
-  const walker = document.createTreeWalker(document.body || document.documentElement,
-                                           NodeFilter.SHOW_TEXT);
-  let node;
-  while ((node = walker.nextNode()) && out.length < 500) {
-    const text = node.data, lower = text.toLowerCase();
-    if (lower.length !== text.length) continue;
+  const out = [], range = document.createRange();
+  const needle = q.toLowerCase().replace(/\s+/g, ' ');
+  if (!needle) return out;
+  // The box a text node's line is laid out in: its nearest ancestor that
+  // is not inline. Text nodes next to each other in one such box are one
+  // run of text, whatever inline markup splits them.
+  const boxes = new Map();
+  const boxOf = el => {
+    const seen = [];
+    let at = el;
+    while (at && at.parentElement && !boxes.has(at)) {
+      const display = getComputedStyle(at).display;
+      if (display !== 'inline' && display !== 'contents') break;
+      seen.push(at);
+      at = at.parentElement;
+    }
+    const box = boxes.get(at) || at;
+    for (const one of seen) boxes.set(one, box);
+    return box;
+  };
+  // One run: its characters with white space collapsed as the page
+  // shows it, and the node and offset each came from.
+  const search = nodes => {
+    const chars = [], from = [], offsets = [];
+    for (const node of nodes) {
+      const text = node.data;
+      for (let i = 0; i < text.length; i++) {
+        let c = text[i];
+        if (/\s/.test(c)) {
+          if (chars.length && chars[chars.length - 1] === ' ') continue;
+          c = ' ';
+        }
+        chars.push(c); from.push(node); offsets.push(i);
+      }
+    }
+    const lower = chars.map(c => {
+      const l = c.toLowerCase();
+      return l.length === 1 ? l : c;
+    }).join('');
     let at = 0;
     while ((at = lower.indexOf(needle, at)) >= 0 && out.length < 500) {
-      range.setStart(node, at);
-      range.setEnd(node, at + needle.length);
-      const box = range.getClientRects()[0];
-      if (box && box.width > 0 && box.height > 0)
-        out.push([box.x + scrollX, box.y + scrollY, box.width, box.height,
-                  text.substr(at, needle.length)]);
-      at += needle.length;
+      const last = at + needle.length - 1;
+      range.setStart(from[at], offsets[at]);
+      range.setEnd(from[last], offsets[last] + 1);
+      // The match's first line: its boxes there, as one.
+      let box = null;
+      for (const r of range.getClientRects()) {
+        if (!(r.width > 0 && r.height > 0)) continue;
+        if (!box) { box = {x: r.x, y: r.y, right: r.right, bottom: r.bottom}; continue; }
+        if (r.y >= box.bottom - 1 || r.bottom <= box.y + 1) continue;
+        box.x = Math.min(box.x, r.x); box.right = Math.max(box.right, r.right);
+        box.y = Math.min(box.y, r.y); box.bottom = Math.max(box.bottom, r.bottom);
+      }
+      if (box)
+        out.push([box.x + scrollX, box.y + scrollY, box.right - box.x, box.bottom - box.y,
+                  chars.slice(at, last + 1).join('')]);
+      at = last + 1;
     }
+  };
+  const walker = document.createTreeWalker(document.body || document.documentElement,
+                                           NodeFilter.SHOW_TEXT);
+  let node, run = [], box = null;
+  while ((node = walker.nextNode()) && out.length < 500) {
+    const own = node.parentElement ? boxOf(node.parentElement) : null;
+    if (own !== box) {
+      if (run.length) search(run);
+      run = []; box = own;
+    }
+    run.push(node);
   }
+  if (run.length && out.length < 500) search(run);
   return out;
 }";
 

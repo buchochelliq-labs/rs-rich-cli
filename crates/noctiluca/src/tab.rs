@@ -1743,7 +1743,7 @@ impl Worker<'_> {
             }
             self.recovery.insert(key, state);
         }
-        for (key, mut state, bytes) in self.screenshots_of(shots, now) {
+        for (key, mut state, bytes) in self.screenshots_of(shots, now, began + budget) {
             if let Some(bytes) = bytes {
                 self.submit_still(
                     page.document,
@@ -1801,15 +1801,37 @@ impl Worker<'_> {
     /// whole paint whatever its size, so a row of icons costs one, not
     /// one each. One alone, or a band whose capture cannot be cut, is
     /// captured by its own box.
+    ///
+    /// The turn's time for stills ends at `until`: the first capture is
+    /// always taken, and after `until` the boxes left get none, are due
+    /// again at once and wait for another turn ([`Self::stills_pending`]),
+    /// so a busy browser's slow captures do not hold the tab's commands
+    /// and a video's frames for the sum of them.
     fn screenshots_of(
         &mut self,
         mut shots: Vec<(StillKey, StillRecovery, Rect)>,
         now: Instant,
+        until: Instant,
     ) -> Vec<(StillKey, StillRecovery, Option<Vec<u8>>)> {
         shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
         let mut out = Vec::new();
         let mut shots = shots.into_iter().peekable();
+        let mut captured_any = false;
+        // A box put off to another turn: no failure, due at once.
+        let put_off = |out: &mut Vec<_>, (key, mut state, _): (StillKey, StillRecovery, Rect)| {
+            state.screenshot_due = Some(now);
+            out.push((key, state, None));
+        };
         while let Some(first) = shots.next() {
+            if captured_any && Instant::now() >= until {
+                self.stills_pending = true;
+                put_off(&mut out, first);
+                for rest in shots.by_ref() {
+                    put_off(&mut out, rest);
+                }
+                break;
+            }
+            captured_any = true;
             let mut band = first.2;
             let mut group = vec![first];
             while let Some(next) = shots.peek() {
@@ -1834,6 +1856,7 @@ impl Worker<'_> {
                 .and_then(Result::ok)
                 .and_then(|frame| image::load_from_memory(&frame.bytes).ok())
                 .map(|image| image.to_rgba8());
+            let mut own = 0;
             for (key, mut state, rect) in group {
                 let bytes = match &cut {
                     Some(image) => {
@@ -1844,9 +1867,18 @@ impl Worker<'_> {
                 };
                 let bytes = match bytes {
                     Some(bytes) => Some(bytes),
-                    None => self
-                        .screenshot_bytes(rect, &mut state, now)
-                        .map(|(bytes, _)| bytes),
+                    // Captures by its own box, of a band that could not
+                    // be cut, end with the turn's time too.
+                    None if own > 0 && Instant::now() >= until => {
+                        self.stills_pending = true;
+                        put_off(&mut out, (key, state, rect));
+                        continue;
+                    }
+                    None => {
+                        own += 1;
+                        self.screenshot_bytes(rect, &mut state, now)
+                            .map(|(bytes, _)| bytes)
+                    }
                 };
                 out.push((key, state, bytes));
             }
@@ -3725,6 +3757,58 @@ mod tests {
                 .iter()
                 .all(|m| m.picture.is_some())
         );
+    }
+
+    #[test]
+    fn slow_captures_in_separate_bands_leave_the_rest_for_another_turn() {
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/far", "far", 400.0, 800.0);
+        // Eight pictures, each in a band of its own.
+        for n in 0..8 {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(0.0, 10.0 + f64::from(n) * 3000.0, 16.0, 16.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("far".into(), builder.snapshot());
+            state.current = Some("far".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        // A busy browser: each capture takes longer than a turn's time for
+        // stills while a video is cast.
+        let cost = STILLS_TURN * 2;
+        state.lock().unwrap().capture_cost = cost;
+        worker.frames.on = true;
+        let began = Instant::now();
+        worker.capture_stills_at(began);
+        let spent = began.elapsed();
+        let first = state.lock().unwrap().captures.len();
+        // One capture, not eight in a row: the tab's turn ends, and its
+        // commands and the video's frames are looked at.
+        assert_eq!(first, 1, "captures in the first turn");
+        assert!(spent < cost * 3, "the turn took {spent:?}");
+        assert!(worker.stills_pending, "the rest are still wanted");
+        // The turns after it take the rest, one each.
+        let mut turns = 1;
+        while state.lock().unwrap().captures.len() < 8 && turns < 20 {
+            let before = state.lock().unwrap().captures.len();
+            worker.capture_stills_at(Instant::now());
+            assert!(state.lock().unwrap().captures.len() <= before + 1);
+            turns += 1;
+        }
+        assert_eq!(state.lock().unwrap().captures.len(), 8);
+        assert_eq!(turns, 8);
+        for _ in 0..8 {
+            assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
+        }
     }
 
     #[test]

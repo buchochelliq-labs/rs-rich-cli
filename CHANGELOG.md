@@ -106,7 +106,9 @@ detection. Now:
 - **Find marks the word.** In the pixel view the browser is asked where
   it painted each match, and the label is on the word (it was at the
   start of the word's block); in block characters it is where the
-  terminal's text has the word.
+  terminal's text has the word. A phrase that inline markup splits
+  (`hello <b>world</b>`) is found as one, and a match only the page
+  model has (in a frame the browser's walk does not enter) is kept.
 - **Names follow the page.** The status row's name of the element last
   used is read from the page as it is now: a button the page renames
   (`GO`, then `AGAIN`) is said by its new name.

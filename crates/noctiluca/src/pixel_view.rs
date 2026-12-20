@@ -630,12 +630,24 @@ pub fn selected_text(page: &Page, selection: &Selection) -> String {
 /// Find's matches in the page: each block whose text holds `query`
 /// (whatever its case), top to bottom, with the text from the match on.
 pub fn matches(page: &Page, query: &str) -> Vec<(Rect, String)> {
+    let mut found: Vec<(Rect, String)> = block_matches(page, query)
+        .into_iter()
+        .flat_map(|(_, found)| found)
+        .collect();
+    found.sort_by(reading_order);
+    found
+}
+
+/// [`matches`] by box of text: each box that holds `query`, with its
+/// matches.
+fn block_matches(page: &Page, query: &str) -> Vec<(Rect, Vec<(Rect, String)>)> {
     let needle = query.to_lowercase();
     if needle.is_empty() {
         return Vec::new();
     }
-    let mut found: Vec<(Rect, String)> = Vec::new();
+    let mut out = Vec::new();
     for block in text_boxes(page) {
+        let mut found: Vec<(Rect, String)> = Vec::new();
         let text = block.text();
         let lower = text.to_lowercase();
         // The same place in the text as written, where lower-casing
@@ -656,9 +668,11 @@ pub fn matches(page: &Page, query: &str) -> Vec<(Rect, String)> {
                 word.to_string(),
             ));
         }
+        if !found.is_empty() {
+            out.push((block.rect, found));
+        }
     }
-    found.sort_by(reading_order);
-    found
+    out
 }
 
 /// Where in `rect`, a box of `total` characters of text, the `len`
@@ -715,7 +729,11 @@ pub(crate) fn ask_found(b: Browser) {
 
 /// Where `query` is in `page`: as the browser laid it out when it has
 /// said (`found`, the answer to `Command::FindText`), else by the model's boxes
-/// ([`matches`]), in reading order.
+/// ([`matches`]), in reading order. A box of the model's text that holds
+/// the words and that the browser gave no place in keeps the model's
+/// matches: the browser's walk does not reach every text the model reads
+/// (a frame's, a shadow tree's), so its answer adds to the model's and
+/// does not take from it.
 pub fn places(
     page: &Page,
     query: &str,
@@ -723,6 +741,18 @@ pub fn places(
 ) -> Vec<(Rect, String)> {
     if !query.is_empty() && found.0 == query && !found.1.is_empty() {
         let mut places = found.1.clone();
+        for (block, matched) in block_matches(page, query) {
+            let answered = found.1.iter().any(|(rect, _)| {
+                let (x, y) = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+                x >= block.x - 2.0
+                    && x <= block.right() + 2.0
+                    && y >= block.y - 2.0
+                    && y <= block.bottom() + 2.0
+            });
+            if !answered {
+                places.extend(matched);
+            }
+        }
         places.sort_by(reading_order);
         return places;
     }
@@ -2640,6 +2670,53 @@ mod tests {
         assert_eq!(found[0].1, "glow");
         assert_eq!(found[1].0.x, 300.0);
         assert!(places(&page, "bloom", &said).is_empty());
+    }
+
+    #[test]
+    fn a_match_the_browser_did_not_give_is_kept_from_the_model() {
+        // Two paragraphs that read "hello world"; the first is split by
+        // markup, and the browser's answer has only the second.
+        let block = |y: f64, runs: &[&str]| crate::model::Block {
+            kind: crate::model::BlockKind::Paragraph,
+            runs: runs
+                .iter()
+                .map(|text| crate::model::Run {
+                    text: (*text).to_string(),
+                    ..Default::default()
+                })
+                .collect(),
+            quote: 0,
+            rect: Rect::new(24.0, y, 200.0, 24.0),
+            frame: Rect::new(24.0, y, 600.0, 24.0),
+            node: 1,
+            region: None,
+            stack: Default::default(),
+        };
+        let page = Page {
+            blocks: vec![
+                block(24.0, &["hello ", "world"]),
+                block(64.0, &["hello world"]),
+            ],
+            ..Default::default()
+        };
+        let said = (
+            "hello world".to_string(),
+            vec![(Rect::new(24.0, 66.0, 80.0, 18.0), "hello world".to_string())],
+        );
+        let found = places(&page, "hello world", &said);
+        assert_eq!(found.len(), 2, "{found:?}");
+        // The model's for the first paragraph, the browser's for the second.
+        assert!(found[0].0.y < 60.0);
+        assert_eq!(found[1].0, said.1[0].0);
+        // A block the browser answered for is not doubled.
+        let both = (
+            said.0.clone(),
+            vec![
+                (Rect::new(24.0, 26.0, 80.0, 18.0), "hello world".to_string()),
+                said.1[0].clone(),
+            ],
+        );
+        assert_eq!(places(&page, "hello world", &both).len(), 2);
     }
 
     #[test]
