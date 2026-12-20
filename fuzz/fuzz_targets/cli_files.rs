@@ -48,8 +48,18 @@ fuzz_target!(|data: &[u8]| {
                         .collect()
                 };
                 // A value spelled `--opt=--` adds a `--` earlier; what
-                // followed the first one is still the end, as it was.
-                assert!(tail(&once).ends_with(&tail(&args)));
+                // followed the first one is still the end, as it was. A
+                // `--` after a word that starts with `-` may be that
+                // option's value (`--head --`), which ends nothing: the
+                // parsers take the next word as the value whatever it
+                // is, so what follows is still read as options.
+                let ends = args
+                    .iter()
+                    .position(|word| word == "--")
+                    .is_some_and(|at| at == 0 || !args[at - 1].starts_with('-'));
+                if ends {
+                    assert!(tail(&once).ends_with(&tail(&args)));
+                }
             }
         }
         4 => {
