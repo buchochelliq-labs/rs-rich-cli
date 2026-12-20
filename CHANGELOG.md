@@ -63,6 +63,21 @@ detection. Now:
   figures that change ten times a second, a GO button, a progress bar and
   a meter) with tests of its model, both drawings and, in a real browser,
   a run started by a click and by Enter.
+- **Pictures arrive on a page that never rests.** A page that changes
+  all the time (a feed, a results page still filling) got eight
+  pictures after each reading and none between; now the files it loaded
+  are read while it changes, since a picture's own bytes are right
+  wherever its box went, and Chrome's pixels of the boxes in one band of
+  the page (icons, drawings) are cut from one capture, not one each. On
+  a video site's results page every picture in view was there about two
+  seconds after the results, where it had taken thirty and more.
+- **A picture is not cropped by the shape of the terminal's cells.** A
+  region within a quarter of its picture's shape shows all of it, a
+  little stretched (a gauge keeps the ends of its scale); a region of
+  another shape is the page's own crop, and is filled as before.
+- **Pictures in block characters are quadrants**, two by two pixels a
+  cell, where they were half blocks (`[media] blocks = "half"` keeps
+  those; a picture in a line of text is half blocks always).
 - The live tapes that show the projection with Kitty pictures now name
   `--projection`.
 

@@ -21,7 +21,11 @@
 //!   page loaded (`Page.getResourceContent`, or a `data:` address's own
 //!   bytes), else a still of Chrome's pixels. A decoder thread makes them
 //!   [`Picture`]s (an animated GIF keeps its frames), and the page is
-//!   published again with them.
+//!   published again with them. The files are read while the page is
+//!   changing too (a page that never rests would get none otherwise);
+//!   Chrome's pixels are taken only of a model nothing outdates, the
+//!   boxes of one band of the page cut from one capture
+//!   ([`SHOT_BAND`]).
 //! - **Frames**: while a video plays in a region the view shows, the
 //!   screencast runs and each playing region's frames are cut from it
 //!   ([`crate::video`]), at most thirty a second, or as the app's pacing

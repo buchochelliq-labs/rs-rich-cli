@@ -169,6 +169,7 @@ impl Cells {
 
     /// Draw pictures that are block characters in quadrants (two by two
     /// pixels a cell, in two colours) when `on`, else in half blocks.
+    #[must_use]
     pub fn quadrants(mut self, on: bool) -> Self {
         self.quadrants = on;
         self

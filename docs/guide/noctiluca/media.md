@@ -185,7 +185,7 @@ has no real pixels to show.
 | `kitty` | The Kitty graphics protocol |
 | `sixel` | Sixel |
 | `iterm2` | iTerm2's inline images |
-| `blocks` (or `ansi`) | Block characters, in colour, in any terminal: half blocks for pictures; quadrants or sextants for [the pixel view](#the-pixel-view) (`[media] blocks`) |
+| `blocks` (or `ansi`) | Block characters, in colour, in any terminal: quadrants for pictures (two by two pixels a cell; half blocks with `[media] blocks = "half"`, and always for a picture in a line of text); quadrants or sextants for [the pixel view](#the-pixel-view) |
 | `none` | No pictures: alt text only |
 
 **A mode you name is obeyed.** `--images kitty` draws through Kitty
@@ -231,7 +231,7 @@ one key away everywhere else; `Alt+X` goes to the projection and back.
 |---|---|---|
 | Kitty graphics with placeholders | The pixel view | Real pixels, in row tiles: a scroll sends only the rows that came into view |
 | iTerm2's inline images, or Sixel | The projection, with real pictures | Real pixels, in tiles: these protocols cannot move a picture already drawn, so a scroll draws the page again |
-| No graphics | The projection, with pictures in half blocks | Block characters for colours and pictures, and **the page's text as terminal text** |
+| No graphics | The projection, with pictures in quadrants | Block characters for colours and pictures, and **the page's text as terminal text** |
 
 `[startup] view`, `--projection`, `--reader` or a site's `view` choose
 another first view. The projection stays the first view where there are
