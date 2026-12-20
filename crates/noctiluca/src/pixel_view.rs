@@ -1050,6 +1050,9 @@ pub fn text_layer(
         dim: bool,
         /// Where its first line's middle is in the view, in CSS pixels.
         first: f64,
+        /// The other row a single line's ink is on, when Chrome drew it
+        /// across two rows.
+        also: Option<usize>,
     }
     let (cw, ch) = (f64::from(CELL.0), f64::from(CELL.1));
     // A box's cells: its first column and row, its width and height, and
@@ -1148,6 +1151,9 @@ pub fn text_layer(
             } else {
                 y + ch / 2.0
             },
+            also: single
+                .then(|| other_row(y, text_box.rect.height, middle, rows))
+                .flatten(),
         });
     }
     // A button or a link whose words are not in any box (drawn by the
@@ -1189,6 +1195,7 @@ pub fn text_layer(
             italic: false,
             dim: false,
             first: y + control.rect.height / 2.0,
+            also: None,
         });
     }
     // A text field has no box: its value, or its name, where it is.
@@ -1218,11 +1225,14 @@ pub fn text_layer(
             italic: false,
             dim,
             first: y + control.rect.height / 2.0,
+            also: None,
         });
     }
     // Which box claims each cell: a later one (nested deeper, painted
     // later) over an earlier one.
     const FREE: usize = usize::MAX;
+    // A cell of a meter's or a progress bar's native bar: no text's.
+    const BAR: usize = usize::MAX - 1;
     let mut claim = vec![vec![FREE; cols]; rows];
     for (index, b) in boxes.iter().enumerate() {
         for line in claim.iter_mut().skip(b.row).take(b.height) {
@@ -1230,6 +1240,149 @@ pub fn text_layer(
                 *cell = index;
             }
         }
+    }
+    // The page's meters and progress bars, each as a bar of cells on the
+    // row its middle is on: its label before it, its reading after.
+    struct Bar {
+        row: usize,
+        /// The first cell written: the label's, or the bar's.
+        from: usize,
+        /// The first cell the frame's own picture of it is wiped from.
+        wipe: usize,
+        /// The rows its box is on.
+        rows: (usize, usize),
+        /// The first column of its box.
+        origin: usize,
+        label: String,
+        lit: usize,
+        len: usize,
+        readout: String,
+        colour: Option<[u8; 3]>,
+    }
+    let mut bars_drawn: Vec<Bar> = Vec::new();
+    for indicator in &page.indicators {
+        // A drawing given a meter's role is the page's own picture of it,
+        // and a rating its stars: the frame shows those.
+        if indicator.media.is_some()
+            || indicator.kind == crate::model::IndicatorKind::Rating
+            || indicator.rect.is_empty()
+            || under_a_bar(&indicator.rect)
+        {
+            continue;
+        }
+        let Some((column, _, width, _, middle, y)) = placed(&indicator.rect) else {
+            continue;
+        };
+        let len = width.max(crate::indicator::MIN_BAR);
+        if column + len > cols {
+            continue;
+        }
+        // The rows its picture is on: its box's, and a row its edge is
+        // within a pixel of the frame of (the frame is drawn small, so
+        // an edge runs that far).
+        let smear = 1.0 / CELLS_SCALE;
+        let first_row = (((y - smear) / ch).floor().max(0.0) as usize).min(middle);
+        let end_row = (((y + indicator.rect.height + smear) / ch).ceil().max(0.0) as usize)
+            .clamp(middle + 1, rows);
+        // Where its line of the page starts: the left edge of the
+        // smallest block it is in.
+        let left = page
+            .blocks
+            .iter()
+            .filter(|block| {
+                let (x, y) = (
+                    indicator.rect.x + indicator.rect.width / 2.0,
+                    indicator.rect.y + indicator.rect.height / 2.0,
+                );
+                // Its own box is no line of the page.
+                block.rect.width > indicator.rect.width * 1.05
+                    && x >= block.rect.x
+                    && x < block.rect.right()
+                    && y >= block.rect.y
+                    && y < block.rect.bottom()
+            })
+            .min_by(|a, b| {
+                (a.rect.width * a.rect.height)
+                    .partial_cmp(&(b.rect.width * b.rect.height))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|block| block.rect.x)
+            // In no block: where the page's text starts.
+            .or_else(|| {
+                page.blocks
+                    .iter()
+                    .filter(|block| !block.rect.is_empty())
+                    .map(|block| block.rect.x)
+                    .min_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
+            })
+            .map_or(0, |x| ((x / cw).round().max(0.0) as usize).min(column));
+        let origin = column;
+        let free_before = claim[middle][..column]
+            .iter()
+            .rev()
+            .take_while(|c| **c == FREE)
+            .count();
+        let label = if indicator.label_in_text {
+            String::new()
+        } else {
+            one_line(&indicator.label)
+        };
+        // The label ends a cell before the bar, where Chrome has it, when
+        // the cells there are no other text's.
+        // A label wider in cells than the page drew it starts where the
+        // line does, and the bar after it.
+        let label_cells = cell_len(&label);
+        let (from, label) = if label.is_empty() {
+            (column, label)
+        } else if column - free_before <= left && left + label_cells + 1 + len <= cols {
+            (left.max(column.saturating_sub(label_cells + 1)), label)
+        } else if free_before > label_cells {
+            (column - label_cells - 1, label)
+        } else {
+            (column, String::new())
+        };
+        let column = if label.is_empty() {
+            column
+        } else {
+            from + label_cells + 1
+        };
+        let lit = match indicator.share() {
+            Some(share) => ((share.clamp(0.0, 1.0) * len as f64).round() as usize).min(len),
+            None => (len / 4).max(1),
+        };
+        let room = cols - (column + len);
+        let mut readout = format!(" {}", one_line(&range_readout(indicator)));
+        if cell_len(&readout) > room {
+            readout = cut_cells(&readout, room);
+        }
+        // The page's own label is somewhere before the bar: its picture
+        // goes with it, as far as twice the label's length.
+        let wipe = if label.is_empty() {
+            column
+        } else {
+            column - free_before.min(2 * label_cells + 2)
+        };
+        let end = (column + len + cell_len(&readout)).min(cols);
+        for cell in claim[middle].iter_mut().take(end).skip(wipe.min(from)) {
+            *cell = BAR;
+        }
+        bars_drawn.push(Bar {
+            row: middle,
+            from,
+            wipe: wipe.min(from),
+            rows: (first_row, end_row),
+            origin,
+            label,
+            lit,
+            len,
+            readout,
+            colour: match crate::indicator::colour(indicator) {
+                "green" => Some([46, 160, 67]),
+                "yellow" => Some([210, 153, 34]),
+                "red" => Some([207, 34, 46]),
+                _ => None,
+            },
+        });
     }
     // The cells that hold a word's character, so two boxes side by side
     // keep a space between their words.
@@ -1315,6 +1468,32 @@ pub fn text_layer(
                                 italic: false,
                             });
                             start = None;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            // A single line Chrome drew across two rows leaves its other
+            // half on the row beside the one it is written on.
+            if let Some(row) = b.also {
+                let cells = b.lines.first().map_or(0, |l| cell_len(l));
+                let width = span.min(2 * cells + 2);
+                let mut from = None;
+                for column in b.column..=(b.column + width).min(cols) {
+                    let mine = column < (b.column + width).min(cols) && claim[row][column] == FREE;
+                    match (mine, from) {
+                        (true, None) => from = Some(column),
+                        (false, Some(start)) => {
+                            out.push(TextRun {
+                                row,
+                                column: start,
+                                text: " ".repeat(column - start),
+                                fg,
+                                bg: ground,
+                                bold: false,
+                                italic: false,
+                            });
+                            from = None;
                         }
                         _ => {}
                     }
@@ -1408,7 +1587,124 @@ pub fn text_layer(
             }
         }
     }
+    for bar in bars_drawn {
+        let end = bar.from.max(bar.wipe) + cell_len(&bar.label) + 1 + bar.len;
+        // The colour around it: the frame's on its row just after its
+        // picture, or just before it, where the bar's own picture is not.
+        let after = end + cell_len(&bar.readout) + 1;
+        let beside = if after + 3 <= cols {
+            (after, 3)
+        } else if bar.wipe >= 2 {
+            (bar.wipe - 2, 2)
+        } else {
+            (bar.wipe, (end - bar.wipe).min(cols - bar.wipe))
+        };
+        let ground = ground(cells, (beside.0, bar.row), (beside.1, 1), None)
+        .or_else(|| page.background.as_deref().and_then(css_rgb))
+        .unwrap_or([255, 255, 255]);
+        let ink = readable(None, ground);
+        let mix = |a: [u8; 3], b: [u8; 3], part: u16| {
+            [0, 1, 2].map(|c| ((u16::from(a[c]) * part + u16::from(b[c]) * (4 - part)) / 4) as u8)
+        };
+        let mut run = |row: usize, column: usize, text: String, fg: [u8; 3], bold: bool| {
+            if !text.is_empty() && column < cols {
+                out.push(TextRun {
+                    row,
+                    column,
+                    text,
+                    fg,
+                    bg: ground,
+                    bold,
+                    italic: false,
+                });
+            }
+        };
+        // The frame's picture of the bar and of its label, wiped on every
+        // row of its box where no text is.
+        let bar_at = if bar.label.is_empty() {
+            bar.from
+        } else {
+            bar.from + cell_len(&bar.label) + 1
+        };
+        let last = (bar_at + bar.len + cell_len(&bar.readout)).min(cols);
+        for row in bar.rows.0..bar.rows.1 {
+            let mut from = None;
+            for column in bar.wipe..=last {
+                let mine = column < last
+                    && (row == bar.row || claim[row][column] == FREE)
+                    && (row == bar.row || column >= bar.origin.min(bar_at));
+                match (mine, from) {
+                    (true, None) => from = Some(column),
+                    (false, Some(start)) => {
+                        run(row, start, " ".repeat(column - start), ink, false);
+                        from = None;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        run(bar.row, bar.from, bar.label.clone(), ink, true);
+        run(
+            bar.row,
+            bar_at,
+            "━".repeat(bar.lit),
+            bar.colour.unwrap_or(ink),
+            false,
+        );
+        run(
+            bar.row,
+            bar_at + bar.lit,
+            "━".repeat(bar.len - bar.lit),
+            mix(ink, ground, 1),
+            false,
+        );
+        run(bar.row, bar_at + bar.len, bar.readout.clone(), ink, false);
+    }
     out
+}
+
+/// What a meter or a progress bar says after its bar: the page's words
+/// for its value, else its share for a range of 0 to 1 or 0 to 100, else
+/// its value and its range (`8 of 10`, `40 (20 to 80)`).
+pub fn range_readout(indicator: &crate::model::Indicator) -> String {
+    let worded = indicator.text.as_deref().is_some_and(|t| !t.trim().is_empty());
+    let share_like = indicator.min == 0.0 && (indicator.max == 1.0 || indicator.max == 100.0);
+    match indicator.value {
+        Some(value) if !worded && !share_like => {
+            let number = crate::model::number_text;
+            if indicator.min == 0.0 {
+                format!("{} of {}", number(value), number(indicator.max))
+            } else {
+                format!(
+                    "{} ({} to {})",
+                    number(value),
+                    number(indicator.min),
+                    number(indicator.max)
+                )
+            }
+        }
+        _ => indicator.readout(),
+    }
+}
+
+/// The other row the ink of a single line is on: a line whose box starts
+/// `y` CSS pixels down the view and is `height` tall, written on row
+/// `middle`. Its ink is the middle seven tenths of its box; a row that
+/// holds two pixels of it or more is one it is on.
+fn other_row(y: f64, height: f64, middle: usize, rows: usize) -> Option<usize> {
+    let ch = f64::from(CELL.1);
+    if height > 1.6 * ch {
+        return None;
+    }
+    let (ink_top, ink_bottom) = (y + 0.15 * height, y + 0.85 * height);
+    let (top, bottom) = (middle as f64 * ch, (middle + 1) as f64 * ch);
+    if top - ink_top >= 2.0 && middle > 0 {
+        Some(middle - 1)
+    } else if ink_bottom - bottom >= 2.0 && middle + 1 < rows {
+        Some(middle + 1)
+    } else {
+        None
+    }
 }
 
 /// How far apart, in CSS pixels, the first lines of two boxes may be and
