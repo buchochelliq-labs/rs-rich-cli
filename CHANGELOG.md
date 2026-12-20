@@ -492,13 +492,6 @@ fields, and the new rules are additions.
   to the box's columns, no longer wrapped into lines that read as the
   page's prose. A small picture's name, which is the picture, still
   takes the rows it has.
-- **Chrome's pixels of a picture's box taken before the picture painted
-  are not the picture.** Where a picture's file cannot be read and
-  Chrome's pixels of its box stand in, a capture of a box of three rows
-  and more that is only the page's ground (one colour, give or take a
-  lighter band) is taken again, for about ten seconds, instead of being
-  drawn as a near-white box; a box that stays its ground ends with
-  nothing to show.
 - **`captions` is off by default.** A picture's alt text stands in its
   box until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.

@@ -1065,14 +1065,9 @@ impl Engine for FakeEngine {
         };
         let (w, h) = (region.width.max(1.0) as u32, region.height.max(1.0) as u32);
         let mut image = image::RgbImage::from_pixel(w, h, image::Rgb(paint));
-        // A stand-in for a picture, not a blank still: its last pixel is
-        // another colour, so it is not taken for a load that ended empty
-        // or for a box's ground before its picture painted.
-        image.put_pixel(
-            w - 1,
-            h - 1,
-            image::Rgb([paint[0], paint[1], paint[2] ^ 0x40]),
-        );
+        // A stand-in for a picture, not a blank still: its last pixel is a
+        // shade off, so it is not taken for a load that ended empty.
+        image.put_pixel(w - 1, h - 1, image::Rgb([paint[0], paint[1], paint[2] ^ 1]));
         let mut bytes = Vec::new();
         image
             .write_to(
