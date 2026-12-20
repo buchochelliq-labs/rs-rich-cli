@@ -87,9 +87,14 @@ lines say a reading of the page was refused (no video frame runs while
 one is). #890, a live stream's overlay frame hiding its video, is fixed
 in 0.0.27.
 
-**Blocky pictures.** By default Noctiluca picks what your terminal can
-show, and falls back to half blocks. In a terminal with Kitty graphics,
-Sixel or iTerm2 images, name it with `--images` (or `[media] images`).
+**Blocky pictures.** Noctiluca asks your terminal what it can show, and
+falls back to block characters. The header's first row names what it
+uses (`KITTY`, `ITERM2`, `SIXEL` or `CELLS`), and says why where the
+terminal has pixels it cannot use. In a terminal with Kitty graphics,
+Sixel or iTerm2 images that did not answer (some multiplexers swallow
+the question), name the protocol with `--images` (or `[media] images`):
+a named mode is obeyed. See [how pictures reach your
+terminal](media.md#how-pictures-reach-your-terminal).
 
 **No sound.** Sound is on by default, except when Noctiluca runs over SSH
 (it plays where Chrome runs, which is then the server): there `--audio`

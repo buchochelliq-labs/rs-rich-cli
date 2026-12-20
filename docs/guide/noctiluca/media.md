@@ -181,64 +181,133 @@ has no real pixels to show.
 
 | Mode | What you get |
 |---|---|
-| `auto` (the default; config only) | What your terminal likely speaks: Kitty graphics in Kitty and Ghostty, iTerm2's images in iTerm2 and WezTerm, Sixel where it looks supported, and half blocks anywhere else |
+| `auto` (the default; config only) | What your terminal says it has. Noctiluca asks it at start-up (below), and falls back on the environment's hints where it does not answer |
 | `kitty` | The Kitty graphics protocol |
 | `sixel` | Sixel |
 | `iterm2` | iTerm2's inline images |
-| `ansi` | Half blocks: two pixels a cell, in colour, in any terminal |
+| `blocks` (or `ansi`) | Block characters, in colour, in any terminal: half blocks for pictures; quadrants or sextants for [the pixel view](#the-pixel-view) (`[media] blocks`) |
 | `none` | No pictures: alt text only |
 
-Kitty image placement requires Unicode placeholders as well as the graphics protocol.
-WezTerm defaults to iTerm2 inline images; forcing Kitty requires placeholder support.
-Multiplexers may block or alter graphics transport, so use half blocks when
-passthrough is unavailable. A forced mode cannot add a missing terminal feature.
+**A mode you name is obeyed.** `--images kitty` draws through Kitty
+graphics whatever the terminal answered, in WezTerm, inside tmux and over
+SSH: you know your terminal. It cannot add a feature the terminal lacks
+(Kitty's pictures are placed with Unicode placeholders, which kitty and
+Ghostty have), so a wrong mode shows nothing where pictures should be.
+
+**Without one, the terminal is asked.** Before it takes the screen,
+Noctiluca sends four questions and waits at most 0.4 seconds for the
+answers: a Kitty graphics query, the terminal's name and version
+(`XTVERSION`), its cell size in pixels, and its device attributes, which
+every terminal answers and which end the wait. From the answers:
+
+| The terminal answers | Pictures |
+|---|---|
+| The Kitty query, and names itself kitty or Ghostty | Kitty graphics |
+| That it is iTerm2 or WezTerm | iTerm2's inline images (with Sixel to step down to, where listed) |
+| Sixel in its device attributes (foot, xterm built with it, a tmux that has it) | Sixel |
+| The Kitty query, but is no terminal known to have placeholders, and lists no Sixel | Block characters. The header says why: `CELLS (… Kitty graphics without Unicode placeholders, no Sixel)` |
+| Nothing but its device attributes | Block characters |
+| Nothing at all | The environment's hints, as before (`TERM`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`) |
+
+`RICH_GRAPHICS`, `RICH_SIXEL` and `RICH_KITTY_PLACEHOLDERS` still win over
+the answers. The header's first row names the protocol in use
+(`PIXELS + KITTY`). The query is asked only from the foreground and only
+when no input is waiting, as the cell-size query always was.
+
 Ghostty 1.4 supports native Kitty animation; older or unknown Ghostty versions
 use software frame stepping. A byte budget falls back only through formats
-known to be supported by the selected terminal.
-
-If pictures come out as half blocks in a terminal that can do better,
-name its protocol. A site's table can turn pictures off there with
-`images = false`.
+known to be supported by the selected terminal. A site's table can turn
+pictures off there with `images = false`.
 
 ## The pixel view
 
-In a terminal with Kitty graphics and Unicode placeholders, `Alt+X`
-(`view.pixels`), `--pixels` or `--view pixels` shows the page as Chrome
-paints it, pixel for pixel, instead of the projection: a canvas, a map, a
-page whose layout the projection gets wrong. `Alt+X` again goes back. The
-projection stays the default, as it works in every terminal and a screen
-reader can read it.
+`Alt+X` (`view.pixels`), `--pixels` or `--view pixels` shows the page as
+Chrome paints it, with the page model under it, so it is used as the text
+views are. **It is the first view where the terminal moves pictures with
+its text** (Kitty graphics with Unicode placeholders: kitty, Ghostty), and
+one key away everywhere else; `Alt+X` goes to the projection and back.
 
-- **Only what changed is sent.** Chrome's screencast sends whole frames;
-  Noctiluca cuts each into tiles of 8 by 4 cells and sends the terminal
-  only the tiles whose pixels changed. A blinking caret or a spinner is
-  one tile.
+| The terminal has | First view | The pixel view (`Alt+X`) is drawn in |
+|---|---|---|
+| Kitty graphics with placeholders | The pixel view | Real pixels, in row tiles: a scroll sends only the rows that came into view |
+| iTerm2's inline images, or Sixel | The projection, with real pictures | Real pixels, in tiles: these protocols cannot move a picture already drawn, so a scroll draws the page again |
+| No graphics | The projection, with pictures in half blocks | Block characters for colours and pictures, and **the page's text as terminal text** |
+
+`[startup] view`, `--projection`, `--reader` or a site's `view` choose
+another first view. The projection stays the first view where there are
+no real pixels because it is text first: cheapest over a slow link, and
+what a screen reader reads.
+
+- **Noctiluca's keys work on the pixels.** `f` labels every link and
+  control the view shows, where Chrome drew it; `/` finds text, scrolls
+  to it and labels the match; `j`, `k`, `Space`, `G` and `g g` scroll the
+  page by whole rows; `r` is still reader mode; `Tab` and `Enter` move
+  and use the page's own focus.
+- **Text is selected from the model.** Drag across the page: the text of
+  every box the drag crosses is copied, and shown in place until `Esc`.
+- **A field takes the keyboard.** Pick a text field with a hint or a
+  click and keys go to the page (the status row says `page keys`) until
+  `Esc`. Keys with Ctrl or Alt, and the F keys, stay Noctiluca's.
+- **Only what changed is sent.** With Kitty graphics each frame is cut
+  into tiles one cell row high, kept by the row of the document they
+  show: scrolling three rows sends those three rows (and the rows at the
+  view's edges), not the page. A caret or a spinner is one tile. Chrome's
+  frames are asked for as PNG while the view shows, so two frames of the
+  same pixels are the same bytes.
+- **In the terminal's own pixels.** Where the terminal reports its cell
+  size, Chrome paints the page at that density (the cell's width over the
+  page's eight CSS pixels, 1 to 2), so text is sharp on a HiDPI terminal
+  rather than stretched.
 - **Within the byte budget.** A frame the [budget](#images) has no room
-  for is dropped, never queued, so the view stays current rather than
-  falling behind.
-- **Input goes to the page.** A click lands at its point of the page (to
-  the pixel where the terminal reports pixels), the wheel scrolls it, and
-  keys go to it as typed. Keys with Ctrl or Alt, and the F keys, stay
-  Noctiluca's: `Alt+X` to leave, `F1` for the actions. A key the page
-  takes (`q` in the vim preset) reaches the page, so leave first to use
-  it.
-- **Without Kitty graphics** the view says so and the projection shows:
-  Sixel or half blocks of a whole page would be too slow to follow it.
+  for waits, and the newest one waiting is shown as soon as it has: the
+  view never rests on a stale frame. The budget counts the bytes the
+  tiles really cost.
+- **In block characters, text stays text.** Without a graphics protocol
+  the frame is drawn in quadrants (two by two pixels a cell;
+  `[media] blocks = "sextants"` for two by three where the terminal or
+  font has Unicode 13's sextants, `"half"` for half blocks), which shows
+  the page's colours, bars and pictures. Text drawn that way cannot be
+  read, so each block of the page's text is written as terminal text
+  where Chrome drew it, in its own colour on the colour the frame has
+  under it. Lines closer together than a cell is tall are kept apart, so
+  none is lost.
+- **In block characters, a meter is a bar.** What the page states as a
+  value in a range (`<meter>`, `<progress>`, `role=meter` or
+  `role=progressbar` with its values) is drawn as a bar of cells on its
+  row: its label where its line starts, the bar lit to its value, then
+  what it reads, the page's own words for it, a share for a range of 0
+  to 1 or 0 to 100 (`36%`), and otherwise its value and its range
+  (`8 of 10`, `40 (20 to 80)`). A `<meter>` is green, yellow or red by
+  its bands, as a browser draws it. It follows the page as it moves. A
+  canvas stays a picture, in cells, redrawn as it changes.
+
+### Theatre mode
+
+`F` (`media.theatre`; `F11` in the plain preset) makes the video the media
+keys work on fill the page area, with its shape kept, in whichever way the
+view is drawn; `F` or `Esc` goes back to the view it was entered from. The
+status rows show the media's state and its keys (`p` play or pause,
+`[`/`]` seek, `Alt+M` mute, `F` theatre) while a page has media.
 
 What it costs, measured by the crate's benchmark
 (`cargo test -p noctiluca --test pixels benchmark -- --nocapture`) on a
 synthetic text page in 100 by 36 cells, through Kitty, against a budget
 of 4 MB a second:
 
-| Case | Whole frames: bytes a frame | Frames a second | Tiles: bytes a frame | Frames a second |
-|---|---|---|---|---|
-| Scrolling, three rows a frame | 2.46 MB | 1.7 | 1.85 MB | 2.3 |
-| A caret blinking on a still page | 2.46 MB | 1.7 | 16 kB | 30 (the cap) |
+| Case | Whole frames: bytes a frame | 8 x 4 tiles: bytes a frame | Row tiles: bytes a frame |
+|---|---|---|---|
+| Scrolling, three rows a frame | 2.46 MB | 94 kB | 7.6 kB |
+| A caret blinking on a still page | 2.46 MB | 0.8 kB | one tile |
 
-Scrolling moves every row, so nearly every tile changes and tiles save
-only a quarter; a page that holds still while something small moves costs
-next to nothing. Scrolling in the projection, which sends text, stays far
-cheaper.
+And on real pages, in a terminal answering as kitty with 10 by 20 pixel
+cells (release build, 120 by 40): a line scroll (`j`, three rows) on a
+news front page with a pinned header sends 115 to 330 kB and shows 50 to
+190 ms after the key (it was a whole frame of 1.0 to 1.3 MB, 0.5 to 0.9
+seconds); on a text page, about 130 kB in 70 ms; a page down, 0.4 to
+0.7 MB in about 0.2 seconds. A playing stream in the view runs at about
+15 frames a second with no gap over 170 ms. Through Sixel or iTerm2 a
+scroll of a text page is about 400 kB, 110 to 140 ms.
+
 
 Terminal cell dimensions are measured at session startup and on resize when
 reported by the terminal. If they are unavailable, picture rendering uses

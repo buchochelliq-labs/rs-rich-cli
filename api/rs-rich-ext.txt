@@ -9143,8 +9143,39 @@ impl core::marker::Unpin for rich_ext::graphics::GraphicsEnvironment
 impl core::marker::UnsafeUnpin for rich_ext::graphics::GraphicsEnvironment
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::graphics::GraphicsEnvironment
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::graphics::GraphicsEnvironment
+#[non_exhaustive] pub struct rich_ext::graphics::GraphicsReply
+pub rich_ext::graphics::GraphicsReply::answered: bool
+pub rich_ext::graphics::GraphicsReply::cell_pixels: core::option::Option<rich_plugin_api::environment::CellPixels>
+pub rich_ext::graphics::GraphicsReply::kitty: bool
+pub rich_ext::graphics::GraphicsReply::sixel: bool
+pub rich_ext::graphics::GraphicsReply::terminal: core::option::Option<alloc::string::String>
+impl rich_ext::graphics::GraphicsReply
+pub fn rich_ext::graphics::GraphicsReply::graphics(&self) -> core::option::Option<rich_ext::capabilities::Field<rich_ext::capabilities::Graphics>>
+pub fn rich_ext::graphics::GraphicsReply::iterm(&self) -> bool
+pub fn rich_ext::graphics::GraphicsReply::terminal_name(&self) -> core::option::Option<alloc::string::String>
+pub fn rich_ext::graphics::GraphicsReply::unicode_placeholders(&self) -> bool
+impl core::clone::Clone for rich_ext::graphics::GraphicsReply
+pub fn rich_ext::graphics::GraphicsReply::clone(&self) -> rich_ext::graphics::GraphicsReply
+impl core::cmp::Eq for rich_ext::graphics::GraphicsReply
+impl core::cmp::PartialEq for rich_ext::graphics::GraphicsReply
+pub fn rich_ext::graphics::GraphicsReply::eq(&self, &rich_ext::graphics::GraphicsReply) -> bool
+impl core::default::Default for rich_ext::graphics::GraphicsReply
+pub fn rich_ext::graphics::GraphicsReply::default() -> rich_ext::graphics::GraphicsReply
+impl core::fmt::Debug for rich_ext::graphics::GraphicsReply
+pub fn rich_ext::graphics::GraphicsReply::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_ext::graphics::GraphicsReply
+impl core::marker::Freeze for rich_ext::graphics::GraphicsReply
+impl core::marker::Send for rich_ext::graphics::GraphicsReply
+impl core::marker::Sync for rich_ext::graphics::GraphicsReply
+impl core::marker::Unpin for rich_ext::graphics::GraphicsReply
+impl core::marker::UnsafeUnpin for rich_ext::graphics::GraphicsReply
+impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::graphics::GraphicsReply
+impl core::panic::unwind_safe::UnwindSafe for rich_ext::graphics::GraphicsReply
+pub const rich_ext::graphics::GRAPHICS_QUERY: &[u8]
 pub fn rich_ext::graphics::parse_cell_pixels_reply(&[u8]) -> core::option::Option<rich_plugin_api::environment::CellPixels>
+pub fn rich_ext::graphics::parse_graphics_replies(&[u8]) -> rich_ext::graphics::GraphicsReply
 pub fn rich_ext::graphics::query_cell_pixels(core::time::Duration) -> core::option::Option<rich_plugin_api::environment::CellPixels>
+pub fn rich_ext::graphics::query_graphics(core::time::Duration) -> core::option::Option<rich_ext::graphics::GraphicsReply>
 pub mod rich_ext::hex
 #[non_exhaustive] pub enum rich_ext::hex::ByteClass
 pub rich_ext::hex::ByteClass::Control

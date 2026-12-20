@@ -248,6 +248,18 @@ pub enum Command {
     /// screencast runs at full scale and every frame comes as an
     /// [`Update::Screen`] (the video regions get none, as none are drawn).
     Pixels(bool),
+    /// Theatre mode: the pixel view shows only this box of the document
+    /// (a video's), which then fills the page area; `None` leaves it.
+    Theatre(Option<Rect>),
+    /// The pixel view's frames as this fraction of the viewport's size: 1
+    /// for a graphics protocol; a quarter for block characters, which
+    /// show two pixels a cell.
+    PixelScale(f64),
+    /// Paint the page in this many device pixels a CSS pixel: the
+    /// terminal's cell is that much wider than the page's
+    /// ([`crate::cdp::CELL`]), so its pictures and the pixel view are
+    /// drawn in the terminal's own pixels, not stretched to them.
+    Density(f64),
     /// A left click at `x`, `y` CSS pixels of the viewport
     /// ([`PageAction::ClickPoint`]): the pixel view's pointer.
     Point {
@@ -592,6 +604,12 @@ struct Worker<'a> {
     /// one batch takes, or Chrome's view moved. The next tick takes the
     /// next batch, with no new reading.
     stills_pending: bool,
+    /// The pixel view's frames as a fraction of the viewport's size.
+    pixel_scale: f64,
+    /// Theatre mode's box of the document, while it is on.
+    theatre: Option<Rect>,
+    /// The pixel view's last frame of the document open now.
+    screen_last: Option<Arc<rich_embed::ScreencastFrame>>,
     /// The pixel view is shown: the whole viewport's frames go to the
     /// app, and whether the screencast was started for it.
     pixels: bool,
@@ -845,7 +863,12 @@ impl Worker<'_> {
                     self.dirty.get_or_insert_with(Instant::now);
                 }
                 EngineEvent::Live => *live_due = true,
-                EngineEvent::Navigated(_) | EngineEvent::Loaded => *read_now = true,
+                EngineEvent::Navigated(_) => {
+                    // The frame kept is of the document that was left.
+                    self.screen_last = None;
+                    *read_now = true;
+                }
+                EngineEvent::Loaded => *read_now = true,
                 EngineEvent::DownloadBegan { guid, name, url } => {
                     (self.update)(Update::Download { guid, name, url })
                 }
@@ -2000,17 +2023,32 @@ impl Worker<'_> {
     /// scale, or stops, and the video regions' pacing starts again.
     fn set_pixels(&mut self, on: bool) {
         if on == self.pixels {
+            // Asked again while it shows: the view dropped its tiles (a
+            // new document's first reading came after its first frame), and
+            // a page that paints nothing more would stay blank. The frame
+            // kept, which is of this document, is shown again.
+            if on && let Some(frame) = self.screen_last.clone() {
+                (self.update)(Update::Screen(frame));
+            }
             return;
         }
+        self.screen_last = None;
         self.pixels = on;
         if on {
-            // The pixel view shows the whole viewport.
-            self.set_area(None);
-            let _ = self.engine.set_screencast_scale(TabId(0), 1.0);
+            // The pixel view shows the whole viewport, or theatre mode's
+            // box of it.
+            self.set_area(self.theatre);
+            let _ = self.engine.set_screencast_scale(TabId(0), self.pixel_scale);
+            // Every pixel as painted: the view sends only the rows that
+            // changed, and JPEG's blocks differ once the page scrolls.
+            let _ = self.engine.set_screencast_lossless(TabId(0), true);
             self.pixels_cast = self.engine.set_screencast(TabId(0), true).is_ok();
-            self.scale_given = 1.0;
+            self.scale_given = self.pixel_scale;
             self.screen_at = None;
         } else {
+            // The views that draw pictures from the model want their stills.
+            self.stills_pending = true;
+            let _ = self.engine.set_screencast_lossless(TabId(0), false);
             if self.pixels_cast {
                 let _ = self.engine.set_screencast(TabId(0), false);
             }
@@ -2032,7 +2070,9 @@ impl Worker<'_> {
         }
         self.screen_at = Some(now);
         if let Some(frame) = self.engine.screencast_frame(TabId(0)) {
-            (self.update)(Update::Screen(Arc::new(frame)));
+            let frame = Arc::new(frame);
+            self.screen_last = Some(frame.clone());
+            (self.update)(Update::Screen(frame));
         }
     }
 
@@ -2387,6 +2427,26 @@ impl Worker<'_> {
                 self.set_pixels(on);
                 Ok(())
             }
+            Command::Density(scale) => self
+                .engine
+                .set_device_scale(TabId(0), scale)
+                .map_err(failed),
+            Command::Theatre(area) => {
+                self.theatre = area;
+                if self.pixels {
+                    self.set_area(area);
+                    self.screen_last = None;
+                }
+                Ok(())
+            }
+            Command::PixelScale(scale) => {
+                self.pixel_scale = scale.clamp(0.05, 1.0);
+                if self.pixels {
+                    let _ = self.engine.set_screencast_scale(TabId(0), self.pixel_scale);
+                    self.scale_given = self.pixel_scale;
+                }
+                Ok(())
+            }
             Command::Point { x, y } => self
                 .engine
                 .act(TabId(0), &PageAction::ClickPoint { x, y })
@@ -2695,6 +2755,9 @@ fn run_with_source(
         appended: HashSet::new(),
         settle: None,
         stills_pending: false,
+        pixel_scale: 1.0,
+        screen_last: None,
+        theatre: None,
         pixels: false,
         pixels_cast: false,
         screen_at: None,
@@ -2729,8 +2792,17 @@ fn run_with_source(
                 );
                 let result = worker.run_command(command).map_err(|r| worker.explain(r));
                 update(Update::Done(id, result));
-                // An action of ours reads again at once.
-                read_now |= acts;
+                // An action of ours reads again at once. Not in the pixel
+                // view, whose frames show the page meanwhile: there the
+                // reading is due as a page's own change is, and goes to
+                // the reader's thread, so a scroll or a key typed is not
+                // held for the hundreds of milliseconds a large page's
+                // snapshot takes.
+                if acts && worker.pixels && worker.page.is_some() {
+                    worker.dirty.get_or_insert_with(Instant::now);
+                } else {
+                    read_now |= acts;
+                }
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
@@ -2826,6 +2898,10 @@ fn run_with_source(
             && worker.dirty.is_none()
             && worker.page.is_some()
             && !(worker.frames.on && worker.aside.out.is_some())
+            // The pixel view draws Chrome's own frames: it needs no still,
+            // and a still's capture would hold its frames (and move the
+            // visible area under them).
+            && !worker.pixels
             && (worker.stills_pending || worker.still_retry_due(Instant::now()))
         {
             worker.capture_stills();
@@ -2918,6 +2994,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            pixel_scale: 1.0,
+            screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,
@@ -3880,6 +3959,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            pixel_scale: 1.0,
+            screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,
@@ -4141,6 +4223,9 @@ mod tests {
                 appended: HashSet::new(),
                 settle: None,
                 stills_pending: false,
+                pixel_scale: 1.0,
+                screen_last: None,
+                theatre: None,
                 pixels: false,
                 pixels_cast: false,
                 screen_at: None,
@@ -4553,6 +4638,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            pixel_scale: 1.0,
+            screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,
@@ -4653,6 +4741,9 @@ mod tests {
                 appended: HashSet::new(),
                 settle: None,
                 stills_pending: false,
+                pixel_scale: 1.0,
+                screen_last: None,
+                theatre: None,
                 pixels: false,
                 pixels_cast: false,
                 screen_at: None,
@@ -4792,6 +4883,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            pixel_scale: 1.0,
+            screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,
@@ -5047,6 +5141,9 @@ mod tests {
             appended: HashSet::new(),
             settle: None,
             stills_pending: false,
+            pixel_scale: 1.0,
+            screen_last: None,
+            theatre: None,
             pixels: false,
             pixels_cast: false,
             screen_at: None,

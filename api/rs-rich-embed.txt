@@ -139,8 +139,10 @@ pub fn rich_embed::ChromeEngine::screencast(self, bool) -> rich_embed::ChromeEng
 pub fn rich_embed::ChromeEngine::screencast_on_demand(self, bool) -> rich_embed::ChromeEngine
 pub fn rich_embed::ChromeEngine::screencast_scope(&self) -> core::option::Option<rich_embed::ScreencastScope>
 pub fn rich_embed::ChromeEngine::screencast_scope_is_current(&self, &rich_embed::ScreencastScope) -> bool
+pub fn rich_embed::ChromeEngine::set_device_scale(&mut self, f64) -> std::io::error::Result<()>
 pub fn rich_embed::ChromeEngine::set_screencast(&mut self, bool) -> std::io::error::Result<()>
 pub fn rich_embed::ChromeEngine::set_screencast_area(&mut self, core::option::Option<rich_embed::ScreencastArea>) -> std::io::error::Result<()>
+pub fn rich_embed::ChromeEngine::set_screencast_lossless(&mut self, bool) -> std::io::error::Result<()>
 pub fn rich_embed::ChromeEngine::set_screencast_scale(&mut self, f64) -> std::io::error::Result<()>
 pub fn rich_embed::ChromeEngine::take_screencast(&mut self) -> core::option::Option<rich_embed::ScreencastFrame>
 pub fn rich_embed::ChromeEngine::take_screencast_for(&mut self, &rich_embed::ScreencastScope) -> core::option::Option<rich_embed::ScreencastFrame>
