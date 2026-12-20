@@ -472,9 +472,12 @@ impl Roles {
             background: String::new(),
             surface: String::new(),
             panel: String::new(),
-            boost: pick("bright_black", "white"),
+            // Bright black and white are too unlike from one terminal's
+            // scheme to the next to put text on: no step, and faces that
+            // must show as blocks are reverse video.
+            boost: String::new(),
             selection: pick("blue", "cyan"),
-            selection_blur: pick("bright_black", "white"),
+            selection_blur: String::new(),
             backdrop: String::new(),
             shadow: pick("black", "bright_black"),
             border: "bright_black".to_string(),
@@ -532,6 +535,7 @@ impl Roles {
             Role::Panel => ground(&self.panel),
             Role::Boost => ground(&self.boost),
             Role::Selection => with("bold", &on(&self.text, &self.selection)),
+            Role::SelectionBlur if self.selection_blur.is_empty() => "underline".to_string(),
             Role::SelectionBlur => on(&self.text, &self.selection_blur),
             // Behind a modal everything goes quiet: one faint ink.
             Role::Backdrop if self.backdrop.is_empty() => "dim".to_string(),
@@ -581,6 +585,17 @@ impl Roles {
         };
         let caret = on(knockout, &r.primary);
         let focus = with("bold", &on(&r.text, &r.selection));
+        // A face that must show as a block: on the boost, or, where there
+        // is none (16 colours), in reverse video.
+        let block = |ink: &str| match r.boost.as_str() {
+            "" => with("reverse", &on(ink, "")),
+            boost => on(ink, boost),
+        };
+        let raised = |ink: &str| match (r.panel.as_str(), r.boost.as_str()) {
+            ("", "") => with("reverse", &on(ink, "")),
+            ("", boost) => on(ink, boost),
+            (panel, _) => on(ink, panel),
+        };
         let mut put = |name: &str, definition: String| out.push((name.to_string(), definition));
         // The older names.
         put("good", on(&r.success, ""));
@@ -646,15 +661,15 @@ impl Roles {
             with("bold", &on(knockout, &r.accent)),
         );
         // Buttons: one row; only the main action is solid.
-        put("button", on(&r.text, &r.boost));
+        put("button", block(&r.text));
         put("button.primary", solid.clone());
-        put("button.danger", on(&r.error, &r.panel_or_boost()));
-        put("button.success", on(&r.success, &r.panel_or_boost()));
-        put("button.warning", on(&r.warning, &r.panel_or_boost()));
+        put("button.danger", raised(&r.error));
+        put("button.success", raised(&r.success));
+        put("button.warning", raised(&r.warning));
         put("button.disabled", on(&r.faint, &r.surface));
         put("button.focus", "bold underline".to_string());
         // Chips and tabs.
-        put("chip", on(&r.text, &r.boost));
+        put("chip", block(&r.text));
         put("chip.selected", solid.clone());
         put("tabs.selected", with("bold", &on(&r.primary, &r.selection)));
         put(
@@ -664,10 +679,10 @@ impl Roles {
         put("tabs.unselected", on(&r.muted, ""));
         put("tabs.divider", on(&r.border, ""));
         // Bars and chrome.
-        put("header", with("bold", &on(&r.text, &r.panel_or_boost())));
-        put("notice", on(&r.text, &r.boost));
+        put("header", with("bold", &raised(&r.text)));
+        put("notice", block(&r.text));
         put("notice.picked", "bold underline".to_string());
-        put("tooltip", on(&r.text, &r.boost));
+        put("tooltip", block(&r.text));
         put("command.title", with("bold", &on(&r.primary, "")));
         put("key_hints.key", with("bold", &on(&r.accent, "")));
         put("key_hints.desc", on(&r.muted, ""));
@@ -679,7 +694,12 @@ impl Roles {
         put("menu.disabled", on(&r.faint, ""));
         put("breadcrumb", on(&r.muted, ""));
         put("breadcrumb.separator", on(&r.faint, ""));
-        put("status_bar.gauge.rest", on(&r.text, &r.boost));
+        put("status_bar.gauge.rest", block(&r.text));
+        put("status_bar.gauge", on(knockout, &r.success));
+        put("marker.selected", on("", &r.warning));
+        put("marker.visual", on("", &r.primary));
+        put("marker.unset", on("", &r.error));
+        put("panel.shadow", on(&r.faint, ""));
         put("steps.separator", on(&r.faint, ""));
         put("pager.dot", on(&r.faint, ""));
         put("pager.disabled", on(&r.faint, ""));
@@ -691,10 +711,42 @@ impl Roles {
         put("scrollbar.thumb.hover", on(&r.muted, ""));
         put("scrollbar.arrow", on(&r.faint, ""));
         // rs-rich-ext's badges, which chips draw.
-        put("badge.label", on(&r.text, &r.boost));
+        put("badge.label", block(&r.text));
+        // rich's own names that carry a colour, in the roles'.
+        put("rule.line", on(&r.border, ""));
+        put("logging.level.debug", on(&r.muted, ""));
+        put("logging.level.info", on(&r.primary, ""));
+        put("logging.level.warning", on(&r.warning, ""));
+        put("logging.level.error", with("bold", &on(&r.error, "")));
+        put(
+            "logging.level.critical",
+            with("bold underline", &on(&r.error, "")),
+        );
+        put("log.time", on(&r.faint, ""));
+        put("bar.back", on(&r.border, ""));
+        put("bar.complete", on(&r.primary, ""));
+        put("bar.finished", on(&r.success, ""));
+        put("bar.pulse", on(&r.primary, ""));
+        put("progress.percentage", on(&r.muted, ""));
+        put("progress.remaining", on(&r.muted, ""));
+        put("progress.elapsed", on(&r.muted, ""));
+        put("progress.spinner", on(&r.primary, ""));
+        put("status.spinner", on(&r.primary, ""));
+        put("markdown.code", on(&r.accent, &r.surface));
+        put("markdown.code_block", on(&r.text, &r.surface));
+        put("markdown.block_quote", on(&r.muted, ""));
+        put("markdown.list", on(&r.primary, ""));
+        put("markdown.item.number", on(&r.primary, ""));
+        put("markdown.h2", with("bold", &on(&r.primary, "")));
+        put("markdown.h3", with("bold", &on(&r.text, "")));
+        put("markdown.h4", with("italic", &on(&r.text, "")));
+        put("markdown.link", on(&r.link, ""));
+        put("markdown.link_url", with("underline", &on(&r.link, "")));
+        put("markdown.table.border", on(&r.border, ""));
+        put("markdown.table.header", with("bold", &on(&r.text, "")));
+        put("markdown.kbd", with("bold", &on(&r.accent, "")));
         // Toasts.
-        put("toast", on(&r.text, &r.panel_or_boost()));
-        put("toast.border", on(&r.border, &r.panel));
+        put("toast", on(&r.text, &r.panel));
         // Text parts.
         put("calendar.today", with("bold", &on(&r.primary, "")));
         put("calendar.header", on(&r.muted, ""));
@@ -719,16 +771,6 @@ impl Roles {
             self.border.clone()
         } else {
             self.boost.clone()
-        }
-    }
-
-    /// The panel's ground, or the boost where panels have none (16
-    /// colours): what a face that must show as a block sits on.
-    fn panel_or_boost(&self) -> String {
-        if self.panel.is_empty() {
-            self.boost.clone()
-        } else {
-            self.panel.clone()
         }
     }
 }
