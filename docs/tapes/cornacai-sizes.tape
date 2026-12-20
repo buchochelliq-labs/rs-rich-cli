@@ -3,6 +3,12 @@
 # beside the conversation and zoomed (Alt+Z), five tabs sharing the row,
 # prose kept to its measure at 200x60, and the notice a terminal too
 # small gets (40x10).
+# A turn has ended when its tab's busy mark is gone: `1 tools please …`
+# while it runs, `1 tools please` once the agent has answered. The tape
+# waits on that, never on text that is on screen before the turn ends
+# (two `Wait` lines in a row look at every screen since the step before
+# the first, so the second cannot wait for a prompt box that was there
+# when Enter was pressed).
 Set Title "Cornacai · sizes, the shell pane and tabs"
 Set Size 80x24
 Set TypingDelay 20ms
@@ -23,8 +29,7 @@ Wait /mode Ask/
 Sleep 500ms
 Type "tools please"
 Enter
-Wait /I used what I know/
-Wait /─ Prompt ─/
+Wait /1 tools please\s[^…]/
 Sleep 500ms
 Screenshot tools-80x24
 Ctrl+T
@@ -55,11 +60,7 @@ Resize 200x60
 Sleep 500ms
 Type "markdown"
 Enter
-Wait /the agent is working/
-Wait /─ Prompt ─/
-# The turn is over once the tab loses its busy mark: on a slow machine
-# the prompt's title can come back a frame before it.
-Wait /5 markdown\s\s/
+Wait /5 markdown\s[^…]/
 Sleep 500ms
 Home
 Sleep 500ms

@@ -179,6 +179,34 @@ fn a_wait_that_never_matches_names_its_line() {
     );
 }
 
+/// Two `Wait`s in a row are a sequence: the second is not answered by a
+/// screen shown before the first matched. `one` is printed, cleared away,
+/// then `two`, and only later `one again`: waiting for `two` then `one`
+/// must reach the later line, not the earlier screen.
+#[test]
+fn a_wait_after_a_wait_starts_from_the_screen_that_one_matched() {
+    let source = "Set Size 40x8\n\
+        Type \"printf 'one\\n'; sleep 0.4; clear; printf 'two\\n'; sleep 1.5; printf 'one again\\n'\"\n\
+        Enter\n\
+        Wait /(?m)^two/\n\
+        Wait /(?m)^one/\n\
+        Screenshot after\n";
+    let tape = tape::parse(source).unwrap();
+    let recording = record::record(&tape, "wait-sequence", &Options::default()).unwrap();
+    let text = recording.shots[0].1.text_grid();
+    assert!(text.contains("one again"), "{text}");
+    // A `Wait` alone still sees what scrolled past since the step before.
+    let source = "Set Size 40x8\n\
+        Type \"printf 'one\\n'; sleep 0.4; clear; printf 'two\\n'\"\n\
+        Enter\n\
+        Sleep 1200ms\n\
+        Type \"x\"\n\
+        Wait /(?m)^two/\n\
+        Screenshot after\n";
+    let tape = tape::parse(source).unwrap();
+    assert!(record::record(&tape, "wait-alone", &Options::default()).is_ok());
+}
+
 /// Every `Set Shell` records with the same prompt. A shell that is not
 /// installed is skipped, unless `RICH_RECORD_REQUIRE_SHELLS` names it: CI's
 /// tapes job installs all four and requires them.

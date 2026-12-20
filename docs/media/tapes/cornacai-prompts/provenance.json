@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "tape": "docs/tapes/cornacai-prompts.tape",
-  "tape_fnv1a64": "8f4f6c009ff9bfc1",
+  "tape_fnv1a64": "9b5f2ddbeeef7335",
   "recorder": "rs-rich-record 0.1.1",
   "rich": "rich (rs-rich-cli) 0.1.1",
-  "commit": "613b45e4d47cced495f04d07287bf7a72d11aee6",
+  "commit": "68e14405c26917f39b6cbdf5c8ab70a738663cf3",
   "screenshots": [
     "permission",
     "permission-diff",

@@ -1,5 +1,7 @@
 ▌1 tools please …
                                                                                                                        │
+                                                                                                                       │
+                                                                                                                       │
  def fib(n: int) -> int:                                                                                               │
      return n if n < 2 else fib(n - 1) + fib(n - 2)                                                                    │
                                                                                                                        │
@@ -16,15 +18,13 @@
 ----------------------------------------------------------------------------------------------------                   │
                                                                                                                        │
 Term : A definition-ish line.                                                                                          │
-                                                                                                                       │
-Final paragraph with a bare URL                                                                                        │
+                                                                                                                       ┃
+Final paragraph with a bare URL                                                                                        ┃
                                                                                                                        ┃
 ❯ slow                                                                                                                 ┃
 ▸ Run Long computation                                                                                                ⠋┃
                                                                                                                        ┃
-working on step 0… working on step 1… working on step 2… working on step 3… working on step 4…                         ┃
-working on step 5… working on step 6… working on step 7… working on step 8… working on step 9…                         ┃
-working on step 10… working on step 11… working on step 12… working on step 13… working on step 14…                    ┃
+Working on something that takes a while…                                                                               ┃
 Plan 3/5 · Fetch the upstream docs · F6 folds it
  ✓ Find the entry point
  ✓ Read the configuration

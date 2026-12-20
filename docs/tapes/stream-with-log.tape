@@ -33,6 +33,9 @@ Wait /hello from the harbour/
 # The video's first frame (a debug build takes longer to reach it): a
 # frame fills the stream's region with half blocks, a placeholder with ░.
 Wait /▀{30}/
+# The chat's emotes are pictures too: until one is decoded its place holds
+# `:…`. The screenshot waits for the row whose emotes have all arrived.
+Wait /bea:\s+#5/
 Sleep 1s
 Screenshot stream
 Type "{"

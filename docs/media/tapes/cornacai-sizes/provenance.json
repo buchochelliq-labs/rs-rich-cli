@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "tape": "docs/tapes/cornacai-sizes.tape",
-  "tape_fnv1a64": "50df73147f494e98",
+  "tape_fnv1a64": "efe4aa83320c8ae5",
   "recorder": "rs-rich-record 0.1.1",
   "rich": "rich (rs-rich-cli) 0.1.1",
-  "commit": "12a8963b5a3c64a5afcb88b11208dc0e48f6ae87",
+  "commit": "68e14405c26917f39b6cbdf5c8ab70a738663cf3",
   "screenshots": [
     "tools-80x24",
     "shell-80x24",
