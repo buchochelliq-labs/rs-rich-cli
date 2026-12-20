@@ -595,13 +595,10 @@ pub(crate) fn rgb_of(css: &str) -> Option<(f64, f64, f64)> {
     ))
 }
 
-/// The style of text on a ground the page paints (`rgb`: a bar's orange,
-/// a button's red), for the terminal: the ground as the page has it, and
-/// black or white text on it, whichever reads (a contrast of 4.5 to 1 at
-/// least against any ground). `attributes` (`bold underline`) are kept;
-/// the text's own colour is not, since it was chosen for the page's
-/// ground at the page's lightness.
-pub fn on_ground(attributes: &str, rgb: [u8; 3]) -> String {
+/// Black or white, whichever reads on a ground of `rgb` (a contrast of 4.5
+/// to 1 at least against any ground): the ink of [`on_ground`], and of
+/// text with no colour of its own on a page's backdrop.
+pub fn ink(rgb: [u8; 3]) -> &'static str {
     let channel = |c: u8| {
         let c = f64::from(c) / 255.0;
         if c <= 0.04045 {
@@ -615,11 +612,21 @@ pub fn on_ground(attributes: &str, rgb: [u8; 3]) -> String {
     // 1.05 / (L + 0.05): the larger wins.
     // (As colours, not the terminal's `black` and `white`: a palette's
     // black is often a grey, and bold black a lighter one.)
-    let ink = if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) {
+    if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) {
         "rgb(0,0,0)"
     } else {
         "rgb(255,255,255)"
-    };
+    }
+}
+
+/// The style of text on a ground the page paints (`rgb`: a bar's orange,
+/// a button's red), for the terminal: the ground as the page has it, and
+/// black or white text on it, whichever reads (a contrast of 4.5 to 1 at
+/// least against any ground). `attributes` (`bold underline`) are kept;
+/// the text's own colour is not, since it was chosen for the page's
+/// ground at the page's lightness.
+pub fn on_ground(attributes: &str, rgb: [u8; 3]) -> String {
+    let ink = ink(rgb);
     let kept: Vec<&str> = attributes
         .split_whitespace()
         .filter(|word| {

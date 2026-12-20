@@ -500,6 +500,11 @@ fields, and the new rules are additions.
   far as it is on the page. A box under a fixed layer (a bar fixed to
   the top of the screen), as Chrome is scrolled now, is not taken from
   Chrome's pixels, which would be the layer's, and is asked again later.
+- **A picture's stand-in label reads on the page's backdrop.** Text
+  with no colour of its own (an avatar's name standing in its box) takes
+  black or white, whichever reads on the backdrop the page owns, not the
+  terminal's foreground: on a dark terminal under a light backdrop it
+  was light on light.
 - **`captions` is off by default.** A picture's alt text stands in its
   box until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.

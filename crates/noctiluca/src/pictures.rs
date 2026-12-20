@@ -317,19 +317,29 @@ const UNDERLAY: u64 = 25;
 /// `line` as a row of the page on `backdrop` (a rich style, `on …`): padded
 /// to `width` cells, and every cell without a background of its own (not a
 /// picture's half block) given the backdrop's. The page colours rule off
-/// draws the projected page on white (a light terminal) or black.
+/// draws the projected page on white (a light terminal) or black. Text
+/// with no colour of its own (a picture's stand-in label) is given the
+/// [ink](crate::adapt::ink) that reads on the backdrop, not left to the
+/// terminal's foreground, which was chosen for the terminal's ground.
 pub fn on_backdrop(line: Vec<Segment>, width: usize, backdrop: &str) -> Vec<Segment> {
     let Ok(back) = rich::Style::parse(backdrop) else {
         return line;
     };
+    let inked = back
+        .bgcolor()
+        .and_then(rich::color::Color::get_truecolor)
+        .and_then(|c| rich::Style::parse(crate::adapt::ink([c.red, c.green, c.blue])).ok())
+        .map_or_else(|| back.clone(), |ink| back.combine(&ink));
     Segment::adjust_line_length(&line, width, None)
         .into_iter()
         .map(|mut segment| {
             let style = segment.style.take().unwrap_or_default();
             segment.style = Some(if style.bgcolor().is_some() {
                 style
-            } else {
+            } else if style.color().is_some() {
                 back.combine(&style)
+            } else {
+                inked.combine(&style)
             });
             segment
         })
@@ -1259,6 +1269,32 @@ mod tests {
         assert_eq!(bg(&out[0]).as_ref(), white);
         assert_eq!(bg(out.last().unwrap()).as_ref(), white);
         assert_ne!(bg(&out[1]).as_ref(), white);
+    }
+
+    #[test]
+    fn text_without_a_colour_of_its_own_reads_on_the_backdrop() {
+        // A picture's stand-in label (`italic dim`) has no colour: on a
+        // backdrop the page owns it would take the terminal's own
+        // foreground, light on a dark terminal, over a light backdrop.
+        for (backdrop, ink) in [
+            ("on rgb(201,201,204)", (0, 0, 0)),
+            ("on rgb(20,20,24)", (255, 255, 255)),
+        ] {
+            let line = vec![
+                Segment::new("Lantern", rich::Style::parse("italic dim").ok()),
+                Segment::new("kept", rich::Style::parse("rgb(17,17,17)").ok()),
+            ];
+            let out = on_backdrop(line, 20, backdrop);
+            let fg = |s: &Segment| {
+                s.style
+                    .as_ref()
+                    .and_then(|s| s.color()?.get_truecolor())
+                    .map(|c| (c.red, c.green, c.blue))
+            };
+            assert_eq!(fg(&out[0]), Some(ink), "{backdrop}");
+            assert!(out[0].style.as_ref().unwrap().italic() == Some(true));
+            assert_eq!(fg(&out[1]), Some((17, 17, 17)), "{backdrop}");
+        }
     }
 
     #[test]
