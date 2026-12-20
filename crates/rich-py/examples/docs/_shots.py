@@ -288,13 +288,32 @@ def screen(output, width):
                 rows[row][col - 1] = (previous + char, style)
     while rows and not rows[-1]:
         rows.pop()
+    def grounded(style):
+        # Whether an SGR sets a background: a blank on one shows.
+        codes = style.split(";")
+        skip = 0
+        for index, code in enumerate(codes):
+            if skip:
+                skip -= 1
+                continue
+            if code in ("38", "58"):
+                skip = 4 if codes[index + 1:index + 2] == ["2"] else 2
+            elif code == "48" or (code.isdigit() and (40 <= int(code) <= 47 or 100 <= int(code) <= 107)):
+                return True
+        return False
+
     ansi = []
     for line in rows:
+        line = line[:width]
+        # Trailing blanks say nothing, unless they sit on a background (a
+        # theme's page painted under the app).
+        while line and line[-1][0] in (" ", "") and not grounded(line[-1][1]):
+            line.pop()
         current, parts = "", []
-        for char, style in line[:width]:
+        for char, style in line:
             if style != current:
                 parts.append("\x1b[0m" + (f"\x1b[{style}m" if style else ""))
                 current = style
             parts.append(char)
-        ansi.append("".join(parts).rstrip() + "\x1b[0m")
+        ansi.append("".join(parts) + "\x1b[0m")
     return Text.from_ansi("\n".join(ansi))

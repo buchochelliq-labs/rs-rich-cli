@@ -731,3 +731,78 @@ fn component_code_holds_no_colour() {
         found.join("\n")
     );
 }
+
+#[test]
+fn a_second_toast_stacks_clear_of_the_first() {
+    let mut driver = App::new(|| {
+        label("page")
+            .on_key("a", |cx| cx.toast("first saved"))
+            .on_key("b", |cx| cx.toast("second saved"))
+    })
+    .theme(Theme::tide_dark())
+    .driver(40, 14);
+    driver.settle();
+    driver.press("a");
+    let first = driver.screen().plain();
+    assert!(
+        first.iter().any(|row| row.contains("first saved")),
+        "{first:?}"
+    );
+    // The second comes on a later event, once the first is drawn: the
+    // first moves up for it, and both show.
+    driver.press("b");
+    let rows = driver.screen().plain();
+    let row_of = |text: &str| rows.iter().position(|row| row.contains(text));
+    let (older, newer) = (row_of("first saved"), row_of("second saved"));
+    assert!(older.is_some() && newer.is_some(), "{rows:?}");
+    assert!(
+        older < newer,
+        "the newer toast is nearest the corner: {rows:?}"
+    );
+    // And they stay put on the frames after.
+    driver.press("x");
+    assert_eq!(driver.screen().plain(), rows);
+}
+
+#[test]
+fn an_apps_own_styles_go_over_every_colour_form() {
+    let brand = Style::parse("bold magenta").unwrap();
+    let theme = Theme::tide_dark()
+        .style("brand", brand.clone())
+        .border(Style::parse("green").unwrap())
+        .with_config("[styles]\nmuted = italic\n")
+        .unwrap();
+    for depth in [
+        Some(ColorSystem::Truecolor),
+        Some(ColorSystem::EightBit),
+        Some(ColorSystem::Standard),
+        None,
+    ] {
+        let form = theme.for_colors(depth);
+        let get = |name: &str| {
+            form.styles
+                .iter()
+                .rev()
+                .find(|(n, _)| n == name)
+                .map(|(_, s)| s.clone())
+        };
+        assert_eq!(get("brand"), Some(brand.clone()), "{depth:?}");
+        assert_eq!(get("muted"), Style::parse("italic").ok(), "{depth:?}");
+        assert_eq!(form.border, Style::parse("green").unwrap(), "{depth:?}");
+    }
+    // What the app left alone is still the form's own.
+    let low = theme.for_colors(Some(ColorSystem::EightBit));
+    assert_eq!(low.role(Role::Primary).color().unwrap().name, "color(75)");
+    // And an app on a 256-colour console draws its style.
+    let console = Console::builder()
+        .width(8)
+        .color_system(Some(ColorSystem::EightBit))
+        .force_terminal(true)
+        .build();
+    let mut driver = App::new(|| label("[brand]hi[/]"))
+        .theme(theme)
+        .console(console)
+        .driver(8, 1);
+    driver.settle();
+    assert_eq!(styled(&driver), "[bold magenta]hi[/]\n");
+}

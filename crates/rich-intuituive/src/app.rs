@@ -1760,6 +1760,10 @@ struct Forms {
     standard: Theme,
     /// For none.
     none: Theme,
+    /// The true-colour theme as it was built: what an app changed since
+    /// (a style added, a border restyled) is the difference from this,
+    /// and goes over whichever form is drawn.
+    base: Theme,
 }
 
 impl Default for Theme {
@@ -1949,10 +1953,12 @@ impl Theme {
             dark: Some(dark),
             ..none.look
         };
+        let base = theme.clone();
         theme.forms = Some(std::sync::Arc::new(Forms {
             eight_bit,
             standard,
             none,
+            base,
         }));
         theme
     }
@@ -2004,13 +2010,46 @@ impl Theme {
         let Some(forms) = &self.forms else {
             return self.clone();
         };
-        match colors {
+        let mut form = match colors {
             Some(ColorSystem::EightBit) => forms.eight_bit.clone(),
             Some(ColorSystem::Standard | ColorSystem::Windows) => forms.standard.clone(),
             None => forms.none.clone(),
             // True colour, and whatever a later rich adds above it.
-            Some(_) => self.clone(),
+            Some(_) => return self.clone(),
+        };
+        // What the app made of the theme since it was built goes over the
+        // form: styles it added or changed ([`style`](Self::style), a
+        // theme file), ones it took away, and the border and title.
+        let base = &forms.base;
+        let named = |theme: &Theme, name: &str| {
+            theme
+                .styles
+                .iter()
+                .rev()
+                .find(|(n, _)| n == name)
+                .map(|(_, style)| style.clone())
+        };
+        for (name, style) in &self.styles {
+            if named(base, name).as_ref() != Some(style) {
+                form.styles.retain(|(n, _)| n != name);
+                form.styles.push((name.clone(), style.clone()));
+            }
         }
+        for (name, _) in &base.styles {
+            if named(self, name).is_none() {
+                form.styles.retain(|(n, _)| n != name);
+            }
+        }
+        if self.border != base.border {
+            form.border = self.border.clone();
+        }
+        if self.border_focused != base.border_focused {
+            form.border_focused = self.border_focused.clone();
+        }
+        if self.title != base.title {
+            form.title = self.title.clone();
+        }
+        form
     }
 
     /// The style of `role`: the theme's style of the role's
@@ -2036,6 +2075,7 @@ impl Theme {
                 eight_bit: forms.eight_bit.clone(),
                 standard: forms.standard.clone(),
                 none: forms.none.clone(),
+                base: forms.base.clone(),
             };
             changed.eight_bit.look.ground = paint;
             *forms = std::sync::Arc::new(changed);

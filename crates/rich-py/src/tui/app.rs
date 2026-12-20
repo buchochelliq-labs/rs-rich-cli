@@ -1376,9 +1376,21 @@ impl PyDriver {
         self.read(|driver| driver.screen().plain())
     }
 
-    /// The frame as drawn, as rows of `Segment`s.
+    /// The frame as the terminal shows it, as rows of `Segment`s: in a
+    /// theme that paints its page, the page's colours are under each.
     fn lines<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
-        let lines = self.read(|driver| driver.screen().lines())?;
+        let lines = self.read(|driver| {
+            let mut lines = driver.screen().lines();
+            if let Some(ground) = driver.ground() {
+                for segment in lines.iter_mut().flatten() {
+                    segment.style = Some(match &segment.style {
+                        Some(style) => ground.combine(style),
+                        None => ground.clone(),
+                    });
+                }
+            }
+            lines
+        })?;
         let rows = lines
             .iter()
             .map(|line| {

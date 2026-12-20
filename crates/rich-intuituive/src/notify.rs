@@ -323,6 +323,8 @@ pub(crate) struct Drawn {
     pub rect: Rect,
     /// The cells it changed: its box and its shadow.
     pub changed: Rect,
+    /// The screen it was placed in.
+    pub area: Rect,
     pub actions: Vec<(Rect, usize)>,
 }
 
@@ -398,6 +400,12 @@ pub(crate) fn draw(
     let page = (theme.painted_ground().as_ref())
         .and_then(Style::bgcolor)
         .and_then(rich::Color::get_truecolor);
+    // The same toasts in the same order on the same screen as last frame.
+    let settled = previous.len() == toasts.len()
+        && previous
+            .iter()
+            .zip(toasts.iter().rev())
+            .all(|(drawn, note)| drawn.id == note.id && drawn.area == area);
     let mut damage = Vec::new();
     let top = matches!(corner, Corner::TopLeft | Corner::TopRight);
     let left = matches!(corner, Corner::TopLeft | Corner::BottomLeft);
@@ -501,6 +509,7 @@ pub(crate) fn draw(
                     id: note.id,
                     rect,
                     changed: rect,
+                    area,
                     actions: Vec::new(),
                 });
             }
@@ -515,9 +524,11 @@ pub(crate) fn draw(
         let y = if top { next } else { next - h - drop };
         // A floating toast keeps off the lines of the boxes at its
         // corner; once placed it stays where it is.
+        // Only while the stack and the screen are as they were: a toast
+        // that came or went, or a resize, places them all again.
         let rect = match previous.iter().find(|drawn| drawn.id == note.id) {
             _ if !lifted => Rect::new(x, y, w, h),
-            Some(drawn) if (drawn.rect.width, drawn.rect.height) == (w, h) => drawn.rect,
+            Some(drawn) if settled && (drawn.rect.width, drawn.rect.height) == (w, h) => drawn.rect,
             _ => clear_of_lines(
                 screen,
                 area,
@@ -608,7 +619,9 @@ pub(crate) fn draw(
             ];
             // All of it under a toast just placed; afterwards, the
             // cells drawn again this frame (the rest are shaded already).
-            let placed = previous.iter().any(|drawn| drawn.id == note.id);
+            let placed = previous
+                .iter()
+                .any(|drawn| drawn.id == note.id && drawn.rect == rect);
             for strip in strips {
                 let strip = strip.intersection(area);
                 let parts = redrawn.filter(|_| placed);
@@ -620,6 +633,7 @@ pub(crate) fn draw(
             id: note.id,
             rect,
             changed,
+            area,
             actions: places,
         });
         // The shadow's row stays free under a lifted toast.
