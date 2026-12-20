@@ -142,6 +142,9 @@ pub struct Cut {
     pub scroll_y: f64,
     /// The block characters a view in cells is drawn with.
     pub glyphs: CellGlyphs,
+    /// How the terminal's pictures are encoded, to count what a frame's
+    /// tiles cost; `None` estimates it.
+    pub encoding: Option<rich_art::picture::PictureEncoding>,
 }
 
 impl Cut {
@@ -203,7 +206,25 @@ impl Screen {
             let changed = self
                 .rows
                 .update(frame, cut.cols, cut.rows, cut.cell, top, phase);
-            let bytes = self.rows.estimate(&changed, Pixels::Kitty, cut.cell);
+            // What the tiles cost is counted, not guessed: text shrinks
+            // tenfold in the terminal's compression and a video's frame
+            // hardly at all, and the budget is for the bytes sent. The
+            // escapes made here are the ones the painter writes.
+            let view = ImageView::new()
+                .pixels(Pixels::Kitty)
+                .fit(ImageFit::Stretch);
+            let bytes = match cut.encoding {
+                Some(encoding) => changed
+                    .iter()
+                    .filter_map(|&i| self.rows.tiles().get(i))
+                    .filter_map(|tile| {
+                        tile.picture
+                            .prepared_len_with_context(view, tile.cols, tile.rows, encoding)
+                    })
+                    .map(|len| len as u64)
+                    .sum(),
+                None => self.rows.estimate(&changed, Pixels::Kitty, cut.cell),
+            };
             self.tiles = self.rows.tiles().to_vec();
             (changed.len(), bytes)
         } else {
@@ -342,6 +363,7 @@ pub fn frame(b: Browser, frame: &Arc<rich_embed::ScreencastFrame>) {
         cell: cell_pixels(),
         scroll_y: frame.meta.scroll_y,
         glyphs: b.config.with_untracked(|c| c.blocks()),
+        encoding: Some(b.presentation.encoding(cell_pixels())),
     };
     let budget = byte_budget(b);
     let screen = b.screen.get_untracked();
@@ -441,6 +463,10 @@ fn send_scroll(b: Browser) {
     let id = b.send(Command::Scroll(y));
     b.after(id, move |_, _| {
         b.pixel_scrolling.set(false);
+        if b.pixel_target.with_untracked(Option::is_none) {
+            // Where the page is, which is short of the target at its end.
+            b.chrome_y.set(b.chrome_read.get_untracked());
+        }
         send_scroll(b);
     });
 }
@@ -1730,6 +1756,7 @@ mod tests {
             cell: CellPixels::DEFAULT,
             scroll_y,
             glyphs: CellGlyphs::Quadrants,
+            encoding: None,
         }
     }
 

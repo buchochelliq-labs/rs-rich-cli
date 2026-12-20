@@ -257,6 +257,8 @@ pub struct Browser {
     pub(crate) pixel_target: Signal<Option<f64>>,
     /// Whether a scroll of the pixel view is under way.
     pub(crate) pixel_scrolling: Signal<bool>,
+    /// Where Chrome last said the page is scrolled, in CSS pixels.
+    pub(crate) chrome_read: Signal<f64>,
     /// The pixel view's drag over the page's text.
     pub selection: Signal<Option<crate::pixel_view::Selection>>,
     /// Whether the page has the keyboard in the pixel view: a text field
@@ -2534,6 +2536,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
         // While the pixel view scrolls, its own target is newer than what
         // an earlier scroll read back.
         Update::Metrics(metrics) => {
+            b.chrome_read.set(metrics.scroll_y);
             if !b.pixel_scrolling.get_untracked() {
                 b.chrome_y.set(metrics.scroll_y)
             }
@@ -3994,6 +3997,7 @@ pub fn app_with_presentation(
             screen_at: signal(0.0),
             pixel_target: signal(None),
             pixel_scrolling: signal(false),
+            chrome_read: signal(0.0),
             selection: signal(None),
             page_keys: signal(false),
             pixel_focus: signal(None),
