@@ -2699,11 +2699,15 @@ fn ask_sign_in(
 ) {
     let answer = Rc::new(RefCell::new(Some(tx)));
     cx.modal_with(prompt::width(96), Size::Auto, prompt::modal(), move || {
+        // Only the first nine methods are offered (keys 1 to 9); the choice
+        // after them is "Not now". An index past the offered methods is the
+        // refusal, never a tenth method.
+        let offered = methods.len().min(SIGN_IN_METHODS_SHOWN);
         let pick = {
             let (answer, methods) = (answer.clone(), methods.clone());
             move |cx: &mut Ctx, choice: Option<usize>| {
                 if let Some(tx) = answer.borrow_mut().take() {
-                    let _ = tx.send(choice.and_then(|i| methods.get(i).cloned()));
+                    let _ = tx.send(sign_in_choice(&methods, offered, choice));
                 }
                 cx.pop();
             }
@@ -2740,7 +2744,7 @@ fn ask_sign_in(
                 note,
             ));
         }
-        choices.truncate(9);
+        choices.truncate(SIGN_IN_METHODS_SHOWN);
         choices.push(Choice::safe("n", "Not now", "the session stays closed"));
         prompt::prompt(
             Prompt {
@@ -2753,6 +2757,22 @@ fn ask_sign_in(
             pick,
         )
     });
+}
+
+/// The most sign-in methods the prompt offers: one per digit key.
+const SIGN_IN_METHODS_SHOWN: usize = 9;
+
+/// The method a sign-in prompt's answer names: `None` for Esc, for "Not
+/// now" (the choice after the `offered` methods), and for anything past
+/// them.
+fn sign_in_choice(
+    methods: &[AuthMethod],
+    offered: usize,
+    choice: Option<usize>,
+) -> Option<AuthMethod> {
+    choice
+        .filter(|&i| i < offered)
+        .and_then(|i| methods.get(i).cloned())
 }
 
 /// A tab's title: its number, its name cut to [`TAB_CELLS`], and a mark
@@ -3011,6 +3031,10 @@ fn close_tab(
     let close = {
         let hub = hub.clone();
         move |cx: &mut Ctx| {
+            // What waits in the tab's queue goes with it: the turn's end
+            // would otherwise send the next one from a tab that is gone,
+            // with nowhere to show its answer.
+            s.queue.update(Vec::clear);
             if let Some(id) = s.id.get_untracked() {
                 if s.turn.get_untracked() != Turn::Idle
                     && let Some((_, connection)) = hub.current()
@@ -5259,6 +5283,32 @@ pub(crate) fn wait_for(driver: &mut Driver, text: &str, timeout: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sign_in_refusal_is_never_a_method() {
+        // Ten methods: nine are offered, and the choice after them is
+        // "Not now", not the tenth.
+        let methods: Vec<AuthMethod> = (0..10)
+            .map(|i| {
+                serde_json::from_value(
+                    serde_json::json!({"id": format!("m{i}"), "name": format!("Method {i}")}),
+                )
+                .expect("a method")
+            })
+            .collect();
+        let offered = methods.len().min(SIGN_IN_METHODS_SHOWN);
+        assert_eq!(offered, 9);
+        assert!(sign_in_choice(&methods, offered, None).is_none());
+        assert!(sign_in_choice(&methods, offered, Some(9)).is_none());
+        assert!(sign_in_choice(&methods, offered, Some(10)).is_none());
+        assert_eq!(
+            sign_in_choice(&methods, offered, Some(8)).map(|m| m.name),
+            Some("Method 8".to_string())
+        );
+        // Two methods: index 2 is the refusal.
+        assert!(sign_in_choice(&methods[..2], 2, Some(2)).is_none());
+        assert!(sign_in_choice(&methods[..2], 2, Some(1)).is_some());
+    }
 
     #[test]
     fn variables_that_change_what_runs_are_flagged() {
