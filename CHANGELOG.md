@@ -492,6 +492,12 @@ fields, and the new rules are additions.
   to the box's columns, no longer wrapped into lines that read as the
   page's prose. A small picture's name, which is the picture, still
   takes the rows it has.
+- **Chrome's pixels of a picture are cut from the right place.** Chrome
+  captures nothing left of or above the page's origin, so a row of
+  pictures that included a carousel's card scrolled out to the left was
+  cut from the wrong place (a near-white box where a portrait was). A
+  box wholly off the page is taken later; one partly off it is taken as
+  far as it is on the page.
 - **`captions` is off by default.** A picture's alt text stands in its
   box until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.
