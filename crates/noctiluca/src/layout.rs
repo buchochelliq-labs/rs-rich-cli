@@ -1384,6 +1384,10 @@ fn narrow_placeholder(line: &mut Line, cells: usize) {
 /// it are a pixel or two apart).
 const LEVEL_PIXELS: f64 = 2.5;
 
+/// A picture at most this many rows tall is small (an avatar, an icon):
+/// it sits on the row of the text beside it.
+const SMALL_PICTURE_ROWS: usize = 3;
+
 /// The rows a button's label may take beyond those Chrome gave its box.
 const LABEL_EXTRA_ROWS: usize = 3;
 
@@ -2888,6 +2892,81 @@ fn project_part(
         if let Some(level) = level {
             items[n].top = level;
             items[n].bottom = level + ch;
+        }
+    }
+    // A small picture (an avatar, an icon: three rows or fewer, and no
+    // wider than three rows are tall) sits on
+    // the row of the line of text Chrome centred beside it, the one
+    // nearest its middle: that row is one of its rows. Their tops can
+    // round to two rows (a 24 px avatar at 168 px, its name's line at
+    // 174 px), the picture alone on the row above its name. The lower of
+    // the two comes up: the text to a one-row picture's row, or the
+    // picture to the text's row. (A taller picture's rows are those of
+    // the lines beside it, which can wrap to more rows than Chrome's: a
+    // line under it stays under it.)
+    for n in 0..items.len() {
+        let Some((index, rows, _)) = items[n].media else {
+            continue;
+        };
+        // (Not a card's wide, short picture: small both ways.)
+        let rect = page.media[index].rect;
+        let small = SMALL_PICTURE_ROWS as f64 * ch;
+        if rows > SMALL_PICTURE_ROWS
+            || rect.width > small
+            || rect.height > small
+            || items[n].row.is_some()
+        {
+            continue;
+        }
+        // (Its box where it is now: what shrank above it moved it up.)
+        let (top, bottom) = (items[n].top, items[n].top + rect.height);
+        let middle = (top + bottom) / 2.0;
+        let (x0, x1, float) = (items[n].x0, items[n].x1, items[n].float);
+        let level = items
+            .iter()
+            .enumerate()
+            .filter(|(_, it)| {
+                let line = (it.bottom - it.top).min(ch);
+                it.wrap.is_some()
+                    && it.media.is_none()
+                    && it.row.is_none()
+                    && it.float == float
+                    && (it.x0 >= x1 && it.x0 <= x1 + LINE_GAP_CELLS
+                        || it.x1 <= x0 && x0 <= it.x1 + LINE_GAP_CELLS)
+                    && (top..=bottom).contains(&(it.top + line / 2.0))
+            })
+            .min_by(|(_, a), (_, b)| (a.top - middle).abs().total_cmp(&(b.top - middle).abs()))
+            .map(|(m, _)| m);
+        let Some(m) = level else {
+            continue;
+        };
+        let (text, first) = ((items[m].top / ch).round(), (top / ch).round());
+        let last = first + rows as f64 - 1.0;
+        let (moved, to) = if text < first {
+            (n, text * ch)
+        } else if text > last && rows == 1 {
+            (m, last * ch)
+        } else {
+            continue;
+        };
+        // A text that comes up takes the small pictures on its row beside
+        // it (a badge after a name) with it.
+        let mut going = vec![moved];
+        if moved == m {
+            let (t0, t1) = (items[m].x0, items[m].x1);
+            going.extend((0..items.len()).filter(|&k| {
+                let it = &items[k];
+                k != n
+                    && it.media.is_some_and(|(_, rows, _)| rows == 1)
+                    && (it.top / ch).round() == text
+                    && (it.x0 >= t1 && it.x0 <= t1 + LINE_GAP_CELLS
+                        || it.x1 <= t0 && t0 <= it.x1 + LINE_GAP_CELLS)
+            }));
+        }
+        for k in going {
+            let height = items[k].bottom - items[k].top;
+            items[k].top = to;
+            items[k].bottom = to + height;
         }
     }
     // A control whose face needs more cells than its box pushes the

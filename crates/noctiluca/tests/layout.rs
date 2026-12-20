@@ -3648,3 +3648,102 @@ fn a_run_of_icon_buttons_named_in_words_goes_on_whole_over_the_next_row() {
     assert!(rows[0].starts_with("  Follow us on:"), "{text}");
     assert!(!text.contains('…'), "{text}");
 }
+
+/// A card's strip as a results page lays it out: a line of figures, then
+/// a channel's avatar, `side` pixels square at `top`, in a link a little
+/// larger than it, with its name beside it, the name's line centred on
+/// the avatar (a few pixels lower than its top), then a line of text
+/// under them.
+fn avatar_row(top: f64, side: f64) -> Vec<String> {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/avatar-row.html",
+        "Avatar",
+        960.0,
+        900.0,
+    );
+    let body = p.body();
+    let figures = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(524.0, top - 30.0, 200.0, 18.0)),
+    );
+    p.text(
+        figures,
+        "2.7M views 5y ago",
+        Rect::new(524.0, top - 30.0, 140.0, 18.0),
+    );
+    let link = p.element(
+        body,
+        "A",
+        &[
+            ("href", "/channel"),
+            ("aria-label", "Go to channel Harbour Lights"),
+        ],
+        &[],
+        Some(Rect::new(524.0, top, side + 8.0, side + 2.0)),
+    );
+    p.image(link, "avatar.png", "", Rect::new(524.0, top, side, side));
+    let middle = top + side / 2.0 - 6.0;
+    let name = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(524.0 + side + 8.0, middle - 2.0, 59.0, 18.0)),
+    );
+    p.text(
+        name,
+        "Harbour Lights",
+        Rect::new(524.0 + side + 8.0, middle, 96.0, 14.0),
+    );
+    let after = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(524.0, top + side + 12.0, 364.0, 18.0)),
+    );
+    p.text(
+        after,
+        "A description of the video under the channel's name.",
+        Rect::new(524.0, top + side + 12.0, 364.0, 18.0),
+    );
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_small_picture_sits_on_the_row_of_the_text_beside_it() {
+    // The avatar's top rounds to the row above its name's (168 px is row
+    // 9.3, the name's 174 px row 9.7): it used to take that row on its
+    // own, the name on the row under it. However tall (up to three
+    // rows), the name is on one of its rows, never under it.
+    for (top, side) in [(168.0, 24.0), (612.0, 24.0), (162.0, 36.0), (156.0, 48.0)] {
+        let lines = avatar_row(top, side);
+        let text = lines.join("\n");
+        let at = |t: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(t))
+                .unwrap_or_else(|| panic!("{t}: {text}"))
+        };
+        let pictures: Vec<usize> = (0..lines.len())
+            .filter(|&r| lines[r].contains('░'))
+            .collect();
+        let name = at("Harbour Lights");
+        assert!(!pictures.is_empty(), "{side}: {text}");
+        assert!(pictures.contains(&name), "{side}: {text}");
+        assert!(at("2.7M views") < pictures[0], "{side}: {text}");
+        assert!(
+            at("A description") > *pictures.last().unwrap(),
+            "{side}: {text}"
+        );
+    }
+}
