@@ -899,6 +899,7 @@ pub intuituive::design::Role::Disabled
 pub intuituive::design::Role::Error
 pub intuituive::design::Role::Faint
 pub intuituive::design::Role::Focus
+pub intuituive::design::Role::Hint
 pub intuituive::design::Role::Key
 pub intuituive::design::Role::Link
 pub intuituive::design::Role::Muted
@@ -913,7 +914,7 @@ pub intuituive::design::Role::Surface
 pub intuituive::design::Role::Text
 pub intuituive::design::Role::Warning
 impl intuituive::design::Role
-pub const intuituive::design::Role::ALL: [intuituive::design::Role; 24]
+pub const intuituive::design::Role::ALL: [intuituive::design::Role; 25]
 pub fn intuituive::design::Role::is_ground(self) -> bool
 pub fn intuituive::design::Role::name(self) -> &'static str
 impl core::clone::Clone for intuituive::design::Role
@@ -4018,6 +4019,7 @@ pub fn intuituive::Theme::dark() -> intuituive::Theme
 pub fn intuituive::Theme::for_colors(&self, core::option::Option<rich::color::ColorSystem>) -> intuituive::Theme
 pub fn intuituive::Theme::from_palette(intuituive::Palette) -> intuituive::Theme
 pub fn intuituive::Theme::ground(self, bool) -> intuituive::Theme
+pub fn intuituive::Theme::is_choice(&str) -> bool
 pub fn intuituive::Theme::light() -> intuituive::Theme
 pub fn intuituive::Theme::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 pub fn intuituive::Theme::mono() -> intuituive::Theme
@@ -8560,6 +8562,7 @@ pub fn intuituive::Theme::dark() -> intuituive::Theme
 pub fn intuituive::Theme::for_colors(&self, core::option::Option<rich::color::ColorSystem>) -> intuituive::Theme
 pub fn intuituive::Theme::from_palette(intuituive::Palette) -> intuituive::Theme
 pub fn intuituive::Theme::ground(self, bool) -> intuituive::Theme
+pub fn intuituive::Theme::is_choice(&str) -> bool
 pub fn intuituive::Theme::light() -> intuituive::Theme
 pub fn intuituive::Theme::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 pub fn intuituive::Theme::mono() -> intuituive::Theme
