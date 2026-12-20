@@ -993,11 +993,11 @@ fn a_video_in_a_background_tab_plays_on_and_is_not_drawn() {
     let mut node = None;
     let mut clock: Option<(f64, Option<f64>, bool)> = None;
     let mut frames = 0usize;
-    let mut pump = |until: Instant,
-                    node: &mut Option<i64>,
-                    clock: &mut Option<(f64, Option<f64>, bool)>,
-                    frames: &mut usize,
-                    url: &str| {
+    let pump = |until: Instant,
+                node: &mut Option<i64>,
+                clock: &mut Option<(f64, Option<f64>, bool)>,
+                frames: &mut usize,
+                url: &str| {
         while Instant::now() < until {
             match updates.recv_timeout(Duration::from_millis(10)) {
                 Ok(Update::Page(page)) if page.url == url => {

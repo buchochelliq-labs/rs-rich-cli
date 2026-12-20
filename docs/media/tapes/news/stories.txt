@@ -2,6 +2,8 @@
  file:///noctiluca/fixtures/news.html
                                                                                                    │
                                                                                                    │
+                                                                                                   │
+                                                                                                   │
  Watch: the bloom from the air                                                                     │
                                                                                                    │
  2 hrs ago · Science                                                                               │
@@ -15,13 +17,12 @@
                                                                                                    │
                                                                                                    │
                                                                                                    │
-                                                                                                   │
- Image: Fruit stalls under        Image: Lightning over the                                        │
- striped awnings                  fields                            Image: Animated: the tide      ┃
- The Saturday market reopened.    Storms expected across the north  rolling in under the moon      ┃
- Market traders return to the     tonight                           Why the tides are higher this  ┃
- square                           5 hrs ago · Weather               week                           ┃
-                                                                    8 hrs ago · Science            ┃
+                                                                                                   ┃
+ The Saturday market reopened.    Storms expected across the north  Why the tides are higher this  ┃
+                                  tonight                           week                           ┃
+ Market traders return to the                                                                      ┃
+ square                           5 hrs ago · Weather               8 hrs ago · Science            ┃
+                                                                                                   ┃
  3 hrs ago · Local                                                                                 ┃
                                                                                                    ┃
                                                                                                    ┃
@@ -32,9 +33,8 @@
                                                                                                    ┃
                                                                                                    ┃
                                                                                                    ┃
- Image: Green hills under a low                                                                    ┃
- sun                                                                                               ┃
  A warm end to the month                                                                           ┃
+                                                                                                   ┃
  1 day ago · Weather                                                                               ┃
- projection | media PLAYING <time> muted | row 34/69
+ projection | media PLAYING <time> muted | row 32/67
  f1 actions | f hints | o open | r reader | p play/pause | [/] seek | alt+m mute | q quit

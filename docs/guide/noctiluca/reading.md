@@ -259,7 +259,12 @@ says `tab 2/5`.
 **A tab in the background stays loaded.** Each tab is a page of its own
 in Chrome: come back to it and its document, where it was scrolled and
 the text typed in its fields are as you left them. Its page goes on
-running in Chrome meanwhile.
+running in Chrome meanwhile: a video in it plays on, and none of its
+frames are drawn until the tab is in front again.
+
+A switch shows the tab at once, as it was last read, at the row you left
+it on. Noctiluca then reads the page from Chrome again (a second or
+more on a heavy page) and shows what changed while it was behind.
 Back and forward are each tab's own. Only the tab in front is drawn and
 read, so a background tab costs Chrome's memory and nothing of the
 terminal's.

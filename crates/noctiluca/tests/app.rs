@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use noctiluca::__private::engine::PageAction;
-use noctiluca::__private::testing::FakeEngine;
+use noctiluca::__private::testing::{FakeEngine, FakeState};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, View};
@@ -315,7 +315,8 @@ fn a_search_box_with_suggestions_is_typed_in_and_enter_searches() {
     open_search_field(&mut driver);
     driver.press("end");
     driver.type_text(" today");
-    assert!(screen(&driver).contains("tide tables today"));
+    // (Waited for, not read at once: the field draws on its next frame.)
+    wait_for(&mut driver, "tide tables today");
     driver.press("enter");
     let start = Instant::now();
     loop {
@@ -337,13 +338,18 @@ fn a_search_box_with_suggestions_is_typed_in_and_enter_searches() {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
-    // The box is gone: the page is in view again.
-    driver.settle();
-    assert!(
-        !screen(&driver).contains("The \"Search\" field"),
-        "{}",
-        screen(&driver)
-    );
+    // The box is gone: the page is in view again. (It closes when the
+    // tab's worker has answered: waited for, not read at once.)
+    let start = Instant::now();
+    while screen(&driver).contains("The \"Search\" field") {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "{}",
+            screen(&driver)
+        );
+        driver.settle();
+        std::thread::yield_now();
+    }
 }
 
 #[test]
@@ -1363,7 +1369,7 @@ fn the_pages_kept_loaded_are_bounded_and_the_rest_say_so() {
 fn a_still_page_refused_its_first_reading_after_a_switch_is_read_again() {
     // The page that comes in front refuses a reading until its viewport
     // is applied. A page that sits still sends no ping to ask for another:
-    // the tab asks again by itself, or the page left would stay on screen.
+    // the tab asks again by itself, until a reading is given.
     let options = options(Config::default(), "second.html").view(View::Projection);
     let engine = engine();
     let state = engine.state.clone();
@@ -1374,11 +1380,40 @@ fn a_still_page_refused_its_first_reading_after_a_switch_is_read_again() {
     driver.type_text("https://fixture.example/docs.html");
     driver.press("enter");
     wait_for(&mut driver, "A lamp that glows");
-    state.lock().unwrap().refuse_after_switch = 2;
+    // The tab's worker is a thread of its own: what it has done is read
+    // from the engine's own counts, waited for, never assumed from what
+    // is on screen (the tab's kept page shows before any reading).
+    let wait = |driver: &mut Driver, what: &str, done: &dyn Fn(&FakeState) -> bool| {
+        let start = Instant::now();
+        while !done(&state.lock().unwrap()) {
+            assert!(
+                start.elapsed() < Duration::from_secs(30),
+                "{what} never happened"
+            );
+            driver.settle();
+            std::thread::yield_now();
+        }
+    };
+    // (Every reading of the new tab's page asked for so far is in.)
+    wait(&mut driver, "the new tab's reading", &|s| s.reads >= 2);
+    let (reads, opened) = {
+        let mut state = state.lock().unwrap();
+        state.refuse_after_switch = 2;
+        (state.reads, state.opened.len())
+    };
     driver.press("g t");
+    // Both refusals are used up, and then a reading is given: the page
+    // in front was read again, though it sent nothing to ask for it.
+    wait(&mut driver, "the refused readings", &|s| {
+        s.refusals == 0 && s.front == 0
+    });
+    wait(&mut driver, "the reading after them", &|s| s.reads > reads);
     wait_for(&mut driver, "You followed the link");
-    assert_eq!(state.lock().unwrap().refusals, 0);
-    assert_eq!(state.lock().unwrap().opened.len(), 2);
+    assert_eq!(
+        state.lock().unwrap().opened.len(),
+        opened,
+        "no address opened again"
+    );
 }
 
 #[test]

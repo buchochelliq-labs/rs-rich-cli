@@ -56,6 +56,8 @@ pub struct FakeState {
     pub refuse_after_switch: usize,
     /// The readings still to refuse.
     pub refusals: usize,
+    /// The readings given, counted as each is.
+    pub reads: usize,
     /// The viewport's height in CSS pixels.
     pub viewport_height: f64,
     /// Image nodes whose picture has not loaded (lazy, below the fold).
@@ -649,6 +651,7 @@ fn read_snapshot(state: &Mutex<FakeState>) -> io::Result<PageSnapshot> {
             "viewport metrics not applied yet",
         ));
     }
+    state.reads += 1;
     state
         .current
         .as_ref()

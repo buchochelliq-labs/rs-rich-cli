@@ -208,10 +208,10 @@ pub struct Browser {
     pub tab_scroll: Signal<HashMap<u64, u64>>,
     /// Each tab's page as it was last read (and its source), by the tab's
     /// number: shown at once when the tab comes back in front.
-    pub tab_models: Signal<HashMap<u64, TabModel>>,
+    pub(crate) tab_models: Signal<HashMap<u64, TabModel>>,
     /// A tab came in front and the tab's worker has not taken the change
     /// yet: the readings it still sends are of the page left.
-    pub tab_wait: Signal<bool>,
+    pub(crate) tab_wait: Signal<bool>,
     pub images: Signal<Images>,
     /// How images show where no site says otherwise.
     pub images_default: Signal<Images>,
@@ -2687,7 +2687,7 @@ fn apply(b: Browser, update: Update, cx: &mut Ctx) {
 }
 
 /// A tab's page as last read, and its source.
-pub type TabModel = (Arc<Page>, Option<crate::model::SourcePage>);
+pub(crate) type TabModel = (Arc<Page>, Option<crate::model::SourcePage>);
 
 /// Show `page` as a reading of the tab in front, whatever the tab's
 /// worker is still sending.
