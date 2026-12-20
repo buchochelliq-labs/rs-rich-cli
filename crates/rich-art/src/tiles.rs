@@ -365,7 +365,7 @@ impl Stretch {
     fn tap(at: u32, step: u64, size: u32) -> (u32, u32, u32) {
         // The centre of the result's pixel, in the frame, less half a
         // pixel: in 1/65536ths, never below zero.
-        let centre = ((u64::from(at) << 16) + (1 << 15)) * step >> 16;
+        let centre = (((u64::from(at) << 16) + (1 << 15)) * step) >> 16;
         let place = centre.saturating_sub(1 << 15);
         let first = ((place >> 16) as u32).min(size - 1);
         let second = (first + 1).min(size - 1);

@@ -4080,7 +4080,9 @@ pub fn app_with_presentation(
         // The pixel view's frames at the size it draws them in.
         watch(
             move || crate::pixel_view::frame_scale(b.pixels.get()),
-            move |scale, _| drop(b.send(Command::PixelScale(scale))),
+            move |scale, _| {
+                b.send(Command::PixelScale(scale));
+            },
         );
         b.send(Command::PixelScale(crate::pixel_view::frame_scale(
             b.pixels.get_untracked(),
@@ -4088,7 +4090,9 @@ pub fn app_with_presentation(
         let cell = rich_intuituive::cell_pixels();
         watch(
             move || density(cell.get(), b.pixels.get()),
-            move |scale, _| drop(b.send(Command::Density(scale))),
+            move |scale, _| {
+                b.send(Command::Density(scale));
+            },
         );
         b.send(Command::Density(density(
             cell.get_untracked(),

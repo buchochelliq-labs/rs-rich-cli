@@ -147,9 +147,9 @@ pub fn color_cells(
         let mut line = Vec::with_capacity(cols);
         for col in 0..cols {
             let mut pixels = [[0u32; 3]; 6];
-            for k in 0..across * down {
+            for (k, pixel) in pixels.iter_mut().enumerate().take(across * down) {
                 let (x, y) = (col * across + k % across, row * down + k / across);
-                pixels[k] = means[y * width + x];
+                *pixel = means[y * width + x];
             }
             line.push(split(&pixels[..across * down], glyphs));
         }
@@ -180,12 +180,12 @@ fn averaged(frame: &Raster, width: usize, height: usize) -> Vec<[u32; 3]> {
             let mut sum = [0u64; 3];
             for sy in y0..y1 {
                 let row = &raw[(sy * sw + x0) * 4..(sy * sw + x1) * 4];
-                for pixel in row.chunks_exact(4) {
+                for &[r, g, b, alpha] in row.as_chunks::<4>().0 {
                     // Over black: a transparent pixel adds nothing.
-                    let alpha = u64::from(pixel[3]);
-                    for c in 0..3 {
-                        sum[c] += u64::from(pixel[c]) * alpha / 255;
-                    }
+                    let alpha = u64::from(alpha);
+                    sum[0] += u64::from(r) * alpha / 255;
+                    sum[1] += u64::from(g) * alpha / 255;
+                    sum[2] += u64::from(b) * alpha / 255;
                 }
             }
             let count = ((y1 - y0) * (x1 - x0)).max(1) as u64;

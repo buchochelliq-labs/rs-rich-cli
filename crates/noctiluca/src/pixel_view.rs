@@ -1291,11 +1291,17 @@ pub fn text_layer(
             // The frame's own picture of the text is not left around the
             // words: the cells of its box that are still its own are the
             // ground's colour.
-            for row in b.row..(b.row + b.height).min(rows) {
+            for (row, owners) in claim.iter().enumerate().skip(b.row).take(b.height) {
+                // Each run of cells that are still this box's own.
                 let mut start = None;
-                for column in b.column..=(b.column + span).min(cols) {
-                    let mine =
-                        column < b.column + span && column < cols && claim[row][column] == index;
+                let mine = owners
+                    .iter()
+                    .enumerate()
+                    .skip(b.column)
+                    .take(span)
+                    .map(|(column, owner)| (column, *owner == index))
+                    .chain(std::iter::once(((b.column + span).min(cols), false)));
+                for (column, mine) in mine {
                     match (mine, start) {
                         (true, None) => start = Some(column),
                         (false, Some(from)) => {
