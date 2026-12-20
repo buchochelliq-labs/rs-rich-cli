@@ -141,10 +141,33 @@ happens:
 - **First nightly run:** 2026-10-28, on `main` at `2624ce5b`. Clean for
   six nights, to 2026-11-02.
 - **Stopped:** 2026-11-03, by the `stylesheet` finding below (fixed the
-  same day). The clock starts again with the first clean nightly run after
-  the fix merges.
-- **Earliest the criterion can be met:** four weeks after that date, with
-  no open finding below. A new finding restarts the clock once it is fixed.
+  same day).
+- **Started again:** 2026-11-04, the first clean night after that fix.
+  Clean for 18 nights, to 2026-11-21.
+- **Stopped:** 2026-11-22, by the `vt` finding below. It was found on one
+  night only and was not recorded or fixed then: the nights from
+  2026-11-23 to 2026-12-06 were green, but with a finding open, so they do
+  not count.
+- **Failing every night:** 2026-12-07 to 2026-12-19 (13 nights), by the
+  `interact_dates`, `noctiluca_model` and `cli_files` findings below, in
+  targets added on 2026-12-06 to 2026-12-08. Every finding below was fixed
+  on 2026-12-20.
+- **Before the fixes landed** (2026-12-20, locally, the pinned nightly
+  and cargo-fuzz, CI's options): `interact_dates`, `noctiluca_model`,
+  `cli_files` and `vt` each ran 12 minutes from their seeds, the inputs
+  above among them, clean; `noctiluca_model` 15 minutes more.
+- **Starts again:** with the first clean scheduled run of `fuzz.yml` on
+  `main` after that fix merges. Write the date here when it happens. If
+  the fix merges on 2026-12-20 and the next night is clean, that is
+  2026-12-21.
+- **Earliest the criterion can be met:** four weeks (28 nights) after that
+  date, with no open finding below: 2027-01-18 if the clock starts on
+  2026-12-21. A new finding restarts the clock once it is fixed.
+
+A red night is read the same day (the job's log has the panic and the
+input, and the input is an artifact for 30 days) and recorded below, even
+when the next night is green: the fuzzer does not find the same input
+every night, and a finding nobody recorded is still open.
 
 ## Known findings
 
@@ -152,6 +175,65 @@ None open.
 
 Fixed after the targets landed, with a regression test in its crate:
 
+- `interact_dates` (2026-12-07 to 2026-12-19, every night; fixed
+  2026-12-20): a panic, `attempt to multiply with overflow`, on a
+  duration in years or quarters whose count times 12 or 3 is past an
+  `i64` (`7777777777775775771y`). rs-rich-interact's `dates::parse`
+  multiplied before it checked (`other` in `dates.rs`); a build without
+  overflow checks wrapped instead and gave a wrong date. Every step of a
+  duration is now checked, and one that leaves the years a `Date` holds
+  (1 to 9999) is a `DateError`, as unknown text is: before, `20000y` gave
+  the year 22026, which `Date` does not promise to hold or print. Tests:
+  `a_duration_too_long_is_not_a_date` and
+  `a_duration_stays_within_the_years_a_date_holds`. The 13 inputs are
+  seeds, `fuzz/seeds/interact_dates/crash-<date>-<hash>`.
+- `noctiluca_model` (2026-12-07 to 2026-12-19, every night; fixed
+  2026-12-20): a panic, `index out of bounds: the len is 0 but the index
+  is 0`, on a snapshot with no nodes: JSON that is not a snapshot (`0`),
+  or one whose `documents` key is damaged. Noctiluca's model read node
+  0's box for the viewport's height before it looked whether there was a
+  node 0 (`Dom::parse` in `model.rs`). The lookups by node (`style`,
+  `rect`, `scroll`) now answer "none" for a node the snapshot does not
+  have, and such a snapshot is an empty page. Test:
+  `a_snapshot_with_no_nodes_is_an_empty_page`. The 12 distinct inputs are
+  seeds, `fuzz/seeds/noctiluca_model/crash-<date>-<hash>`.
+- `noctiluca_model` (2026-12-20, found locally within ten minutes once
+  the finding above was fixed, which had hidden it; fixed the same day):
+  a panic, `index out of bounds: the len is 19 but the index is 21`, on a
+  node whose `parentIndex` is past the nodes. The walks up the tree (a
+  control's form, a clipping ancestor) followed a parent index as it was
+  written. The model now reads a parent that is not before its child (a
+  later node, itself, one the snapshot does not have) as no parent, once,
+  where the snapshot is read, so every walk up ends inside the nodes
+  there are. Chrome writes a parent before its children, so a real
+  snapshot reads as it did. Test:
+  `a_parent_that_is_not_before_its_child_is_no_parent`. Seed:
+  `fuzz/seeds/noctiluca_model/crash-2026-12-20-0ec220dd`.
+- `cli_files` (2026-12-15 and 2026-12-19; fixed 2026-12-20): the target's
+  own assertion, that the tokenizer leaves what follows the first `--`
+  as it was. **The assertion was wrong, and so was a shortcut in the
+  tokenizer.** A `--` right after an option that takes a value is that
+  option's value (`--head --`, `--jobs --`): every parser takes the next
+  word as the value whatever it is, and so does the tokenizer's loop, so
+  it ends nothing and `--width=3` after it is still split. The target now
+  makes its claim only where the first `--` cannot be a value (it is the
+  first word, or the word before it does not start with `-`). That is
+  the one place in this list where a target changed, because what it
+  asserted is not what the CLI promises. The finding also showed a real
+  inconsistency: the tokenizer's "nothing to do" shortcut looked for an
+  `=` only before the first `--`, so `--head -- --width=3` was left alone
+  while `--title=x --head -- --width=3` was split. The shortcut now looks
+  at every word (rs-rich-cli, `cli_args.rs`). Test:
+  `a_double_dash_that_is_a_value_ends_nothing`. Seeds:
+  `fuzz/seeds/cli_files/crash-2026-12-15-cd82e9a5` and
+  `crash-2026-12-19-45eb266e`.
+- `vt` (2026-11-22, one night; fixed 2026-12-20): a panic, `attempt to
+  add with overflow`, on a sixel colour in HLS whose hue has more digits
+  than a `u32` holds (the parameter saturates, then 240 was added).
+  rs-rich-record's `hls` in `graphics.rs` now reduces the hue to 0 to 359
+  first; every hue that did not overflow gives the colour it gave. Test:
+  `sixel_hls_hue_of_any_size_wraps`. Seed:
+  `fuzz/seeds/vt/crash-2026-11-22-ed2220d7`.
 - `stylesheet` (2026-11-03, 0.0.25): a timeout, 12 seconds and 1.4 GB on
   921 bytes of nested `&` and `,` lists. intuiTUIve's parser read each
   nested rule with each of its parent's selectors, and replaced each `&`
