@@ -1347,6 +1347,9 @@ fn narrow_placeholder(line: &mut Line, cells: usize) {
 /// it are a pixel or two apart).
 const LEVEL_PIXELS: f64 = 2.5;
 
+/// The rows a button's label may take beyond those Chrome gave its box.
+const LABEL_EXTRA_ROWS: usize = 3;
+
 /// The widest gutter, in cells, between two boxes of one row.
 const LEVEL_GUTTER_CELLS: usize = 6;
 
@@ -3773,6 +3776,48 @@ fn project_part(
                     lines = beside[..room].to_vec();
                 }
                 break;
+            }
+        }
+        // A box with nothing to show takes no row: a button with no name
+        // and no picture (a pager's hidden arrows) would hold a blank row
+        // under what is above it.
+        if collapse
+            && media.is_none()
+            && float.is_none()
+            && table_row.is_none()
+            && !logs.iter().any(|(log, _)| *log == node)
+            && lines.iter().all(|l| {
+                l.spans
+                    .iter()
+                    .all(|s| s.text.trim().is_empty() && s.picture.is_none())
+            })
+        {
+            continue;
+        }
+        // A button's label is wrapped in full, so its action can be read,
+        // up to three rows more than Chrome gave its box: Chrome clips a
+        // long label to its box (a list of chapters on one line, ended
+        // with an ellipsis), and all of it would push the page down by a
+        // dozen rows.
+        if collapse && media.is_none() {
+            let of_button = |c: Option<usize>| {
+                c.and_then(|c| page.controls.get(c))
+                    .is_some_and(|control| control.role == Role::Button)
+            };
+            let button = lines.iter().any(|l| !l.spans.is_empty())
+                && lines.iter().all(|l| {
+                    l.spans
+                        .iter()
+                        .all(|s| s.text.trim().is_empty() || of_button(s.control))
+                });
+            let room = ((bottom - top) / ch).round().max(1.0) as usize + LABEL_EXTRA_ROWS;
+            if button && lines.len() > room {
+                lines.truncate(room);
+                if let Some(span) = lines.last_mut().and_then(|l| l.spans.last_mut()) {
+                    let width = cell_len(&span.text);
+                    let cut = crate::clean::truncate(&span.text, width.saturating_sub(2).max(1));
+                    span.text = format!("{}…]", cut.trim_end_matches(['…', ']']));
+                }
             }
         }
         // The row a box starts on, under the boxes above it in `ranges`

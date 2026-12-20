@@ -2848,3 +2848,55 @@ fn rows_saved_under_a_capped_picture_never_reorder_a_column() {
         "{lines:#?}"
     );
 }
+
+#[test]
+fn a_long_label_is_cut_to_a_few_rows() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/labels.html",
+        "Labels",
+        320.0,
+        600.0,
+    );
+    let body = p.body();
+    let first = p.element(body, "P", &[], &[], Some(Rect::new(0.0, 0.0, 320.0, 18.0)));
+    p.text(first, "Above the button.", Rect::new(0.0, 0.0, 140.0, 18.0));
+    // A button Chrome draws on one clipped line, its label thirty words.
+    let button = p.element(
+        body,
+        "BUTTON",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 36.0, 320.0, 18.0)),
+    );
+    let label = (1..=30)
+        .map(|n| format!("chapter{n}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    p.text(button, &label, Rect::new(0.0, 36.0, 320.0, 18.0));
+    let last = p.element(body, "P", &[], &[], Some(Rect::new(0.0, 72.0, 320.0, 18.0)));
+    p.text(last, "After the button.", Rect::new(0.0, 72.0, 140.0, 18.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 40, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    // The label: its first words, four rows (one of Chrome's and three
+    // more), ended with an ellipsis; the page goes on under it. In full
+    // it would take eight.
+    let start = at("[chapter1 ");
+    let end = at("After the button");
+    assert!(end - start <= 5, "{lines:#?}");
+    let rows: Vec<&String> = lines[start..end].iter().filter(|l| !l.is_empty()).collect();
+    assert_eq!(rows.len(), 4, "{lines:#?}");
+    assert!(rows[3].ends_with("…]"), "{lines:#?}");
+    assert!(rows.iter().all(|l| l.chars().count() <= 40), "{lines:#?}");
+    assert!(!lines.iter().any(|l| l.contains("chapter30")), "{lines:#?}");
+}
