@@ -1417,6 +1417,10 @@ impl Engine for ChromeBackend {
         self.engine.set_screencast_lossless(lossless)
     }
 
+    fn set_device_scale(&mut self, _tab: TabId, scale: f64) -> io::Result<()> {
+        self.engine.set_device_scale(scale)
+    }
+
     fn set_screencast_area(&mut self, _tab: TabId, area: Option<Rect>) -> io::Result<()> {
         let area =
             area.and_then(|r| rich_embed::ScreencastArea::around(r.x, r.y, r.width, r.height));

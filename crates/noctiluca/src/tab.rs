@@ -248,6 +248,11 @@ pub enum Command {
     /// screencast runs at full scale and every frame comes as an
     /// [`Update::Screen`] (the video regions get none, as none are drawn).
     Pixels(bool),
+    /// Paint the page in this many device pixels a CSS pixel: the
+    /// terminal's cell is that much wider than the page's
+    /// ([`crate::cdp::CELL`]), so its pictures and the pixel view are
+    /// drawn in the terminal's own pixels, not stretched to them.
+    Density(f64),
     /// A left click at `x`, `y` CSS pixels of the viewport
     /// ([`PageAction::ClickPoint`]): the pixel view's pointer.
     Point {
@@ -2393,6 +2398,10 @@ impl Worker<'_> {
                 self.set_pixels(on);
                 Ok(())
             }
+            Command::Density(scale) => self
+                .engine
+                .set_device_scale(TabId(0), scale)
+                .map_err(failed),
             Command::Point { x, y } => self
                 .engine
                 .act(TabId(0), &PageAction::ClickPoint { x, y })

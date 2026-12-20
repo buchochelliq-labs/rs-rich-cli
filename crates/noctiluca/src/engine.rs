@@ -416,6 +416,13 @@ pub trait Engine: Send + sealed::Sealed {
     fn set_screencast_scale(&mut self, _tab: TabId, _scale: f64) -> io::Result<()> {
         Ok(())
     }
+    /// Paint the page in `scale` device pixels a CSS pixel (1 to 4): the
+    /// terminal's own pixels where its cells are larger than the page's.
+    /// The layout stays. Backends that cannot ignore it.
+    #[doc(hidden)]
+    fn set_device_scale(&mut self, _tab: TabId, _scale: f64) -> io::Result<()> {
+        Ok(())
+    }
     /// Ask for screencast frames with every pixel as painted (PNG), for
     /// the pixel view, or the usual JPEG. Backends that cannot ignore it.
     #[doc(hidden)]

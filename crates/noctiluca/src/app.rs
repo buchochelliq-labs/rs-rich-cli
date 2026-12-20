@@ -3647,6 +3647,23 @@ fn video_pacing(
     )
 }
 
+/// How many device pixels the page is painted in for each CSS pixel: the
+/// terminal's cell width over the page's ([`CELL`]), where the terminal
+/// draws pixels and reports its cell size; one otherwise (cells, an
+/// unknown size). Never under one, and at most [`MAX_DENSITY`]: beyond it
+/// a frame's bytes grow faster than what the eye gains.
+pub fn density(cell: Option<(u16, u16)>, pixels: Pixels) -> f64 {
+    match cell {
+        Some((width, _)) if pixels != Pixels::Cells => {
+            (f64::from(width) / f64::from(CELL.0)).clamp(1.0, MAX_DENSITY)
+        }
+        _ => 1.0,
+    }
+}
+
+/// The most device pixels a CSS pixel is painted in.
+pub const MAX_DENSITY: f64 = 2.0;
+
 /// How often a pixel view's frame that waits for the byte budget is tried
 /// again.
 const PIXEL_RETRY: Duration = Duration::from_millis(30);
@@ -4031,6 +4048,16 @@ pub fn app_with_presentation(
                 b.send(Command::Pixels(pixels));
             },
         );
+        // The page is painted in the terminal's own pixels where it draws
+        // pixels and says how large its cells are.
+        watch(
+            move || density(rich_intuituive::cell_pixels().get(), b.pixels.get()),
+            move |scale, _| drop(b.send(Command::Density(scale))),
+        );
+        b.send(Command::Density(density(
+            rich_intuituive::cell_pixels().get_untracked(),
+            b.pixels.get_untracked(),
+        )));
         let (columns, rows) = source_viewport(b);
         b.send(Command::Resize(columns, rows));
         b.send(Command::Pixels(b.view.get_untracked() == View::Pixels));

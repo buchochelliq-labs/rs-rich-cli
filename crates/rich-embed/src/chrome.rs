@@ -130,6 +130,8 @@ enum Request {
     ScreencastArea(Option<ScreencastArea>),
     /// Frames as PNG (every pixel as painted), or as JPEG.
     ScreencastLossless(bool),
+    /// Device pixels per CSS pixel.
+    DeviceScale(f64),
     /// Acknowledge the screencast frame with this session id: Chrome sends
     /// the next one only after it.
     Ack(i64),
@@ -215,8 +217,19 @@ impl ScreencastArea {
 /// `width` x `height` CSS pixels whose screencast shows `area`: its
 /// `viewport`, the visible area, which the page does not see (its layout,
 /// its scroll position and its viewport's size stay as they are).
-fn device_metrics(width: u32, height: u32, area: Option<ScreencastArea>) -> Value {
-    let mut params = json!({"width": width, "height": height, "deviceScaleFactor": 1,
+fn device_metrics(
+    width: u32,
+    height: u32,
+    area: Option<ScreencastArea>,
+    device_scale: f64,
+) -> Value {
+    // Whole numbers stay whole, as they were sent before there was a scale.
+    let factor = if device_scale.fract() == 0.0 {
+        json!(device_scale as u32)
+    } else {
+        json!(device_scale)
+    };
+    let mut params = json!({"width": width, "height": height, "deviceScaleFactor": factor,
                             "mobile": false});
     if let Some(a) = area {
         params["viewport"] = json!({"x": a.x, "y": a.y, "width": a.width,
@@ -727,8 +740,9 @@ fn notify(shared: &Mutex<Shared>) {
 ///   true.
 /// - [`cell_pixels`](Self::cell_pixels) is clamped to 1..=512 each way,
 ///   which bounds the page's size and the screencast's.
-/// - Screencast frames are JPEG only, decoded with limits sized to the
-///   frame asked for. Every frame Chrome paints is decoded as it comes
+/// - Screencast frames are JPEG (PNG only after
+///   [`set_screencast_lossless`](Self::set_screencast_lossless) asked for
+///   it), decoded with limits sized to the frame asked for. Every frame Chrome paints is decoded as it comes
 ///   unless the screencast is [on demand](Self::screencast_on_demand),
 ///   which is the way to bound the work.
 /// - A [`DevTools::listen`] channel holds 4,096 events unread.
@@ -765,6 +779,8 @@ pub struct ChromeEngine {
     scale: f64,
     /// Whether the screencast's frames are PNG, not JPEG.
     lossless: bool,
+    /// Device pixels per CSS pixel.
+    device_scale: f64,
     /// The part of the document the screencast shows, if not the viewport.
     area: Option<ScreencastArea>,
     /// The app accepts DevTools on a port (Windows).
@@ -817,6 +833,7 @@ impl ChromeEngine {
             on_demand: false,
             scale: 1.0,
             lossless: false,
+            device_scale: 1.0,
             area: None,
             debugging_port: false,
             _not_sync: crate::NotSync::default(),
@@ -1065,6 +1082,42 @@ impl ChromeEngine {
         self.send(Request::ScreencastLossless(lossless))
     }
 
+    /// How many device pixels Chrome paints a CSS pixel in (1 by default;
+    /// kept within 1 to 4): `Emulation.setDeviceMetricsOverride`'s
+    /// `deviceScaleFactor`. The page's layout stays as it is (its size in
+    /// CSS pixels does not change); its text and pictures are painted
+    /// sharper, the page sees it as `devicePixelRatio`, and the
+    /// screencast's frames and screenshots grow by it, so an app that
+    /// draws the page's pixels in a terminal whose cells are larger than
+    /// the page's asks for the pixels the terminal has.
+    /// [`ScreencastFrame::crop`] and [`FrameMeta`] stay in CSS pixels.
+    /// Taking effect restarts the screencast, as a new
+    /// [scale](Self::set_screencast_scale) does.
+    pub fn set_device_scale(&mut self, scale: f64) -> io::Result<()> {
+        let scale = if scale.is_finite() {
+            scale.clamp(1.0, 4.0)
+        } else {
+            1.0
+        };
+        if (scale - self.device_scale).abs() < f64::EPSILON {
+            return Ok(());
+        }
+        self.device_scale = scale;
+        if self.commands.is_none() {
+            return Ok(());
+        }
+        let ack = {
+            let mut shared = lock(&self.shared);
+            shared.frame = None;
+            shared.restarts_asked += 1;
+            shared.raw.take().and_then(|(_, _, ack)| ack)
+        };
+        if let Some(ack) = ack {
+            self.send(Request::Ack(ack))?;
+        }
+        self.send(Request::DeviceScale(scale))
+    }
+
     /// Screencast only `area` of the document (`None`: the viewport), where
     /// one region is all the app shows of the frames: Chrome encodes, and
     /// the engine decodes, that region's pixels rather than the whole
@@ -1154,7 +1207,7 @@ impl ChromeEngine {
             if let Some(ack) = ack {
                 let _ = self.send(Request::Ack(ack));
             }
-            decode_frame(&data, limit)
+            decode_frame(&data, limit, self.lossless)
                 .filter(|pixels| whole(pixels, expect))
                 .map(|pixels| ScreencastFrame { pixels, meta })
         } else {
@@ -1403,6 +1456,7 @@ impl ChromeEngine {
             on_demand: self.on_demand,
             scale: self.scale,
             lossless: self.lossless,
+            device_scale: self.device_scale,
             area: self.area,
             start_timeout: self.start_timeout,
         };
@@ -2060,7 +2114,7 @@ fn whole(pixels: &RgbFrame, expect: Option<(u32, u32)>) -> bool {
 /// A screencast frame (base64 JPEG, or PNG when lossless frames were
 /// asked for) as RGB pixels, if it is an image of at most `limit` pixels
 /// each way (with a pixel to spare for rounding).
-fn decode_frame(data: &str, limit: (u32, u32)) -> Option<RgbFrame> {
+fn decode_frame(data: &str, limit: (u32, u32), lossless: bool) -> Option<RgbFrame> {
     use image::ImageDecoder;
     let bytes = base64_decode(data)?;
     let (width, height) = (
@@ -2071,7 +2125,8 @@ fn decode_frame(data: &str, limit: (u32, u32)) -> Option<RgbFrame> {
     limits.max_image_width = Some(width);
     limits.max_image_height = Some(height);
     limits.max_alloc = Some((u64::from(width) * u64::from(height) * 4).min(MAX_FRAME_BYTES));
-    let image = if bytes.starts_with(b"\x89PNG") {
+    // PNG only when it was asked for: else a frame is a JPEG or nothing.
+    let image = if lossless && bytes.starts_with(b"\x89PNG") {
         let mut decoder = image::codecs::png::PngDecoder::new(io::Cursor::new(bytes)).ok()?;
         decoder.set_limits(limits).ok()?;
         let (w, h) = decoder.dimensions();
@@ -2339,6 +2394,8 @@ struct Session {
     scale: f64,
     /// Whether the frames are PNG, not JPEG.
     lossless: bool,
+    /// Device pixels per CSS pixel.
+    device_scale: f64,
     /// The part of the document the screencast shows, if not the viewport.
     area: Option<ScreencastArea>,
     /// The area's changes, counted, and the one whose restart Chrome has
@@ -2357,6 +2414,7 @@ struct Wiring {
     on_demand: bool,
     scale: f64,
     lossless: bool,
+    device_scale: f64,
     area: Option<ScreencastArea>,
     start_timeout: Duration,
 }
@@ -2418,14 +2476,22 @@ impl Session {
     fn frame_limit(&self) -> (u32, u32) {
         let (width, height) = viewport(self.size.0, self.size.1, self.cell);
         let shown = self.area.map_or((width, height), |a| (a.width, a.height));
-        scaled(shown, self.scale)
+        self.sized(shown)
+    }
+
+    /// The frame's size in pixels for `shown` CSS pixels of the page: at
+    /// the screencast's scale, in device pixels.
+    fn sized(&self, shown: (u32, u32)) -> (u32, u32) {
+        let (width, height) = scaled(shown, self.scale);
+        let by = |n: u32| ((f64::from(n) * self.device_scale).ceil() as u32).max(1);
+        (by(width), by(height))
     }
 
     fn screencast(&mut self) -> io::Result<()> {
         let (width, height) = viewport(self.size.0, self.size.1, self.cell);
         self.send(
             "Emulation.setDeviceMetricsOverride",
-            device_metrics(width, height, self.area),
+            device_metrics(width, height, self.area, self.device_scale),
             Pending::Viewport(self.viewport_revision),
             true,
         )?;
@@ -2434,7 +2500,7 @@ impl Session {
             return Ok(());
         }
         let shown = self.area.map_or((width, height), |a| (a.width, a.height));
-        let (max_width, max_height) = scaled(shown, self.scale);
+        let (max_width, max_height) = self.sized(shown);
         let params = if self.lossless {
             json!({"format": "png", "maxWidth": max_width,
                    "maxHeight": max_height, "everyNthFrame": 1})
@@ -2558,6 +2624,13 @@ impl Session {
             }
             Request::ScreencastLossless(lossless) => {
                 self.lossless = lossless;
+                self.restarts += 1;
+                self.restarting = Some(self.restarts);
+                self.screencast()
+            }
+            Request::DeviceScale(scale) => {
+                // Frames painted at the old scale have another size.
+                self.device_scale = scale;
                 self.restarts += 1;
                 self.restarting = Some(self.restarts);
                 self.screencast()
@@ -2771,7 +2844,7 @@ impl Session {
                     // ([`keep_frame`]). Without an id there is nothing to
                     // wait for.
                     if let (Some(data), Some(ack)) = (params["data"].as_str(), ack) {
-                        let expect = self.area.map(|a| scaled((a.width, a.height), self.scale));
+                        let expect = self.area.map(|a| self.sized((a.width, a.height)));
                         let limit = self.frame_limit();
                         let now = {
                             let mut state = lock(shared);
@@ -2789,10 +2862,10 @@ impl Session {
                 if let Some(ack) = ack {
                     self.page("Page.screencastFrameAck", json!({"sessionId": ack}))?;
                 }
-                let expect = self.area.map(|a| scaled((a.width, a.height), self.scale));
+                let expect = self.area.map(|a| self.sized((a.width, a.height)));
                 if let Some(pixels) = params["data"]
                     .as_str()
-                    .and_then(|data| decode_frame(data, self.frame_limit()))
+                    .and_then(|data| decode_frame(data, self.frame_limit(), self.lossless))
                     .filter(|pixels| whole(pixels, expect))
                 {
                     let mut state = lock(shared);
@@ -2963,6 +3036,7 @@ fn run(
         on_demand: wiring.on_demand,
         scale: wiring.scale,
         lossless: wiring.lossless,
+        device_scale: wiring.device_scale,
         area: wiring.area,
         restarts: 0,
         restarting: None,
@@ -3533,6 +3607,7 @@ mod tests {
             on_demand: true,
             scale: 1.0,
             lossless: false,
+            device_scale: 1.0,
             area: None,
             restarts: 0,
             restarting: None,
@@ -3649,7 +3724,7 @@ mod tests {
             }
         );
         // The page's own size stays; the visible area is the box.
-        let params = device_metrics(960, 648, Some(area));
+        let params = device_metrics(960, 648, Some(area), 1.0);
         assert_eq!(
             (params["width"].as_u64(), params["height"].as_u64()),
             (Some(960), Some(648))
@@ -3658,7 +3733,17 @@ mod tests {
             params["viewport"],
             json!({"x": 16, "y": 1072, "width": 502, "height": 282, "scale": 1})
         );
-        assert!(device_metrics(960, 648, None).get("viewport").is_none());
+        assert!(
+            device_metrics(960, 648, None, 1.0)
+                .get("viewport")
+                .is_none()
+        );
+        // Device pixels per CSS pixel: one unless asked, then as asked.
+        assert_eq!(device_metrics(960, 648, None, 1.0)["deviceScaleFactor"], 1);
+        assert_eq!(
+            device_metrics(960, 648, None, 1.25)["deviceScaleFactor"],
+            1.25
+        );
         assert_eq!(ScreencastArea::around(0.0, 0.0, 0.0, 10.0), None);
         assert_eq!(ScreencastArea::around(-50.0, 0.0, 40.0, 10.0), None);
         assert_eq!(ScreencastArea::around(f64::NAN, 0.0, 40.0, 10.0), None);
@@ -4287,7 +4372,7 @@ mod tests {
         assert_eq!(base64_decode("not base64!"), None);
         // A 1 x 1 JPEG, red.
         let encoded = encode(&jpeg(1, 1, [255, 0, 0]));
-        let pixels = decode_frame(&encoded, (64, 64)).unwrap();
+        let pixels = decode_frame(&encoded, (64, 64), false).unwrap();
         assert_eq!((pixels.width(), pixels.height()), (1, 1));
         assert!(near(pixels.rgb(), [255, 0, 0]), "{:?}", pixels.rgb());
     }
@@ -4296,16 +4381,23 @@ mod tests {
     fn frames_are_jpeg_within_the_size_asked_for() {
         // Larger than asked: not decoded at all.
         let big = encode(&jpeg(40, 30, [0, 0, 255]));
-        assert!(decode_frame(&big, (40, 30)).is_some());
-        assert!(decode_frame(&big, (20, 30)).is_none());
-        assert!(decode_frame(&big, (40, 10)).is_none());
-        // Another format: refused.
+        assert!(decode_frame(&big, (40, 30), false).is_some());
+        assert!(decode_frame(&big, (20, 30), false).is_none());
+        assert!(decode_frame(&big, (40, 10), false).is_none());
+        // Another format: refused, unless PNG frames were asked for.
         let mut png = Vec::new();
-        image::RgbImage::from_pixel(1, 1, image::Rgb([255, 0, 0]))
+        image::RgbImage::from_pixel(3, 2, image::Rgb([255, 0, 0]))
             .write_to(&mut io::Cursor::new(&mut png), image::ImageFormat::Png)
-            .unwrap_or_else(|_| png.clear());
-        assert!(decode_frame(&encode(&png), (64, 64)).is_none());
-        assert!(decode_frame(&encode(b"\xff\xd8\xff garbage"), (64, 64)).is_none());
+            .unwrap();
+        assert!(decode_frame(&encode(&png), (64, 64), false).is_none());
+        let pixels = decode_frame(&encode(&png), (64, 64), true).unwrap();
+        assert_eq!((pixels.width(), pixels.height()), (3, 2));
+        assert_eq!(&pixels.rgb()[..3], [255, 0, 0]);
+        // Within the size asked for, as a JPEG is; and a JPEG still decodes.
+        assert!(decode_frame(&encode(&png), (2, 2), true).is_none());
+        assert!(decode_frame(&big, (40, 30), true).is_some());
+        assert!(decode_frame(&encode(b"\xff\xd8\xff garbage"), (64, 64), false).is_none());
+        assert!(decode_frame(&encode(b"\x89PNG garbage"), (64, 64), true).is_none());
     }
 
     /// A `width` x `height` JPEG of one colour, at the best quality.
