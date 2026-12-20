@@ -1187,7 +1187,7 @@ impl Inspector {
         let mut lines = vec![title, self.tabs()];
         let last = self.last.as_ref().expect("a frame was summed up");
         lines.push(format!(
-            "frame {} · [yellow]drew {}[/] of {} dirty",
+            "frame {} · [warning]drew {}[/] of {} dirty",
             last.frame,
             last.drawn.len(),
             last.dirty.len()
@@ -1247,10 +1247,10 @@ impl Inspector {
             }
         }
         if self.flash {
-            out.push_str(" · [green]flash[/]");
+            out.push_str(" · [success]flash[/]");
         }
         if self.paused {
-            out.push_str(" · [yellow]paused[/]");
+            out.push_str(" · [warning]paused[/]");
         }
         out
     }
@@ -1295,13 +1295,13 @@ impl Inspector {
                 let what = if report.focus == Some(id) {
                     format!("[reverse]{what}[/]")
                 } else if drawn.contains(&id) {
-                    format!("[yellow]{what}[/]")
+                    format!("[warning]{what}[/]")
                 } else {
                     what
                 };
                 let indent = "  ".repeat(depth.min(12));
                 let line = if self.selected == Some(id) {
-                    format!("[on magenta]›{}{what} {size}[/]", &indent[1..])
+                    format!("[selection]›{}{what} {size}[/]", &indent[1..])
                 } else {
                     format!("{indent}{what} {size}")
                 };
@@ -1512,13 +1512,13 @@ impl Inspector {
         let (columns, rows) = report.viewport;
         if !failing.is_empty() {
             lines.push(format!(
-                "[yellow]hidden[/] by {} (app {columns}x{rows})",
+                "[warning]hidden[/] by {} (app {columns}x{rows})",
                 failing.join(", ")
             ));
         } else if facts.sheet_hidden {
-            lines.push("[yellow]hidden[/] by the stylesheet (display: none)".to_string());
+            lines.push("[warning]hidden[/] by the stylesheet (display: none)".to_string());
         } else if rect.is_empty() {
-            lines.push("[yellow]no room[/]: laid out 0 cells".to_string());
+            lines.push("[warning]no room[/]: laid out 0 cells".to_string());
         } else if !facts.rules.is_empty() {
             let rules: Vec<&str> = facts.rules.iter().map(|(rule, _)| rule.as_str()).collect();
             lines.push(format!(
@@ -1530,7 +1530,7 @@ impl Inspector {
         }
         // Classes and states, as a stylesheet sees them.
         let mut classes: Vec<String> = facts.classes.iter().map(|c| format!(".{c}")).collect();
-        classes.extend(facts.active.iter().map(|c| format!("[green].{c}[/]")));
+        classes.extend(facts.active.iter().map(|c| format!("[success].{c}[/]")));
         classes.extend(facts.inactive.iter().map(|c| format!("[dim].{c}[/]")));
         if !classes.is_empty() {
             lines.push(format!("classes {}", classes.join(" ")));
@@ -1579,9 +1579,9 @@ impl Inspector {
         });
         lines.push(
             match (dirty, drew) {
-                (true, true) => "[yellow]dirty, drew[/] in the last frame",
-                (true, false) => "[yellow]dirty[/], drew nothing in the last frame",
-                (false, true) => "[yellow]drew[/] in the last frame (moved or uncovered)",
+                (true, true) => "[warning]dirty, drew[/] in the last frame",
+                (true, false) => "[warning]dirty[/], drew nothing in the last frame",
+                (false, true) => "[warning]drew[/] in the last frame (moved or uncovered)",
                 (false, false) => "did not draw in the last frame",
             }
             .to_string(),
@@ -1669,7 +1669,7 @@ impl Inspector {
     fn trace_lines(&self, room: usize) -> Vec<String> {
         let len = self.trace.len();
         let state = if self.paused {
-            "[yellow]paused[/]".to_string()
+            "[warning]paused[/]".to_string()
         } else if self.trace_back > 0 {
             format!("{} back", self.trace_back)
         } else {

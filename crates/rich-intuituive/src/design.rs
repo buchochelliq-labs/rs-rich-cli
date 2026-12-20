@@ -223,12 +223,13 @@ pub mod space {
     pub const LARGE: u16 = 4;
     /// One row: between sections.
     pub const SECTION: u16 = 1;
-    /// A panel's padding inside its border, across and down.
-    pub const PANEL: (u16, u16) = (SMALL, NONE);
-    /// A borderless surface's padding, across and down.
-    pub const SURFACE: (u16, u16) = (MEDIUM, 1);
-    /// A dialog's padding inside its border, across and down.
-    pub const DIALOG: (u16, u16) = (MEDIUM, 1);
+    /// A panel's padding inside its border: rows above and below, columns
+    /// either side, as [`Node::padding`](crate::Node::padding) takes them.
+    pub const PANEL: (u16, u16) = (NONE, SMALL);
+    /// A borderless surface's padding: rows, columns.
+    pub const SURFACE: (u16, u16) = (1, MEDIUM);
+    /// A dialog's padding inside its border: rows, columns.
+    pub const DIALOG: (u16, u16) = (1, MEDIUM);
 
     /// The scale as stylesheet variables: `(name, value)`.
     pub(crate) const TOKENS: [(&str, &str); 8] = [
@@ -601,6 +602,8 @@ impl Roles {
         put("selected.range", on("", &r.boost));
         put("selected.column", "bold".to_string());
         put("tree.selected", blur.clone());
+        put("list.selected", blur.clone());
+        put("table.selected", blur.clone());
         put("log.targets.selected", blur.clone());
         put("calendar.selected", blur.clone());
         put("board.selected", with("bold", &on(&r.primary, "")));
@@ -663,7 +666,7 @@ impl Roles {
         // Bars and chrome.
         put("header", with("bold", &on(&r.text, &r.panel_or_boost())));
         put("notice", on(&r.text, &r.boost));
-        put("notice.picked", with("bold underline", &on(&r.primary, "")));
+        put("notice.picked", "bold underline".to_string());
         put("tooltip", on(&r.text, &r.boost));
         put("command.title", with("bold", &on(&r.primary, "")));
         put("key_hints.key", with("bold", &on(&r.accent, "")));
@@ -683,9 +686,12 @@ impl Roles {
         put("pager.arrow", on(&r.primary, ""));
         put("progress.track", on(&r.border, ""));
         put("progress.bar", on(&r.primary, ""));
-        put("scrollbar.thumb", on(&r.border, ""));
+        put("scrollbar", on(&r.boost_or_border(), ""));
+        put("scrollbar.thumb", on(&r.faint, ""));
         put("scrollbar.thumb.hover", on(&r.muted, ""));
-        put("scrollbar.track", on(&r.boost, ""));
+        put("scrollbar.arrow", on(&r.faint, ""));
+        // rs-rich-ext's badges, which chips draw.
+        put("badge.label", on(&r.text, &r.boost));
         // Toasts.
         put("toast", on(&r.text, &r.panel_or_boost()));
         put("toast.border", on(&r.border, &r.panel));
@@ -704,6 +710,16 @@ impl Roles {
         put("inspector.cursor", on(knockout, &r.warning));
         put("inspector.flash", r.definition(Role::DiffAdded));
         out
+    }
+
+    /// A quiet ink for a track: the boost's colour, or the border's
+    /// where the boost is a terminal colour used as a ground.
+    fn boost_or_border(&self) -> String {
+        if self.panel.is_empty() {
+            self.border.clone()
+        } else {
+            self.boost.clone()
+        }
     }
 
     /// The panel's ground, or the boost where panels have none (16
@@ -729,14 +745,15 @@ pub(crate) struct Look {
     /// bar.
     pub gutter: u16,
     /// A panel's padding inside its border, where code and the stylesheet
-    /// set none: across, down.
+    /// set none: rows, columns.
     pub panel: (u16, u16),
     /// A built-in dialog's.
     pub dialog: (u16, u16),
     /// How far a shadow reaches right and down.
     pub shadow: (u16, u16),
     /// Whether pop-ups and modals take the theme's `shadow` and
-    /// `backdrop` where code asks for neither.
+    /// `backdrop` where code asks for neither, and a button's face is
+    /// its label's rows only, however tall the layout makes it.
     pub lifted: bool,
     /// Dark or light, where the theme says (else by its grounds).
     pub dark: Option<bool>,
@@ -769,6 +786,24 @@ impl Look {
         dark: None,
         ansi: None,
     };
+}
+
+/// What a role is drawn in by a theme that does not name it (one whose
+/// styles an app replaced): the 16-colour preset's.
+pub(crate) fn last_resort(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "error" | "bad" => "bold red",
+        "warning" | "warn" => "yellow",
+        "success" | "good" => "green",
+        "primary" | "focus" | "accent" | "link" => "bright_cyan",
+        "muted" | "faint" | "disabled" => "dim",
+        "border" => "blue",
+        "selection" | "selected" | "selection-blur" | "solid" => "reverse",
+        "key" => "bold",
+        "shadow" => "on grey15",
+        "backdrop" => "dim",
+        _ => return None,
+    })
 }
 
 /// The look of the theme the app being built or drawn is in; the

@@ -281,7 +281,7 @@ pub struct Node {
     /// What the inspector calls it: its [`name`](Node::name), else the
     /// builder that made it.
     name: Option<String>,
-    what: &'static str,
+    pub(crate) what: &'static str,
     /// A style (or theme style name) laid over the node while it has the
     /// focus.
     focus_style: Option<String>,
@@ -349,6 +349,9 @@ pub struct Node {
     /// Its own colours and text style ([`style`](Node::style),
     /// [`bg`](Node::bg), [`fg`](Node::fg)), under what it draws.
     own_style: Option<OwnStyle>,
+    /// A theme style under the stylesheet's and code's: the ground of an
+    /// [elevation](Node::elevation) the framework gives (a pop-up's).
+    base_style: Option<&'static str>,
     /// Theme styles that hold inside it ([`theme_styles`](Node::theme_styles)),
     /// and the console and theme its subtree draws with, made from them.
     theme_styles: Vec<(String, String)>,
@@ -427,13 +430,30 @@ impl Node {
     fn ink(&self, console: &Console) -> Ink {
         let sheet = self.sheet.borrow();
         let own = self.own_style.as_ref().map(|own| own.resolve(console));
+        let base = self.base(console);
         let pick = |get: fn(&Style) -> Option<&rich::Color>| {
             own.as_ref()
                 .and_then(get)
                 .or_else(|| sheet.style.as_ref().and_then(get))
+                .or_else(|| base.as_ref().and_then(get))
                 .and_then(|color| rgb(Some(color)))
         };
         (pick(Style::color), pick(Style::bgcolor))
+    }
+
+    /// The style under the stylesheet's and code's, where the theme
+    /// names it.
+    fn base(&self, console: &Console) -> Option<Style> {
+        self.base_style
+            .and_then(|name| crate::widget::named_style(console, name))
+            .filter(|style| !style.is_null())
+    }
+
+    /// Give this node the theme style `name` under whatever a stylesheet
+    /// or code sets: the framework's default for a box it lifts.
+    pub(crate) fn based_on(mut self, name: &'static str) -> Node {
+        self.base_style = Some(name);
+        self
     }
 
     /// Whether its style (code's or the stylesheet's) sets a background.
@@ -442,12 +462,16 @@ impl Node {
             .own_style
             .as_ref()
             .is_some_and(|own| own.resolve(console).bgcolor().is_some());
-        own || self
-            .sheet
-            .borrow()
-            .style
-            .as_ref()
-            .is_some_and(|style| style.bgcolor().is_some())
+        let base = self
+            .base(console)
+            .is_some_and(|style| style.bgcolor().is_some());
+        own || base
+            || self
+                .sheet
+                .borrow()
+                .style
+                .as_ref()
+                .is_some_and(|style| style.bgcolor().is_some())
     }
 }
 
@@ -646,6 +670,7 @@ impl Node {
             list_forward: None,
             keep_pages: None,
             own_style: None,
+            base_style: None,
             theme_styles: Vec::new(),
             scope: RefCell::new(None),
             inset: None,
@@ -2710,6 +2735,27 @@ impl Node {
         self
     }
 
+    /// Draw this node at `level` of the design language's
+    /// [elevation](crate::design::Elevation): the level's ground under it
+    /// (`surface` for a card, `panel` for something lifted), in the
+    /// theme's text colour. A theme without the level's style (one made
+    /// by hand) leaves the node as it is. Pop-ups and modals get theirs
+    /// without asking.
+    ///
+    /// ```
+    /// use intuituive::design::Elevation;
+    /// use intuituive::prelude::*;
+    ///
+    /// let app = App::new(|| label("card").elevation(Elevation::Surface))
+    ///     .theme(Theme::tide_dark());
+    /// let mut driver = app.driver(6, 1);
+    /// driver.settle();
+    /// assert!(intuituive::testing::styled(&driver).contains("on #171d28"));
+    /// ```
+    pub fn elevation(self, level: crate::design::Elevation) -> Node {
+        self.style(level.style())
+    }
+
     /// [`style`](Self::style) with only a background: a colour
     /// (`"#101830"`, `"grey11"`) or a theme style's colour.
     ///
@@ -3162,6 +3208,7 @@ impl Node {
                     subtitle_align: layout.subtitle_align,
                     sides: layout.sides,
                     padding: layout.padding,
+                    padded: layout.padding_set,
                 };
             })
             .is_some();
@@ -3959,6 +4006,10 @@ impl Node {
         let under = match (sheet_style, own_style) {
             (Some(sheet), Some(own)) => Some(sheet.combine(&own)),
             (sheet, own) => own.or(sheet),
+        };
+        let under = match (self.base(console), under) {
+            (Some(base), Some(over)) => Some(base.combine(&over)),
+            (base, over) => over.or(base),
         };
         if let Some(style) = under {
             // Inside the margin, if the sheet gave it one.

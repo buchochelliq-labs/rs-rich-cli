@@ -1063,7 +1063,7 @@ impl TextArea {
         let Some(message) = self.text.with(|text| validate(text)) else {
             return;
         };
-        let style = cx.style("input.error", "red");
+        let style = cx.style("input.error", "error");
         let width = canvas.width() as usize;
         if canvas.height() >= 2 {
             let shown = rich::cells::set_cell_size(&message, width);
@@ -1106,7 +1106,7 @@ impl TextArea {
             .unwrap_or(0)
             .min(46);
         let width = widest + 2;
-        let base = cx.style("completion", "on grey23");
+        let base = cx.style("completion", "selection-blur");
         let selected = cx.style("completion.selected", "reverse");
         let detail = base.combine(&cx.style("completion.detail", "dim"));
         let mut lines = Vec::new();
@@ -1116,7 +1116,14 @@ impl TextArea {
             } else {
                 &base
             };
-            let mut line = vec![Segment::new(" ", Some(look.clone()))];
+            // The selection's bar, in the blank cell before the text.
+            let edge = (i == popup.selected)
+                .then(|| crate::widget::selection_bar(cx.console()))
+                .flatten();
+            let mut line = vec![match edge {
+                Some(bar) => Segment::new("▌", Some(bar)),
+                None => Segment::new(" ", Some(look.clone())),
+            }];
             let text_room = widest
                 - item
                     .detail
@@ -1281,8 +1288,8 @@ impl Widget for TextArea {
         let base = crate::editor_theme::base_style(cx.console(), own.as_ref());
         let looks = Looks {
             selection: part(Part::Selection, "text_area.selection", "reverse"),
-            search: cx.style("text_area.search", "black on yellow"),
-            current: cx.style("text_area.search.current", "bold black on bright_yellow"),
+            search: cx.style("text_area.search", "reverse"),
+            current: cx.style("text_area.search.current", "bold reverse underline"),
             matches: match (rows.first(), rows.last()) {
                 (Some(first), Some(last)) if self.buffer.search().is_some() => {
                     self.buffer.matches(first.line..last.line + 1)
@@ -1407,6 +1414,32 @@ impl Widget for TextArea {
                 }
                 let x = origin + gutter + (column - left).min(u16::MAX as usize) as u16;
                 canvas.restyle(x, y as u16, 1, 1, look);
+            }
+        }
+        // A one-line field in a theme of the design language: the field's
+        // ground under it, and the focus (or an error) on its underline,
+        // in that colour where the field is blank.
+        if self.options.single_line
+            && crate::design::look().lifted
+            && let Some(field) = crate::widget::named_style(cx.console(), "field")
+        {
+            let across = canvas.width();
+            canvas.underlay(0, 0, across, 1, &field);
+            let invalid = (self.options.editing.validate.as_ref())
+                .is_some_and(|validate| self.text.with(|text| validate(text)).is_some());
+            let line = match (invalid, cx.focused()) {
+                (true, _) => crate::widget::named_style(cx.console(), "field.error"),
+                (false, true) => crate::widget::named_style(cx.console(), "field.focus"),
+                (false, false) => None,
+            };
+            if let Some(line) = line {
+                let under = Style::parse("underline").unwrap_or_default();
+                for x in 0..across {
+                    let blank = canvas
+                        .cell(x, 0)
+                        .is_none_or(|cell| cell.symbol().trim().is_empty());
+                    canvas.restyle(x, 0, 1, 1, if blank { &line } else { &under });
+                }
             }
         }
         // The caret drawn in the cells, rather than the terminal's.

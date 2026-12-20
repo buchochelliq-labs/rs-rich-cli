@@ -250,8 +250,8 @@ impl Widget for ProgressBar {
         let tail_width = rich::cells::cell_len(&tail) as u16;
         let bar = width.saturating_sub(if tail.is_empty() { 0 } else { tail_width + 1 });
         let (on, track) = (
-            cx.style("progress.bar", "magenta"),
-            cx.style("progress.track", "grey23"),
+            cx.style("progress.bar", "primary"),
+            cx.style("progress.track", "border"),
         );
         match share {
             Some(share) => {

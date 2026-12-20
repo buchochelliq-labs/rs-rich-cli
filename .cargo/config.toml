@@ -1,0 +1,9 @@
+# The test suites assert the cells of the 16-colour `dark` preset, the
+# default look before 0.1.1, in a few hundred places. A headless driver
+# draws an app whose code sets no theme in the theme this names, so those
+# expectations hold while the default look (the design language's, "Tide")
+# has its own tests, which set their theme in code:
+# crates/rich-intuituive/tests/tide_*.rs. An app run on a terminal never
+# reads it. `force = false`: a value in the environment wins.
+[env]
+INTUITUIVE_TEST_THEME = { value = "dark", force = false }

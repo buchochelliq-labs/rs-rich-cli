@@ -37,10 +37,10 @@ impl Level {
     /// definition used when the theme has neither.
     pub(crate) fn names(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Level::Info => ("notify.info", "accent", "bright_cyan"),
-            Level::Warn => ("notify.warn", "warn", "yellow"),
-            Level::Error => ("notify.error", "bad", "bold red"),
-            Level::Success => ("notify.success", "good", "green"),
+            Level::Info => ("notify.info", "accent", "primary"),
+            Level::Warn => ("notify.warn", "warn", "warning"),
+            Level::Error => ("notify.error", "bad", "error"),
+            Level::Success => ("notify.success", "good", "success"),
         }
     }
 
@@ -62,7 +62,7 @@ impl Level {
         find(own)
             .or_else(|| find(fallback))
             .map(|(_, style)| style.clone())
-            .unwrap_or_else(|| Style::parse(definition).unwrap_or_default())
+            .unwrap_or_else(|| theme.named_style(definition, definition))
     }
 
     /// How a screen reader is told it, before the title.
@@ -321,6 +321,8 @@ pub(crate) fn history_of(runtime: &Rc<Runtime>) -> Signal<Vec<Notified>> {
 pub(crate) struct Drawn {
     pub id: u64,
     pub rect: Rect,
+    /// The cells it changed: its box and its shadow.
+    pub changed: Rect,
     pub actions: Vec<(Rect, usize)>,
 }
 
@@ -343,8 +345,31 @@ pub(crate) fn draw(
     let mut damage = Vec::new();
     let top = matches!(corner, Corner::TopLeft | Corner::TopRight);
     let left = matches!(corner, Corner::TopLeft | Corner::BottomLeft);
+    // In a theme that lifts its boxes (the design language's) a toast
+    // floats: its own ground, a shadow, and room between it and the
+    // screen's edge, so its box never runs into a panel's border there.
+    let lifted = theme.look.lifted;
+    let ground = lifted
+        .then(|| theme.styles.iter().find(|(n, _)| n == "toast"))
+        .flatten()
+        .map(|(_, style)| style.clone())
+        .filter(|style| !style.is_null());
+    let shadow = lifted
+        .then(|| theme.styles.iter().find(|(n, _)| n == "shadow"))
+        .flatten()
+        .map(|(_, style)| style.clone())
+        .filter(|style| !style.is_null());
+    let (reach, drop) = match &shadow {
+        Some(_) => theme.look.shadow,
+        None => (0, 0),
+    };
+    let (inset, margin) = if lifted { (2 + reach, 1) } else { (1, 0) };
     // The rows still free: from `next` towards the far edge.
-    let mut next = if top { area.y } else { area.bottom() };
+    let mut next = if top {
+        area.y.saturating_add(margin)
+    } else {
+        area.bottom().saturating_sub(margin)
+    };
     let mut first = true;
     for note in toasts.iter().rev() {
         let text = rich::Text::from_markup(&note.markup)
@@ -392,7 +417,7 @@ pub(crate) fn draw(
         let room = if top {
             area.bottom().saturating_sub(next)
         } else {
-            next.saturating_sub(area.y)
+            next.saturating_sub(area.y).saturating_sub(drop)
         };
         if w < 5 || room < h {
             // No room for a box: the newest toast on the edge row,
@@ -411,7 +436,7 @@ pub(crate) fn draw(
                     None => text.clone(),
                 };
                 let line = console.render_lines(&shown, &options, false);
-                let reverse = Style::parse("reverse").unwrap_or_default();
+                let reverse = theme.named_style("selected", "selection");
                 screen.write_lines(rect, &line);
                 for x in rect.x..rect.right() {
                     screen.restyle(x, rect.y, &reverse);
@@ -419,6 +444,7 @@ pub(crate) fn draw(
                 damage.push(Drawn {
                     id: note.id,
                     rect,
+                    changed: rect,
                     actions: Vec::new(),
                 });
             }
@@ -426,11 +452,11 @@ pub(crate) fn draw(
         }
         first = false;
         let x = if left {
-            area.x.saturating_add(1)
+            area.x.saturating_add(if lifted { 2 } else { 1 })
         } else {
-            area.right().saturating_sub(w + 1)
+            area.right().saturating_sub(w + inset)
         };
-        let y = if top { next } else { next - h };
+        let y = if top { next } else { next - h - drop };
         let rect = Rect::new(x, y, w, h);
         match &note.notice {
             None => {
@@ -488,15 +514,50 @@ pub(crate) fn draw(
                 x += w + 1;
             }
         }
+        if let Some(ground) = &ground {
+            for y in rect.y..rect.bottom() {
+                for x in rect.x..rect.right() {
+                    screen.underlay(x, y, ground);
+                }
+            }
+        }
+        let mut changed = rect;
+        if let Some(shadow) = &shadow {
+            let strips = [
+                Rect::new(
+                    rect.right(),
+                    rect.y.saturating_add(drop),
+                    reach,
+                    rect.height,
+                ),
+                Rect::new(
+                    rect.x.saturating_add(reach),
+                    rect.bottom(),
+                    rect.width.saturating_sub(reach),
+                    drop,
+                ),
+            ];
+            for strip in strips {
+                let strip = strip.intersection(area);
+                for y in strip.y..strip.bottom() {
+                    for x in strip.x..strip.right() {
+                        screen.restyle(x, y, shadow);
+                    }
+                }
+                changed = changed.union(strip);
+            }
+        }
         damage.push(Drawn {
             id: note.id,
             rect,
+            changed,
             actions: places,
         });
+        // The shadow's row stays free under a lifted toast.
         if top {
-            next += h;
+            next += h + drop;
         } else {
-            next -= h;
+            next -= h + drop;
         }
     }
     damage

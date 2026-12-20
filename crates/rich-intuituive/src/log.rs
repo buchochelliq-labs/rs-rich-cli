@@ -820,11 +820,11 @@ pub(crate) struct LogView {
 pub(crate) fn level_look(level: Severity) -> (&'static str, &'static str, &'static str) {
     match level {
         Severity::Trace => ("TRACE", "logging.level.trace", "dim"),
-        Severity::Debug => ("DEBUG", "logging.level.debug", "green"),
-        Severity::Info => ("INFO ", "logging.level.info", "blue"),
-        Severity::Warn => ("WARN ", "logging.level.warning", "yellow"),
-        Severity::Error => ("ERROR", "logging.level.error", "bold red"),
-        Severity::Fatal => ("FATAL", "logging.level.critical", "bold reverse red"),
+        Severity::Debug => ("DEBUG", "logging.level.debug", "success"),
+        Severity::Info => ("INFO ", "logging.level.info", "primary"),
+        Severity::Warn => ("WARN ", "logging.level.warning", "warning"),
+        Severity::Error => ("ERROR", "logging.level.error", "error"),
+        Severity::Fatal => ("FATAL", "logging.level.critical", "error"),
     }
 }
 

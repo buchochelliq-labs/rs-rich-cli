@@ -583,8 +583,35 @@ impl ProviderPalette {
         }
     }
 
-    fn row(&self, hit: &Hit, focused: bool, group_width: usize, width: usize) -> Vec<Segment> {
-        let theme = &self.theme;
+    /// The palette's look: its own, or, in a theme of the design
+    /// language's roles, theirs (the focused row is the selection under
+    /// its bar).
+    fn look(&self, console: &rich::Console) -> (Theme, Option<rich::Style>) {
+        let Some(bar) = crate::widget::selection_bar(console) else {
+            return (self.theme.clone(), None);
+        };
+        let role = |name: &str| crate::widget::theme_style(console, name, "none");
+        let theme = self
+            .theme
+            .clone()
+            .question_style(role("command.title"))
+            .pointer("▌")
+            .pointer_style(bar)
+            .matched(role("key"))
+            .hint(role("muted"))
+            .error(role("error"))
+            .border(role("border"));
+        (theme, Some(role("selection")))
+    }
+
+    fn row(
+        &self,
+        (theme, selection): &(Theme, Option<rich::Style>),
+        hit: &Hit,
+        focused: bool,
+        group_width: usize,
+        width: usize,
+    ) -> Vec<Segment> {
         let mut line = if focused {
             vec![kit::text(
                 format!("{} ", theme.pointer),
@@ -629,7 +656,21 @@ impl ProviderPalette {
                 line.push(kit::text(format!("{shortcut} "), &theme.hint));
             }
         }
-        kit::fit(line, width)
+        let line = kit::fit(line, width);
+        match selection.as_ref().filter(|_| focused) {
+            // The selection's ground under the whole row.
+            Some(selection) => kit::pad(line, width)
+                .into_iter()
+                .map(|segment| {
+                    let style = match &segment.style {
+                        Some(own) => selection.combine(own),
+                        None => selection.clone(),
+                    };
+                    Segment::new(segment.text, Some(style))
+                })
+                .collect(),
+            None => line,
+        }
     }
 }
 
@@ -709,7 +750,8 @@ impl Component for ProviderPalette {
         self.changed.get();
         self.refresh();
         let width = context.width;
-        let theme = &self.theme;
+        let look = self.look(context.console);
+        let theme = &look.0;
         let page = context.height.saturating_sub(2).max(1);
         self.page.set(page);
         let mut header = kit::question(theme, &self.prompt);
@@ -726,7 +768,7 @@ impl Component for ProviderPalette {
         let list = self.list.borrow();
         for position in list.visible(page) {
             if let Some(hit) = shown.get(position) {
-                lines.push(self.row(hit, position == list.cursor(), group_width, width));
+                lines.push(self.row(&look, hit, position == list.cursor(), group_width, width));
             }
         }
         let searching = self.shared.pending.load(Ordering::SeqCst) > 0;

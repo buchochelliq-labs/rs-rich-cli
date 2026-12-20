@@ -621,9 +621,9 @@ impl Looks {
             added_em: diff_style(cx, "diff.added.emphasis"),
             hunk: diff_style(cx, "diff.hunk"),
             number: diff_style(cx, "diff.line_number"),
-            cursor: cx.style("diff.cursor", "bold bright_cyan"),
-            good: cx.style("good", "green"),
-            bad: cx.style("bad", "bold red"),
+            cursor: cx.style("diff.cursor", "primary"),
+            good: cx.style("good", "success"),
+            bad: cx.style("bad", "error"),
             muted: cx.style("muted", "dim"),
         }
     }

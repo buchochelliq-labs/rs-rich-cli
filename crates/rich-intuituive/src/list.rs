@@ -1266,7 +1266,7 @@ impl Widget for List {
             .map(|(a, s)| a.min(s)..=a.max(s));
         let range_style = range
             .as_ref()
-            .map(|_| cx.style("selected.range", "on grey30"));
+            .map(|_| cx.style("selected.range", "selection-blur"));
         let symbol_lines = options
             .symbol
             .as_ref()
@@ -1474,6 +1474,7 @@ impl Widget for List {
             self.bar_at.set(None);
         }
         if let Some((style, (top, count))) = edge {
+            let style = crate::widget::bar_on(&style, &highlight);
             let rows = count.min(lines.len().saturating_sub(top));
             for row in top..top + rows {
                 canvas.print(area.x + gutter, area.y + row as u16, "▌", Some(&style));

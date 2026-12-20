@@ -360,12 +360,12 @@ impl Shadow {
     /// Its glyph, and the style it takes without a theme's `shadow`.
     fn look(self) -> (char, &'static str) {
         match self {
-            Shadow::LightShade => ('░', "grey35"),
-            Shadow::MediumShade => ('▒', "grey35"),
-            Shadow::DarkShade => ('▓', "grey35"),
-            Shadow::Block => ('█', "grey35"),
-            Shadow::Dim => (' ', "on grey15"),
-            Shadow::Symbol(c) => (c, "grey35"),
+            Shadow::LightShade => ('░', "faint"),
+            Shadow::MediumShade => ('▒', "faint"),
+            Shadow::DarkShade => ('▓', "faint"),
+            Shadow::Block => ('█', "faint"),
+            Shadow::Dim => (' ', "shadow"),
+            Shadow::Symbol(c) => (c, "faint"),
         }
     }
 }

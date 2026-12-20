@@ -197,6 +197,13 @@ impl std::fmt::Debug for Handoff {
 /// over the screen below it: a shadow, and a backdrop. Styles are console
 /// styles or theme style names (`"on grey11"`, `"dim"`, `"muted"`).
 ///
+/// Left alone, each is the theme's: in the design language's themes a
+/// pop-up casts the `shadow` role's shadow and a modal also dims what is
+/// behind it with the `backdrop` role; the 16-colour presets (`dark`,
+/// `light`, `mono`) draw neither. [`no_shadow`](Self::no_shadow),
+/// [`no_backdrop`](Self::no_backdrop) and [`plain`](Self::plain) turn
+/// them off.
+///
 /// ```
 /// use intuituive::prelude::*;
 /// use intuituive::ModalOptions;
@@ -214,28 +221,71 @@ impl std::fmt::Debug for Handoff {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
 pub struct ModalOptions {
-    shadow: Option<String>,
-    backdrop: Option<String>,
+    shadow: Lift,
+    backdrop: Lift,
     input_guard: Option<Duration>,
 }
 
+/// A modal's shadow or backdrop: the theme's, none, or a style.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum Lift {
+    /// What the theme gives a box of its kind.
+    #[default]
+    Theme,
+    /// None.
+    Off,
+    /// This style.
+    Style(String),
+}
+
+impl Lift {
+    /// The style to restyle the screen below in: `name` is the theme's
+    /// role for it, used where the theme lifts its boxes and `wanted`
+    /// says this kind of box takes one.
+    fn style(&self, console: &Console, lifted: bool, name: &str) -> Option<Style> {
+        match self {
+            Lift::Off => None,
+            Lift::Style(style) => Some(crate::widget::theme_style(console, style, style)),
+            Lift::Theme if lifted => crate::widget::named_style(console, name),
+            Lift::Theme => None,
+        }
+    }
+}
+
 impl ModalOptions {
-    /// The default: no shadow and no backdrop.
+    /// The default: the theme's shadow, and for a modal its backdrop.
     pub fn new() -> ModalOptions {
         ModalOptions::default()
     }
 
-    /// A shadow one cell right and down of the box, restyling the screen
-    /// below in `style`: ratatui's `Shadow::overlay().style(..)`.
+    /// Neither a shadow nor a backdrop, whatever the theme gives.
+    pub fn plain() -> ModalOptions {
+        ModalOptions::default().no_shadow().no_backdrop()
+    }
+
+    /// A shadow right and down of the box, restyling the screen below in
+    /// `style`: ratatui's `Shadow::overlay().style(..)`.
     pub fn shadow(mut self, style: &str) -> ModalOptions {
-        self.shadow = Some(style.to_string());
+        self.shadow = Lift::Style(style.to_string());
+        self
+    }
+
+    /// No shadow, in a theme that gives one.
+    pub fn no_shadow(mut self) -> ModalOptions {
+        self.shadow = Lift::Off;
         self
     }
 
     /// The whole screen below restyled in `style` while the box is open
     /// (`"dim"`).
     pub fn backdrop(mut self, style: &str) -> ModalOptions {
-        self.backdrop = Some(style.to_string());
+        self.backdrop = Lift::Style(style.to_string());
+        self
+    }
+
+    /// No backdrop, in a theme that gives a modal one.
+    pub fn no_backdrop(mut self) -> ModalOptions {
+        self.backdrop = Lift::Off;
         self
     }
 
@@ -1709,6 +1759,18 @@ impl Default for Theme {
 /// never reads it.
 pub const TEST_THEME_VAR: &str = "INTUITUIVE_TEST_THEME";
 
+/// The environment variable naming the theme an app run on a terminal
+/// draws in when its code sets none: a [built-in theme's name](Theme::named)
+/// (`INTUITUIVE_THEME=tide-light` on a light terminal).
+pub const THEME_VAR: &str = "INTUITUIVE_THEME";
+
+/// The environment variable saying how many colours the terminal shows,
+/// for an app run on a terminal without a [console](App::console) of its
+/// own: `truecolor`, `256`, `16` or `none`. Without it true colour is
+/// assumed unless the environment says less (a `TERM` of 16 colours,
+/// Apple's Terminal).
+pub const COLORS_VAR: &str = "INTUITUIVE_COLORS";
+
 fn style(definition: &str) -> Style {
     Style::parse(definition).expect("a built-in style parses")
 }
@@ -1874,7 +1936,15 @@ impl Theme {
         }
         self.border = style(&roles.definition(Role::Border));
         self.border_focused = style(&roles.definition(Role::Focus));
-        self.title = style("bold");
+        // An unfocused panel's title is text, not the border's quiet
+        // colour; the focused one takes the focus colour with the border.
+        self.title = style("bold").combine(&style(&roles.definition(Role::Text)));
+        let focused = style("bold").combine(&style(&roles.definition(Role::Focus)));
+        self.styles
+            .retain(|(n, _)| n != "title.focused" && n != POPUP_TITLE);
+        self.styles
+            .push(("title.focused".to_string(), focused.clone()));
+        self.styles.push((POPUP_TITLE.to_string(), focused));
         self.look = look;
         self
     }
@@ -2333,11 +2403,19 @@ impl Theme {
 
     /// The named style `name`, or `fallback` when the theme has none.
     pub(crate) fn named_style(&self, name: &str, fallback: &str) -> Style {
-        self.styles
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, style)| style.clone())
-            .unwrap_or_else(|| style(fallback))
+        let find = |name: &str| {
+            self.styles
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, style)| style.clone())
+        };
+        find(name)
+            // A role's name, in this theme or at its last resort; else a
+            // definition.
+            .or_else(|| find(fallback))
+            .or_else(|| crate::design::last_resort(fallback).map(style))
+            .or_else(|| Style::parse(fallback).ok())
+            .unwrap_or_default()
     }
 
     /// The style for a node in [error](crate::Node::error_when): the
@@ -2349,7 +2427,17 @@ impl Theme {
             .find(|(n, _)| n == name)
             .or_else(|| self.styles.iter().find(|(n, _)| n == "bad"))
             .map(|(_, style)| style.clone())
-            .unwrap_or_else(|| style("bold red"))
+            .unwrap_or_else(|| self.named_style("error", "error"))
+    }
+
+    /// A panel's title's style: the theme's `title`, or, with the focus
+    /// inside the panel, its `title.focused` where it names one (the
+    /// design language's: the focus colour, as the border).
+    pub(crate) fn title_style(&self, focused: bool) -> Style {
+        focused
+            .then(|| self.styles.iter().find(|(n, _)| n == "title.focused"))
+            .flatten()
+            .map_or_else(|| self.title.clone(), |(_, style)| style.clone())
     }
 
     pub(crate) fn border_style(&self, focused: bool) -> Style {
@@ -3130,6 +3218,9 @@ pub struct App {
     inspector: Option<Inspector>,
     /// The theme set in code, before any theme file's styles.
     theme_base: Theme,
+    /// The terminal's colours as the environment gives them, for a run on
+    /// a terminal without a console of its own.
+    colors: Option<Option<ColorSystem>>,
     /// Whether code chose the theme ([`App::theme`]).
     theme_set: bool,
     theme_file: Option<ThemeFile>,
@@ -3482,6 +3573,7 @@ impl App {
             printed: Vec::new(),
             theme: Theme::default(),
             theme_set: false,
+            colors: None,
             console: None,
             last_console: None,
             stats: StatsHandle::default(),
@@ -3948,8 +4040,48 @@ impl App {
         match &self.console {
             Some(console) if console.no_color() => None,
             Some(console) => console.color_system(),
-            None => Some(ColorSystem::Truecolor),
+            None => self.colors.unwrap_or(Some(ColorSystem::Truecolor)),
         }
+    }
+
+    /// What the environment says of the terminal's colours, where it says
+    /// the terminal shows fewer than true colour: [`COLORS_VAR`] first
+    /// (`truecolor`, `256`, `16` or `none`), then `COLORTERM` (true
+    /// colour), a `TERM` known for 16 colours, and Apple's Terminal (256).
+    /// `None` leaves true colour, as before: a terminal is not taken for a
+    /// lesser one on a guess.
+    fn colors_from_env() -> Option<Option<ColorSystem>> {
+        let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        if let Some(asked) = var(COLORS_VAR) {
+            return match asked.trim().to_ascii_lowercase().as_str() {
+                "truecolor" | "24bit" => Some(Some(ColorSystem::Truecolor)),
+                "256" => Some(Some(ColorSystem::EightBit)),
+                "16" => Some(Some(ColorSystem::Standard)),
+                "none" | "0" => Some(None),
+                _ => None,
+            };
+        }
+        if var("COLORTERM").is_some_and(|value| value == "truecolor" || value == "24bit") {
+            return None;
+        }
+        let term = var("TERM").unwrap_or_default();
+        if [
+            "linux",
+            "ansi",
+            "vt100",
+            "xterm-color",
+            "xterm-16color",
+            "screen",
+            "rxvt",
+        ]
+        .contains(&term.as_str())
+        {
+            return Some(Some(ColorSystem::Standard));
+        }
+        if var("TERM_PROGRAM").is_some_and(|value| value == "Apple_Terminal") {
+            return Some(Some(ColorSystem::EightBit));
+        }
+        None
     }
 
     /// The theme the app draws in: the theme in code, in the form for the
@@ -4558,6 +4690,19 @@ impl App {
         }
         let mut app = self;
         app.text_frames = false;
+        // The terminal's colours, and the user's theme, from the
+        // environment.
+        if app.console.is_none() {
+            app.colors = App::colors_from_env();
+        }
+        if !app.theme_set
+            && let Some(theme) = std::env::var(THEME_VAR)
+                .ok()
+                .and_then(|name| Theme::named(name.trim()))
+        {
+            app.theme_base = theme;
+        }
+        app.retheme_now();
         // Images placed with the Kitty protocol stay on the terminal after
         // the app unless deleted: on a panic or a terminating signal, the
         // session deletes them as it gives the terminal back. Sixel and
@@ -4998,7 +5143,7 @@ impl App {
             Some(console) => console.clone(),
             None => Console::builder()
                 .width(width as usize)
-                .color_system(Some(ColorSystem::Truecolor))
+                .color_system(self.colors.unwrap_or(Some(ColorSystem::Truecolor)))
                 .force_terminal(true)
                 .build(),
         };
@@ -5505,9 +5650,21 @@ impl App {
             for (layer, rect) in self.layers[base..].iter_mut().zip(&rects) {
                 // A modal's backdrop and shadow restyle what is below it,
                 // where it was drawn this frame (all of it in a full one).
-                if layer.modal.is_some()
-                    && (layer.look.backdrop.is_some() || layer.look.shadow.is_some())
-                {
+                // A pop-up (a box next to something) is lifted by its
+                // shadow alone; a modal also dims what is behind it.
+                let lifted = self.theme.look.lifted;
+                let popup = layer.anchor.is_some() || layer.origin.is_some();
+                let backdrop = layer
+                    .look
+                    .backdrop
+                    .style(console, lifted && !popup, "backdrop")
+                    .filter(|style| !style.is_null());
+                let shadow = layer
+                    .look
+                    .shadow
+                    .style(console, lifted, "shadow")
+                    .filter(|style| !style.is_null());
+                if layer.modal.is_some() && (backdrop.is_some() || shadow.is_some()) {
                     let damaged: Vec<Rect> = if full {
                         vec![area]
                     } else {
@@ -5518,16 +5675,29 @@ impl App {
                             .filter(|d| !d.is_empty())
                             .collect()
                     };
-                    let style = |name: &String| crate::widget::theme_style(console, name, name);
-                    if let Some(backdrop) = layer.look.backdrop.as_ref().map(style) {
+                    if let Some(backdrop) = backdrop {
                         for part in &damaged {
                             restyle_rect(screen, *part, &backdrop);
                         }
                     }
-                    if let Some(shadow) = layer.look.shadow.as_ref().map(style) {
+                    if let Some(shadow) = shadow {
+                        // A cell is about twice as tall as wide: the
+                        // design language's shadow reaches two columns
+                        // right and one row down.
+                        let (across, down) = self.theme.look.shadow;
                         let strips = [
-                            Rect::new(rect.right(), rect.y.saturating_add(1), 1, rect.height),
-                            Rect::new(rect.x.saturating_add(1), rect.bottom(), rect.width, 1),
+                            Rect::new(
+                                rect.right(),
+                                rect.y.saturating_add(down),
+                                across,
+                                rect.height,
+                            ),
+                            Rect::new(
+                                rect.x.saturating_add(across),
+                                rect.bottom(),
+                                rect.width.saturating_sub(across),
+                                down,
+                            ),
                         ];
                         for strip in strips {
                             for part in &damaged {
@@ -5640,7 +5810,7 @@ impl App {
             let widest = crate::place::resolve(self.notify_width, area.width, &|| area.width);
             let look = (&self.theme, corner, widest);
             let drawn = crate::notify::draw(console, screen, area, &notes, look);
-            frame.damage.extend(drawn.iter().map(|d| d.rect));
+            frame.damage.extend(drawn.iter().map(|d| d.changed));
             self.toast_hits = drawn;
         }
         // The which-key pop-up, once its delay is over.
@@ -5719,11 +5889,9 @@ impl App {
         if let (Some(panel), Some(drawn)) = (panel, frame.drawn_ids) {
             let theme = self.theme_status();
             let looks = crate::inspect::Looks {
-                selected: self
-                    .theme
-                    .named_style("inspector.selected", "reverse magenta"),
-                cursor: self.theme.named_style("inspector.cursor", "reverse yellow"),
-                flash: self.theme.named_style("inspector.flash", "on dark_green"),
+                selected: self.theme.named_style("inspector.selected", "selection"),
+                cursor: self.theme.named_style("inspector.cursor", "reverse"),
+                flash: self.theme.named_style("inspector.flash", "underline"),
             };
             let focus_path = self.focus_path.get_untracked();
             let hover = self.hover_path.get_untracked();
@@ -6581,7 +6749,12 @@ impl App {
         BUILDING.with(|building| *building.borrow_mut() = Some(Vec::new()));
         WATCHES.with(|watches| *watches.borrow_mut() = Some(Vec::new()));
         let runtime = self.runtime.clone();
-        let root = runtime.enter(build);
+        let mut root = runtime.enter(build);
+        // A modal or a pop-up is lifted: the level's ground under it,
+        // where the theme has one.
+        if modal.is_some() {
+            root = root.based_on(crate::design::Elevation::Popup.style());
+        }
         // A modal's or pop-up's panel titles itself in the theme's
         // `popup.title`, unless code said otherwise.
         if modal.is_some() {
