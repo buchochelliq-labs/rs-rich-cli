@@ -687,6 +687,12 @@ struct Aside {
     out: Option<Out>,
     playback_out: bool,
     no_playback: bool,
+    /// The reading out there was begun on a page that has since left the
+    /// front: it is not used, whatever the engine says of it.
+    left: bool,
+    /// Another page came in front: the next reading is another document,
+    /// whatever its address and its root node are.
+    another: bool,
 }
 
 /// A reading out on the reader's thread: when it began, and the change
@@ -933,6 +939,7 @@ impl Worker<'_> {
         // A reading still out on the reader's thread is older than this
         // one: its revisions come back, its page is not used.
         self.settle_aside();
+        self.another_document();
         if crate::trace::on() {
             crate::trace::media(r#"{"stage":"model_snapshot_attempt"}"#);
         }
@@ -956,6 +963,16 @@ impl Worker<'_> {
         let page = self.finish_read(page, source, snapshot_ms, build_ms, at, false);
         self.dirty = None;
         Some(page)
+    }
+
+    /// Another page came in front since the last reading: the model's
+    /// revisions (here, not lent to the reader's thread) forget their
+    /// document, so the reading that follows is a new one even when the
+    /// two pages have one address and one root node.
+    fn another_document(&mut self) {
+        if std::mem::take(&mut self.aside.another) {
+            self.revisions.forget();
+        }
     }
 
     /// Start a reading on the reader's thread, when the engine has one, so
@@ -983,6 +1000,7 @@ impl Worker<'_> {
         if let Ok(boxes) = self.engine.appended(TabId(0)) {
             self.appended = boxes.into_iter().collect();
         }
+        self.another_document();
         let ask = Ask::Read {
             ticket,
             revisions: std::mem::replace(&mut self.revisions, Revisions::new()),
@@ -1029,6 +1047,7 @@ impl Worker<'_> {
                     self.aside.reader = None;
                     self.aside.none = true;
                     self.aside.playback_out = false;
+                    self.aside.left = false;
                     let out = self.aside.out.take()?;
                     self.dirty = out.dirty.or(Some(out.began));
                     return Some(false);
@@ -1099,6 +1118,7 @@ impl Worker<'_> {
         }
         let deadline = Instant::now() + crate::cdp::READING * 3;
         let out = self.aside.out.take();
+        self.aside.left = false;
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
             let answer = self
@@ -1134,7 +1154,12 @@ impl Worker<'_> {
             return false;
         };
         self.last_read = Some((Instant::now(), out.began.elapsed()));
-        let adopted = read.filter(|_| self.engine.adopt_read(TabId(0), ticket));
+        // The engine is asked either way (it closes its reading); a
+        // reading begun on the page that left the front is not this
+        // page's.
+        let current = self.engine.adopt_read(TabId(0), ticket);
+        let left = std::mem::take(&mut self.aside.left);
+        let adopted = read.filter(|_| current && !left);
         let Some(read) = adopted else {
             self.refused = true;
             self.dirty = out.dirty.or(Some(out.began));
@@ -2420,6 +2445,14 @@ impl Worker<'_> {
                         self.tab_pages.push((tab, page));
                     }),
                 };
+                // Whatever page is in front now, it is not the one last
+                // read: a reading still out is the page left's, the next
+                // is another document, and it is published even when it
+                // equals the last one (two tabs at one address).
+                self.aside.left = self.aside.out.is_some();
+                self.aside.another = true;
+                self.page = None;
+                self.source = None;
                 match shown {
                     Ok(()) => {
                         // The pages kept are bounded: the one longest in

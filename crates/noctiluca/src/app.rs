@@ -209,9 +209,10 @@ pub struct Browser {
     /// Each tab's page as it was last read (and its source), by the tab's
     /// number: shown at once when the tab comes back in front.
     pub(crate) tab_models: Signal<HashMap<u64, TabModel>>,
-    /// A tab came in front and the tab's worker has not taken the change
-    /// yet: the readings it still sends are of the page left.
-    pub(crate) tab_wait: Signal<bool>,
+    /// How many times a tab came in front that the tab's worker has not
+    /// taken yet: until it has taken them all, the readings it sends are
+    /// of a page that is not the one in front.
+    pub(crate) tab_wait: Signal<u32>,
     pub images: Signal<Images>,
     /// How images show where no site says otherwise.
     pub images_default: Signal<Images>,
@@ -2372,20 +2373,41 @@ fn show_tab(b: Browser, from: u64, cx: &mut Ctx) {
         None => drop(m.remove(&from)),
     });
     b.tab_switch.set(true);
-    // What the tab's worker says of the page left, until it has taken
-    // the change, is not this tab's.
-    b.tab_wait.set(true);
+    // What the tab's worker says of a page, until it has taken this
+    // change (and every one before it), is not this tab's: a second
+    // change asked for before the first is answered is still waited for
+    // when the first's answer comes.
+    b.tab_wait.update(|n| *n += 1);
     // The tab's page as it was last read shows at once: the reading from
-    // the browser follows, and replaces it where the page moved on.
-    if let Some((page, source)) = b.tab_models.with_untracked(|m| m.get(&tab).cloned()) {
-        apply_page(b, page, source, cx);
-    }
+    // the browser follows, and replaces it where the page moved on. A tab
+    // with none kept shows an empty page until its own is read, never
+    // the page of the tab left (which would be kept as this tab's, were
+    // it left in turn before its reading came).
+    let (page, source) = b
+        .tab_models
+        .with_untracked(|m| m.get(&tab).cloned())
+        .unwrap_or_else(|| {
+            let title = b.tabs.with_untracked(|t| t.current().title.clone());
+            let empty = Page {
+                url: url.clone(),
+                title,
+                ..Page::default()
+            };
+            (Arc::new(empty), None)
+        });
+    apply_page(b, page, source, cx);
     let url = if url.is_empty() {
         "about:blank".to_string()
     } else {
         url
     };
-    b.send(Command::TabShow { from, tab, url });
+    let id = b.send(Command::TabShow { from, tab, url });
+    b.after(id, move |result, cx| {
+        b.tab_wait.update(|n| *n = n.saturating_sub(1));
+        if let Err(refusal) = result {
+            b.refused(&refusal, cx);
+        }
+    });
 }
 
 /// Close the tab at `index`: its page ends. The tab in front closed, the
@@ -2693,7 +2715,7 @@ pub(crate) type TabModel = (Arc<Page>, Option<crate::model::SourcePage>);
 /// worker is still sending.
 fn apply_page(b: Browser, page: Arc<Page>, source: Option<crate::model::SourcePage>, cx: &mut Ctx) {
     let wait = b.tab_wait.get_untracked();
-    b.tab_wait.set(false);
+    b.tab_wait.set(0);
     apply_pair(b, Update::Page(page), source, cx);
     b.tab_wait.set(wait);
 }
@@ -2717,7 +2739,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
     }
     match update {
         // (A reading of the page a tab switch left behind.)
-        Update::Page(_) if b.tab_wait.get_untracked() => {}
+        Update::Page(_) if b.tab_wait.get_untracked() > 0 => {}
         Update::Page(page) => {
             let new_document =
                 b.page.with_untracked(|p| p.as_ref().map(|p| p.document)) != Some(page.document);
@@ -2840,10 +2862,9 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             b.state.set(state);
         }
         Update::Metrics(metrics) => b.chrome_y.set(metrics.scroll_y),
-        Update::Tabs(live) => {
-            b.tabs_live.set(live);
-            b.tab_wait.set(false);
-        }
+        // (Not the end of the wait: this may answer an earlier change
+        // than the last one asked for. The command's own answer is.)
+        Update::Tabs(live) => b.tabs_live.set(live),
         Update::Done(id, result) => {
             let mut then = None;
             b.waiting.update(|w| then = w.remove(&id));
@@ -4292,7 +4313,7 @@ pub fn app_with_presentation(
             tabs_live: signal(Vec::new()),
             tab_scroll: signal(HashMap::new()),
             tab_models: signal(HashMap::new()),
-            tab_wait: signal(false),
+            tab_wait: signal(0),
             images: images_signal,
             images_default: signal(images),
             viewport: port,
