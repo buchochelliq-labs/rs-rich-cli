@@ -944,3 +944,146 @@ fn a_tab_in_the_background_keeps_its_text_and_its_scroll() {
     let again = scrolled(&mut live, Command::Scroll(0.0));
     assert!(again < 1.0, "{again}");
 }
+
+#[test]
+fn a_new_tab_has_its_settings_before_its_page_loads() {
+    // With scripts off, a page opened in a new tab runs none: the tab's
+    // page is set up before it goes to the address, not while it loads.
+    let Some(binary) = chrome() else { return };
+    let backend =
+        ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary).no_js(true)).unwrap();
+    let (send, updates) = mpsc::channel();
+    let tab = Tab::spawn(Box::new(backend), move |u| {
+        let _ = send.send(u);
+    });
+    let mut live = Live {
+        tab,
+        updates,
+        page: None,
+        done: Vec::new(),
+    };
+    live.wait_open("reader.html", "Plankton");
+    let url = fixture("script-title.html");
+    live.tab.send(Command::TabShow {
+        from: 0,
+        tab: 1,
+        url: url.clone(),
+    });
+    let page = live.wait("the new tab's page", |p| {
+        p.url == url && p.text().contains("Static text")
+    });
+    assert_eq!(page.title, "As written");
+}
+
+#[test]
+fn a_video_in_a_background_tab_plays_on_and_is_not_drawn() {
+    // A tab in the background is a page of its own: its video's clock
+    // goes on, and none of its frames are sent while another tab is in
+    // front.
+    use noctiluca::model::MediaKind;
+    let Some(binary) = chrome() else { return };
+    let backend = ChromeBackend::start(ChromeOptions::new(80, 30).binary(binary)).unwrap();
+    let (send, updates) = mpsc::channel();
+    let tab = Tab::spawn(Box::new(backend), move |update| {
+        let _ = send.send(update);
+    });
+    let stream = fixture("stream-with-log.html");
+    tab.send(Command::Open(stream.clone()));
+    // The video's node, its clock as last read, and frames of it seen.
+    let mut node = None;
+    let mut clock: Option<(f64, Option<f64>, bool)> = None;
+    let mut frames = 0usize;
+    let pump = |until: Instant,
+                node: &mut Option<i64>,
+                clock: &mut Option<(f64, Option<f64>, bool)>,
+                frames: &mut usize,
+                url: &str| {
+        while Instant::now() < until {
+            match updates.recv_timeout(Duration::from_millis(10)) {
+                Ok(Update::Page(page)) if page.url == url => {
+                    if let Some(video) = page.media.iter().find(|m| m.kind == MediaKind::Video) {
+                        if let Some(p) = video.playback {
+                            *clock = Some((p.time, p.duration, p.paused));
+                        }
+                        if *node != Some(video.node) {
+                            *node = Some(video.node);
+                            tab.send(Command::Regions {
+                                on_screen: vec![video.node],
+                                intervals: Vec::new(),
+                                scale: 1.0,
+                            });
+                        }
+                    }
+                }
+                Ok(Update::Frame(frame)) if Some(frame.node) == *node => *frames += 1,
+                _ => {}
+            }
+        }
+    };
+    pump(
+        Instant::now() + Duration::from_secs(6),
+        &mut node,
+        &mut clock,
+        &mut frames,
+        &stream,
+    );
+    let (before, duration, paused) = clock.expect("the video's playback was read");
+    assert!(!paused, "the fixture's video plays");
+    assert!(frames > 0, "the video in front is drawn");
+    // Another tab in front, for four seconds.
+    let other = fixture("reader.html");
+    tab.send(Command::TabShow {
+        from: 0,
+        tab: 1,
+        url: other.clone(),
+    });
+    let left = Instant::now();
+    // (Frames already on their way when the tab left do not count.)
+    pump(
+        left + Duration::from_secs(1),
+        &mut node,
+        &mut clock,
+        &mut frames,
+        &other,
+    );
+    frames = 0;
+    pump(
+        left + Duration::from_secs(4),
+        &mut node,
+        &mut clock,
+        &mut frames,
+        &other,
+    );
+    let behind = frames;
+    // Back: the clock moved on while it was behind.
+    clock = None;
+    tab.send(Command::TabShow {
+        from: 1,
+        tab: 0,
+        url: stream.clone(),
+    });
+    pump(
+        Instant::now() + Duration::from_secs(4),
+        &mut node,
+        &mut clock,
+        &mut frames,
+        &stream,
+    );
+    let (after, _, paused) = clock.expect("the video's playback was read again");
+    let away = left.elapsed().as_secs_f64();
+    // (A short video that loops comes round: by its length.)
+    let moved = match duration {
+        Some(d) if d > 0.0 && after < before => after + d - before,
+        _ => after - before,
+    };
+    eprintln!(
+        "background-video: before={before:.2}s after={after:.2}s moved={moved:.2}s away={away:.2}s duration={duration:?} paused={paused} frames_while_behind={behind} frames_after={frames}"
+    );
+    assert_eq!(behind, 0, "frames of a video in a background tab");
+    assert!(!paused, "the video still plays");
+    assert!(
+        moved > 2.0,
+        "the clock moved {moved:.2} s in {away:.2} s away"
+    );
+    assert!(frames > 0, "back in front, the video is drawn again");
+}

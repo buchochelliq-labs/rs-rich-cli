@@ -54,7 +54,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `g x` closes, `g u` reopens the tab closed last, `g l` lists them. A
   tab in the background stays loaded: it is a page of its own in Chrome,
   and comes back with its document, its scroll position and its fields'
-  text. Eight pages are kept; past that the page
+  text; a switch shows the tab at once as it was last read, and the
+  reading from Chrome follows. A new tab's page is set up (scripts off
+  with `--no-js`, the isolated world) before it goes to its address.
+  Eight pages are kept; past that the page
   longest in the background ends and its tab is its address, marked `not
   loaded` in the list. With more than one tab, the header shows the tabs
   in place of the title, the one in front always in view and the hidden
