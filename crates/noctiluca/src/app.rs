@@ -239,6 +239,8 @@ pub struct Browser {
     pub(crate) screen: Signal<Rc<RefCell<crate::pixel_view::Screen>>>,
     /// The pixel view's tiles, as shown.
     pub screen_tiles: Signal<Vec<rich_art::tiles::Tile>>,
+    /// The pixel view's frame as block cells, where it is drawn in cells.
+    pub(crate) screen_cells: Signal<Rc<Vec<Vec<rich_art::cells::ColorCell>>>>,
     /// What the pixel view has sent.
     pub screen_stats: Signal<crate::pixel_view::ScreenStats>,
     /// Whether a command has said that the browser stopped, or its page
@@ -702,9 +704,6 @@ pub fn availability(b: Browser, id: &str) -> Result<(), String> {
                 .with(|p| p.as_ref().is_none_or(|p| p.logs.is_empty())) =>
         {
             Err("No live log on this page.".into())
-        }
-        "view.pixels" if !crate::pixel_view::available(b) => {
-            Err(crate::pixel_view::NEEDS_GRAPHICS.into())
         }
         "agent.send"
             if !b.page.with(|p| {
@@ -1607,7 +1606,7 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
     if in_pixels {
         crate::pixel_view::used(b, &control);
     }
-    if clicks || (in_pixels && control.role.is_text()) {
+    if clicks || (in_pixels && crate::pixel_view::typed_into(&control)) {
         b.act(control.binding(&page), Intent::Click, move |result, cx| {
             if let Err(refusal) = result {
                 b.refused(&refusal, cx);
@@ -2451,6 +2450,11 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             }
             if new_document {
                 crate::pixel_view::invalidate(b);
+                // A frame of this document may have come before its first
+                // reading: the tab shows it again.
+                if b.view.get_untracked() == View::Pixels {
+                    b.send(Command::Pixels(true));
+                }
                 b.controls.update(HashMap::clear);
                 b.logs.update(HashMap::clear);
                 b.media_target.set(None);
@@ -3777,8 +3781,11 @@ pub fn app(engine: Box<dyn Engine>, options: Options) -> App {
     // the device attributes), before the app takes it over; an explicit
     // `--images` is obeyed whatever it answers.
     let (presentation, why) = rich_intuituive::ImagePresentation::probe(GRAPHICS_WAIT);
-    let answered = !why.ends_with(')');
-    let options = if answered && options.graphics_why.is_none() {
+    // The header says why only where the terminal has pixels this cannot
+    // use (Kitty graphics without placeholders): a terminal with none has
+    // nothing to explain.
+    let stepped_down = why.contains("without Unicode placeholders");
+    let options = if stepped_down && options.graphics_why.is_none() {
         options.graphics_why(why)
     } else {
         options
@@ -3981,6 +3988,7 @@ pub fn app_with_presentation(
             agent_pick: signal(false),
             screen: signal(crate::pixel_view::state()),
             screen_tiles: signal(Vec::new()),
+            screen_cells: signal(Rc::default()),
             screen_stats: signal(crate::pixel_view::ScreenStats::default()),
             stop_told: signal(false),
             screen_at: signal(0.0),
@@ -4001,11 +4009,6 @@ pub fn app_with_presentation(
         TEST_BROWSER.with(|slot| slot.set(Some(b)));
         // The pixel view needs Kitty graphics; without them it says so and
         // the projection shows.
-        if b.view.get_untracked() == View::Pixels && !crate::pixel_view::available(b) {
-            b.view.set(View::Projection);
-            b.home_view.set(View::Projection);
-            b.say(format!("[yellow]{}[/]", crate::pixel_view::NEEDS_GRAPHICS));
-        }
         // A frame the byte budget had no room for is shown once it has.
         every(PIXEL_RETRY, move |_| crate::pixel_view::retry(b));
         watch(
@@ -4050,12 +4053,21 @@ pub fn app_with_presentation(
         );
         // The page is painted in the terminal's own pixels where it draws
         // pixels and says how large its cells are.
+        // The pixel view's frames at the size it draws them in.
         watch(
-            move || density(rich_intuituive::cell_pixels().get(), b.pixels.get()),
+            move || crate::pixel_view::frame_scale(b.pixels.get()),
+            move |scale, _| drop(b.send(Command::PixelScale(scale))),
+        );
+        b.send(Command::PixelScale(crate::pixel_view::frame_scale(
+            b.pixels.get_untracked(),
+        )));
+        let cell = rich_intuituive::cell_pixels();
+        watch(
+            move || density(cell.get(), b.pixels.get()),
             move |scale, _| drop(b.send(Command::Density(scale))),
         );
         b.send(Command::Density(density(
-            rich_intuituive::cell_pixels().get_untracked(),
+            cell.get_untracked(),
             b.pixels.get_untracked(),
         )));
         let (columns, rows) = source_viewport(b);

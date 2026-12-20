@@ -4386,12 +4386,12 @@ mod tests {
         assert!(decode_frame(&big, (40, 10), false).is_none());
         // Another format: refused, unless PNG frames were asked for.
         let mut png = Vec::new();
-        image::RgbImage::from_pixel(3, 2, image::Rgb([255, 0, 0]))
+        image::RgbImage::from_pixel(8, 6, image::Rgb([255, 0, 0]))
             .write_to(&mut io::Cursor::new(&mut png), image::ImageFormat::Png)
             .unwrap();
         assert!(decode_frame(&encode(&png), (64, 64), false).is_none());
         let pixels = decode_frame(&encode(&png), (64, 64), true).unwrap();
-        assert_eq!((pixels.width(), pixels.height()), (3, 2));
+        assert_eq!((pixels.width(), pixels.height()), (8, 6));
         assert_eq!(&pixels.rgb()[..3], [255, 0, 0]);
         // Within the size asked for, as a JPEG is; and a JPEG still decodes.
         assert!(decode_frame(&encode(&png), (2, 2), true).is_none());

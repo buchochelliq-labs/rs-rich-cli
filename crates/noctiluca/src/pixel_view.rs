@@ -18,6 +18,15 @@
 //! waiting is shown as soon as the budget lets it through, so the view
 //! never rests on a stale frame.
 //!
+//! **Without a graphics protocol** the view is drawn in block characters
+//! (`[media] blocks`: half blocks, quadrants or sextants; rs-rich-art's
+//! [`color_cells`]), from frames a quarter the size: the page's colours,
+//! its bars and its pictures, as Chrome paints them. Text in block
+//! characters cannot be read, so the page's text is not drawn from the
+//! frame: each block of the model is written as terminal text where
+//! Chrome drew it, in its own colour on the colour the frame has under
+//! it ([`text_layer`]).
+//!
 //! **The model underneath.** The page is still read, and its boxes are in
 //! the document's pixels, as the frame is. So Noctiluca's own keys work
 //! on the pixels: link hints are labels over the page where each control
@@ -38,6 +47,7 @@ use rich::Style;
 use rich::cells::cell_len;
 use rich::segment::Segment;
 use rich_art::Raster;
+use rich_art::cells::{CellGlyphs, ColorCell, color_cells};
 use rich_art::graphics::CellPixels;
 use rich_art::picture::{ByteBudget, Pacer, Pixels};
 use rich_art::tiles::{ScrollTiler, Tile, Tiler};
@@ -51,10 +61,20 @@ use crate::engine::Rect;
 use crate::model::Page;
 use crate::tab::Command;
 
-/// Why the pixel view cannot show.
-pub const NEEDS_GRAPHICS: &str = "The pixel view needs a graphics protocol (Kitty with Unicode \
-     placeholders, iTerm2's inline images or Sixel): showing the projection. \
-     --images kitty|iterm2|sixel asserts one.";
+/// The fraction of the viewport's size the frames are asked for when the
+/// view is drawn in block characters: two pixels a cell across, four and
+/// a half down.
+pub const CELLS_SCALE: f64 = 0.25;
+
+/// The fraction of the viewport's size the view's frames are asked for,
+/// through `pixels`.
+pub fn frame_scale(pixels: Pixels) -> f64 {
+    if pixels == Pixels::Cells {
+        CELLS_SCALE
+    } else {
+        1.0
+    }
+}
 
 /// How wide a row tile is, in cells: a change in a row (a caret, a
 /// video) sends only the tiles it touches.
@@ -87,8 +107,12 @@ pub struct ScreenStats {
 pub struct Screen {
     rows: ScrollTiler,
     grid: Tiler,
+    /// The grid's tile size in cells.
+    grid_tile: (usize, usize),
     pacer: Pacer,
     waiting: Option<Arc<rich_embed::ScreencastFrame>>,
+    /// The frame as block cells, when the view is drawn in cells.
+    cells: Rc<Vec<Vec<ColorCell>>>,
     /// Since when the frames that came are between two rows.
     between: Option<Instant>,
     tiles: Vec<Tile>,
@@ -116,6 +140,8 @@ pub struct Cut {
     pub cell: CellPixels,
     /// How far down the document the frame was taken, in CSS pixels.
     pub scroll_y: f64,
+    /// The block characters a view in cells is drawn with.
+    pub glyphs: CellGlyphs,
 }
 
 impl Cut {
@@ -135,8 +161,10 @@ impl Screen {
         Screen {
             rows: ScrollTiler::new(ROW_TILE_COLS),
             grid: Tiler::default(),
+            grid_tile: rich_art::tiles::TILE_CELLS,
             pacer: Pacer::new(Pixels::Kitty, 1, 1),
             waiting: None,
+            cells: Rc::default(),
             between: None,
             tiles: Vec::new(),
             stats: ScreenStats::default(),
@@ -165,7 +193,12 @@ impl Screen {
     }
 
     fn update_tiles(&mut self, frame: &Raster, cut: Cut, now: Instant) -> usize {
-        let (changed, bytes) = if cut.pixels == Pixels::Kitty {
+        let (changed, bytes) = if cut.pixels == Pixels::Cells {
+            self.tiles.clear();
+            self.cells = Rc::new(color_cells(frame, cut.cols, cut.rows, cut.glyphs));
+            // About forty bytes a cell: two colours and a character.
+            (cut.cols * cut.rows, (cut.cols * cut.rows * 40) as u64)
+        } else if cut.pixels == Pixels::Kitty {
             let (top, phase) = cut.row();
             let changed = self
                 .rows
@@ -174,6 +207,14 @@ impl Screen {
             self.tiles = self.rows.tiles().to_vec();
             (changed.len(), bytes)
         } else {
+            // Sixel and iTerm2 pictures are drawn over the cells, and a
+            // frame may hold only so many of them (intuiTUIve keeps its
+            // cells past 128): at most eight tiles a side.
+            let tile = (cut.cols.div_ceil(8).max(8), cut.rows.div_ceil(8).max(4));
+            if self.grid_tile != tile {
+                self.grid_tile = tile;
+                self.grid = Tiler::new(tile.0, tile.1);
+            }
             let changed = self.grid.update(frame, cut.cols, cut.rows);
             let bytes = self.grid.estimate(&changed, cut.pixels);
             self.tiles = self.grid.tiles().to_vec();
@@ -239,9 +280,10 @@ pub fn passes(key: Key) -> bool {
     !key.modifiers.ctrl && !key.modifiers.alt && !matches!(key.code, KeyCode::F(_))
 }
 
-/// Whether the pixel view can show: a graphics protocol.
-pub fn available(b: Browser) -> bool {
-    b.pixels.get_untracked() != Pixels::Cells
+/// Whether the pixel view can show: always, through a graphics protocol
+/// or in block characters.
+pub fn available(_b: Browser) -> bool {
+    true
 }
 
 /// Whether the pixel view is the first view where nothing says which:
@@ -258,6 +300,7 @@ pub(crate) fn invalidate(b: Browser) {
     let screen = b.screen.get_untracked();
     *screen.borrow_mut() = Screen::new();
     b.screen_tiles.set(Vec::new());
+    b.screen_cells.set(Rc::default());
     b.screen_stats.set(ScreenStats::default());
     b.selection.set(None);
 }
@@ -298,6 +341,7 @@ pub fn frame(b: Browser, frame: &Arc<rich_embed::ScreencastFrame>) {
         rows: rows.into(),
         cell: cell_pixels(),
         scroll_y: frame.meta.scroll_y,
+        glyphs: b.config.with_untracked(|c| c.blocks()),
     };
     let budget = byte_budget(b);
     let screen = b.screen.get_untracked();
@@ -336,7 +380,11 @@ pub fn frame(b: Browser, frame: &Arc<rich_embed::ScreencastFrame>) {
     }
     if taken.is_some() {
         screen.waiting = None;
-        b.screen_tiles.set(screen.tiles());
+        if cut.pixels == Pixels::Cells {
+            b.screen_cells.set(screen.cells.clone());
+        } else {
+            b.screen_tiles.set(screen.tiles());
+        }
         if b.screen_at.get_untracked() != frame.meta.scroll_y {
             b.screen_at.set(frame.meta.scroll_y);
         }
@@ -441,12 +489,10 @@ fn reading_order(a: &(Rect, String), b: &(Rect, String)) -> std::cmp::Ordering {
 /// one's box and text.
 pub fn selected(page: &Page, selection: &Selection) -> Vec<(Rect, String)> {
     let area = selection.rect();
-    let mut found: Vec<(Rect, String)> = page
-        .blocks
-        .iter()
-        .filter(|block| !block.stack.covered && !block.rect.is_empty())
-        .filter(|block| crosses(&block.rect, &area))
-        .map(|block| (block.rect, block.text()))
+    let mut found: Vec<(Rect, String)> = text_boxes(page)
+        .into_iter()
+        .filter(|text_box| crosses(&text_box.rect, &area))
+        .map(|text_box| (text_box.rect, text_box.text()))
         .filter(|(_, text)| !text.trim().is_empty())
         .collect();
     found.sort_by(reading_order);
@@ -469,10 +515,8 @@ pub fn matches(page: &Page, query: &str) -> Vec<(Rect, String)> {
     if needle.is_empty() {
         return Vec::new();
     }
-    let mut found: Vec<(Rect, String)> = page
-        .blocks
-        .iter()
-        .filter(|block| !block.stack.covered && !block.rect.is_empty())
+    let mut found: Vec<(Rect, String)> = text_boxes(page)
+        .into_iter()
         .filter_map(|block| {
             let text = block.text();
             let lower = text.to_lowercase();
@@ -698,6 +742,572 @@ pub fn labels(page: &Page, marks: &Marks<'_>, top: f64, cols: usize, rows: usize
     out
 }
 
+/// One run of terminal text written over the block cells: where it is,
+/// what it says and how it is styled.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TextRun {
+    /// The view's row.
+    pub row: usize,
+    /// The view's first column of it.
+    pub column: usize,
+    /// Its text.
+    pub text: String,
+    /// The text's colour.
+    pub fg: [u8; 3],
+    /// The colour under it: the frame's, where the text is.
+    pub bg: [u8; 3],
+    /// Bold.
+    pub bold: bool,
+    /// Italic.
+    pub italic: bool,
+}
+
+fn luma(c: [u8; 3]) -> u32 {
+    (299 * u32::from(c[0]) + 587 * u32::from(c[1]) + 114 * u32::from(c[2])) / 1000
+}
+
+fn distance(a: [u8; 3], b: [u8; 3]) -> u32 {
+    (0..3)
+        .map(|c| (i32::from(a[c]) - i32::from(b[c])).unsigned_abs().pow(2))
+        .sum()
+}
+
+/// A CSS colour (`rgb(…)`, `rgba(…)`) as red, green and blue; `None` for
+/// another form or a transparent one.
+fn css_rgb(css: &str) -> Option<[u8; 3]> {
+    let css = css.trim();
+    let inner = css
+        .strip_prefix("rgba(")
+        .or_else(|| css.strip_prefix("rgb("))?
+        .strip_suffix(')')?;
+    let parts: Vec<f64> = inner
+        .split([',', ' ', '/'])
+        .filter(|p| !p.is_empty())
+        .map(|p| p.trim().parse::<f64>())
+        .collect::<Result<_, _>>()
+        .ok()?;
+    if parts.len() < 3 || parts.get(3).is_some_and(|a| *a < 0.1) {
+        return None;
+    }
+    Some([
+        parts[0].clamp(0.0, 255.0) as u8,
+        parts[1].clamp(0.0, 255.0) as u8,
+        parts[2].clamp(0.0, 255.0) as u8,
+    ])
+}
+
+/// The colour the frame has under text of colour `ink` over the cells
+/// from `column`, `row`, `width` across and `height` down: of each cell's
+/// two colours the one further from the ink, and of those the middle one,
+/// channel by channel. With no ink known, the cells' own middle colour.
+fn ground(
+    cells: &[Vec<ColorCell>],
+    (column, row): (usize, usize),
+    (width, height): (usize, usize),
+    ink: Option<[u8; 3]>,
+) -> Option<[u8; 3]> {
+    let mut found: Vec<[u8; 3]> = Vec::new();
+    for line in cells.iter().skip(row).take(height.max(1)) {
+        for cell in line.iter().skip(column).take(width.max(1)) {
+            found.push(match ink {
+                Some(ink) if distance(cell.fg, ink) > distance(cell.bg, ink) => cell.fg,
+                Some(_) => cell.bg,
+                // The larger part of a cell is its background more often
+                // than not.
+                None => cell.bg,
+            });
+        }
+    }
+    if found.is_empty() {
+        return None;
+    }
+    // Under text the frame is the ground tinted by the ink (a small
+    // picture of the words): of the colours found, one well on the far
+    // side from the ink is the ground itself.
+    if let Some(ink) = ink {
+        found.sort_by_key(|c| distance(*c, ink));
+        return Some(found[found.len() * 9 / 10]);
+    }
+    let middle = |c: usize| {
+        let mut values: Vec<u8> = found.iter().map(|p| p[c]).collect();
+        values.sort_unstable();
+        values[values.len() / 2]
+    };
+    Some([middle(0), middle(1), middle(2)])
+}
+
+/// Text of colour `ink` (the page's, when it says) that can be read on
+/// `ground`: the page's colour where it stands out, else black or white.
+fn readable(ink: Option<[u8; 3]>, ground: [u8; 3]) -> [u8; 3] {
+    match ink {
+        Some(ink) if luma(ink).abs_diff(luma(ground)) >= 70 => ink,
+        _ if luma(ground) >= 128 => [20, 20, 20],
+        _ => [240, 240, 240],
+    }
+}
+
+/// A box of the page's text: where it is in the document, and its runs.
+/// A block is one; so is each cell of a table (a page laid out in tables
+/// has all its text in cells).
+#[derive(Clone, Copy, Debug)]
+pub struct TextBox<'a> {
+    /// Its box, in CSS pixels of the document.
+    pub rect: Rect,
+    /// Its text.
+    pub runs: &'a [crate::model::Run],
+    /// A heading, or a table's header cell.
+    pub heading: bool,
+    /// Preformatted: its lines are kept.
+    pub code: bool,
+}
+
+impl TextBox<'_> {
+    /// Its text.
+    pub fn text(&self) -> String {
+        crate::model::plain(self.runs)
+    }
+}
+
+/// The boxes of `page`'s text Chrome shows, in the page's order.
+pub fn text_boxes(page: &Page) -> Vec<TextBox<'_>> {
+    let mut out = Vec::new();
+    for block in &page.blocks {
+        if block.stack.covered {
+            continue;
+        }
+        match &block.kind {
+            crate::model::BlockKind::Table(table) => {
+                for cell in table.rows.iter().flatten() {
+                    if !cell.rect.is_empty() && !cell.runs.is_empty() {
+                        out.push(TextBox {
+                            rect: cell.rect,
+                            runs: &cell.runs,
+                            heading: cell.header,
+                            code: false,
+                        });
+                    }
+                }
+            }
+            kind => {
+                if !block.rect.is_empty() && !block.runs.is_empty() {
+                    out.push(TextBox {
+                        rect: block.rect,
+                        runs: &block.runs,
+                        heading: matches!(kind, crate::model::BlockKind::Heading(_)),
+                        code: matches!(kind, crate::model::BlockKind::Code),
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The page's text as terminal text over the block cells of a view of
+/// `cols` x `rows` cells whose first row is `top` CSS pixels down the
+/// document: each box of the model's text where Chrome drew it, wrapped
+/// to its box, in its own colour on the colour the frame has under it. A
+/// line too long for its box runs on to its right while no other box is
+/// there; text with no room left ends in `…`. A button or a link whose
+/// words are in no box shows its name; a text field its value, or its
+/// name.
+pub fn text_layer(
+    page: &Page,
+    cells: &[Vec<ColorCell>],
+    top: f64,
+    cols: usize,
+    rows: usize,
+) -> Vec<TextRun> {
+    // Each box in cells, when it has text and is in the view.
+    struct Boxed {
+        column: usize,
+        row: usize,
+        width: usize,
+        height: usize,
+        lines: Vec<String>,
+        ink: Option<[u8; 3]>,
+        bold: bool,
+        italic: bool,
+        dim: bool,
+        /// Where its first line's middle is in the view, in CSS pixels.
+        first: f64,
+    }
+    let (cw, ch) = (f64::from(CELL.0), f64::from(CELL.1));
+    // A box's cells: its first column and row, its width and height, and
+    // the row its middle is on.
+    let placed = |rect: &Rect| -> Option<(usize, usize, usize, usize, usize, f64)> {
+        let above = if pinned(page, rect) {
+            page.scroll_y
+        } else {
+            top
+        };
+        let column = (rect.x / cw).round();
+        // A line of text is placed by its middle, so one drawn across two
+        // rows goes to the row that holds more of it.
+        let first = ((rect.y - above) / ch).round();
+        let last = ((rect.bottom() - above) / ch).round();
+        let middle = ((rect.y + rect.height / 2.0 - above) / ch).floor();
+        let width = ((rect.right() / cw).ceil() - column).max(1.0);
+        if column >= cols as f64
+            || rect.right() <= 0.0
+            || last <= 0.0
+            || first >= rows as f64
+            || middle < 0.0
+            || middle >= rows as f64
+        {
+            return None;
+        }
+        let row = first.max(0.0);
+        let height = (last - row).max(1.0);
+        Some((
+            column.max(0.0) as usize,
+            row as usize,
+            width as usize,
+            height as usize,
+            middle as usize,
+            rect.y - above,
+        ))
+    };
+    let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    // Where the page's pinned bars are on screen: what scrolls under one
+    // is not seen.
+    let bars: Vec<(f64, f64)> = page
+        .layers
+        .iter()
+        .filter(|layer| {
+            matches!(
+                layer.place,
+                crate::model::Place::Pinned | crate::model::Place::Docked
+            ) && layer.rect.width >= cols as f64 * cw / 2.0
+        })
+        .map(|layer| {
+            (
+                layer.rect.y - page.scroll_y,
+                layer.rect.bottom() - page.scroll_y,
+            )
+        })
+        .collect();
+    let under_a_bar = |rect: &Rect| {
+        let middle = rect.y + rect.height.min(ch) / 2.0 - top;
+        !pinned(page, rect)
+            && bars
+                .iter()
+                .any(|(from, to)| middle >= *from && middle < *to)
+    };
+    let mut boxes: Vec<Boxed> = Vec::new();
+    for text_box in text_boxes(page) {
+        let text = text_box.text();
+        if text.trim().is_empty() || under_a_bar(&text_box.rect) {
+            continue;
+        }
+        let Some((column, row, width, height, middle, y)) = placed(&text_box.rect) else {
+            continue;
+        };
+        let first = text_box.runs.iter().find(|r| !r.text.trim().is_empty());
+        let single = height == 1 && !text.trim().contains('\n');
+        let lines = if text_box.code {
+            text.lines().map(str::to_string).collect()
+        } else if single {
+            // One line in Chrome is one line here: it runs on to the
+            // right where there is room, and is cut where there is none.
+            vec![one_line(&text)]
+        } else {
+            wrap(text.trim(), width.min(cols.saturating_sub(column)).max(1))
+        };
+        boxes.push(Boxed {
+            column,
+            row: if single { middle } else { row },
+            width,
+            height,
+            lines,
+            ink: first.and_then(|r| r.color.as_deref()).and_then(css_rgb),
+            bold: text_box.heading || first.is_some_and(|r| r.bold),
+            italic: first.is_some_and(|r| r.italic),
+            dim: false,
+            first: if single {
+                y + text_box.rect.height / 2.0
+            } else {
+                y + ch / 2.0
+            },
+        });
+    }
+    // A button or a link whose words are not in any box (drawn by the
+    // page as a picture, or by its style): its name, in the middle of it.
+    let worded: std::collections::HashSet<usize> = text_boxes(page)
+        .iter()
+        .flat_map(|b| b.runs.iter().filter_map(|r| r.control))
+        .collect();
+    for (index, control) in page.controls.iter().enumerate() {
+        let named = matches!(
+            control.role,
+            crate::model::Role::Button | crate::model::Role::Link | crate::model::Role::Tab
+        ) && !control.icon_only
+            && !control.hover_only
+            && !control.name.trim().is_empty();
+        if !named || worded.contains(&index) || control.rect.is_empty() {
+            continue;
+        }
+        // One row of words only: a picture link's alt text stays unsaid.
+        if control.rect.height > 3.0 * ch {
+            continue;
+        }
+        let Some((column, _, width, _, middle, y)) = placed(&control.rect) else {
+            continue;
+        };
+        let name = one_line(&control.name);
+        let cells = cell_len(&name);
+        if cells > width {
+            continue;
+        }
+        boxes.push(Boxed {
+            column: column + (width - cells) / 2,
+            row: middle,
+            width: cells,
+            height: 1,
+            lines: vec![name],
+            ink: None,
+            bold: control.role == crate::model::Role::Button,
+            italic: false,
+            dim: false,
+            first: y + control.rect.height / 2.0,
+        });
+    }
+    // A text field has no box: its value, or its name, where it is.
+    for control in &page.controls {
+        if !typed_into(control) || control.rect.is_empty() {
+            continue;
+        }
+        let Some((column, _, width, _, middle, y)) = placed(&control.rect) else {
+            continue;
+        };
+        let (text, dim) = match control.value.as_deref().filter(|v| !v.is_empty()) {
+            Some(value) => (value.to_string(), false),
+            None => (control.name.clone(), true),
+        };
+        if text.trim().is_empty() || width < 3 {
+            continue;
+        }
+        // Inside the field's border, on its middle row.
+        boxes.push(Boxed {
+            column: column + 1,
+            row: middle,
+            width: width - 2,
+            height: 1,
+            lines: vec![crate::clean::truncate(&one_line(&text), width - 2)],
+            ink: None,
+            bold: false,
+            italic: false,
+            dim,
+            first: y + control.rect.height / 2.0,
+        });
+    }
+    // Which box claims each cell: a later one (nested deeper, painted
+    // later) over an earlier one.
+    const FREE: usize = usize::MAX;
+    let mut claim = vec![vec![FREE; cols]; rows];
+    for (index, b) in boxes.iter().enumerate() {
+        for line in claim.iter_mut().skip(b.row).take(b.height) {
+            for cell in line.iter_mut().skip(b.column).take(b.width) {
+                *cell = index;
+            }
+        }
+    }
+    // The cells that hold a word's character, so two boxes side by side
+    // keep a space between their words.
+    let mut inked = vec![vec![false; cols]; rows];
+    // The first row still free under what was written, by column: lines
+    // closer together than a cell is tall would land on one row, so a
+    // line of boxes starts under the words already above it, all its
+    // boxes on one row as Chrome has them. No line is written over
+    // another; a line pushed off the view shows after a scroll.
+    let mut skyline = vec![0usize; cols];
+    let mut order: Vec<usize> = (0..boxes.len()).collect();
+    order.sort_by(|x, y| {
+        boxes[*x]
+            .first
+            .partial_cmp(&boxes[*y].first)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < order.len() {
+        // The boxes whose first lines Chrome drew on one line.
+        let mut end = at + 1;
+        while end < order.len() && boxes[order[end]].first - boxes[order[at]].first <= SAME_LINE {
+            end += 1;
+        }
+        let together = &order[at..end];
+        at = end;
+        let push = together
+            .iter()
+            .map(|&i| {
+                let b = &boxes[i];
+                let under = skyline
+                    .iter()
+                    .skip(b.column)
+                    .take(b.width.max(1))
+                    .copied()
+                    .max()
+                    .unwrap_or(0);
+                under.saturating_sub(b.row)
+            })
+            .max()
+            .unwrap_or(0);
+        for &index in together {
+            let b = &boxes[index];
+            let span = b.width.min(cols.saturating_sub(b.column));
+            let ground = ground(
+                cells,
+                (b.column.saturating_sub(1), b.row),
+                (span + 2, b.height),
+                b.ink,
+            )
+            .or_else(|| page.background.as_deref().and_then(css_rgb))
+            .unwrap_or([255, 255, 255]);
+            let mut fg = readable(b.ink, ground);
+            if b.dim {
+                // Between the text's colour and the ground: a placeholder.
+                fg = [0, 1, 2].map(|c| ((u16::from(fg[c]) + u16::from(ground[c])) / 2) as u8);
+            }
+            // The frame's own picture of the text is not left around the
+            // words: the cells of its box that are still its own are the
+            // ground's colour.
+            for row in b.row..(b.row + b.height).min(rows) {
+                let mut start = None;
+                for column in b.column..=(b.column + span).min(cols) {
+                    let mine =
+                        column < b.column + span && column < cols && claim[row][column] == index;
+                    match (mine, start) {
+                        (true, None) => start = Some(column),
+                        (false, Some(from)) => {
+                            out.push(TextRun {
+                                row,
+                                column: from,
+                                text: " ".repeat(column - from),
+                                fg,
+                                bg: ground,
+                                bold: false,
+                                italic: false,
+                            });
+                            start = None;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            // The rows it may write: its own, then rows under it that no
+            // other box claims, while it has lines left.
+            let free = |claim: &[Vec<usize>], row: usize| {
+                claim[row]
+                    .iter()
+                    .skip(b.column)
+                    .take(span)
+                    .all(|c| *c == FREE)
+            };
+            let first_row = b.row + push;
+            let mut row = first_row;
+            let mut lines = b.lines.iter().peekable();
+            while let Some(line) = lines.next() {
+                if row >= rows {
+                    break;
+                }
+                let own = row < first_row + b.height;
+                if !own && !free(&claim, row) {
+                    break;
+                }
+                // After another box's words, a space first: a box whose
+                // place a longer neighbour took starts after it.
+                let mut column = b.column;
+                while column < cols
+                    && (inked[row][column] || (column > 0 && inked[row][column - 1]))
+                {
+                    column += 1;
+                }
+                if column >= cols {
+                    break;
+                }
+                // How far the line may run: its box, then free cells
+                // after it, short of the next box by a cell.
+                // A one-line box may also run over the box after it on
+                // the same line, which then starts after it.
+                let own_room = (b.column + span).saturating_sub(column);
+                let mut room = own_room;
+                let mut over_neighbour = false;
+                while column + room < cols && !inked[row][column + room] {
+                    let owner = claim[row][column + room];
+                    let neighbour = b.height == 1
+                        && owner != index
+                        && together.contains(&owner)
+                        && owner > index;
+                    if owner != FREE && owner != index && !neighbour {
+                        break;
+                    }
+                    over_neighbour |= neighbour;
+                    room += 1;
+                }
+                if column + room < cols && room > own_room && !over_neighbour {
+                    room -= 1;
+                }
+                // No row for the lines left: this one says so.
+                let last_row =
+                    row + 1 >= rows || (row + 1 >= first_row + b.height && !free(&claim, row + 1));
+                let more = lines.peek().is_some() && last_row;
+                let mut text = line.clone();
+                if more {
+                    text.push('…');
+                }
+                if cell_len(&text) > room {
+                    text = cut_cells(&text, room);
+                }
+                if !text.is_empty() {
+                    let cells = cell_len(&text);
+                    for at in column..(column + cells).min(cols) {
+                        claim[row][at] = index;
+                        inked[row][at] = true;
+                        skyline[at] = skyline[at].max(row + 1);
+                    }
+                    out.push(TextRun {
+                        row,
+                        column,
+                        text,
+                        fg,
+                        bg: ground,
+                        bold: b.bold,
+                        italic: b.italic,
+                    });
+                }
+                if more {
+                    break;
+                }
+                row += 1;
+            }
+        }
+    }
+    out
+}
+
+/// How far apart, in CSS pixels, the first lines of two boxes may be and
+/// still be one line of the page.
+const SAME_LINE: f64 = 4.0;
+
+/// At most `width` cells of `text`, ending in `…` when cut.
+fn cut_cells(text: &str, width: usize) -> String {
+    if cell_len(text) <= width {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    for c in text.chars() {
+        if cell_len(&format!("{out}{c}")) + 1 > width {
+            break;
+        }
+        out.push(c);
+    }
+    if width > 0 {
+        out.push('…');
+    }
+    out
+}
+
 /// `text` in lines of at most `width` cells, broken at spaces where it
 /// can be.
 fn wrap(text: &str, width: usize) -> Vec<String> {
@@ -766,6 +1376,39 @@ fn columns(segments: &[Segment], start: usize, width: usize) -> Vec<Segment> {
     out
 }
 
+/// A row of block cells as segments, `width` cells of it: cells of the
+/// same colours and character side by side are one segment.
+fn cell_segments(line: &[ColorCell], width: usize) -> Vec<Segment> {
+    let mut out: Vec<Segment> = Vec::new();
+    let mut run: Option<(ColorCell, String)> = None;
+    let flush = |run: &mut Option<(ColorCell, String)>, out: &mut Vec<Segment>| {
+        if let Some((cell, text)) = run.take() {
+            let style = Style::from_color(
+                Some(rich::color::Color::from_rgb(
+                    cell.fg[0], cell.fg[1], cell.fg[2],
+                )),
+                Some(rich::color::Color::from_rgb(
+                    cell.bg[0], cell.bg[1], cell.bg[2],
+                )),
+            );
+            out.push(Segment::new(text, Some(style)));
+        }
+    };
+    for cell in line.iter().take(width) {
+        match &mut run {
+            Some((same, text)) if (same.fg, same.bg) == (cell.fg, cell.bg) => {
+                text.push(cell.glyph);
+            }
+            _ => {
+                flush(&mut run, &mut out);
+                run = Some((*cell, cell.glyph.to_string()));
+            }
+        }
+    }
+    flush(&mut run, &mut out);
+    out
+}
+
 /// Each tile's lines, by picture id, with what they were drawn for: the
 /// version, the tile's cells, the cell size and the colours.
 type Drawn = (
@@ -818,10 +1461,18 @@ pub fn control_at(page: &Page, x: f64, y: f64) -> Option<usize> {
         .map(|(i, _)| i)
 }
 
+/// Whether the user types into `control`: a text field, or a combo box
+/// with no options of its own (an `<input>` with suggestions, as a search
+/// box is; a `<select>` has options).
+pub fn typed_into(control: &crate::model::Control) -> bool {
+    control.role.is_text()
+        || (control.role == crate::model::Role::ComboBox && control.options.is_empty())
+}
+
 /// A control of the page was used (a hint, a click): the status row says
 /// which, and a text field takes the keyboard.
 pub(crate) fn used(b: Browser, control: &crate::model::Control) {
-    b.page_keys.set(control.role.is_text());
+    b.page_keys.set(typed_into(control));
     b.pixel_focus.set(Some(crate::tab::describe(control)));
 }
 
@@ -876,6 +1527,52 @@ pub fn view(b: Browser) -> Node {
         drawn.retain(|id, _| tiles.iter().any(|t| t.picture.id() == *id));
         let mut rows: Vec<Vec<Segment>> = vec![Vec::new(); height];
         let mut filled = vec![0usize; height];
+        if pixels == Pixels::Cells {
+            // Block characters from the frame, and the page's text over
+            // them as text.
+            let cells = b.screen_cells.get();
+            for (row, line) in cells.iter().enumerate().take(height) {
+                rows[row] = cell_segments(line, width);
+                filled[row] = line.len().min(width);
+            }
+            let top = b.screen_at.get();
+            let runs = b.page.with(|page| {
+                page.as_ref()
+                    .filter(|_| !cells.is_empty())
+                    .map(|page| text_layer(page, &cells, top, width, height))
+                    .unwrap_or_default()
+            });
+            for run in runs {
+                let Some(row) = rows.get_mut(run.row) else {
+                    continue;
+                };
+                let cells = cell_len(&run.text);
+                if cells == 0 || run.column + cells > width {
+                    continue;
+                }
+                let mut style = Style::from_color(
+                    Some(rich::color::Color::from_rgb(
+                        run.fg[0], run.fg[1], run.fg[2],
+                    )),
+                    Some(rich::color::Color::from_rgb(
+                        run.bg[0], run.bg[1], run.bg[2],
+                    )),
+                );
+                if (run.bold || run.italic)
+                    && let Ok(more) = Style::parse(match (run.bold, run.italic) {
+                        (true, true) => "bold italic",
+                        (true, false) => "bold",
+                        _ => "italic",
+                    })
+                {
+                    style = style.combine(&more);
+                }
+                let mut next = columns(row, 0, run.column);
+                next.push(Segment::new(run.text, Some(style)));
+                next.extend(columns(row, run.column + cells, width));
+                *row = next;
+            }
+        }
         for tile in &tiles {
             let picture = &tile.picture;
             let fresh = drawn
@@ -1032,13 +1729,48 @@ mod tests {
             rows,
             cell: CellPixels::DEFAULT,
             scroll_y,
+            glyphs: CellGlyphs::Quadrants,
         }
     }
 
     #[test]
-    fn unavailable_hint_names_the_protocols() {
-        assert!(NEEDS_GRAPHICS.contains("Unicode placeholders"));
-        assert!(NEEDS_GRAPHICS.contains("Sixel") && NEEDS_GRAPHICS.contains("--images"));
+    fn frames_for_block_characters_are_a_quarter_the_size() {
+        assert_eq!(frame_scale(Pixels::Cells), CELLS_SCALE);
+        assert_eq!(frame_scale(Pixels::Kitty), 1.0);
+        assert_eq!(frame_scale(Pixels::Sixel), 1.0);
+        // In cells a frame is block cells, every one drawn again.
+        let mut screen = Screen::new();
+        let budget = ByteBudget::new(64 << 20);
+        let frame = Raster::from_fn(16, 18, |x, _| if x < 8 { [0, 0, 0, 255] } else { [255; 4] });
+        let cells = Cut {
+            pixels: Pixels::Cells,
+            ..cut(8, 4, 0.0)
+        };
+        assert_eq!(
+            screen.take(&frame, cells, &budget, Instant::now()),
+            Some(32)
+        );
+        assert!(screen.tiles().is_empty());
+        assert_eq!((screen.cells.len(), screen.cells[0].len()), (4, 8));
+        assert_eq!(screen.cells[0][0].bg, [0, 0, 0]);
+        assert_eq!(screen.cells[0][7].bg, [255, 255, 255]);
+        // Side by side cells of one colour are one segment.
+        assert_eq!(cell_segments(&screen.cells[0], 8).len(), 2);
+    }
+
+    #[test]
+    fn text_is_cut_to_cells_and_colours_are_read() {
+        assert_eq!(cut_cells("abcdef", 4), "abc…");
+        assert_eq!(cut_cells("abc", 4), "abc");
+        assert_eq!(css_rgb("rgb(255, 102, 0)"), Some([255, 102, 0]));
+        assert_eq!(css_rgb("rgba(0, 0, 0, 0)"), None);
+        // The page's colour where it can be read; else black or white.
+        assert_eq!(readable(Some([255, 102, 0]), [20, 20, 20]), [255, 102, 0]);
+        assert_eq!(
+            readable(Some([200, 200, 200]), [255, 255, 255]),
+            [20, 20, 20]
+        );
+        assert_eq!(readable(None, [10, 20, 60]), [240, 240, 240]);
     }
 
     #[test]

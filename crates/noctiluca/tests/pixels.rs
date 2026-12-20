@@ -277,12 +277,35 @@ fn a_click_lands_at_its_point_and_noctilucas_keys_stay_its_own() {
 }
 
 #[test]
-fn without_graphics_the_projection_shows_and_says_why() {
+fn without_graphics_the_view_is_block_characters_with_the_pages_text() {
     let engine = engine();
     let state = engine.state.clone();
     let mut driver = app(Box::new(engine), options(Images::Ansi)).driver(COLUMNS, ROWS);
+    // The screencast runs for the view, at a quarter of the page's size:
+    // two pixels a cell.
+    let start = Instant::now();
+    while !state.lock().unwrap().screencast {
+        driver.settle();
+        assert!(start.elapsed() < Duration::from_secs(5), "no screencast");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(state.lock().unwrap().screencast_scale, 0.25);
+    // A frame: the left half dark, the right half light.
+    let page = RgbImage::from_fn(200, 162, |x, _| {
+        if x < 100 {
+            Rgb([10, 20, 60])
+        } else {
+            Rgb([250, 250, 250])
+        }
+    });
+    let mut cast = frame(&page);
+    cast.meta.device_width = 800.0;
+    cast.meta.device_height = 648.0;
+    state.lock().unwrap().frames.push(cast);
+    // The page's text is written as text, over the frame's colours.
     let start = Instant::now();
     while !screen(&driver).contains("Tiny drifters") {
+        driver.update(clock());
         driver.settle();
         assert!(
             start.elapsed() < Duration::from_secs(5),
@@ -291,16 +314,24 @@ fn without_graphics_the_projection_shows_and_says_why() {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(
-        screen(&driver).contains("pixel view needs a graphics protocol"),
-        "{}",
-        screen(&driver)
-    );
-    assert!(!state.lock().unwrap().screencast);
-    // The key says so too, and changes nothing.
+    let shown = screen(&driver);
+    assert!(shown.contains("PIXELS + CELLS"), "{shown}");
+    assert!(shown.contains("Plankton"), "{shown}");
+    // No picture goes to the terminal: cells only.
+    let out = written(&mut driver, 5, |_| false);
+    assert!(!out.contains("\x1b_G") && !out.contains("\x1bP"), "{out:?}");
+    // Alt+X is the projection, and the screencast stops.
     driver.press("alt+x");
-    driver.settle();
-    assert!(!state.lock().unwrap().screencast);
+    let start = Instant::now();
+    while state.lock().unwrap().screencast || !screen(&driver).contains("projection view") {
+        driver.settle();
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "{}",
+            screen(&driver)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// A long page of text-like rows: dark marks on light, varied by row.
