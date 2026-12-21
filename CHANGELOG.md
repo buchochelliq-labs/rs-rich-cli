@@ -672,6 +672,12 @@ fields, and the new rules are additions.
   January), `1.0.0-rc.1` from about 23 December to about 20 January, and
   1.0.0 from about 6 January to about 3 February 2027
   ([the plan](docs/plans/1.0.0.md), decision 16).
+- Added to 0.1.2's hardening by the maintainer on 2026-12-21:
+  **Noctiluca checked against real sites in CI**, first saved real pages
+  (kept in private storage, outside the repository, with only a manifest
+  of hashes here) checked exactly on every pull request, then a nightly
+  run against live sites that reports a scorecard and opens an issue when
+  a site gets worse ([the plan](docs/plans/1.0.0.md#stage-4-hardening-01x)).
 
 ### Cornacai: behaviour and structure, from its audit
 
