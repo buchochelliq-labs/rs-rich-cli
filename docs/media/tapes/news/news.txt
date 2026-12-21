@@ -1,6 +1,6 @@
  ◐ ▌Fixture News - Home
  ◀ ▶ ↻  file:///noctiluca/fixtures/news.html                                    PROJECTION + SIXEL
- Fixture News  Home World Science Weather                                                          ┃
+ Fixture News Home World Science Weather                                                           ┃
                                                                                                    ┃
                                                                                                    ┃
                                                                                                    ┃
