@@ -4318,3 +4318,47 @@ fn reader_mode_names_a_picture_only_by_words_it_has_once() {
     // Every picture keeps its place.
     assert_eq!(joined.matches("<media").count(), 3, "{joined}");
 }
+
+#[test]
+fn a_link_set_on_a_headings_line_stays_at_its_row_end_beside_a_figure() {
+    // tests/fixtures/heading-links.html: section headings each with a
+    // small "edit" link after their words, on the heading's line, in a
+    // section that holds a floated figure (so the section's boxes are
+    // stacked by figure-flow). The link stood on a row of its own, above
+    // or under its heading.
+    // As the app lays a page out: with the source's relationships.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/heading-links.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let lines: Vec<String> =
+        noctiluca::__private::layout::project_source(&source, 100, (8.0, 18.0), &Marks::default())
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect();
+    for name in [
+        "Life",
+        "Light at night",
+        "Shells",
+        "Weed",
+        "Crabs",
+        "Birds",
+        "Storms",
+        "Rock",
+    ] {
+        let row = lines
+            .iter()
+            .find(|l| l.trim_start().starts_with(name))
+            .unwrap_or_else(|| panic!("no {name}: {lines:#?}"));
+        let after = &row[row.find(name).unwrap() + name.len()..];
+        assert!(
+            after.trim_start().starts_with("edit"),
+            "{name}'s edit link is not on its row: {lines:#?}"
+        );
+    }
+    assert!(
+        !lines.iter().any(|l| l.trim() == "edit"),
+        "a link alone on a row: {lines:#?}"
+    );
+}
