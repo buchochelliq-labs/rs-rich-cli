@@ -4419,7 +4419,13 @@ fn a_button_that_holds_only_a_small_picture_is_that_picture_in_its_line() {
             !joined.contains("Twelve-Month Subscriber (One-Year"),
             "{joined}"
         );
-        assert!(joined.contains("ada"), "{joined}");
+        // The author's name, a button among the line's words, reads as
+        // its words, not as a bracketed face, and still works.
+        assert!(
+            joined.contains("ada : the tide") || joined.contains("ada: the tide"),
+            "{joined}"
+        );
+        assert!(!joined.contains("[ada]"), "{joined}");
         assert!(joined.contains("look at that"), "{joined}");
         // The message box's placeholder, drawn by the page over the box,
         // is not read a second time beside the box's face.

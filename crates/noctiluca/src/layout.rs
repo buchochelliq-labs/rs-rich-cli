@@ -364,6 +364,15 @@ fn run_style(run: &Run, base: &str, page: &Page, adapt: Adapt, inline: bool) -> 
     if let Some(color) = &color {
         parts.push(color);
     }
+    // A button among words (a chat author's name, no brackets) with no
+    // colour of the page's: the link colour says it can be used.
+    let button = run
+        .control
+        .and_then(|i| page.controls.get(i))
+        .is_some_and(|control| control.role == Role::Button);
+    if button && color.is_none() && run.picture.is_none() {
+        parts.push("bright_blue");
+    }
     if run.picture.is_some() {
         parts.push("italic bright_black");
     }

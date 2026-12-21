@@ -29,7 +29,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   text stood in brackets mid-line (`[13-Month Subscriber (1-Year Badge)
   badge]`). In Kitty, Sixel or iTerm2 graphics, a badge before the author is
   drawn; in half blocks or with no pictures, a badge with a long name says nothing and a short one reads
-  dimmed (`moderator`). A placeholder a page draws over a rich text box
+  dimmed (`moderator`). A button among a line's words (a chat author's
+  name) reads as its words in the page's colour for them (else the link
+  colour), not as a bracketed face; it still takes a hint. A placeholder a page draws over a rich text box
   (`Send a message`) is no longer read a second time beside the box.
 - **A heading's inline link stays on the heading's row.** A short link
   Chrome sets on a heading's line after its words (a wiki's section

@@ -4182,6 +4182,13 @@ impl Walker<'_> {
                 }
             })
             .collect();
+        // Whether the cell has words of its own beside its controls: a
+        // button among them flows with them.
+        let in_text = self.runs.iter().any(|r| !r.text.trim().is_empty())
+            || made.iter().any(|b| {
+                matches!(b.kind, BlockKind::Paragraph)
+                    && b.runs.iter().any(|r| !r.text.trim().is_empty())
+            });
         for (index, block) in made.into_iter().enumerate() {
             let original = self
                 .source
@@ -4209,6 +4216,40 @@ impl Walker<'_> {
                         text: picture.alt.clone(),
                         picture: Some(picture),
                         control: Some(index),
+                        ..Run::default()
+                    });
+                    runs.push(Run::plain(" "));
+                }
+                // A button among words of the same line (a chat author's
+                // name) reads as its words, in the page's colour for
+                // them, still a control for hints: not a bracketed face.
+                BlockKind::Control(index)
+                    if in_text
+                        && self.page.controls[index].role == Role::Button
+                        && !self.page.controls[index].icon_only
+                        && !self.page.controls[index].name.is_empty() =>
+                {
+                    let style = self
+                        .dom
+                        .backend
+                        .iter()
+                        .position(|&n| n == block.node)
+                        .and_then(|i| first_text(self.dom, i));
+                    let (bold, color) = style
+                        .map(|t| {
+                            let weight = self.dom.style(t, 4).parse::<u32>().unwrap_or(400);
+                            let color = self.dom.style(t, 2);
+                            (
+                                weight >= 600,
+                                (!color.is_empty()).then(|| truncate(&clean(color), 64)),
+                            )
+                        })
+                        .unwrap_or((false, None));
+                    runs.push(Run {
+                        text: self.page.controls[index].name.clone(),
+                        control: Some(index),
+                        bold,
+                        color,
                         ..Run::default()
                     });
                     runs.push(Run::plain(" "));
@@ -4530,6 +4571,17 @@ fn editor_box(dom: &Dom, i: usize) -> Option<Rect> {
         at = dom.parent[p];
     }
     None
+}
+
+/// The first text node under `i` the page shows: whose colour and weight
+/// its words are drawn in.
+fn first_text(dom: &Dom, i: usize) -> Option<usize> {
+    dom.descendants(i).into_iter().find(|&t| {
+        dom.kind[t] == 3
+            && dom.shows(t)
+            && !dom.concealed[t]
+            && dom.text[t].as_deref().is_some_and(|x| !x.trim().is_empty())
+    })
 }
 
 /// Whether element `i` is a placeholder a page draws over a text box
