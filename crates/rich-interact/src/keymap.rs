@@ -237,13 +237,15 @@ impl Binding {
     }
 
     /// A binding of keys pressed one after another (`g` then `g`), for a
-    /// help or a palette to list: shown as `g g`.
+    /// help or a palette to list: written `g g`, as it is bound, and
+    /// shown as one word, `gg`.
     ///
     /// ```
     /// use rich_interact::keymap::{keys, Binding};
     ///
     /// let top = Binding::sequence("files", "top", keys("g g"), "go to the top");
     /// assert_eq!(top.keys_label(), "g g");
+    /// assert_eq!(top.hint(), "gg");
     /// ```
     pub fn sequence(
         context: impl Into<String>,
@@ -287,8 +289,8 @@ impl Binding {
             .join(if self.sequence { " " } else { "/" })
     }
 
-    /// The keys as a hint shows them: `↑/ctrl+p`, or `g g` for a
-    /// [sequence](Self::sequence).
+    /// The keys as a hint shows them: `↑/ctrl+p`, or `gg` for a
+    /// [sequence](Self::sequence) ([`keys_hint_of`](crate::chrome::keys_hint_of)).
     pub fn hint(&self) -> String {
         crate::chrome::keys_hint_of(&self.keys, self.sequence)
     }

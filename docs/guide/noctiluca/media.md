@@ -37,9 +37,10 @@ the files it loaded.
 - **Video** shows its poster with a play mark. `p` plays it in its region,
   from frames Chrome paints, only while it plays: up to 30 frames a
   second, evenly spaced, as many as your terminal can take; `[` and `]`
-  seek five seconds; `Alt+M` mutes. The status line says
-  `media PLAYING 0:03 / 0:05`. Any `<video>` plays the same way, whatever
-  the site.
+  seek five seconds; `Alt+M` mutes. Once it plays, the status line says
+  `media PLAYING 0:03 / 0:05` (and `PAUSED` when you pause it); a video
+  nobody started is not named there, though its keys are in the key row.
+  Any `<video>` plays the same way, whatever the site.
 - **Within the terminal's bandwidth.** Moving pictures share a byte budget
   (`[media] bandwidth`, else 4 MB a second here and 256 kB over SSH to
   start, then the rate your terminal is measured taking output at: here
@@ -269,8 +270,14 @@ what a screen reader reads.
   the page's colours, bars and pictures. Text drawn that way cannot be
   read, so each block of the page's text is written as terminal text
   where Chrome drew it, in its own colour on the colour the frame has
-  under it. Lines closer together than a cell is tall are kept apart, so
+  under it. A list's bullets and numbers are written too, before their
+  items. Lines closer together than a cell is tall are kept apart, so
   none is lost.
+- **Small marks stay marks.** The frame for block characters is half the
+  page's size, and a thin mark on a flat ground (a bullet drawn as a
+  picture, a rule a pixel high, an icon's stroke) is drawn in its own ink
+  rather than averaged into a tint of the ground. Beside written text the
+  cells are averaged, so a word's own picture does not stand beside it.
 - **Only what the browser painted is written.** A box of the page's
   text is written where the frame shows ink in its place. Text the page
   hides, or that lies under something else, leaves the frame one flat

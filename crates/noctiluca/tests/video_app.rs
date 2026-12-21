@@ -88,6 +88,16 @@ fn wait_for(driver: &mut Driver, text: &str) {
     wait(driver, &format!("{text:?}"), |d| screen(d).contains(text));
 }
 
+/// Wait until the page's video is read: its keys are in the key row.
+fn wait_for_the_video(driver: &mut Driver) {
+    wait(driver, "the video's keys", |d| {
+        d.screen()
+            .plain()
+            .last()
+            .is_some_and(|keys| keys.contains("play/pause"))
+    });
+}
+
 fn state_is(
     driver: &mut Driver,
     state: &std::sync::Arc<std::sync::Mutex<FakeState>>,
@@ -134,11 +144,19 @@ fn the_header_and_status_bar_say_the_mode_the_address_and_the_media() {
     );
     assert!(lines[1].ends_with(" PROJECTION + CELLS  "), "{}", lines[1]);
     assert_eq!(rich::cells::cell_len(&lines[1]), 100, "{}", lines[1]);
-    // The status bar: the media state and the row, then the keys.
-    wait_for(&mut driver, "media PAUSED 0:00 / 0:05");
+    // The status bar: the row, then the keys; the media state once the
+    // video plays.
+    wait_for_the_video(&mut driver);
     let lines = driver.screen().plain();
     let status = &lines[lines.len() - 2];
     assert!(status.contains("row 1/"), "{status}");
+    assert!(!status.contains("media"), "{status}");
+    driver.press("p");
+    wait_for(&mut driver, "media PLAYING");
+    driver.press("p");
+    wait_for(&mut driver, "media PAUSED 0:00 / 0:05");
+    let lines = driver.screen().plain();
+    let status = &lines[lines.len() - 2];
     // The app's config leaves sound off; over SSH the status says how
     // to turn it on.
     let off =
@@ -155,6 +173,60 @@ fn the_header_and_status_bar_say_the_mode_the_address_and_the_media() {
     assert!(body(&driver).contains(" ▶ "), "{}", screen(&driver));
 }
 
+/// The status row, over the key row.
+fn status(driver: &Driver) -> String {
+    let lines = driver.screen().plain();
+    lines[lines.len() - 2].clone()
+}
+
+#[test]
+fn the_status_row_names_a_video_only_once_it_has_played() {
+    // A video on the page nobody started is not news: the status row
+    // says nothing of it (its keys are in the key row). Once it plays it
+    // is named, and it stays named when the user pauses it.
+    let mut driver = app(Box::new(engine()), options(View::Projection)).driver(100, 30);
+    wait(&mut driver, "the video's keys", |d| {
+        d.screen()
+            .plain()
+            .last()
+            .is_some_and(|keys| keys.contains("p play/pause"))
+    });
+    driver.settle();
+    assert!(!status(&driver).contains("media"), "{}", status(&driver));
+    assert!(
+        !status(&driver).contains("sound off"),
+        "{}",
+        status(&driver)
+    );
+    driver.press("p");
+    wait(&mut driver, "the video named playing", |d| {
+        status(d).contains("media PLAYING")
+    });
+    driver.press("p");
+    wait(&mut driver, "the video named paused", |d| {
+        status(d).contains("media PAUSED")
+    });
+}
+
+#[test]
+fn the_status_row_names_a_video_the_page_left_part_played() {
+    // Paused past its start (by the page, before it was read), a video
+    // has played: it is named.
+    let engine = engine();
+    engine
+        .state
+        .lock()
+        .unwrap()
+        .media
+        .get_mut(&VIDEO)
+        .unwrap()
+        .time = 2.0;
+    let mut driver = app(Box::new(engine), options(View::Projection)).driver(100, 30);
+    wait(&mut driver, "the video named paused", |d| {
+        status(d).contains("media PAUSED 0:02 / 0:05")
+    });
+}
+
 #[test]
 fn a_playing_video_shows_its_frames_and_the_keys_seek() {
     let engine = engine();
@@ -162,7 +234,7 @@ fn a_playing_video_shows_its_frames_and_the_keys_seek() {
     let page = build(&state.lock().unwrap().pages["video"], &mut Revisions::new());
     let rect = page.media.iter().find(|m| m.node == VIDEO).unwrap().rect;
     let mut driver = app(Box::new(engine), options(View::Projection)).driver(100, 40);
-    wait_for(&mut driver, "media PAUSED");
+    wait_for_the_video(&mut driver);
     // Paused: no screencast.
     assert!(!state.lock().unwrap().screencast);
     driver.press("p");
@@ -227,7 +299,7 @@ fn a_click_on_the_video_plays_and_pauses_it() {
     let page = build(&state.lock().unwrap().pages["video"], &mut Revisions::new());
     let rect = page.media.iter().find(|m| m.node == VIDEO).unwrap().rect;
     let mut driver = app(Box::new(engine), options(View::Projection)).driver(100, 40);
-    wait_for(&mut driver, "media PAUSED");
+    wait_for_the_video(&mut driver);
     let row = 2 + ((rect.y + rect.height / 2.0) / 18.0) as u16;
     let column = (rect.x / 8.0) as u16 + 2;
     driver.click(column, row);
@@ -244,9 +316,7 @@ fn theatre_mode_ends_when_its_tab_leaves_the_front() {
     let engine = engine();
     let state = engine.state.clone();
     let mut driver = app(Box::new(engine), options(View::Pixels)).driver(100, 30);
-    wait(&mut driver, "the video read", |d| {
-        screen(d).contains("media ")
-    });
+    wait_for_the_video(&mut driver);
     driver.press("F");
     wait(&mut driver, "theatre mode", |d| {
         screen(d).contains("theatre") && state.lock().unwrap().screencast_area.is_some()

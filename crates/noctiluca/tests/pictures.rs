@@ -345,7 +345,7 @@ fn a_video_plays_chromes_recorded_frames_in_its_region() {
         .replaying(&snapshots().join("frames"));
     let mut driver = app(Box::new(engine), options("news.html", Images::Sixel)).driver(100, 40);
     let (_, ready) = run_until(&mut driver, Duration::from_secs(20), |_, screen| {
-        screen.contains("PAUSED")
+        screen.contains("play/pause")
     });
     assert!(ready, "{}", screen(&driver));
     written_for(&mut driver, Duration::from_secs(3));

@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "tape": "docs/tapes/news.tape",
-  "tape_fnv1a64": "873ab041699ac2b8",
+  "tape_fnv1a64": "b70e3a7f85c1a061",
   "recorder": "rs-rich-record 0.1.1",
   "rich": "rich (rs-rich-cli) 0.1.1",
-  "commit": "a1a5804333427444687ea54731e16da56b632110",
+  "commit": "d9a05ccbac073fb99a6a494633778d1d1fd1816c",
   "screenshots": [
     "news",
     "playing",

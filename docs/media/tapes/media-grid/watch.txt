@@ -21,5 +21,5 @@
  Sea Light · 48K views    Slow Coast · 9K views    Lab Notes · 120K views                          │
                                                                                                    │
  3 comments                                                                                        │
- projection · media PAUSED <time> muted · row 1/40
+ projection · row 1/40
  f1 actions · f hints · o open · r reader · p play/pause · [/] seek · alt+m mute · q quit

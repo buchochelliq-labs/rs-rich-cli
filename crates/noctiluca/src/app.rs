@@ -251,8 +251,9 @@ pub struct Browser {
     pub pixels: Memo<Pixels>,
     /// Whether moving pictures are held still (`media.freeze`).
     pub frozen: Signal<bool>,
-    /// The video or audio the media keys last worked on.
-    media_target: Signal<Option<NodeId>>,
+    /// The video or audio the media keys last worked on, or that was
+    /// seen playing.
+    pub(crate) media_target: Signal<Option<NodeId>>,
     /// The frame each moving picture in view shows now, by node: an
     /// animated GIF's, stepped within the byte budget.
     pub live: Signal<Rc<HashMap<NodeId, Live>>>,
@@ -288,7 +289,7 @@ pub struct Browser {
     /// middle, in theatre mode.
     pub(crate) screen_offset: Signal<(usize, usize)>,
     /// The pixel view's frame as block cells, where it is drawn in cells.
-    pub(crate) screen_cells: Signal<Rc<Vec<Vec<rich_art::cells::ColorCell>>>>,
+    pub(crate) screen_cells: Signal<Rc<crate::pixel_view::Cells>>,
     /// What the pixel view has sent.
     pub screen_stats: Signal<crate::pixel_view::ScreenStats>,
     /// Whether a command has said that the browser stopped, or its page
@@ -2160,11 +2161,14 @@ pub fn overlay_actions(b: Browser) -> Vec<Action> {
         }
     }
     for action in ACTIONS {
-        let keys = keymap
+        let (keys, sequence) = keymap
             .bindings()
             .into_iter()
             .find(|binding| binding.action == action.id)
-            .map(|binding| binding.keys)
+            .map(|binding| {
+                let sequence = binding.sequence && binding.keys.len() > 1;
+                (binding.keys, sequence)
+            })
             .unwrap_or_default();
         // The media actions say what they would do now.
         let label = match (action.id, current_media(b)) {
@@ -2176,6 +2180,7 @@ pub fn overlay_actions(b: Browser) -> Vec<Action> {
         };
         let mut entry = Action::new(action.id, label);
         entry.keys = keys;
+        entry.sequence = sequence;
         entry.unavailable = availability(b, action.id).err();
         out.push(entry);
     }

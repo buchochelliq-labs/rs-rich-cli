@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "tape": "docs/tapes/media-grid.tape",
-  "tape_fnv1a64": "942da243500804ad",
+  "tape_fnv1a64": "5b01e0a14c9a3b84",
   "recorder": "rs-rich-record 0.1.1",
   "rich": "rich (rs-rich-cli) 0.1.1",
-  "commit": "a1a5804333427444687ea54731e16da56b632110",
+  "commit": "d9a05ccbac073fb99a6a494633778d1d1fd1816c",
   "screenshots": [
     "watch",
     "playing",

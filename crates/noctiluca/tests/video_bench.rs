@@ -234,8 +234,9 @@ fn run(images: Images, link: (&'static str, Option<u64>), fps: u32, seconds: f64
             woke.1.notify_one();
         });
     }
+    // The video is read: its keys are in the key row.
     wait(&mut driver, "the page", |d| {
-        d.screen().plain().join("\n").contains("media PAUSED")
+        d.screen().plain().join("\n").contains("play/pause")
     });
     driver.press("p");
     wait(&mut driver, "playing", |d| {

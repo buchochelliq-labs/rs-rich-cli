@@ -156,7 +156,7 @@ impl Command {
         }
     }
 
-    /// The keys as a hint shows them: `↑/ctrl+p`, or `g g` for a
+    /// The keys as a hint shows them: `↑/ctrl+p`, or `gg` for a
     /// sequence.
     pub fn keys_label(&self) -> String {
         crate::chrome::keys_hint_of(&self.keys, self.sequence)
@@ -1111,7 +1111,7 @@ impl Component for Help {
 // Shortcuts.
 
 /// The key a shortcut list shows for `binding`: its first, or a whole
-/// sequence (`g g`).
+/// sequence (`gg`).
 fn shortcut_hint(binding: &Binding) -> String {
     if binding.sequence {
         binding.hint()

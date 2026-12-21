@@ -376,15 +376,15 @@ fn without_graphics_the_view_is_block_characters_with_the_pages_text() {
     let engine = engine();
     let state = engine.state.clone();
     let mut driver = app(Box::new(engine), options(Images::Ansi)).driver(COLUMNS, ROWS);
-    // The screencast runs for the view, at a quarter of the page's size:
-    // two pixels a cell.
+    // The screencast runs for the view, at half the page's size: four
+    // pixels a cell across.
     let start = Instant::now();
     while !state.lock().unwrap().screencast {
         driver.settle();
         assert!(start.elapsed() < Duration::from_secs(5), "no screencast");
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert_eq!(state.lock().unwrap().screencast_scale, 0.25);
+    assert_eq!(state.lock().unwrap().screencast_scale, 0.5);
     // A frame: the left half dark, the right half light, with the ink
     // of small type across it (a pixel in three, every third row): text
     // is written only where the frame shows the browser painted some.
@@ -431,6 +431,152 @@ fn without_graphics_the_view_is_block_characters_with_the_pages_text() {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// The darkest colour a cell shows: its character's, if it has one, or
+/// its background's.
+fn darkest(driver: &Driver, col: u16, row: u16) -> u32 {
+    let screen = driver.screen();
+    let cell = screen.cell(col, row);
+    let style = screen.style(cell.style).cloned().unwrap_or_default();
+    let glyph = screen.plain()[row as usize].chars().nth(col as usize);
+    let luma = |c: Option<&rich::Color>| {
+        c.map_or(u32::MAX, |c| {
+            let Some(t) = c.get_truecolor() else {
+                return u32::MAX;
+            };
+            (299 * u32::from(t.red) + 587 * u32::from(t.green) + 114 * u32::from(t.blue)) / 1000
+        })
+    };
+    let ground = luma(style.bgcolor());
+    if glyph.is_some_and(|g| g != ' ') {
+        ground.min(luma(style.color()))
+    } else {
+        ground
+    }
+}
+
+#[test]
+fn in_block_cells_small_marks_keep_their_ink() {
+    // A list's bullets and a link's underline are a few pixels of ink
+    // the text layer does not write: Chrome paints them, and the cells
+    // must show them, not a tint of the ground.
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options(Images::Ansi)).driver(COLUMNS, ROWS);
+    let start = Instant::now();
+    while !state.lock().unwrap().screencast {
+        driver.settle();
+        assert!(start.elapsed() < Duration::from_secs(5), "no screencast");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let scale = state.lock().unwrap().screencast_scale;
+    // The page as Chrome paints it, 800 x 648 CSS pixels: white, with a
+    // bullet (a dot five pixels across) and an underline one pixel high,
+    // right of the page's text.
+    let ink = |x: u32, y: u32| {
+        let dot = (601..606).contains(&x) && (101..106).contains(&y);
+        let rule = (560..640).contains(&x) && y == 300;
+        dot || rule
+    };
+    // Scaled as Chrome scales the screencast: each pixel the mean of the
+    // page's pixels under it.
+    let (w, h) = ((800.0 * scale) as u32, (648.0 * scale) as u32);
+    let step = (1.0 / scale) as u32;
+    let page = RgbImage::from_fn(w, h, |x, y| {
+        let mut sum = 0u32;
+        for dy in 0..step {
+            for dx in 0..step {
+                sum += if ink(x * step + dx, y * step + dy) {
+                    0
+                } else {
+                    250
+                };
+            }
+        }
+        let v = (sum / (step * step)) as u8;
+        Rgb([v, v, v])
+    });
+    let mut cast = frame(&page);
+    cast.meta.device_width = 800.0;
+    cast.meta.device_height = 648.0;
+    state.lock().unwrap().frames.push(cast);
+    // The frame is drawn: its white ground is in the cells.
+    let start = Instant::now();
+    while darkest(&driver, 50, 30) != 250 {
+        driver.update(clock());
+        driver.settle();
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "{}",
+            screen(&driver)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // Cells are 8 x 18 CSS pixels, under the two rows of the header.
+    let at = |x: u32, y: u32| ((x / 8) as u16, (2 + y / 18) as u16);
+    // The bullet is dark ink in its cell.
+    let (col, row) = at(603, 103);
+    let dot = darkest(&driver, col, row);
+    assert!(dot <= 96, "the bullet's cell is {dot} at its darkest");
+    // The underline is a line of ink along its cells.
+    let (_, row) = at(600, 300);
+    for col in at(568, 0).0..at(632, 0).0 {
+        let line = darkest(&driver, col, row);
+        assert!(
+            line <= 160,
+            "the underline's cell {col} is {line} at its darkest"
+        );
+    }
+}
+
+#[test]
+fn in_block_cells_a_lists_markers_are_written_before_its_items() {
+    // A list's bullets and numbers are text Chrome paints (`::marker`):
+    // in block cells they are written as text, as the items' words are,
+    // where Chrome has them, before each item.
+    use noctiluca::__private::pixel_view::text_layer;
+    use noctiluca::model::{Revisions, build};
+    use rich_art::cells::ColorCell;
+    let page = build(
+        &noctiluca::__private::testing::snapshot_file(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/reader.json"),
+        )
+        .unwrap(),
+        &mut Revisions::new(),
+    );
+    let (cols, rows) = (100, 40);
+    let inked = ColorCell {
+        glyph: '▘',
+        fg: [20, 20, 20],
+        bg: [255, 255, 255],
+    };
+    let runs = text_layer(&page, &vec![vec![inked; cols]; rows], 0.0, cols, rows);
+    let mut lines = vec![vec![' '; cols]; rows];
+    for run in &runs {
+        for (at, c) in run.text.chars().enumerate() {
+            if let Some(cell) = lines[run.row].get_mut(run.column + at) {
+                *cell = c;
+            }
+        }
+    }
+    let lines: Vec<String> = lines
+        .into_iter()
+        .map(|l| l.into_iter().collect::<String>().trim_end().to_string())
+        .collect();
+    let line = |text: &str| {
+        lines
+            .iter()
+            .find(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text:?} not in {lines:#?}"))
+            .trim_start()
+            .to_string()
+    };
+    assert_eq!(line("Dinoflagellates"), "• Dinoflagellates");
+    assert_eq!(line("Noctiluca"), "◦ Noctiluca");
+    assert_eq!(line("Copepods"), "• Copepods");
+    assert_eq!(line("Bloom"), "1. Bloom");
+    assert_eq!(line("Glow"), "2. Glow");
 }
 
 /// A long page of text-like rows: dark marks on light, varied by row.

@@ -252,3 +252,28 @@ fn action_overlay_is_a_node_of_its_own() {
     driver.press("a down enter");
     assert_eq!(driver.screen().plain()[0].trim_end(), "two");
 }
+
+#[test]
+fn an_action_of_a_key_sequence_shows_its_keys_as_one_word() {
+    // Keys pressed one after another, not keys that do the same: `gt`,
+    // never `g/t`; and keys that do the same keep their slash.
+    let app = App::new(|| {
+        text!("").on_key("f2", |cx| {
+            cx.action_palette(
+                || {
+                    vec![
+                        Action::new("next", "Next tab").keys("g t").sequence(),
+                        Action::new("down", "Down").keys("j down"),
+                    ]
+                },
+                |_, _| {},
+            )
+        })
+    });
+    let mut driver = app.driver(60, 12);
+    driver.press("f2");
+    let rows = shown(&driver);
+    let row = |label: &str| rows.lines().find(|l| l.contains(label)).unwrap_or_default();
+    assert!(row("Next tab").contains(" gt "), "{rows}");
+    assert!(row("Down").contains(" j/↓ "), "{rows}");
+}

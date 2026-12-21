@@ -9,6 +9,28 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca: three look faults (0.1.1)
+
+- **A key sequence reads as one key.** The key row showed `g t next tab`,
+  which reads as two hints, and the F1 list showed `g/t`, which reads as
+  two keys that do the same. Both now show `gt`. rs-rich-interact's hint
+  writes a sequence as one word (`gg`; a named key in angle brackets,
+  `<ctrl+x>s`) in the help, the palette and the status bar's hints of
+  every app; rs-rich-intuituive's `Action` gains `sequence` (and
+  `Action::sequence()`), so an action overlay lists one as a sequence.
+- **The status row names media once it has played.** A video on the page
+  nobody started no longer shows as `media PAUSED 0:00 / 0:05`: media is
+  named once it plays or has played, or the user worked or focused it,
+  and stays named when the user pauses it. Its keys stay in the key row.
+- **A list's markers and small marks in block cells.** In the pixel
+  view's block cells a list's bullets and numbers were grey smudges. The
+  text layer writes them as text before their items, as it writes the
+  items' words. The frame is asked for at half the page's size (it was a
+  quarter, which averaged a mark of a few pixels into the ground before
+  the cells saw it), and rs-rich-art's new `cells::color_cells_with` with
+  `Pooling::Marks` keeps a thin mark on a flat ground in its ink; the text
+  layer still reads averaged cells.
+
 ### Tapes: two `Wait`s in a row are a sequence (0.1.1)
 
 - **rs-rich-record:** a `Wait` right after another `Wait` starts from the

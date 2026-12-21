@@ -321,13 +321,21 @@ pub fn keys_of(keymap: &Keymap, action: &str) -> Option<(String, bool)> {
     Some((names, binding.sequence && binding.keys.len() > 1))
 }
 
-/// How the overlay shows an action's keys: `j/↓`, `g t`.
+/// How the key row and `noctiluca keys` show an action's keys: `j/down`,
+/// and a sequence as one word, `gt`, as the F1 list shows it (two keys
+/// written apart beside what they do read as two hints).
 pub fn keys_label(keymap: &Keymap, action: &str) -> String {
     keymap
         .bindings()
         .into_iter()
         .find(|b| b.action == action)
-        .map(|b| b.keys_label())
+        .map(|b| {
+            if b.sequence && b.keys.len() > 1 {
+                b.hint()
+            } else {
+                b.keys_label()
+            }
+        })
         .unwrap_or_default()
 }
 
