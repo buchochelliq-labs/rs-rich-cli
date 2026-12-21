@@ -22,7 +22,9 @@ fixture.
   being read into the address (`replaceState` to `#keywords`) made each
   heading a new document: the view went back to the top and its pictures
   were lost. A fragment is the same document now, and a link to a place
-  in the page goes there.
+  in the page goes there, a `href="#"` link to the page's top too; Back
+  and Forward between places in one page take the view where Chrome
+  scrolled.
 - **A row of chips stays one line.** A nav of padded links, each a flex
   box, a facts row of block spans and pill buttons beside a label read
   one piece a row; they are one line, as Chrome has them.

@@ -2163,3 +2163,76 @@ fn a_link_to_a_place_in_the_page_goes_there() {
         "{rows:#?}"
     );
 }
+
+#[test]
+fn a_link_to_the_top_of_the_page_goes_there() {
+    // A "back to top" link, `href="#"`, at the foot of a long page: Chrome
+    // scrolls to the top and the address takes the empty fragment, in the
+    // same document. The view stayed at the foot.
+    use noctiluca::__private::engine::{EngineEvent, Rect};
+    let url = "https://fixture.example/barred.html";
+    let page = {
+        let mut p = noctiluca::__private::testing::PageBuilder::new(url, "Bars", 800.0, 3100.0);
+        p.view(0.0, 360.0);
+        let body = p.body();
+        let mut y = 60.0;
+        for n in 1..=29 {
+            let para = p.element(body, "P", &[], &[], Some(Rect::new(8.0, y, 784.0, 18.0)));
+            p.text(
+                para,
+                &format!("Paragraph {n}"),
+                Rect::new(8.0, y, 100.0, 18.0),
+            );
+            y += 100.0;
+        }
+        let link = p.element(
+            body,
+            "A",
+            &[("href", "#")],
+            &[("display", "inline")],
+            Some(Rect::new(8.0, y, 120.0, 18.0)),
+        );
+        p.text(link, "Back to top", Rect::new(8.0, y, 120.0, 18.0));
+        p.snapshot()
+    };
+    let dir = std::env::temp_dir().join(format!("noctiluca-top-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let engine = FakeEngine::from_dir(&dir)
+        .unwrap()
+        .on_act(move |action, state| {
+            if matches!(action, PageAction::Click(_)) {
+                let snapshot = state.pages.get_mut("barred").unwrap();
+                let at = snapshot.dom["documents"][0]["documentURL"]
+                    .as_u64()
+                    .unwrap() as usize;
+                snapshot.dom["strings"][at] = format!("{url}#").into();
+                snapshot.dom["documents"][0]["scrollOffsetY"] = 0.0.into();
+                state.scroll_y = 0.0;
+                state.events.push(EngineEvent::Changed);
+            }
+        });
+    {
+        let mut state = engine.state.lock().unwrap();
+        state.pages.insert("barred".into(), page);
+        state.viewport_height = 360.0;
+    }
+    let mut driver = app(Box::new(engine), projection(Config::default(), url)).driver(80, 24);
+    wait_for(&mut driver, "Paragraph 1");
+    driver.press("G");
+    wait_for(&mut driver, "Back to top");
+    driver.press("f");
+    wait_for(&mut driver, "[a]");
+    driver.press("a");
+    let start = Instant::now();
+    let top = |rows: &[String]| {
+        rows.iter()
+            .any(|r| r.trim_start().starts_with("Paragraph 1 "))
+    };
+    while !top(&driver.screen().plain()) && start.elapsed() < Duration::from_secs(10) {
+        driver.settle();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let rows = driver.screen().plain();
+    assert!(top(&rows), "{rows:#?}");
+    std::fs::remove_dir_all(&dir).ok();
+}
