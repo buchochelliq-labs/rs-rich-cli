@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lamp change, files - Fixture Code Host</title>
+<!-- Written for Noctiluca's corpus: a code host's diff, a table whose number
+     cells show their line numbers and whose code cells show a `+` or `-`
+     through the style sheet's generated content (`content: attr(data-line-number)`,
+     a marker's `::before`), as review pages build their diffs; and an icon
+     font's glyph set by `::before`, which is not text. The projection read none
+     of the generated content: no line numbers, no markers. -->
+<style>
+  body { font: 14px/20px sans-serif; margin: 24px; }
+  table.diff { border-collapse: collapse; font: 12px/20px monospace; width: 640px; }
+  td.num { width: 40px; text-align: right; padding: 0 8px; color: #888; }
+  td.num::before { content: attr(data-line-number); }
+  td.code { white-space: pre-wrap; padding-left: 22px; position: relative; }
+  td.code .marker::before { position: absolute; left: 8px; }
+  td.add .marker::before { content: "+"; }
+  td.del .marker::before { content: "-"; }
+  td.ctx .marker::before { content: " "; }
+  .add { background: #dfd; } .del { background: #fdd; }
+  .icon::before { content: "\e900"; font-family: monospace; margin-right: 4px; }
+</style>
+<h1>lamp.rs</h1>
+<p><span class="icon"></span>Changed lines of one file.</p>
+<table class="diff">
+  <tr><td class="num" data-line-number="7"></td><td class="num" data-line-number="7"></td><td class="code ctx"><span class="marker">fn glow() {</span></td></tr>
+  <tr><td class="num del" data-line-number="8"></td><td class="num del"></td><td class="code del"><span class="marker">    dim();</span></td></tr>
+  <tr><td class="num add"></td><td class="num add" data-line-number="8"></td><td class="code add"><span class="marker">    shine();</span></td></tr>
+  <tr><td class="num" data-line-number="9"></td><td class="num" data-line-number="9"></td><td class="code ctx"><span class="marker">}</span></td></tr>
+</table>
+</html>

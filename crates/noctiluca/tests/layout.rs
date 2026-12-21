@@ -2668,7 +2668,13 @@ fn a_results_metadata_stays_on_one_row_and_a_crowded_menu_keeps_its_face() {
         .map(Line::plain)
         .collect();
     let text = lines.join("\n");
-    for pair in ["23M 11y ago", "9M 18y ago", "28K 2d ago", "4K 3w ago"] {
+    // (With the dot the page's style sheet sets between them.)
+    for pair in [
+        "23M • 11y ago",
+        "9M • 18y ago",
+        "28K • 2d ago",
+        "4K • 3w ago",
+    ] {
         assert!(lines.iter().any(|l| l.contains(pair)), "{pair}: {text}");
     }
     let crowded = lines
@@ -4385,13 +4391,14 @@ fn a_link_set_on_a_headings_line_stays_at_its_row_end_beside_a_figure() {
             .find(|l| l.trim_start().starts_with(name))
             .unwrap_or_else(|| panic!("no {name}: {lines:#?}"));
         let after = &row[row.find(name).unwrap() + name.len()..];
+        // (In the brackets the page's style sheet sets around it.)
         assert!(
-            after.trim_start().starts_with("edit"),
+            after.trim_start().starts_with("[edit]"),
             "{name}'s edit link is not on its row: {lines:#?}"
         );
     }
     assert!(
-        !lines.iter().any(|l| l.trim() == "edit"),
+        !lines.iter().any(|l| l.trim() == "[edit]"),
         "a link alone on a row: {lines:#?}"
     );
 }
@@ -4852,5 +4859,31 @@ fn a_players_terminal_text_over_its_canvas_is_drawn_once() {
             .join("\n");
         assert_eq!(text.contains("Tiny drifters of the"), !pictures, "{text}");
         assert!(text.contains("After the recording"), "{text}");
+    }
+}
+
+#[test]
+fn a_diffs_generated_line_numbers_and_markers_are_read() {
+    // tests/fixtures/diff-table.html: a diff table whose line numbers and
+    // `+` and `-` markers are the style sheet's generated content. None
+    // was read: the lines had no numbers and added and removed lines
+    // looked alike. An icon font's glyph set the same way is not text.
+    for joined in [
+        source_lines("diff-table", 100).join("\n"),
+        text_of(&reader(&page("diff-table"), 100, &Marks::default())).join("\n"),
+    ] {
+        let row = |words: &str| {
+            joined
+                .lines()
+                .find(|l| l.contains(words))
+                .unwrap_or_else(|| panic!("{words}: {joined}"))
+                .to_string()
+        };
+        let removed = row("dim();");
+        let added = row("shine();");
+        assert!(removed.contains('8') && removed.contains('-'), "{joined}");
+        assert!(added.contains('8') && added.contains('+'), "{joined}");
+        assert!(row("fn glow()").contains('7'), "{joined}");
+        assert!(!joined.contains('\u{e900}'), "{joined}");
     }
 }

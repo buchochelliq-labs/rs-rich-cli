@@ -1310,7 +1310,7 @@ impl Dom {
             all.resize(n, Value::Null);
             all
         };
-        let name = column("nodeName")
+        let name: Vec<String> = column("nodeName")
             .iter()
             .map(|v| string(v).to_ascii_uppercase())
             .collect();
@@ -1337,6 +1337,13 @@ impl Dom {
         for (i, &p) in parent.iter().enumerate() {
             if let Some(p) = usize::try_from(p).ok().filter(|&p| p < n) {
                 children[p].push(i);
+            }
+        }
+        // A snapshot lists a box's `::after` with its `::before`, ahead of
+        // its children; it comes after them, where it is drawn.
+        for list in &mut children {
+            if list.len() > 1 {
+                list.sort_by_key(|&c| name[c] == "::AFTER");
             }
         }
         let rare_strings = |key: &str| -> HashMap<usize, String> {
@@ -2149,6 +2156,12 @@ fn shows_content(dom: &Dom, i: usize) -> bool {
             }
             _ => false,
         }
+}
+
+/// Whether `c` is a private-use character: an icon font's glyph, which
+/// reads as nothing (or a box) in a terminal's font.
+fn private_glyph(c: char) -> bool {
+    matches!(c, '\u{E000}'..='\u{F8FF}' | '\u{F0000}'..='\u{10FFFF}')
 }
 
 /// Whether a computed `color` is fully transparent: text in it is not
@@ -3036,6 +3049,41 @@ impl Walker<'_> {
             if let Some(text) = &dom.text[i] {
                 self.marker = Some(clean(text));
             }
+            return;
+        }
+        // Words the page's style sheet adds before or after a box's own
+        // (`content: attr(data-line-number)`, a diff line's `+`): shown as
+        // text is, an icon font's private glyphs left out.
+        if matches!(name, "::BEFORE" | "::AFTER") {
+            if context.silent || !dom.shows(i) || dom.concealed[i] {
+                return;
+            }
+            let Some(text) = dom.text[i].as_deref() else {
+                return;
+            };
+            let text: String = text.chars().filter(|&c| !private_glyph(c)).collect();
+            let pre = context.pre || dom.style(i, 7).starts_with("pre");
+            let text = if pre {
+                clean_pre(&text)
+            } else {
+                clean_inline(&text)
+            };
+            if text.trim().is_empty() {
+                return;
+            }
+            let color = dom.style(i, 2);
+            let weight = dom.style(i, 4).parse::<u32>().unwrap_or(400);
+            let run = Run {
+                text: truncate(&text, MAX_TEXT),
+                bold: context.bold || weight >= 600,
+                italic: context.italic,
+                code: context.code,
+                control: context.control,
+                color: (!color.is_empty()).then(|| truncate(&clean(color), 64)),
+                picture: None,
+                twin: context.twin,
+            };
+            self.push(run, dom.rect(i), i);
             return;
         }
         if name.starts_with("::") {
