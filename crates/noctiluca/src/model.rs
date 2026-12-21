@@ -542,6 +542,24 @@ pub struct Media {
     /// until its picture loads): a placeholder in its box, with its alt
     /// text or title, until it has one.
     pub pending: bool,
+    /// Its load ended with nothing to show: the element says its picture
+    /// failed to load, or the picture it gave is one flat colour (a
+    /// transparent spacer, a blank still). The tab sets it; a page built
+    /// from a snapshot alone has it off, its boxes kept for pictures that
+    /// may still come.
+    pub empty: bool,
+    /// Where Chrome paints it, when the projection draws it elsewhere (a
+    /// side column right of the window, stacked under the page): Chrome's
+    /// pixels of it are taken there ([`painted_rect`](Self::painted_rect)).
+    pub painted: Option<Rect>,
+}
+
+impl Media {
+    /// Where Chrome paints it: [`rect`](Self::rect), unless the
+    /// projection moved it ([`painted`](Self::painted)).
+    pub fn painted_rect(&self) -> Rect {
+        self.painted.unwrap_or(self.rect)
+    }
 }
 
 /// What an [`Indicator`] is.
@@ -1009,6 +1027,13 @@ pub struct Page {
     /// Its floated boxes that text runs beside ([`Float`]).
     pub floats: Vec<Float>,
     #[doc(hidden)]
+    /// Its icons beside their own words (indexes into
+    /// [`media`](Self::media), ascending): a drawing with no name, of
+    /// icon size, inside a link or a button that has words of its own.
+    /// It says nothing the words do not: decoration
+    /// ([`Rule::DecorativeImages`](crate::adapt::Rule)).
+    pub word_icons: Vec<usize>,
+    #[doc(hidden)]
     /// Its article: the blocks (first, end) of the box that holds what the
     /// page is for, when it has one (an `<article>` or its main part, with
     /// an article's worth of prose). The reader shows these alone.
@@ -1205,6 +1230,12 @@ struct Dom {
     /// This node alone is proven outside an ordinary overflow clip.
     /// Never inherited: positioned descendants can escape that clip.
     overflow_clipped: Vec<bool>,
+    /// Moved under the page from the right of the window
+    /// ([`stack_right_of_window`]).
+    stacked: Vec<bool>,
+    /// Where Chrome lays out each node so moved: its bounds before the
+    /// move, which are where Chrome paints it.
+    painted: HashMap<usize, Rect>,
     /// The [screen-reader twins](Twin): each element of a pair.
     twins: HashMap<usize, (Twin, usize)>,
     /// Elements by their `id`, the first of each.
@@ -1398,6 +1429,8 @@ impl Dom {
             faded: Vec::new(),
             veiled: Vec::new(),
             overflow_clipped: Vec::new(),
+            stacked: vec![false; n],
+            painted: HashMap::new(),
             twins: HashMap::new(),
             ids: HashMap::new(),
             paint: ints(&layout_tree["paintOrders"]),
@@ -1417,6 +1450,7 @@ impl Dom {
         dom.faded = faded;
         dom.veiled = veiled;
         dom.overflow_clipped = (0..n).map(|i| overflow_clipped(&dom, i)).collect();
+        stack_right_of_window(&mut dom);
         for i in 0..n {
             if let Some(id) = dom.attr(i, "id").filter(|id| !id.is_empty()) {
                 dom.ids.entry(id.to_string()).or_insert(i);
@@ -1601,12 +1635,110 @@ fn veils(dom: &Dom, i: usize) -> bool {
     false
 }
 
+/// The least room, in CSS pixels, Chrome leaves between two texts of a
+/// table's cell for them to be paragraphs, with an empty line between
+/// them: half a line of small print, the least margin a page gives a
+/// paragraph. Lines set closer (a header over its text, a link under it)
+/// follow each other.
+const PARAGRAPH_GAP: f64 = 7.9;
+
+/// The gap, in CSS pixels, between the part of the page that fits the
+/// window and what is stacked under it ([`stack_right_of_window`]).
+const STACKED_GAP: f64 = 24.0;
+
+/// What Chrome lays out wholly to the right of the window, in the page's
+/// flow, is stacked under what fits: a side column of a page wider than
+/// the window (a chat beside a player that keeps its own least width)
+/// drops below the main one, at the left edge with the width Chrome gave
+/// it, rather than being squeezed into the window's last column a letter
+/// a row. Each window's width further right is one more band, under the
+/// one before it.
+///
+/// Not moved: a box that straddles the window's edge, and the lines of
+/// its text past the edge (they are cut there, as before), what is inside a box that scrolls sideways (a shelf pages
+/// it), what is in a fixed box (it has its own layer), and what is
+/// concealed or clipped away.
+fn stack_right_of_window(dom: &mut Dom) {
+    let Some(view) = dom.rect(0).map(|r| r.width).filter(|w| *w > 0.0) else {
+        return;
+    };
+    let n = dom.parent.len();
+    let beyond = |r: Rect| r.x.is_finite() && r.x >= view - 0.5;
+    // Inside a fixed box, or inside a box in the window that scrolls
+    // sideways: not the page's own overflow.
+    let mut held = vec![false; n];
+    for i in 0..n {
+        let Some(p) = usize::try_from(dom.parent[i]).ok().filter(|&p| p < i) else {
+            continue;
+        };
+        held[i] = held[p]
+            || (dom.is_element(i) && dom.style(i, 14) == "fixed")
+            || (dom.is_element(p)
+                && matches!(dom.style(p, SNAPSHOT_OVERFLOW_X), "auto" | "scroll")
+                && dom.rect(p).is_some_and(|r| !beyond(r)));
+    }
+    let shown = |dom: &Dom, i: usize| {
+        !dom.concealed[i] && !dom.overflow_clipped[i] && dom.rect(i).is_some_and(|r| !r.is_empty())
+    };
+    // A box moves whole: a text, or an inline box, only with the box it
+    // is in (a line of a box that straddles the edge is not split off).
+    let mut moves = vec![false; n];
+    for i in 0..n {
+        if held[i] || !dom.rect(i).is_some_and(beyond) {
+            continue;
+        }
+        let with_parent = usize::try_from(dom.parent[i])
+            .ok()
+            .filter(|&p| p < i)
+            .is_some_and(|p| moves[p]);
+        let block = dom.is_element(i) && !matches!(dom.style(i, 0), "inline" | "contents" | "");
+        moves[i] = with_parent || block;
+    }
+    let moved: Vec<usize> = (0..n).filter(|&i| moves[i]).collect();
+    // Something of it must show: a text, or an element with no children
+    // (a picture, a field).
+    let leaf = |dom: &Dom, i: usize| !dom.is_element(i) || dom.children[i].is_empty();
+    let mut top = f64::INFINITY;
+    let mut depth = 0.0f64;
+    for &i in &moved {
+        if shown(dom, i) && leaf(dom, i) {
+            let r = dom.rect(i).unwrap_or_default();
+            top = top.min(r.y);
+            depth = depth.max(r.bottom());
+        }
+    }
+    if !top.is_finite() {
+        return;
+    }
+    let is_moved: HashSet<usize> = moved.iter().copied().collect();
+    let bottom = (0..n)
+        .filter(|i| !is_moved.contains(i) && shown(dom, *i) && leaf(dom, *i))
+        .filter_map(|i| dom.rect(i))
+        .filter(|r| r.right() > 0.0 && r.bottom().is_finite())
+        .map(|r| r.bottom())
+        .fold(0.0, f64::max);
+    let band = depth - top + STACKED_GAP;
+    for i in moved {
+        dom.stacked[i] = true;
+        let Some(k) = dom.layout_of(i) else { continue };
+        let Some(r) = dom.bounds.get_mut(k) else {
+            continue;
+        };
+        dom.painted.insert(i, *r);
+        let nth = ((r.x + 0.5) / view).floor().max(1.0);
+        r.x -= nth * view;
+        r.y += bottom + STACKED_GAP - top + (nth - 1.0) * band;
+    }
+}
+
 /// Reject only a whole source box outside a known clipped axis. Snapshot
 /// bounds already include scrolling. The outer border box is conservative
 /// for hidden overflow, or clip overflow with a captured zero clip margin.
 /// Missing/unknown or nonzero margins cannot prove that border-box edge.
-/// Containing blocks and transforms are not captured, so stop at a nonstatic
-/// positioned chain rather than guessing whether it escapes an older clip.
+/// An absolute box is clipped from its containing block upwards: the
+/// nearest positioned ancestor stands for it (a transformed ancestor, not
+/// captured, could only be nearer, and what clips the further one clips
+/// then too). A fixed box is not judged: a transform may or may not hold it.
 /// Explicit veils keep their existing semantic-twin/name-only policy.
 fn overflow_clipped(dom: &Dom, i: usize) -> bool {
     let valid = |r: Rect| {
@@ -1618,15 +1750,44 @@ fn overflow_clipped(dom: &Dom, i: usize) -> bool {
     let Some(rect) = dom.rect(i).filter(|&r| valid(r)) else {
         return false;
     };
+    let parent_of = |c: usize| usize::try_from(dom.parent[c]).ok().filter(|&p| p < c);
+    let positioned =
+        |c: usize| dom.is_element(c) && dom.layout[c].is_some() && dom.style(c, 14) != "static";
     let mut child = i;
-    while let Some(parent) = usize::try_from(dom.parent[child])
-        .ok()
-        .filter(|&p| p < child)
-    {
-        if dom.is_element(child) && dom.layout[child].is_some() && dom.style(child, 14) != "static"
-        {
-            return false;
+    // Whether `child` was reached as the box under an absolute box's
+    // containing block: its own position was dealt with.
+    let mut placed = false;
+    // The axes (x, y) a box passed on the way up scrolls on.
+    let mut free = (false, false);
+    while let Some(parent) = parent_of(child) {
+        if !placed && positioned(child) {
+            match dom.style(child, 14) {
+                // Still in the flow: what clips its parent clips it.
+                "relative" | "sticky" => {}
+                // Placed in its nearest positioned ancestor (or in a
+                // nearer transformed one, never a further one): the boxes
+                // between do not clip it, that ancestor and those above
+                // it do. With none, it is placed in the page.
+                "absolute" => {
+                    let mut under = child;
+                    loop {
+                        let Some(up) = parent_of(under) else {
+                            return false;
+                        };
+                        if positioned(up) {
+                            break;
+                        }
+                        under = up;
+                    }
+                    child = under;
+                    placed = true;
+                    continue;
+                }
+                // Fixed: in the window, unless a transform holds it.
+                _ => return false,
+            }
         }
+        placed = false;
         let display = dom.style(parent, 0);
         let clips = |axis| match dom.style(parent, axis) {
             "hidden" => true,
@@ -1650,10 +1811,18 @@ fn overflow_clipped(dom: &Dom, i: usize) -> bool {
                     | "inline-grid"
             )
             && let Some(clip) = dom.rect(parent).filter(|&r| valid(r))
-            && ((clips(SNAPSHOT_OVERFLOW_X) && (rect.x >= clip.right() || rect.right() <= clip.x))
-                || (clips(10) && (rect.y >= clip.bottom() || rect.bottom() <= clip.y)))
+            && ((!free.0
+                && clips(SNAPSHOT_OVERFLOW_X)
+                && (rect.x >= clip.right() || rect.right() <= clip.x))
+                || (!free.1 && clips(10) && (rect.y >= clip.bottom() || rect.bottom() <= clip.y)))
         {
             return true;
+        }
+        // Inside a box that scrolls, what is past a further box's edge
+        // can be scrolled into it: that edge is no proof on that axis.
+        if dom.is_element(parent) {
+            free.0 |= matches!(dom.style(parent, SNAPSHOT_OVERFLOW_X), "auto" | "scroll");
+            free.1 |= matches!(dom.style(parent, 10), "auto" | "scroll");
         }
         child = parent;
     }
@@ -1941,6 +2110,26 @@ fn shows_content(dom: &Dom, i: usize) -> bool {
 
 /// A boxless link's footprint comes from its visible content, never an
 /// empty wrapper's box or the hidden words of its accessible name.
+/// Whether flex or grid box `parent` stacks child `i` with another of its
+/// laid-out children, one wholly under the other where their columns
+/// meet: a column, not a row.
+fn stacked(dom: &Dom, parent: usize, i: usize) -> bool {
+    let Some(own) = dom.rect(i) else {
+        return false;
+    };
+    dom.children[parent].iter().any(|&c| {
+        c != i
+            && dom.kind[c] == 1
+            && dom.rect(c).is_some_and(|r| {
+                r.width > 0.0
+                    && r.height > 0.0
+                    && r.x < own.right()
+                    && own.x < r.right()
+                    && (r.bottom() <= own.y + 1.0 || own.bottom() <= r.y + 1.0)
+            })
+    })
+}
+
 fn visible_footprint(dom: &Dom, i: usize) -> Option<Rect> {
     dom.descendants(i)
         .into_iter()
@@ -2206,6 +2395,13 @@ fn union(a: Option<Rect>, b: Rect) -> Rect {
 }
 
 /// What the walk carries down the tree.
+/// What holds an icon ([`Page::word_icons`]): a control, or a heading.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Holder {
+    Control(usize),
+    Heading(NodeId),
+}
+
 #[derive(Clone, Debug)]
 struct Context {
     kind: BlockKind,
@@ -2258,6 +2454,9 @@ struct Walker<'a> {
     revisions: &'a mut Revisions,
     /// Scroll boxes the page appends entries to: live logs too.
     appended: &'a HashSet<NodeId>,
+    /// Each drawing with no name, of icon size, that is inside a control:
+    /// its index in the page's media, and the control's.
+    icons: Vec<(usize, Holder)>,
 }
 
 impl Walker<'_> {
@@ -2695,12 +2894,15 @@ impl Walker<'_> {
                 // under another, not run together (`SyntaxExamplesNotes`).
                 // Its text stays in the block it is in. A flex or grid
                 // item is a block too, side by side with the others: not.
+                // (Not a flex box that stacks its items in a column, one
+                // under another as Chrome laid them out: a lead's channel
+                // name over its category, which ran together.)
                 let display = dom.style(i, 0);
                 let in_row = usize::try_from(dom.parent[i]).is_ok_and(|p| {
                     matches!(
                         dom.style(p, 0),
                         "flex" | "inline-flex" | "grid" | "inline-grid"
-                    )
+                    ) && !stacked(dom, p, i)
                 });
                 let block = laid_out
                     && !in_row
@@ -3042,6 +3244,26 @@ impl Walker<'_> {
         self.flush(context);
         let index = self.page.media.len();
         let role = dom.attr(i, "role").unwrap_or_default().to_ascii_lowercase();
+        let rect = dom.rect(i).unwrap_or_default();
+        // A small drawing with no words drawn in it, in a link, a button
+        // or a heading: an icon, decoration if what holds it has words of
+        // its own. Its name (a `<title>`: "double quotation mark" before
+        // a quoted headline) names the glyph, not the words beside it.
+        if kind == MediaKind::Svg
+            && text.is_empty()
+            && rect.width <= crate::adapt::WORD_ICON_PX
+            && rect.height <= crate::adapt::WORD_ICON_PX
+        {
+            match context.control {
+                Some(control) if alt.is_empty() => {
+                    self.icons.push((index, Holder::Control(control)))
+                }
+                None if matches!(context.kind, BlockKind::Heading(_)) => {
+                    self.icons.push((index, Holder::Heading(context.node)));
+                }
+                _ => {}
+            }
+        }
         self.page.media.push(Media {
             node: backend,
             kind,
@@ -3067,6 +3289,8 @@ impl Walker<'_> {
             revision,
             text: truncate(&text, 500),
             pending: false,
+            empty: false,
+            painted: dom.painted.get(&i).copied(),
         });
         self.block(BlockKind::Media(index), i, context);
     }
@@ -3841,6 +4065,28 @@ impl Walker<'_> {
         // gone now: its range goes with them.
         self.contents.retain(|&(from, _, _)| from < blocks);
         let mut runs = Vec::new();
+        // What ends each block's text: a space before a box beside it,
+        // a new line before one under it, and an empty line too where
+        // Chrome left room between the two (a paragraph's margin, however
+        // small: paragraphs eight pixels apart are still paragraphs).
+        let ends: Vec<&'static str> = (0..made.len())
+            .map(|n| {
+                let (Some(next), rect) = (made.get(n + 1), made[n].rect) else {
+                    return " ";
+                };
+                let text = |b: &Block| {
+                    matches!(b.kind, BlockKind::Paragraph | BlockKind::Heading(_))
+                        && !b.rect.is_empty()
+                };
+                if !text(&made[n]) || !text(next) || next.rect.y < rect.bottom() - 2.0 {
+                    " "
+                } else if next.rect.y - rect.bottom() >= PARAGRAPH_GAP {
+                    "\n\n"
+                } else {
+                    "\n"
+                }
+            })
+            .collect();
         for (index, block) in made.into_iter().enumerate() {
             let original = self
                 .source
@@ -3874,13 +4120,13 @@ impl Walker<'_> {
                 }
                 _ => {
                     runs.extend(block.runs);
-                    runs.push(Run::plain(" "));
+                    runs.push(Run::plain(ends[index]));
                 }
             }
             if let Some(origins) = &mut origins {
                 if let Some(original) = original {
                     origins.extend(original);
-                    origins.push(vec![None]);
+                    origins.push(vec![None; ends[index].len()]);
                 } else {
                     origins.extend(
                         runs[start..]
@@ -4914,7 +5160,7 @@ fn shell_bars(dom: &Dom) -> HashSet<usize> {
         .filter(|&p| p < on_chain)
     {
         for &c in &dom.children[up] {
-            if c == on_chain || !dom.is_element(c) {
+            if c == on_chain || !dom.is_element(c) || dom.stacked[c] {
                 continue;
             }
             if let Some(b) = dom.rect(c)
@@ -5030,6 +5276,7 @@ fn build_parts(
         by_node: HashMap::new(),
         revisions,
         appended,
+        icons: Vec::new(),
     };
     let top = Context {
         kind: BlockKind::Paragraph,
@@ -5053,7 +5300,32 @@ fn build_parts(
     }
     walker.flush(&top);
     let contents = std::mem::take(&mut walker.contents);
+    let icons = std::mem::take(&mut walker.icons);
     let mut page = walker.page;
+    // An icon inside a link or a button that has words of its own (text
+    // of the page, beside the icon or under it) is decoration.
+    // So is a drawing in a heading that has words of its own.
+    let worded: HashSet<Holder> = page
+        .blocks
+        .iter()
+        .flat_map(|b| {
+            let heading = matches!(b.kind, BlockKind::Heading(_)).then_some(b.node);
+            b.runs.iter().map(move |r| (heading, r))
+        })
+        .filter(|(_, r)| r.picture.is_none() && !r.text.trim().is_empty())
+        .flat_map(|(heading, r)| {
+            [
+                r.control.map(Holder::Control),
+                heading.filter(|_| r.control.is_none()).map(Holder::Heading),
+            ]
+        })
+        .flatten()
+        .collect();
+    page.word_icons = icons
+        .into_iter()
+        .filter(|(_, holder)| worded.contains(holder))
+        .map(|(media, _)| media)
+        .collect();
     stack(&dom, &ax, &mut page);
     grounds(&dom, &mut page);
     page.article = article(&page, &contents);
@@ -5334,8 +5606,13 @@ mod tests {
                     self.s("1"),
                 ];
                 self.styles.push(style);
-                self.bounds
-                    .push(vec![0.0, index as f64 * 20.0, 100.0, 18.0]);
+                // The document's own box is the window, as in a snapshot of
+                // Chrome's: the size `snapshot` gives as the content's.
+                self.bounds.push(if index == 0 {
+                    vec![0.0, 0.0, 1000.0, 800.0]
+                } else {
+                    vec![0.0, index as f64 * 20.0, 100.0, 18.0]
+                });
                 let t = if kind == 3 { v } else { -1 };
                 self.text.push(t);
             }
@@ -5998,7 +6275,11 @@ mod tests {
 
     #[test]
     fn overflow_clipped_static_ancestor_preserves_positioned_descendant_actions() {
-        for position in ["fixed", "absolute", "relative", ""] {
+        // A fixed box, and an absolute one with no positioned box between
+        // it and the clip, are not placed in the clipping box: they
+        // escape it. (A relative one stays in the flow and is clipped
+        // with it: the test after this one.)
+        for position in ["fixed", "absolute", ""] {
             for ancestor_is_link in [false, true] {
                 let mut f = Fake::new();
                 let strip = f.el(0, "DIV", &[], "block");
@@ -6051,6 +6332,46 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_clip_holds_what_is_placed_inside_it_and_not_what_is_placed_outside() {
+        // A strip that hides its overflow, a holder past its edge, and in
+        // the holder a box with a link. `holder` and `inner` are the
+        // positions of the two.
+        let shows = |strip_position: &str, holder: &str, inner: &str| {
+            let mut f = Fake::new();
+            let strip = f.el(0, "DIV", &[], "block");
+            clip_bounds(&mut f, strip, [20.0, 30.0, 100.0, 60.0]);
+            clip_style(&mut f, strip, 15, "hidden");
+            clip_style(&mut f, strip, 14, strip_position);
+            let outer = f.el(strip, "DIV", &[], "block");
+            clip_bounds(&mut f, outer, [200.0, 30.0, 100.0, 60.0]);
+            clip_style(&mut f, outer, 14, holder);
+            let positioned = f.el(outer, "DIV", &[], "block");
+            clip_bounds(&mut f, positioned, [240.0, 40.0, 60.0, 40.0]);
+            clip_style(&mut f, positioned, 14, inner);
+            let (link, _) = clip_link(
+                &mut f,
+                positioned,
+                "Past the edge",
+                [240.0, 40.0, 60.0, 18.0],
+            );
+            let page = f.page(json!({"nodes": []}));
+            page.controls.iter().any(|c| c.node == link)
+        };
+        // In the flow of the strip: clipped with it.
+        assert!(!shows("static", "static", "relative"));
+        assert!(!shows("static", "static", "sticky"));
+        // Absolute, placed in a box that is itself inside the strip (the
+        // strip, or a relative holder in it): the strip clips it.
+        assert!(!shows("relative", "static", "absolute"));
+        assert!(!shows("static", "relative", "absolute"));
+        assert!(!shows("relative", "relative", "absolute"));
+        // Absolute with nothing positioned up to the strip: placed in
+        // the page, it escapes. Fixed: not judged.
+        assert!(shows("static", "static", "absolute"));
+        assert!(shows("relative", "static", "fixed"));
     }
 
     #[test]

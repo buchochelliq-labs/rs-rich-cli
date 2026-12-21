@@ -7,6 +7,49 @@ use noctiluca::model::{Page, Revisions, build};
 
 /// The default rules with `captions` on, for the tests about that rule:
 /// it is off unless asked for.
+#[test]
+fn a_picture_that_ended_with_nothing_to_show_takes_no_cells_or_reads_as_its_name() {
+    let alt = "Boats at anchor";
+    let shown = |change: &dyn Fn(&mut noctiluca::model::Media)| -> Vec<String> {
+        let mut page = page("news");
+        let media = page
+            .media
+            .iter_mut()
+            .find(|m| m.alt.starts_with(alt))
+            .unwrap();
+        change(media);
+        projection(&page, 100, (8.0, 18.0), &Marks::default())
+            .iter()
+            .map(Line::plain)
+            .collect()
+    };
+    let boxes = |lines: &[String]| lines.iter().filter(|l| l.contains('░')).count();
+    // Its load pending: the box is kept, named or not.
+    let pending = shown(&|_| {});
+    let nameless = shown(&|m| m.alt.clear());
+    assert_eq!(nameless.len(), pending.len(), "{nameless:#?}");
+    let rows = boxes(&nameless)
+        - boxes(&shown(&|m| {
+            m.alt.clear();
+            m.rect.height = 0.0
+        }));
+    assert!(rows >= 3, "the fixture's picture is {rows} rows");
+    // The load ended empty, and it has no name: no cell of it is left,
+    // and its rows are given back.
+    let gone = shown(&|m| {
+        m.alt.clear();
+        m.empty = true;
+    });
+    assert_eq!(boxes(&gone), boxes(&nameless) - rows, "{gone:#?}");
+    assert!(gone.len() + rows <= pending.len() + 1, "{gone:#?}");
+    assert!(!gone.iter().any(|l| l.contains(alt)));
+    // With a name: the name, once, in no box.
+    let named = shown(&|m| m.empty = true);
+    assert_eq!(boxes(&named), boxes(&nameless) - rows, "{named:#?}");
+    assert_eq!(named.iter().filter(|l| l.contains(alt)).count(), 1);
+    assert!(named.len() < pending.len(), "{named:#?}");
+}
+
 fn captions() -> Marks {
     use noctiluca::__private::adapt::{Adapt, Rule};
     Marks {
@@ -648,6 +691,331 @@ fn rows_blank_in_every_column_collapse_and_rows_beside_a_sidebar_stay() {
         at(&faithful, "The first story") >= at(&faithful, "Open menu") + 12,
         "{faithful:#?}"
     );
+}
+
+/// An encyclopedia's section: paragraphs of 26 px lines set 7 px apart
+/// (`margin: 0.5em 0`), a block quote indented 32 px between them, and a
+/// list of links with no margins. Chrome's margins are less than a row:
+/// rounded, the paragraphs ran together and the quote lost its indent.
+fn paragraphs() -> noctiluca::model::SourcePage {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/paragraphs.html",
+        "Paragraphs fixture",
+        960.0,
+        700.0,
+    );
+    let body = p.body();
+    let section = p.element(
+        body,
+        "SECTION",
+        &[],
+        &[],
+        Some(Rect::new(24.0, 100.0, 912.0, 400.0)),
+    );
+    let para = |p: &mut PageBuilder, parent: usize, x: f64, y: f64, text: &str| {
+        let el = p.element(
+            parent,
+            "P",
+            &[],
+            &[],
+            Some(Rect::new(x, y, 936.0 - x, 26.0)),
+        );
+        p.text(
+            el,
+            text,
+            Rect::new(x, y + 4.5, 8.0 * text.len() as f64, 17.0),
+        );
+    };
+    para(
+        &mut p,
+        section,
+        24.0,
+        100.0,
+        "The first paragraph says where the light comes from.",
+    );
+    // A figure the section floats at its right, as an article's
+    // pictures are: its container's flow is stacked by the terminal's
+    // rows (figure-flow), which must keep the quote's indent. Chrome
+    // set it lower than the text after it in the page's order.
+    let figure = p.element(
+        section,
+        "FIGURE",
+        &[],
+        &[("float", "right")],
+        Some(Rect::new(736.0, 400.0, 200.0, 90.0)),
+    );
+    p.image(
+        figure,
+        "glow.png",
+        "A glowing jelly",
+        Rect::new(736.0, 400.0, 200.0, 72.0),
+    );
+    let caption = p.element(
+        figure,
+        "FIGCAPTION",
+        &[],
+        &[],
+        Some(Rect::new(736.0, 472.0, 200.0, 18.0)),
+    );
+    p.text(caption, "A jelly", Rect::new(736.0, 472.0, 56.0, 17.0));
+    para(
+        &mut p,
+        section,
+        24.0,
+        133.0,
+        "The second paragraph, a margin under it, describes it in a journal:",
+    );
+    let quote = p.element(
+        section,
+        "BLOCKQUOTE",
+        &[],
+        &[("overflow-y", "hidden"), ("overflow-x", "hidden")],
+        Some(Rect::new(24.0, 166.0, 912.0, 94.0)),
+    );
+    let inner = p.element(
+        quote,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(56.0, 174.0, 848.0, 78.0)),
+    );
+    p.text(
+        inner,
+        "While sailing on one very dark night, the sea presented a wonderful and most \
+         beautiful spectacle. There was a fresh breeze, and every part of the surface, \
+         which during the day is seen as foam, now glowed with a pale light.",
+        Rect::new(56.0, 178.5, 840.0, 69.0),
+    );
+    para(
+        &mut p,
+        section,
+        24.0,
+        267.0,
+        "The paragraph after the quote goes on with what was observed next.",
+    );
+    let list = p.element(
+        section,
+        "UL",
+        &[],
+        &[],
+        Some(Rect::new(24.0, 300.0, 912.0, 52.0)),
+    );
+    for (k, name) in ["Light", "Chemistry"].iter().enumerate() {
+        let y = 300.0 + 26.0 * k as f64;
+        let item = p.element(
+            list,
+            "LI",
+            &[],
+            &[("display", "list-item")],
+            Some(Rect::new(48.0, y, 888.0, 26.0)),
+        );
+        let a = p.element(
+            item,
+            "A",
+            &[("href", "#x")],
+            &[("display", "inline")],
+            Some(Rect::new(48.0, y + 4.5, 80.0, 17.0)),
+        );
+        p.text(a, name, Rect::new(48.0, y + 4.5, 80.0, 17.0));
+    }
+    noctiluca::model::build_source(&p.snapshot(), &mut Revisions::new())
+}
+
+#[test]
+fn paragraphs_keep_a_blank_row_between_them_and_a_quote_its_indent() {
+    // As the app lays a page out: with the source's relationships.
+    let source = paragraphs();
+    let lines: Vec<String> =
+        noctiluca::__private::layout::project_source(&source, 120, (8.0, 18.0), &Marks::default())
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect();
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
+    };
+    let column = |text: &str| lines[at(text)].find(text).unwrap();
+    // One blank row between paragraphs, as the page's margins say.
+    let (first, second) = (at("The first paragraph"), at("The second paragraph"));
+    let (quote, after) = (at("While sailing"), at("The paragraph after"));
+    // The figure, after the first paragraph in the page's order, keeps
+    // its place in the section's stack (it was sorted by Chrome's
+    // pixels, under everything the stack had moved down), a blank row
+    // on each side.
+    let (picture, caption) = (at("A glowing jelly") - 1, at("A jelly"));
+    assert_eq!(picture, first + 2, "{lines:#?}");
+    assert_eq!(second, caption + 2, "{lines:#?}");
+    assert_eq!(quote, second + 2, "{lines:#?}");
+    assert!(
+        lines[after - 1].trim().is_empty() && !lines[after - 2].trim().is_empty(),
+        "{lines:#?}"
+    );
+    // The quote is indented as the page indents it: four cells.
+    assert_eq!(
+        column("While sailing"),
+        column("The second paragraph") + 4,
+        "{lines:#?}"
+    );
+    // A list's items, with no margins, stay a row apart, indented.
+    assert_eq!(at("Chemistry"), at("Light") + 1, "{lines:#?}");
+    assert_eq!(
+        column("Light"),
+        column("The second paragraph") + 3,
+        "{lines:#?}"
+    );
+}
+
+/// A page's tab bar (`Read`, `Edit`, `View history`, then `Save` a
+/// little lower) and a masthead whose logo is a two-row picture named
+/// longer than its box. Chrome's boxes are a little narrower than the
+/// terminal's cells for the same words.
+fn runs() -> noctiluca::model::SourcePage {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/runs.html",
+        "Runs fixture",
+        960.0,
+        400.0,
+    );
+    let body = p.body();
+    let bar = p.element(
+        body,
+        "UL",
+        &[],
+        &[("display", "flex")],
+        Some(Rect::new(700.0, 134.0, 260.0, 32.0)),
+    );
+    for (name, x, w) in [
+        ("Read", 707.0, 33.0),
+        ("Edit", 757.0, 24.0),
+        ("View history", 797.0, 75.0),
+    ] {
+        let item = p.element(
+            bar,
+            "LI",
+            &[],
+            &[("display", "list-item")],
+            Some(Rect::new(x, 134.0, w, 32.0)),
+        );
+        let a = p.element(
+            item,
+            "A",
+            &[("href", "#tab")],
+            &[("display", "inline-flex")],
+            Some(Rect::new(x, 134.0, w, 32.0)),
+        );
+        p.text(a, name, Rect::new(x, 142.0, w, 16.0));
+    }
+    let save = p.element(
+        body,
+        "A",
+        &[("href", "#save")],
+        &[("display", "inline")],
+        Some(Rect::new(896.0, 150.0, 32.0, 16.0)),
+    );
+    p.text(save, "Save", Rect::new(896.0, 150.0, 32.0, 16.0));
+    p.image(
+        body,
+        "logo.svg",
+        "British Broadcasting Corporation",
+        Rect::new(410.0, 20.0, 140.0, 40.0),
+    );
+    noctiluca::model::build_source(&p.snapshot(), &mut Revisions::new())
+}
+
+#[test]
+fn a_short_run_of_text_and_a_logos_name_are_not_split_over_rows() {
+    let source = runs();
+    let lines: Vec<String> =
+        noctiluca::__private::layout::project_source(&source, 120, (8.0, 18.0), &Marks::default())
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect();
+    // `View history` keeps its words on one row: `Save`, a short text
+    // with free cells after it, moves along a cell.
+    let row = lines
+        .iter()
+        .find(|l| l.contains("Read"))
+        .unwrap_or_else(|| panic!("{lines:#?}"));
+    assert!(row.contains("View history Save"), "{lines:#?}");
+    // The logo's name is one row, cut with `…` to its box.
+    let logo: Vec<&String> = lines.iter().filter(|l| l.contains("British")).collect();
+    assert_eq!(logo.len(), 1, "{lines:#?}");
+    assert!(logo[0].contains("British Broadcast"), "{lines:#?}");
+    assert!(
+        !lines
+            .iter()
+            .any(|l| l.trim_start().starts_with("Broadcasting")),
+        "{lines:#?}"
+    );
+}
+
+#[test]
+fn stacked_pictures_keep_one_blank_row_between_them() {
+    // Three panels' pictures one under another: 4 pixels apart, 10 apart
+    // and touching. Each rounds to no row; as cells they ran into one
+    // grey block.
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new("file:///noctiluca/panels.html", "Panels", 800.0, 700.0);
+    let body = p.body();
+    let mut y = 20.0;
+    for (name, gap) in [("a", 4.0), ("b", 10.0), ("c", 0.0), ("d", 0.0)] {
+        p.image(
+            body,
+            &format!("{name}.png"),
+            "",
+            Rect::new(40.0, y, 320.0, 90.0),
+        );
+        y += 90.0 + gap;
+    }
+    // A picture beside another is on its rows, not a row under.
+    p.image(body, "e.png", "", Rect::new(400.0, 20.0, 320.0, 90.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let boxed: Vec<bool> = lines.iter().map(|l| l.contains('░')).collect();
+    let first = boxed.iter().position(|b| *b).unwrap();
+    let expected = [
+        true, true, true, true, true, false, true, true, true, true, true, false, true, true, true,
+        true, true, false, true, true, true, true, true,
+    ];
+    assert_eq!(&boxed[first..], &expected[..], "{lines:#?}");
+    let wide = lines[first].matches('░').count();
+    assert_eq!(wide, 80, "two pictures side by side: {lines:#?}");
+}
+
+#[test]
+fn a_side_columns_picture_is_capped_like_any_picture() {
+    // The fixture's side column holds a picture 320 pixels tall: 18 rows
+    // of 18 pixels. Capped, it takes 14, whether its column is in the
+    // flow, sticky or fixed.
+    use noctiluca::__private::adapt::MAX_PICTURE_ROWS;
+    for position in ["static", "sticky", "fixed"] {
+        let lines: Vec<String> = projection(
+            &beside_a_sidebar(position),
+            100,
+            (8.0, 18.0),
+            &Marks::default(),
+        )
+        .iter()
+        .map(Line::plain)
+        .collect();
+        let rows = lines.iter().filter(|l| l.contains('░')).count();
+        assert!(
+            (3..=MAX_PICTURE_ROWS).contains(&rows),
+            "{position}: {rows} rows: {lines:#?}"
+        );
+    }
 }
 
 /// A main column whose code takes fewer rows than its box (a tall line
@@ -2470,6 +2838,45 @@ fn a_code_editors_lines_stay_lines() {
 }
 
 #[test]
+fn a_code_samples_lines_are_consecutive_rows_each_number_on_its_line() {
+    // The editor's lines are 22 pixels apart, a row is 18: placed by
+    // their pixels, the numbers drifted off their lines (`3` beside the
+    // fourth line) and left the third line without one.
+    // As the app lays a page out: with the source's relationships.
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/editor.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let lines: Vec<String> =
+        noctiluca::__private::layout::project_source(&source, 100, (8.0, 18.0), &Marks::default())
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect();
+    let first = lines
+        .iter()
+        .position(|l| l.contains("const items = [1, 4, 9];"))
+        .unwrap();
+    let code = ["const items", "", "const total", "console.log(total);"];
+    for (k, text) in code.iter().enumerate() {
+        let line = lines[first + k].trim_start();
+        let (number, rest) = line.split_once(' ').unwrap_or((line, ""));
+        assert_eq!(number, (k + 1).to_string(), "line {}: {lines:#?}", k + 1);
+        assert!(
+            rest.trim_start().starts_with(text),
+            "line {}: {lines:#?}",
+            k + 1
+        );
+    }
+    // No number is left on a row of its own under the code.
+    assert!(
+        !lines[first + code.len()..]
+            .iter()
+            .any(|l| matches!(l.trim(), "1" | "2" | "3" | "4")),
+        "{lines:#?}"
+    );
+}
+
+#[test]
 fn a_code_editor_narrowed_by_its_grid_wraps_its_lines() {
     // editor.html, with a second item on the editor's grid row: the grid
     // snaps the two to card columns, narrower than the editor's longest
@@ -2847,4 +3254,1034 @@ fn rows_saved_under_a_capped_picture_never_reorder_a_column() {
         at("The last paragraph") <= at("max_by_key") + 2,
         "{lines:#?}"
     );
+}
+
+#[test]
+fn a_long_label_is_cut_to_a_few_rows() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/labels.html",
+        "Labels",
+        320.0,
+        600.0,
+    );
+    let body = p.body();
+    let first = p.element(body, "P", &[], &[], Some(Rect::new(0.0, 0.0, 320.0, 18.0)));
+    p.text(first, "Above the button.", Rect::new(0.0, 0.0, 140.0, 18.0));
+    // A button Chrome draws on one clipped line, its label thirty words.
+    let button = p.element(
+        body,
+        "BUTTON",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 36.0, 320.0, 18.0)),
+    );
+    let label = (1..=30)
+        .map(|n| format!("chapter{n}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    p.text(button, &label, Rect::new(0.0, 36.0, 320.0, 18.0));
+    let last = p.element(body, "P", &[], &[], Some(Rect::new(0.0, 72.0, 320.0, 18.0)));
+    p.text(last, "After the button.", Rect::new(0.0, 72.0, 140.0, 18.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 40, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    // The label: its first words, four rows (one of Chrome's and three
+    // more), ended with an ellipsis; the page goes on under it. In full
+    // it would take eight.
+    let start = at("[chapter1 ");
+    let end = at("After the button");
+    assert!(end - start <= 5, "{lines:#?}");
+    let rows: Vec<&String> = lines[start..end].iter().filter(|l| !l.is_empty()).collect();
+    assert_eq!(rows.len(), 4, "{lines:#?}");
+    assert!(rows[3].ends_with("…]"), "{lines:#?}");
+    assert!(rows.iter().all(|l| l.chars().count() <= 40), "{lines:#?}");
+    assert!(!lines.iter().any(|l| l.contains("chapter30")), "{lines:#?}");
+}
+
+#[test]
+fn a_box_with_nothing_to_show_takes_no_row() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A short label right above a title is folded in front of the title's
+    // text, which empties the label's own box. The emptied box takes no
+    // row: the title starts where the label was, one blank row under the
+    // paragraph above (Chrome's gap), level with the text beside it. The
+    // empty box used to hold that row, and push both a row down.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/empty.html",
+        "Empty",
+        480.0,
+        600.0,
+    );
+    let body = p.body();
+    let first = p.element(body, "P", &[], &[], Some(Rect::new(0.0, 0.0, 480.0, 18.0)));
+    p.text(first, "Above the cards.", Rect::new(0.0, 0.0, 140.0, 18.0));
+    let label = p.element(body, "P", &[], &[], Some(Rect::new(0.0, 36.0, 200.0, 18.0)));
+    p.text(label, "Sponsored", Rect::new(0.0, 36.0, 72.0, 18.0));
+    let title = p.element(
+        body,
+        "H3",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 54.0, 200.0, 18.0)),
+    );
+    p.text(title, "Tidewell kettle", Rect::new(0.0, 54.0, 120.0, 18.0));
+    let beside = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(240.0, 36.0, 240.0, 36.0)),
+    );
+    p.text(
+        beside,
+        "Beside the card, two lines of text here.",
+        Rect::new(240.0, 36.0, 240.0, 36.0),
+    );
+    let last = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 108.0, 480.0, 18.0)),
+    );
+    p.text(last, "After the cards.", Rect::new(0.0, 108.0, 140.0, 18.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 60, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    let title = at("Sponsored · Tidewell kettle");
+    assert_eq!(title - at("Above the cards"), 2, "{lines:#?}");
+    assert_eq!(at("Beside the card"), title, "{lines:#?}");
+}
+
+#[test]
+fn a_nameless_icon_beside_its_own_words_takes_no_cells() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A side menu's entries: each a link with a drawing (no name, an
+    // icon's size) above its word. The drawing says nothing the word does
+    // not, so it takes no cells and the words follow each other. A link
+    // that is only a drawing keeps it: there it is all there is.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/icons.html",
+        "Icons",
+        320.0,
+        600.0,
+    );
+    let body = p.body();
+    for (row, word) in ["Home", "Shorts", "Library"].iter().enumerate() {
+        let y = 72.0 * row as f64;
+        let link = p.element(
+            body,
+            "A",
+            &[("href", "/somewhere")],
+            &[],
+            Some(Rect::new(0.0, y, 72.0, 72.0)),
+        );
+        p.element(
+            link,
+            "svg",
+            &[],
+            &[],
+            Some(Rect::new(24.0, y + 8.0, 24.0, 24.0)),
+        );
+        p.text(link, word, Rect::new(16.0, y + 40.0, 40.0, 18.0));
+    }
+    let alone = p.element(
+        body,
+        "A",
+        &[("href", "/elsewhere")],
+        &[],
+        Some(Rect::new(160.0, 0.0, 24.0, 24.0)),
+    );
+    p.element(
+        alone,
+        "svg",
+        &[],
+        &[],
+        Some(Rect::new(160.0, 0.0, 24.0, 24.0)),
+    );
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    assert_eq!(page.word_icons, vec![0, 1, 2], "{:#?}", page.media);
+    let lines: Vec<String> = projection(&page, 40, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    // No placeholder in the menu's columns; the words are all there.
+    for word in ["Home", "Shorts", "Library"] {
+        assert!(lines.iter().any(|l| l.contains(word)), "{lines:#?}");
+    }
+    assert!(
+        lines.iter().all(|l| !l.chars().take(9).any(|c| c == '░')),
+        "{lines:#?}"
+    );
+}
+
+#[test]
+fn a_long_label_after_a_short_text_does_not_move_its_row_to_the_left_edge() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // In the right half of the page: a paragraph, and under it a short
+    // text in a box a little narrower than its cells, followed on its
+    // line by a button whose label is a long list Chrome clips to its
+    // box. The left half is empty at those rows. The short text stays in
+    // its column, under the paragraph: the label goes under it, cut. The
+    // run used to move left by the label's whole length, to the page's
+    // edge, where packing lifted it above the paragraph.
+    let mut p = PageBuilder::new("file:///noctiluca/fixtures/run.html", "Run", 960.0, 600.0);
+    let body = p.body();
+    let above = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(520.0, 0.0, 440.0, 18.0)),
+    );
+    p.text(
+        above,
+        "The paragraph above.",
+        Rect::new(520.0, 0.0, 160.0, 18.0),
+    );
+    let count = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(600.0, 36.0, 56.0, 18.0)),
+    );
+    p.text(count, "9 chapters", Rect::new(600.0, 36.0, 56.0, 18.0));
+    let button = p.element(
+        body,
+        "BUTTON",
+        &[],
+        &[],
+        Some(Rect::new(660.0, 36.0, 232.0, 18.0)),
+    );
+    let label = (1..=9)
+        .map(|n| format!("Feature {n}"))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    p.text(button, &label, Rect::new(660.0, 36.0, 232.0, 18.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let find = |t: &str| {
+        lines
+            .iter()
+            .enumerate()
+            .find_map(|(row, l)| l.find(t).map(|at| (row, l[..at].chars().count())))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    let (above_row, _) = find("The paragraph above.");
+    let (row, column) = find("9 chapters");
+    assert!(column >= 70, "{lines:#?}");
+    assert!(row > above_row, "{lines:#?}");
+    let (label_row, label_column) = find("[Feature 1 ");
+    assert!(label_column >= 70 && label_row >= row, "{lines:#?}");
+    assert!(lines.iter().all(|l| l.chars().count() <= 120), "{lines:#?}");
+}
+
+/// A page 480 pixels wide (60 cells) whose side column Chrome laid out
+/// at `side_x`, with `in_scroller` putting that column inside a box that
+/// scrolls sideways.
+fn with_a_side_column(side_x: f64, in_scroller: bool) -> Vec<String> {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/side-column.html",
+        "Side column",
+        480.0,
+        600.0,
+    );
+    let body = p.body();
+    let main = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 0.0, 480.0, 90.0)),
+    );
+    for (n, text) in ["The player is here.", "Under it, the channel's name."]
+        .iter()
+        .enumerate()
+    {
+        let y = 36.0 * n as f64;
+        let para = p.element(main, "P", &[], &[], Some(Rect::new(0.0, y, 480.0, 18.0)));
+        p.text(para, text, Rect::new(0.0, y, 240.0, 18.0));
+    }
+    let holder = if in_scroller {
+        let strip = p.element(
+            body,
+            "DIV",
+            &[],
+            &[],
+            Some(Rect::new(0.0, 0.0, 480.0, 90.0)),
+        );
+        p.set_style(strip, "overflow-x", "auto");
+        strip
+    } else {
+        body
+    };
+    let side = p.element(
+        holder,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(side_x, 0.0, 240.0, 90.0)),
+    );
+    let head = p.element(
+        side,
+        "H4",
+        &[],
+        &[],
+        Some(Rect::new(side_x + 16.0, 0.0, 200.0, 18.0)),
+    );
+    p.text(
+        head,
+        "Stream chat",
+        Rect::new(side_x + 16.0, 0.0, 90.0, 18.0),
+    );
+    let said = p.element(
+        side,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(side_x + 16.0, 36.0, 200.0, 36.0)),
+    );
+    p.text(
+        said,
+        "Welcome to the chat room, everyone here says hello.",
+        Rect::new(side_x + 16.0, 36.0, 200.0, 36.0),
+    );
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    projection(&page, 60, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_side_column_right_of_the_window_drops_under_the_main_one() {
+    // A page that keeps its own least width puts its side column (a chat
+    // beside a player) where the window ends. It is stacked under what
+    // fits, at the left, as wide as Chrome made it: its words whole, in
+    // order. It used to be squeezed into the last column, a letter a row.
+    let lines = with_a_side_column(480.0, false);
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    let (main, head, said) = (
+        at("Under it, the channel's name."),
+        at("Stream chat"),
+        at("Welcome to the chat room,"),
+    );
+    assert!(main < head && head < said, "{lines:#?}");
+    assert!(lines[head].starts_with("  Stream chat"), "{lines:#?}");
+    assert!(
+        lines[said..].iter().any(|l| l.contains("says hello.")),
+        "{lines:#?}"
+    );
+    // Nothing of it is left in the window's last columns.
+    assert!(
+        lines[..=main].iter().all(|l| l.chars().count() < 40),
+        "{lines:#?}"
+    );
+    // A column that fits stays beside the main one.
+    let beside = with_a_side_column(240.0, false);
+    let row = |t: &str| beside.iter().position(|l| l.contains(t));
+    assert_eq!(
+        row("Stream chat"),
+        row("The player is here."),
+        "{beside:#?}"
+    );
+    // What a sideways scroller holds past the window is its own to page:
+    // it is not moved under the page.
+    let held = with_a_side_column(480.0, true);
+    assert!(
+        !held.iter().any(|l| l.starts_with("  Stream chat")),
+        "{held:#?}"
+    );
+}
+
+#[test]
+fn a_cells_paragraphs_stay_paragraphs_and_its_header_keeps_its_line() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A thread laid out as a table: each comment is a row whose cell
+    // holds a header line (author, age), the comment's paragraphs eight
+    // pixels apart, and a link under them. The header keeps its own
+    // line; paragraphs have an empty line between them, though eight
+    // pixels are under half a row; and the next comment keeps the blank
+    // row over it when the one above takes more rows than Chrome's
+    // pixels. The cell's text used to run on as one block.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/thread.html",
+        "Thread",
+        640.0,
+        600.0,
+    );
+    let body = p.body();
+    let table = p.element(
+        body,
+        "TABLE",
+        &[],
+        &[("display", "table")],
+        Some(Rect::new(0.0, 0.0, 640.0, 160.0)),
+    );
+    let mut y = 0.0;
+    for (who, paragraphs) in [
+        (
+            "ada 2 hours ago",
+            vec!["First point made.", "Second point made."],
+        ),
+        ("bob 1 hour ago", vec!["A short answer."]),
+    ] {
+        let height = 12.0 + 5.0 + 22.0 * paragraphs.len() as f64 + 11.0;
+        let row = p.element(
+            table,
+            "TR",
+            &[],
+            &[("display", "table-row")],
+            Some(Rect::new(0.0, y, 640.0, height)),
+        );
+        let cell = p.element(
+            row,
+            "TD",
+            &[],
+            &[("display", "table-cell")],
+            Some(Rect::new(0.0, y, 640.0, height)),
+        );
+        let head = p.element(cell, "DIV", &[], &[], Some(Rect::new(0.0, y, 640.0, 12.0)));
+        p.text(head, who, Rect::new(0.0, y, 120.0, 12.0));
+        let mut at = y + 17.0;
+        for text in paragraphs {
+            let para = p.element(cell, "P", &[], &[], Some(Rect::new(0.0, at, 640.0, 14.0)));
+            p.text(para, text, Rect::new(0.0, at, 160.0, 14.0));
+            at += 22.0;
+        }
+        let link = p.element(cell, "P", &[], &[], Some(Rect::new(0.0, at, 640.0, 11.0)));
+        let a = p.element(
+            link,
+            "A",
+            &[("href", "/reply")],
+            &[("display", "inline")],
+            Some(Rect::new(0.0, at, 30.0, 11.0)),
+        );
+        p.text(a, "reply", Rect::new(0.0, at, 30.0, 11.0));
+        y += height + 12.0;
+    }
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 80, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    assert_eq!(
+        lines[at("ada 2 hours ago")],
+        "ada 2 hours ago",
+        "{lines:#?}"
+    );
+    assert_eq!(at("First point"), at("ada 2 hours ago") + 1, "{lines:#?}");
+    assert_eq!(at("Second point"), at("First point") + 2, "{lines:#?}");
+    assert_eq!(lines[at("First point") + 1], "", "{lines:#?}");
+    // The next comment: a blank row over it, its header on its own line.
+    let bob = at("bob 1 hour ago");
+    assert_eq!(lines[bob - 1], "", "{lines:#?}");
+    assert!(lines[bob - 2].contains("reply"), "{lines:#?}");
+    assert_eq!(at("A short answer."), bob + 1, "{lines:#?}");
+}
+
+/// A card as a results page lays it out: a title, a 40 px menu button at
+/// its right whose box starts above the title's first line, and a strip
+/// under them of a number, a label, a chapter's button and a `More`
+/// button, the chapter's label `chapter_text` in a box of 24 cells.
+fn crowded_card(title_text: &str, title: (f64, f64), chapter_text: &str) -> Vec<String> {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/crowded-card.html",
+        "Crowded",
+        960.0,
+        900.0,
+    );
+    let body = p.body();
+    let above = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(524.0, 482.0, 364.0, 36.0)),
+    );
+    p.text(
+        above,
+        "The card above ends here, with two lines of its own text.",
+        Rect::new(524.0, 482.0, 364.0, 36.0),
+    );
+    let (title_width, title_height) = title;
+    let heading = p.element(
+        body,
+        "H3",
+        &[],
+        &[],
+        Some(Rect::new(524.0, 606.0, title_width, title_height + 6.0)),
+    );
+    p.text(
+        heading,
+        title_text,
+        Rect::new(524.0, 608.0, title_width, title_height),
+    );
+    p.element(
+        body,
+        "BUTTON",
+        &[("aria-label", "Action menu")],
+        &[],
+        Some(Rect::new(896.0, 595.0, 40.0, 40.0)),
+    );
+    let number = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(532.0, 700.0, 52.0, 18.0)),
+    );
+    p.text(number, "No. 1", Rect::new(532.0, 702.0, 40.0, 14.0));
+    let label = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(596.0, 700.0, 94.0, 18.0)),
+    );
+    p.text(
+        label,
+        "Matching chapter",
+        Rect::new(596.0, 702.0, 94.0, 14.0),
+    );
+    let chapter = p.element(
+        body,
+        "BUTTON",
+        &[],
+        &[("overflow-y", "hidden")],
+        Some(Rect::new(696.0, 700.0, 196.0, 18.0)),
+    );
+    p.text(chapter, chapter_text, Rect::new(696.0, 702.0, 192.0, 32.0));
+    p.element(
+        body,
+        "BUTTON",
+        &[("aria-label", "More")],
+        &[],
+        Some(Rect::new(892.0, 689.0, 40.0, 40.0)),
+    );
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_controls_label_is_never_split_over_rows() {
+    // The menu button's box is taller than its face and starts above the
+    // title's line: its face is on the row of its box's middle, the
+    // title's row, whole, and the title wraps before it. It used to go a
+    // row above the title, into the card above, as `[Action` / `menu]`.
+    let long = "Learn the whole language in one sitting, a complete course";
+    let chapter = "0:57 Part I: Why the code does not break";
+    let lines = crowded_card(long, (364.0, 46.0), chapter);
+    let text = lines.join("\n");
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {text}"))
+    };
+    assert!(
+        lines[at("Learn the whole")].ends_with("[Action menu]"),
+        "{text}"
+    );
+    assert!(!text.contains("[Action\n"), "{text}");
+    // A label wider in cells than its box, between a label and a button:
+    // one row, cut with `…` inside its brackets (the page clips it too);
+    // never `break]` on a row of its own, nor `[More]`.
+    let strip = &lines[at("Matching chapter")];
+    assert!(strip.contains("Matching chapter [0:57 Part I"), "{text}");
+    assert!(strip.ends_with("…] [More]"), "{text}");
+    assert!(!text.contains("break]"), "{text}");
+    // A short title far from the button: still one row, the button's.
+    let lines = crowded_card("A short title", (110.0, 20.0), chapter);
+    let text = lines.join("\n");
+    let row = lines
+        .iter()
+        .find(|l| l.contains("A short title"))
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(row.ends_with("[Action menu]"), "{text}");
+    // With room on the row, the label is whole.
+    let lines = crowded_card(long, (364.0, 46.0), "0:57 Part I: Why");
+    let text = lines.join("\n");
+    let strip = lines
+        .iter()
+        .find(|l| l.contains("Matching chapter"))
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(
+        strip.contains("Matching chapter [ 0:57 Part I: Why ]"),
+        "{text}"
+    );
+    assert!(strip.ends_with("[More]"), "{text}");
+}
+
+#[test]
+fn a_run_of_icon_buttons_named_in_words_goes_on_whole_over_the_next_row() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // Six 24 px icon buttons, 40 px apart, each named in words: 135 cells
+    // of faces for a row of 120. Each face is whole, the run going on
+    // over the next row from its first column; none is split over rows
+    // (`[Follow us on` / `harbourgram]`) or cut so that all read alike.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/follow.html",
+        "Follow",
+        960.0,
+        200.0,
+    );
+    let body = p.body();
+    let label = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(16.0, 40.0, 114.0, 19.0)),
+    );
+    p.text(label, "Follow us on:", Rect::new(16.0, 40.0, 104.0, 19.0));
+    let names = [
+        "x",
+        "tidebook",
+        "harbourgram",
+        "wavetok",
+        "pierlinked",
+        "glowtube",
+    ];
+    for (k, name) in names.iter().enumerate() {
+        let label = format!("Follow us on {name}");
+        p.element(
+            body,
+            "BUTTON",
+            &[("aria-label", label.as_str())],
+            &[],
+            Some(Rect::new(170.0 + 40.0 * k as f64, 38.0, 24.0, 24.0)),
+        );
+    }
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let text = lines.join("\n");
+    for name in names {
+        assert!(text.contains(&format!("[Follow us on {name}]")), "{text}");
+    }
+    let rows: Vec<&String> = lines.iter().filter(|l| l.contains("[Follow")).collect();
+    assert_eq!(rows.len(), 2, "{text}");
+    assert!(rows[0].starts_with("  Follow us on:"), "{text}");
+    assert!(!text.contains('…'), "{text}");
+}
+
+/// A card's strip as a results page lays it out: a line of figures, then
+/// a channel's avatar, `side` pixels square at `top`, in a link a little
+/// larger than it, with its name beside it, the name's line centred on
+/// the avatar (a few pixels lower than its top), then a line of text
+/// under them.
+fn avatar_row(top: f64, side: f64) -> Vec<String> {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/avatar-row.html",
+        "Avatar",
+        960.0,
+        900.0,
+    );
+    let body = p.body();
+    let figures = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(524.0, top - 30.0, 200.0, 18.0)),
+    );
+    p.text(
+        figures,
+        "2.7M views 5y ago",
+        Rect::new(524.0, top - 30.0, 140.0, 18.0),
+    );
+    let link = p.element(
+        body,
+        "A",
+        &[
+            ("href", "/channel"),
+            ("aria-label", "Go to channel Harbour Lights"),
+        ],
+        &[],
+        Some(Rect::new(524.0, top, side + 8.0, side + 2.0)),
+    );
+    p.image(link, "avatar.png", "", Rect::new(524.0, top, side, side));
+    let middle = top + side / 2.0 - 6.0;
+    let name = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(524.0 + side + 8.0, middle - 2.0, 59.0, 18.0)),
+    );
+    p.text(
+        name,
+        "Harbour Lights",
+        Rect::new(524.0 + side + 8.0, middle, 96.0, 14.0),
+    );
+    let after = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(524.0, top + side + 12.0, 364.0, 18.0)),
+    );
+    p.text(
+        after,
+        "A description of the video under the channel's name.",
+        Rect::new(524.0, top + side + 12.0, 364.0, 18.0),
+    );
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_small_picture_sits_on_the_row_of_the_text_beside_it() {
+    // The avatar's top rounds to the row above its name's (168 px is row
+    // 9.3, the name's 174 px row 9.7): it used to take that row on its
+    // own, the name on the row under it. However tall (up to three
+    // rows), the name is on one of its rows, never under it.
+    for (top, side) in [(168.0, 24.0), (612.0, 24.0), (162.0, 36.0), (156.0, 48.0)] {
+        let lines = avatar_row(top, side);
+        let text = lines.join("\n");
+        let at = |t: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(t))
+                .unwrap_or_else(|| panic!("{t}: {text}"))
+        };
+        let pictures: Vec<usize> = (0..lines.len())
+            .filter(|&r| lines[r].contains('░'))
+            .collect();
+        let name = at("Harbour Lights");
+        assert!(!pictures.is_empty(), "{side}: {text}");
+        assert!(pictures.contains(&name), "{side}: {text}");
+        assert!(at("2.7M views") < pictures[0], "{side}: {text}");
+        assert!(
+            at("A description") > *pictures.last().unwrap(),
+            "{side}: {text}"
+        );
+    }
+}
+
+/// A heading holding a drawing named by its `<title>` (`icon_name`,
+/// `width` by `height` pixels) and then `words` of its own, if any. The
+/// drawing's still came back one flat colour (a glyph drawn in one
+/// colour), as the tab finds it.
+fn titled_icon_heading(icon_name: &str, size: (f64, f64), words: Option<&str>) -> String {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/quote-card.html",
+        "Quote",
+        960.0,
+        400.0,
+    );
+    let body = p.body();
+    let heading = p.element(
+        body,
+        "H3",
+        &[],
+        &[],
+        Some(Rect::new(40.0, 40.0, 300.0, 60.0)),
+    );
+    let (width, height) = size;
+    let svg = p.element(
+        heading,
+        "svg",
+        &[("viewBox", "0 0 22 14")],
+        &[("display", "inline")],
+        Some(Rect::new(40.0, 44.0, width, height)),
+    );
+    let title = p.element(svg, "title", &[], &[], None);
+    p.text(title, icon_name, Rect::new(0.0, 0.0, 0.0, 0.0));
+    if let Some(words) = words {
+        p.text(
+            heading,
+            words,
+            Rect::new(40.0 + width + 4.0, 40.0, 250.0, 60.0),
+        );
+    }
+    let after = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(40.0, 120.0, 400.0, 18.0)),
+    );
+    p.text(
+        after,
+        "The story's first line.",
+        Rect::new(40.0, 120.0, 200.0, 18.0),
+    );
+    let mut page = build(&p.snapshot(), &mut Revisions::new());
+    for media in &mut page.media {
+        media.empty = true;
+    }
+    projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn an_icons_name_beside_a_headings_own_words_is_not_drawn_as_text() {
+    // A quotation mark drawn before a quoted headline: its name is not a
+    // line of the card ("double quotation mark" over or under the
+    // headline). The headline reads as it is.
+    let text = titled_icon_heading(
+        "double quotation mark",
+        (19.0, 12.0),
+        Some("Pizza-throwing rivalry has gone cold but a revival offers a blueprint"),
+    );
+    assert!(text.contains("Pizza-throwing rivalry"), "{text}");
+    assert!(!text.contains("quotation"), "{text}");
+    assert!(!text.contains("double"), "{text}");
+    // A drawing that is all of its heading (a logo drawn with its name as
+    // its title) still reads as its name.
+    let text = titled_icon_heading("Harbour Gazette", (24.0, 24.0), None);
+    assert!(text.contains("Harbour Gazette"), "{text}");
+}
+
+#[test]
+fn a_pictures_name_too_long_for_its_box_is_cut_on_one_row_not_broken_over_rows() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A side strip's 40 px avatar, five cells by two rows, its picture
+    // not drawn yet: its name stands in on one row, cut with `…`, never
+    // broken inside a word over the box's rows (`CoolC` / `atStr`).
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/side-strip.html",
+        "Side strip",
+        960.0,
+        400.0,
+    );
+    let body = p.body();
+    let link = p.element(
+        body,
+        "A",
+        &[("href", "/coolcat")],
+        &[],
+        Some(Rect::new(8.0, 100.0, 40.0, 40.0)),
+    );
+    p.image(
+        link,
+        "coolcat.png",
+        "CoolCatStreams",
+        Rect::new(8.0, 100.0, 40.0, 40.0),
+    );
+    let name = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(56.0, 102.0, 180.0, 18.0)),
+    );
+    p.text(name, "Just Chatting", Rect::new(56.0, 102.0, 96.0, 18.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let text = lines.join("\n");
+    let named: Vec<&String> = lines.iter().filter(|l| l.contains("Cool")).collect();
+    assert_eq!(named.len(), 1, "{text}");
+    assert!(named[0].contains("Cool…"), "{text}");
+    assert!(!text.contains("Streams"), "{text}");
+    assert!(!text.contains("atStr"), "{text}");
+}
+
+#[test]
+fn links_a_column_stacks_one_under_another_do_not_run_together() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A lead's channel name and its category, two block links in a flex
+    // box that stacks its items in a column (Chrome put the second under
+    // the first): each on a row of its own, never run together
+    // (`HarbourLightsNight swims`).
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/lead-column.html",
+        "Lead",
+        960.0,
+        400.0,
+    );
+    let body = p.body();
+    let column = p.element(
+        body,
+        "DIV",
+        &[],
+        &[("display", "flex")],
+        Some(Rect::new(726.0, 74.0, 140.0, 59.0)),
+    );
+    let name = p.element(
+        column,
+        "A",
+        &[("href", "/harbour")],
+        &[],
+        Some(Rect::new(726.0, 74.0, 87.0, 20.0)),
+    );
+    let strong = p.element(
+        name,
+        "STRONG",
+        &[],
+        &[("display", "inline")],
+        Some(Rect::new(726.0, 75.0, 87.0, 17.0)),
+    );
+    p.text(strong, "HarbourLights", Rect::new(726.0, 75.0, 87.0, 17.0));
+    let category = p.element(
+        column,
+        "A",
+        &[("href", "/night-swims")],
+        &[("overflow-x", "hidden")],
+        Some(Rect::new(726.0, 94.0, 140.0, 20.0)),
+    );
+    p.text(category, "Night swims", Rect::new(726.0, 95.0, 87.0, 17.0));
+    let count = p.element(
+        column,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(726.0, 113.0, 85.0, 20.0)),
+    );
+    p.text(count, "8.6K viewers", Rect::new(726.0, 114.0, 85.0, 17.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let text = lines.join("\n");
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {text}"))
+    };
+    assert!(!text.contains("LightsNight"), "{text}");
+    assert!(at("HarbourLights") < at("Night swims"), "{text}");
+    assert!(at("Night swims") < at("8.6K viewers"), "{text}");
+}
+
+/// A carousel card: a heading over a picture whose load is pending (or,
+/// `empty`, ended with nothing to show),
+/// with an alt text longer than the picture's box is wide.
+fn card_with_unloaded_picture(empty: bool) -> Vec<String> {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new("file:///noctiluca/fixtures/card.html", "Card", 960.0, 400.0);
+    let body = p.body();
+    let heading = p.element(
+        body,
+        "H3",
+        &[],
+        &[],
+        Some(Rect::new(40.0, 40.0, 360.0, 18.0)),
+    );
+    p.text(
+        heading,
+        "The other sister: a costume drama",
+        Rect::new(40.0, 40.0, 270.0, 18.0),
+    );
+    p.image(
+        body,
+        "/still.jpg",
+        "Two people, in period costume, smile while cutting their wedding cake at a long table",
+        Rect::new(40.0, 70.0, 360.0, 180.0),
+    );
+    let after = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(40.0, 260.0, 360.0, 18.0)),
+    );
+    p.text(
+        after,
+        "This is belting TV",
+        Rect::new(40.0, 260.0, 150.0, 18.0),
+    );
+    let mut page = build(&p.snapshot(), &mut Revisions::new());
+    for media in &mut page.media {
+        media.empty = empty;
+    }
+    projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_pictures_alt_text_is_one_cut_row_in_its_box_not_a_paragraph() {
+    // The picture's box is 45 columns; its alt text is longer. Pending or
+    // ended with nothing to show, the alt text is one row, cut with `…`,
+    // inside the box's columns: never wrapped into a paragraph of prose.
+    for empty in [false, true] {
+        let lines = card_with_unloaded_picture(empty);
+        let alt: Vec<&String> = lines
+            .iter()
+            .filter(|l| l.contains("period") || l.contains("wedding") || l.contains("table"))
+            .collect();
+        assert_eq!(alt.len(), 1, "empty={empty}: {lines:#?}");
+        assert!(alt[0].contains("Two people"), "{lines:#?}");
+        assert!(alt[0].trim_end().ends_with('…'), "{lines:#?}");
+        let start = alt[0].find("Two").unwrap();
+        assert!(start >= 5, "the alt text starts in the box: {lines:#?}");
+        assert!(
+            unicode_width(alt[0].trim_end()) <= 5 + 45,
+            "the alt text keeps to the box's columns: {lines:#?}"
+        );
+        assert!(lines.iter().any(|l| l.contains("belting")));
+    }
+}
+
+fn unicode_width(s: &str) -> usize {
+    s.chars().count()
 }

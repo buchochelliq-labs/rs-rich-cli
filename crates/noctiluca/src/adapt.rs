@@ -19,9 +19,10 @@ use crate::model::Media;
 /// A terminal adaptation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Rule {
-    /// A spacer or tracking pixel (under [`DECORATIVE_PX`] a side), and an
+    /// A spacer or tracking pixel (under [`DECORATIVE_PX`] a side), an
     /// icon-sized picture marked `alt=""`, `aria-hidden` or
-    /// `role=presentation`, is not a media region.
+    /// `role=presentation`, and a nameless icon inside a link or a button
+    /// that has words of its own, is not a media region.
     DecorativeImages,
     /// An image at most two rows tall in a line of text stays in its line.
     InlinePictures,
@@ -403,6 +404,9 @@ pub const DECORATIVE_PX: f64 = 8.0;
 /// A marked picture at most this many CSS pixels tall (under a terminal
 /// row) is an icon; an 18 px comment avatar is not.
 pub const ICON_PX: f64 = 16.0;
+/// A drawing with no name at most this many CSS pixels a side, inside a
+/// link or a button that has words of its own, is an icon beside them.
+pub const WORD_ICON_PX: f64 = 32.0;
 /// The most rows a picture takes when pictures are capped.
 pub const MAX_PICTURE_ROWS: usize = 14;
 /// Below this many columns a terminal is narrow: navigation collapses.
@@ -432,6 +436,23 @@ pub fn decorative(media: &Media) -> bool {
             media.rect.height,
             media.empty_alt || media.aria_hidden,
         )
+}
+
+/// Whether the page's media `index` is decoration: [`decorative`] by its
+/// size and marks, or an icon beside its own words
+/// ([`Page::word_icons`](crate::model::Page)).
+pub fn decoration(page: &crate::model::Page, index: usize) -> bool {
+    page.media.get(index).is_some_and(decorative) || page.word_icons.binary_search(&index).is_ok()
+}
+
+/// Whether `media` has nothing to show: a picture (an image, a drawing)
+/// whose load ended empty ([`Media::empty`]). Without a name it takes no
+/// cells; with one it reads as its name. A picture whose load is still
+/// pending keeps its box. A canvas (drawn later by a script), video,
+/// audio and frames never are.
+pub fn nothing_to_show(media: &Media) -> bool {
+    use crate::model::MediaKind;
+    media.empty && matches!(media.kind, MediaKind::Image | MediaKind::Svg)
 }
 
 /// [`decorative`] from a picture's size and whether it is marked
@@ -574,13 +595,10 @@ pub(crate) fn rgb_of(css: &str) -> Option<(f64, f64, f64)> {
     ))
 }
 
-/// The style of text on a ground the page paints (`rgb`: a bar's orange,
-/// a button's red), for the terminal: the ground as the page has it, and
-/// black or white text on it, whichever reads (a contrast of 4.5 to 1 at
-/// least against any ground). `attributes` (`bold underline`) are kept;
-/// the text's own colour is not, since it was chosen for the page's
-/// ground at the page's lightness.
-pub fn on_ground(attributes: &str, rgb: [u8; 3]) -> String {
+/// Black or white, whichever reads on a ground of `rgb` (a contrast of 4.5
+/// to 1 at least against any ground): the ink of [`on_ground`], and of
+/// text with no colour of its own on a page's backdrop.
+pub fn ink(rgb: [u8; 3]) -> &'static str {
     let channel = |c: u8| {
         let c = f64::from(c) / 255.0;
         if c <= 0.04045 {
@@ -594,11 +612,21 @@ pub fn on_ground(attributes: &str, rgb: [u8; 3]) -> String {
     // 1.05 / (L + 0.05): the larger wins.
     // (As colours, not the terminal's `black` and `white`: a palette's
     // black is often a grey, and bold black a lighter one.)
-    let ink = if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) {
+    if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) {
         "rgb(0,0,0)"
     } else {
         "rgb(255,255,255)"
-    };
+    }
+}
+
+/// The style of text on a ground the page paints (`rgb`: a bar's orange,
+/// a button's red), for the terminal: the ground as the page has it, and
+/// black or white text on it, whichever reads (a contrast of 4.5 to 1 at
+/// least against any ground). `attributes` (`bold underline`) are kept;
+/// the text's own colour is not, since it was chosen for the page's
+/// ground at the page's lightness.
+pub fn on_ground(attributes: &str, rgb: [u8; 3]) -> String {
+    let ink = ink(rgb);
     let kept: Vec<&str> = attributes
         .split_whitespace()
         .filter(|word| {

@@ -761,20 +761,39 @@ fn faithful_dark_source_page_keeps_neutral_text_readable_on_its_owned_backdrop()
         )
         .driver(120, 40);
         wait(&mut d, |d| d.find_text("tide is coming").is_some());
-        for text in ["Lanternfish", "tide is coming"] {
-            let (x, y) = d.find_text(text).unwrap();
-            let cell = d.screen().cell(x, y);
-            let style = d.screen().style(cell.style).unwrap();
-            let fg = style.color().unwrap().get_truecolor().unwrap();
-            let bg = style.bgcolor().unwrap().get_truecolor().unwrap();
-            let luma = |c: rich::color::ColorTriplet| {
-                0.2126 * f64::from(c.red) + 0.7152 * f64::from(c.green) + 0.0722 * f64::from(c.blue)
-            };
-            assert!(
-                (luma(fg) - luma(bg)).abs() > 100.,
-                "{text} transparent={transparent}: {style:?}"
-            );
+        // Every place the words show, not the first: the avatar's name
+        // (a picture's stand-in label, beside or under the heading as its
+        // load is pending or over) and the heading's own, and a chat line.
+        let screen = d.screen().plain();
+        let mut found = 0;
+        for text in ["Lant", "tide is coming"] {
+            for (y, line) in screen.iter().enumerate() {
+                for (at, _) in line.match_indices(text) {
+                    found += 1;
+                    let x = rich::cells::cell_len(&line[..at]) as u16;
+                    let cell = d.screen().cell(x, y as u16);
+                    let style = d.screen().style(cell.style).unwrap();
+                    let fg = style
+                        .color()
+                        .and_then(rich::color::Color::get_truecolor)
+                        .unwrap_or_else(|| panic!("{text} at {x},{y} has no colour: {style:?}"));
+                    let bg = style.bgcolor().unwrap().get_truecolor().unwrap();
+                    let luma = |c: rich::color::ColorTriplet| {
+                        0.2126 * f64::from(c.red)
+                            + 0.7152 * f64::from(c.green)
+                            + 0.0722 * f64::from(c.blue)
+                    };
+                    assert!(
+                        (luma(fg) - luma(bg)).abs() > 100.,
+                        "{text} at {x},{y} transparent={transparent}: {style:?}"
+                    );
+                }
+            }
         }
+        assert!(
+            found >= 3,
+            "the heading, the avatar's name and the chat line"
+        );
     }
 }
 

@@ -909,7 +909,7 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
             }
             BlockKind::Media(index)
                 if marks.adapt.on(Rule::DecorativeImages)
-                    && crate::adapt::decorative(&page.media[*index]) => {}
+                    && crate::adapt::decoration(page, *index) => {}
             BlockKind::Media(index) if crate::indicator::instead(page, *index, marks.adapt) => {}
             BlockKind::Indicator(index) => {
                 if let Some(lines) =
@@ -1011,18 +1011,44 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
 /// A text box's lines (a textarea, a code editor), one a row as Chrome
 /// draws them, each cut by characters to `width` cells; the first after
 /// the box's hint.
-fn editor_lines(control: &Control, index: usize, first: &[Span], width: usize) -> Vec<Line> {
+fn editor_lines(
+    control: &Control,
+    index: usize,
+    first: &[Span],
+    width: usize,
+    gutter: &[String],
+) -> Vec<Line> {
     let style = if control.disabled { "dim" } else { "" };
     let value = control.value.as_deref().unwrap_or_default();
+    // What stands before each line (its number), and as many cells
+    // before the rows a long line wraps onto.
+    let cells = gutter.iter().map(|g| cell_len(g)).max().unwrap_or(0);
+    let width = width.saturating_sub(cells).max(1);
     let mut lines = Vec::new();
     for (k, row) in value.split('\n').enumerate() {
         let lead = if k == 0 { first } else { &[] };
-        for mut line in wrap_chars(&Span::new(row, style), width, lead, &[]) {
+        for (n, mut line) in wrap_chars(&Span::new(row, style), width, lead, &[])
+            .into_iter()
+            .enumerate()
+        {
             for span in &mut line.spans {
                 span.control = Some(index);
             }
+            if cells > 0 {
+                let label = gutter.get(k).filter(|_| n == 0).map_or("", String::as_str);
+                let pad = " ".repeat(cells - cell_len(label));
+                line.spans
+                    .insert(0, Span::new(format!("{label}{pad}"), "bright_black"));
+            }
             lines.push(line);
         }
+    }
+    // A number past the value's last line: the empty line the value ends
+    // with, which its text does not say.
+    for label in gutter.iter().skip(value.split('\n').count()) {
+        lines.push(Line {
+            spans: vec![Span::new(label.clone(), "bright_black")],
+        });
     }
     lines
 }
@@ -1262,28 +1288,41 @@ fn picture_lines(
     control: Option<usize>,
 ) -> Vec<Line> {
     // Its alt text stands in the box until the picture is drawn over it,
-    // and where none is (pictures off, one that never loads): wrapped to
-    // the box and centred in its rows, as much of it as fits, never
-    // outside it.
-    let alt: Vec<String> = if captioned || media.alt.is_empty() || width < 4 {
+    // and where none is (pictures off, one that never loads): one row,
+    // centred in the box's rows and cut with `…` to its columns. Never a
+    // paragraph wrapped over the box, which reads as the page's prose; and
+    // never a word broken inside over rows (`CoolC` / `atStr`).
+    let alt: Vec<String> = if captioned || media.alt.trim().is_empty() || width < 4 {
         Vec::new()
+    } else if rows >= NAMED_PICTURE_ROWS
+        || media
+            .alt
+            .split_whitespace()
+            .any(|word| cell_len(word) > width)
+    {
+        vec![crate::clean::truncate(media.alt.trim(), width)]
     } else {
-        let mut alt: Vec<String> = wrap(&[Span::new(media.alt.clone(), "")], width, &[], &[])
+        // A small picture's name is the picture: over its rows when they
+        // hold all of it, else one row cut with `…` (a logo's long name
+        // in a two-row box: `British Broadcast…`, not `British` over
+        // `Broadcasting…`, which reads as a label split over rows).
+        let alt: Vec<String> = wrap(&[Span::new(media.alt.clone(), "")], width, &[], &[])
             .iter()
             .map(Line::plain)
             .collect();
         if alt.len() > rows {
-            alt.truncate(rows);
-            if let Some(last) = alt.last_mut() {
-                *last = crate::clean::truncate(&format!("{last} …"), width);
-                if !last.ends_with('…') {
-                    *last = crate::clean::truncate(&format!("{last}…"), width);
-                }
-            }
+            vec![crate::clean::truncate(media.alt.trim(), width)]
+        } else {
+            alt
         }
-        alt
     };
     let first = (rows - alt.len().min(rows)) / 2;
+    // A small picture shown as its name ([`name_reads`]) is its name and
+    // nothing else: no placeholder's ground behind it.
+    let named = !alt.is_empty()
+        && matches!(media.kind, MediaKind::Image | MediaKind::Svg)
+        && name_reads(&media.alt, width, rows);
+    let fill = if named { " " } else { "░" };
     let mut lines: Vec<_> = (0..rows)
         .map(|r| {
             let label = r
@@ -1296,11 +1335,13 @@ fn picture_lines(
                 spans: vec![
                     Span {
                         control,
-                        ..Span::new(label, "italic")
+                        // Named, the words are the picture; otherwise they
+                        // only stand in for it, dim.
+                        ..Span::new(label, if named { "italic" } else { "italic dim" })
                     },
                     Span {
                         control,
-                        ..Span::new("░".repeat(pad), "bright_black")
+                        ..Span::new(fill.repeat(pad), "bright_black")
                     },
                 ],
             }
@@ -1347,10 +1388,26 @@ fn narrow_placeholder(line: &mut Line, cells: usize) {
     }
 }
 
+/// A short run of text ([`Item::run`]) is at most this many cells (and a
+/// quarter of the screen): a tab's name, a date, a logo's words.
+const RUN_CELLS: usize = 32;
+
+/// A box Chrome put at least this many rows (of the terminal's cell
+/// height) under the one above it is set apart from it (a paragraph's
+/// margin): it keeps a blank row between them.
+const SET_APART: f64 = 0.8;
+
 /// How far apart, in pixels, the tops of two boxes side by side may be
 /// for them to be one row (a headline's first line and the picture beside
 /// it are a pixel or two apart).
 const LEVEL_PIXELS: f64 = 2.5;
+
+/// A picture at most this many rows tall is small (an avatar, an icon):
+/// it sits on the row of the text beside it.
+const SMALL_PICTURE_ROWS: usize = 3;
+
+/// The rows a button's label may take beyond those Chrome gave its box.
+const LABEL_EXTRA_ROWS: usize = 3;
 
 /// The widest gutter, in cells, between two boxes of one row.
 const LEVEL_GUTTER_CELLS: usize = 6;
@@ -1358,6 +1415,10 @@ const LEVEL_GUTTER_CELLS: usize = 6;
 /// One-row boxes on one line at most this many cells apart start on one
 /// row (a label and its value).
 const LINE_GAP_CELLS: usize = 8;
+
+/// The room Chrome left over a table's row, as a part of a terminal row,
+/// that keeps a blank row over it when the rows above pushed it down.
+const PUSHED_GAP: f64 = 0.4;
 
 /// The most rows a media region takes in the projection.
 const MAX_MEDIA_ROWS: usize = 200;
@@ -1651,6 +1712,10 @@ fn cut_face(face: &str, width: usize) -> String {
     format!("{}…{close}", out.trim_end())
 }
 
+/// The fewest cells a face is cut to so that its row's boxes stay on
+/// one row.
+const MIN_WHOLE_FACE: usize = 8;
+
 /// A box to place: where Chrome put it, and what it holds.
 struct Item {
     source: Option<usize>,
@@ -1679,6 +1744,22 @@ struct Item {
     media: Option<(usize, usize, usize)>,
     /// Kept to one line, cut with `…` (a control's face).
     one_line: bool,
+    /// A control's face that a full row can hold: never split over rows.
+    /// It takes the cells it needs where it can ([`min_cells`]), and is
+    /// cut with `…` inside its brackets where it cannot.
+    whole: bool,
+    /// A whole face whose box holds at least half of it: a button that
+    /// shows its label on the page, a little wider in cells than in the
+    /// page's font (or clipped by the page to its box). It is cut with
+    /// `…` to keep its row's boxes on one row. (Not an icon button named
+    /// in words, whose box is a few cells: that one moves whole.)
+    shrinks: bool,
+    /// A short text Chrome set on one line (a tab's `View history`, a
+    /// byline's date, a logo's name): it takes the cells its whole text
+    /// needs where there are any free beside it ([`min_cells`]), rather
+    /// than wrap a word onto a row of its own. Where there are none, it
+    /// wraps as before: unlike a face, it is never cut.
+    run: bool,
     /// A table cell's row (the table's node, the row's index): the
     /// cells of a row start on one terminal row.
     row: Option<(crate::engine::NodeId, usize)>,
@@ -1688,8 +1769,9 @@ struct Item {
     caption: Option<Vec<Span>>,
     /// A text box of several lines: its control and its hint, its lines
     /// wrapped once the box has its final columns (a snapped grid or a
-    /// source allocation can narrow it).
-    editor: Option<(usize, Vec<Span>)>,
+    /// source allocation can narrow it), and what stands before each
+    /// line (its number: [`gutter_rows`]), as wide as the gutter.
+    editor: Option<(usize, Vec<Span>, Vec<String>)>,
     /// The float it is in: an index into [`Page::floats`].
     float: Option<usize>,
     /// The group of one-row boxes Chrome put on one line that it is in.
@@ -1748,7 +1830,7 @@ fn project_part(
         })
         .filter(|&m| {
             let media = &page.media[m];
-            !(adapt.on(Rule::DecorativeImages) && crate::adapt::decorative(media))
+            !(adapt.on(Rule::DecorativeImages) && crate::adapt::decoration(page, m))
                 && !(adapt.on(Rule::TextOverPictures)
                     && crate::adapt::picture_of_text(media, cell.1.max(1.0)))
         })
@@ -1794,6 +1876,9 @@ fn project_part(
             log: None,
             media: None,
             one_line: false,
+            whole: false,
+            shrinks: false,
+            run: false,
             row: None,
             caption: None,
             editor: None,
@@ -1828,6 +1913,8 @@ fn project_part(
     let mut freed: Vec<(f64, f64, usize, usize)> = Vec::new();
     // Controls: one row each, cut rather than wrapped.
     let mut one_row: Vec<usize> = Vec::new();
+    // One-row faces in boxes taller than a row and a half.
+    let mut tall_faces: Vec<usize> = Vec::new();
     // Text items by what made them, for folding labels into titles: the
     // item, whether its block is a heading, and the block's layer.
     let mut texts: Vec<(usize, bool, Option<usize>)> = Vec::new();
@@ -1911,6 +1998,9 @@ fn project_part(
             log: None,
             media: None,
             one_line: false,
+            whole: false,
+            shrinks: false,
+            run: false,
             row: None,
             caption: None,
             editor: None,
@@ -1949,6 +2039,9 @@ fn project_part(
                 log: None,
                 media: None,
                 one_line: false,
+                whole: false,
+                shrinks: false,
+                run: false,
                 row: None,
                 caption: None,
                 editor: None,
@@ -2108,6 +2201,9 @@ fn project_part(
                     log: Some(log.node),
                     media: None,
                     one_line: false,
+                    whole: false,
+                    shrinks: false,
+                    run: false,
                     row: None,
                     caption: None,
                     editor: None,
@@ -2116,9 +2212,12 @@ fn project_part(
                 });
             }
             BlockKind::Media(index)
-                if adapt.on(Rule::DecorativeImages)
-                    && crate::adapt::decorative(&page.media[*index]) => {}
+                if adapt.on(Rule::DecorativeImages) && crate::adapt::decoration(page, *index) => {}
             BlockKind::Media(index) if crate::indicator::instead(page, *index, adapt) => {}
+            // Nothing to show and no name: no cell of it.
+            BlockKind::Media(index)
+                if crate::adapt::nothing_to_show(&page.media[*index])
+                    && page.media[*index].alt.trim().is_empty() => {}
             BlockKind::Indicator(index) => {
                 // A piece of its own, placed as Chrome placed the box: one
                 // row (a bar, steps, stars) grows like a control's face;
@@ -2167,6 +2266,9 @@ fn project_part(
                         log: None,
                         media: None,
                         one_line: false,
+                        whole: false,
+                        shrinks: false,
+                        run: false,
                         row: None,
                         caption: None,
                         editor: None,
@@ -2179,21 +2281,46 @@ fn project_part(
                 }
             }
             BlockKind::Media(index)
-                if adapt.on(Rule::TextOverPictures)
-                    && crate::adapt::picture_of_text(&page.media[*index], ch) =>
+                if crate::adapt::nothing_to_show(&page.media[*index])
+                    || (adapt.on(Rule::TextOverPictures)
+                        && crate::adapt::picture_of_text(&page.media[*index], ch)) =>
             {
                 // Its words, where it was, one row tall.
                 let media = &page.media[*index];
                 let mut rect = media.rect;
                 rect.height = ch;
-                items.push(text_item(
+                // A picture of words is those words, wrapped like them, and
+                // so is a small one's name (a logo's, an icon's): it is the
+                // picture. A large picture that never came is described as
+                // its box would have been: one row, dim, cut with `…` to the
+                // box's columns, not a paragraph of prose.
+                let gone = crate::adapt::nothing_to_show(media)
+                    && (media.rect.height / ch).round() as usize >= NAMED_PICTURE_ROWS;
+                let (n0, n1) = snap(media.rect.x, media.rect.right());
+                let text = if gone {
+                    crate::clean::truncate(media.alt.trim(), (n1 - n0).max(1))
+                } else {
+                    media.alt.clone()
+                };
+                let mut item = text_item(
                     media.node,
                     rect,
                     media.rect.x,
                     media.rect.right(),
-                    vec![Span::new(media.alt.clone(), "bold")],
+                    vec![Span::new(
+                        text,
+                        if gone {
+                            "italic dim"
+                        } else if crate::adapt::nothing_to_show(media) {
+                            "italic"
+                        } else {
+                            "bold"
+                        },
+                    )],
                     Vec::new(),
-                ));
+                );
+                item.one_line = gone;
+                items.push(item);
                 let (t0, t1) = snap(media.rect.x, media.rect.right());
                 shrunk.push((items.len() - 1, media.rect.height, t0, t1));
             }
@@ -2234,6 +2361,9 @@ fn project_part(
                     log: None,
                     media: Some((*index, rows, w)),
                     one_line: false,
+                    whole: false,
+                    shrinks: false,
+                    run: false,
                     row: None,
                     caption,
                     editor: None,
@@ -2260,7 +2390,7 @@ fn project_part(
                         picture: None,
                     });
                 }
-                let lines = editor_lines(control, *index, &first, c1 - c0);
+                let lines = editor_lines(control, *index, &first, c1 - c0, &[]);
                 items.push(Item {
                     source: None,
                     anchor: None,
@@ -2283,9 +2413,12 @@ fn project_part(
                     log: None,
                     media: None,
                     one_line: false,
+                    whole: false,
+                    shrinks: false,
+                    run: false,
                     row: None,
                     caption: None,
-                    editor: Some((*index, first)),
+                    editor: Some((*index, first, Vec::new())),
                     float: None,
                     line: None,
                 });
@@ -2336,6 +2469,7 @@ fn project_part(
                 if cell_len(&text) > room {
                     text = compact_face(&text);
                 }
+                let face_text = text.clone();
                 let span = Span {
                     text,
                     style: style.into(),
@@ -2356,6 +2490,27 @@ fn project_part(
                     first,
                 );
                 item.one_line = !wrap_action;
+                // A bracketed face of at most half a row is never split
+                // (`[Action` over `menu]`); a longer one is text that
+                // wraps, whole (wrap-action-labels).
+                let hint: usize = item
+                    .wrap
+                    .iter()
+                    .flat_map(|(_, first)| first)
+                    .map(|s| cell_len(&s.text))
+                    .sum();
+                item.whole = wrap_action
+                    && matches!(control.role, Role::Button | Role::Tab | Role::MenuItem)
+                    && hint + cell_len(&face_text) <= columns / 2;
+                item.shrinks = item.whole && 2 * (c1 - c0) >= cell_len(&face_text);
+                // A button's box taller than its face (a 40 px round menu
+                // button beside a title's line): see `tall_faces`.
+                if part == Part::Flow
+                    && control.rect.height > 1.5 * ch
+                    && control.rect.height <= 3.0 * ch
+                {
+                    tall_faces.push(items.len());
+                }
                 items.push(item);
             }
             BlockKind::Code => {
@@ -2382,6 +2537,9 @@ fn project_part(
                     log: None,
                     media: None,
                     one_line: false,
+                    whole: false,
+                    shrinks: false,
+                    run: false,
                     row: None,
                     caption: None,
                     editor: None,
@@ -2448,6 +2606,14 @@ fn project_part(
                         first,
                     ));
                 }
+                for item in &mut items[made..] {
+                    let Some((spans, first)) = &item.wrap else {
+                        continue;
+                    };
+                    let need: usize = first.iter().chain(spans).map(|s| cell_len(&s.text)).sum();
+                    item.run =
+                        item.bottom - item.top <= 1.5 * ch && need <= (columns / 4).min(RUN_CELLS);
+                }
                 if matches!(kind, BlockKind::Paragraph | BlockKind::Heading(_)) {
                     let heading = matches!(kind, BlockKind::Heading(_));
                     texts.extend((made..items.len()).map(|n| (n, heading, block.stack.layer)));
@@ -2493,6 +2659,7 @@ fn project_part(
             overlaid.push((m, item));
         }
     }
+    gutter_rows(&mut items, page, ch);
     if adapt.on(Rule::FoldLabels) {
         fold_labels(&mut items, &texts, (cw, ch));
     }
@@ -2751,6 +2918,112 @@ fn project_part(
             }
         }
     }
+    // A face in a box taller than a row (a 40 px round menu button whose
+    // box starts above the title beside it) is level with the line of
+    // text Chrome put within its box's height, the one nearest its
+    // middle: on that text's row, not on the row its box's top rounds to
+    // (a row above the title, where packing lifted it into the card
+    // above).
+    for &n in &tall_faces {
+        let (top, height) = (items[n].top, items[n].bottom - items[n].top);
+        let middle = top + height / 2.0;
+        let level = items
+            .iter()
+            .enumerate()
+            .filter(|&(m, it)| {
+                m != n
+                    && it.wrap.is_some()
+                    && it.row.is_none()
+                    && !tall_faces.contains(&m)
+                    && it.top > top - ch / 2.0
+                    && it.top <= top + height - ch
+            })
+            .map(|(_, it)| it.top)
+            .min_by(|a, b| {
+                (a + ch / 2.0 - middle)
+                    .abs()
+                    .total_cmp(&(b + ch / 2.0 - middle).abs())
+            });
+        if let Some(level) = level {
+            items[n].top = level;
+            items[n].bottom = level + ch;
+        }
+    }
+    // A small picture (an avatar, an icon: three rows or fewer, and no
+    // wider than three rows are tall) sits on
+    // the row of the line of text Chrome centred beside it, the one
+    // nearest its middle: that row is one of its rows. Their tops can
+    // round to two rows (a 24 px avatar at 168 px, its name's line at
+    // 174 px), the picture alone on the row above its name. The lower of
+    // the two comes up: the text to a one-row picture's row, or the
+    // picture to the text's row. (A taller picture's rows are those of
+    // the lines beside it, which can wrap to more rows than Chrome's: a
+    // line under it stays under it.)
+    for n in 0..items.len() {
+        let Some((index, rows, _)) = items[n].media else {
+            continue;
+        };
+        // (Not a card's wide, short picture: small both ways.)
+        let rect = page.media[index].rect;
+        let small = SMALL_PICTURE_ROWS as f64 * ch;
+        if rows > SMALL_PICTURE_ROWS
+            || rect.width > small
+            || rect.height > small
+            || items[n].row.is_some()
+        {
+            continue;
+        }
+        // (Its box where it is now: what shrank above it moved it up.)
+        let (top, bottom) = (items[n].top, items[n].top + rect.height);
+        let middle = (top + bottom) / 2.0;
+        let (x0, x1, float) = (items[n].x0, items[n].x1, items[n].float);
+        let level = items
+            .iter()
+            .enumerate()
+            .filter(|(_, it)| {
+                let line = (it.bottom - it.top).min(ch);
+                it.wrap.is_some()
+                    && it.media.is_none()
+                    && it.row.is_none()
+                    && it.float == float
+                    && (it.x0 >= x1 && it.x0 <= x1 + LINE_GAP_CELLS
+                        || it.x1 <= x0 && x0 <= it.x1 + LINE_GAP_CELLS)
+                    && (top..=bottom).contains(&(it.top + line / 2.0))
+            })
+            .min_by(|(_, a), (_, b)| (a.top - middle).abs().total_cmp(&(b.top - middle).abs()))
+            .map(|(m, _)| m);
+        let Some(m) = level else {
+            continue;
+        };
+        let (text, first) = ((items[m].top / ch).round(), (top / ch).round());
+        let last = first + rows as f64 - 1.0;
+        let (moved, to) = if text < first {
+            (n, text * ch)
+        } else if text > last && rows == 1 {
+            (m, last * ch)
+        } else {
+            continue;
+        };
+        // A text that comes up takes the small pictures on its row beside
+        // it (a badge after a name) with it.
+        let mut going = vec![moved];
+        if moved == m {
+            let (t0, t1) = (items[m].x0, items[m].x1);
+            going.extend((0..items.len()).filter(|&k| {
+                let it = &items[k];
+                k != n
+                    && it.media.is_some_and(|(_, rows, _)| rows == 1)
+                    && (it.top / ch).round() == text
+                    && (it.x0 >= t1 && it.x0 <= t1 + LINE_GAP_CELLS
+                        || it.x1 <= t0 && t0 <= it.x1 + LINE_GAP_CELLS)
+            }));
+        }
+        for k in going {
+            let height = items[k].bottom - items[k].top;
+            items[k].top = to;
+            items[k].bottom = to + height;
+        }
+    }
     // A control whose face needs more cells than its box pushes the
     // controls after it on its row to the right.
     let mut rows_of: HashMap<i64, Vec<usize>> = HashMap::new();
@@ -2853,6 +3126,41 @@ fn project_part(
             let mut widths: Vec<usize> = at.iter().map(|(a, b)| b - a).collect();
             let total = |w: &[usize]| w.iter().sum::<usize>() + gaps.iter().sum::<usize>();
             let room = columns.saturating_sub(floor);
+            // A run of whole faces too long for its row (icon buttons
+            // named in words, a few cells each in Chrome) goes on over
+            // the rows under it, from its first column, each face whole,
+            // as a line's words do: shortened to fit one row, every one
+            // would read alike (`[Follow us on…]` six times).
+            if total(&widths) > room
+                && row.len() > 1
+                && row.iter().all(|&n| items[n].whole && !items[n].shrinks)
+                && widths.iter().all(|&w| w <= columns)
+            {
+                let widest = widths.iter().copied().max().unwrap_or(0);
+                let start = first.max(floor).min(columns - widest);
+                let row_top = (top / ch).round() * ch;
+                let (mut x, mut line) = (start, 0usize);
+                for (k, &n) in row.iter().enumerate() {
+                    if k > 0 {
+                        x += 1;
+                    }
+                    if x + widths[k] > columns && x > start {
+                        line += 1;
+                        x = start;
+                    }
+                    let item = &mut items[n];
+                    let height = item.bottom - item.top;
+                    item.x0 = x;
+                    item.x1 = x + widths[k];
+                    item.top = row_top + line as f64 * ch;
+                    item.bottom = item.top + height;
+                    if line > 0 {
+                        item.left = f64::NEG_INFINITY;
+                    }
+                    x = item.x1;
+                }
+                continue;
+            }
             if total(&widths) > room {
                 // The widest give way first, none under a few cells.
                 let mut cap = widths.iter().copied().max().unwrap_or(0);
@@ -2988,7 +3296,9 @@ fn project_part(
             && item.wrap.is_some()
             && on_a_line(n, item)
             && need_of(item) > item.x1 - item.x0
-            && need_of(item) < columns
+            // (Short: a line of more than half the screen that Chrome
+            // clipped to its box is a paragraph, and wraps in its box.)
+            && need_of(item) <= columns / 2
     };
     let mut faces: Vec<usize> = (0..items.len())
         .filter(|&n| (one_row.contains(&n) && on_a_line(n, &items[n])) || short_text(n, &items[n]))
@@ -3048,7 +3358,24 @@ fn project_part(
         // first, packed a cell apart, into cells nothing on its row
         // claims (a header's links Chrome put flush with the right
         // edge); only with no such room does it go onto more rows.
-        let packed = reach + row.iter().map(|&m| 1 + drawn_len(&items[m])).sum::<usize>();
+        // A box after the face whose words are longer than half the
+        // screen is text that wraps, not a face that needs its cells on
+        // this row (a button whose label is a list Chrome clips to its
+        // box): it counts for its box, and goes under the face if it must.
+        // Counted in full, it moved the whole run to the left edge, out
+        // of its column, where packing then lifted it over the rows above.
+        let packed = reach
+            + row
+                .iter()
+                .map(|&m| {
+                    let (it, drawn) = (&items[m], drawn_len(&items[m]));
+                    1 + if drawn > columns / 2 {
+                        it.x1 - it.x0
+                    } else {
+                        drawn
+                    }
+                })
+                .sum::<usize>();
         // Whether two boxes share a terminal row: boxes whose pixels
         // overlap can round to rows apart (a search icon's tall box beside
         // a line of links).
@@ -3073,6 +3400,35 @@ fn project_part(
             Some(over) if over > 0 && x0 >= floor + over => over,
             _ => 0,
         };
+        // Still too long for its row, with no cells to move into: the
+        // faces that show their labels on the page ([`Item::shrinks`])
+        // give way, the widest first, none under [`MIN_WHOLE_FACE`]
+        // cells, before any box goes onto a row of its own (a label, a
+        // chapter's button and a `More` button: one row, the chapter cut
+        // with `…`).
+        let mut cut: HashMap<usize, usize> = HashMap::new();
+        if shift == 0 && packed > columns {
+            let mut lens: Vec<(usize, usize)> = row
+                .iter()
+                .filter(|&&m| items[m].shrinks)
+                .map(|&m| (m, drawn_len(&items[m])))
+                .collect();
+            let mut over = packed - columns;
+            while over > 0 {
+                let Some(widest) = lens
+                    .iter_mut()
+                    .filter(|(_, len)| *len > MIN_WHOLE_FACE)
+                    .max_by_key(|(_, len)| *len)
+                else {
+                    break;
+                };
+                widest.1 -= 1;
+                over -= 1;
+            }
+            if over == 0 {
+                cut = lens.into_iter().collect();
+            }
+        }
         // A run of controls alone has its faces shortened to fit already;
         // a line with text in it flows.
         let flows = text || row.iter().any(|m| !one_row.contains(m));
@@ -3086,9 +3442,17 @@ fn project_part(
         }
         for &m in &row {
             let it = &items[m];
-            let (mut a, width, drawn) = (it.x0, it.x1 - it.x0, drawn_len(it));
+            let (mut a, mut width, mut drawn) = (it.x0, it.x1 - it.x0, drawn_len(it));
+            if let Some(&len) = cut.get(&m) {
+                (width, drawn) = (len, len);
+            }
             let overflows = a > end + 1 && a + drawn > columns;
-            if shift > 0 || a <= end || line > 0 || !moved.is_empty() && overflows {
+            if shift > 0
+                || a <= end
+                || line > 0
+                || !moved.is_empty() && overflows
+                || cut.contains_key(&m)
+            {
                 a = end + 1;
                 if flows && a + drawn > columns && a > start + 1 {
                     line += 1;
@@ -3129,6 +3493,11 @@ fn project_part(
             // On the face's row, as Chrome has them on its line; the rest
             // on the rows under it, first on theirs: they continue it.
             let row_top = (items[face].top / ch).round() * ch;
+            // A text the run follows keeps the cells its words take: a
+            // whole face after it does not grow back over them.
+            if text && shift == 0 && !moved.is_empty() {
+                items[face].x1 = items[face].x1.max(reach);
+            }
             for (m, a, b, line) in moved {
                 let item = &mut items[m];
                 item.x0 = a;
@@ -3235,7 +3604,14 @@ fn project_part(
         let Some((spans, first)) = &items[n].wrap else {
             continue;
         };
-        let want = min_content(first, spans).min(columns);
+        // (A short run takes its whole text's cells at its right only: it
+        // does not start left of its box.)
+        let want = if items[n].whole {
+            min_cells(&items[n], first, spans)
+        } else {
+            min_content(first, spans)
+        }
+        .min(columns);
         let (top, bottom, x0, x1) = placed[n];
         if x1 - x0 >= want {
             continue;
@@ -3274,38 +3650,110 @@ fn project_part(
             if items[n].one_line {
                 continue;
             }
-            let want = min_content(first, spans).min(columns);
+            let want = min_cells(&items[n], first, spans).min(columns);
             let (top, bottom, mut x0, x1) = placed[n];
             if x1 - x0 >= want {
                 continue;
             }
-            let label = spans
-                .iter()
-                .flat_map(|s| s.text.split_whitespace())
-                .take(2)
-                .count()
-                == 1;
+            let label = items[n].whole
+                || spans
+                    .iter()
+                    .flat_map(|s| s.text.split_whitespace())
+                    .take(2)
+                    .count()
+                    == 1;
             let mut end = x0 + want;
             if end > columns {
+                // (A short run that is no label moves left only into
+                // cells nothing on its rows claims.)
+                let free = if items[n].run && !label {
+                    placed
+                        .iter()
+                        .enumerate()
+                        .filter(|&(m, &(t, b, _, m1))| {
+                            m != n && t < bottom - 0.5 && top < b - 0.5 && m1 <= x0
+                        })
+                        .map(|(_, &(_, _, _, m1))| m1 + 1)
+                        .max()
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+                // Without room for the whole run there, it wants its
+                // longest word only, as any text.
+                let want = if columns - free.min(columns) < want {
+                    min_content(first, spans).min(columns)
+                } else {
+                    want
+                };
                 x0 = columns - want;
                 end = columns;
+                // A whole face moved left takes its cells from the text
+                // that ran up to it on its rows (a title before a menu
+                // button), which wraps a cell before it; a text that
+                // cannot give them (its longest word needs them) keeps
+                // them, and the face is cut.
+                if items[n].whole {
+                    for m in 0..items.len() {
+                        let (t, b, m0, m1) = placed[m];
+                        if m == n || t >= bottom - 0.5 || top >= b - 0.5 || m1 <= x0 || m0 >= x0 {
+                            continue;
+                        }
+                        let gives = match &items[m].wrap {
+                            Some((spans, first)) => {
+                                !items[m].one_line
+                                    && !items[m].whole
+                                    && x0 > m0 + min_content(first, spans)
+                            }
+                            None => false,
+                        };
+                        if gives {
+                            items[m].x1 = x0 - 1;
+                            placed[m].3 = x0 - 1;
+                        } else {
+                            x0 = x0.max((m1 + 1).min(placed[n].2));
+                        }
+                    }
+                }
             }
             // What starts in the cells it takes, on its rows, and what
             // each can give: its new first column.
+            // A short run that is not a label takes only free cells: a
+            // text beside it (a column of its own) keeps its width, and a
+            // picture its cells; a short text after it with free cells
+            // past it moves along.
+            let run_only = items[n].run && !label;
             let mut moves: Vec<(usize, usize)> = Vec::new();
+            // Texts that move along whole, a run's next word (`Save`
+            // after `View history`): their box keeps its width.
+            let mut along: Vec<usize> = Vec::new();
             for m in 0..items.len() {
                 let (t, b, m0, m1) = placed[m];
                 if m == n || t >= bottom - 0.5 || top >= b - 0.5 || m0 < x1 || m0 > end {
                     continue;
                 }
                 let start = end + 1;
+                // The cells free after it on its rows.
+                let room = placed
+                    .iter()
+                    .enumerate()
+                    .filter(|&(o, &(ot, ob, o0, _))| {
+                        o != m && o != n && ot < b - 0.5 && t < ob - 0.5 && o0 >= m1
+                    })
+                    .map(|(_, &(_, _, o0, _))| o0.saturating_sub(1))
+                    .min()
+                    .unwrap_or(columns);
                 let gives = match (&items[m].wrap, items[m].media) {
-                    (Some((spans, first)), _) => {
-                        !items[m].one_line && m1 >= start + min_content(first, spans)
+                    (Some((spans, first)), _) if !items[m].one_line => {
+                        let shrinks = !run_only && m1 >= start + min_content(first, spans);
+                        if !shrinks && items[m].run && m1 + (start - m0) <= room {
+                            along.push(m);
+                        }
+                        shrinks || along.contains(&m)
                     }
                     // A picture gives a few cells of its width; a small
                     // one (an icon, a badge) moves along whole.
-                    (None, Some((_, _, cols))) => {
+                    (None, Some((_, _, cols))) if !run_only => {
                         let taken = start - m0;
                         cols.min(m1 - m0) >= (3 * taken).max(8) + taken
                             || (m1 - m0 <= 4 && m1 + taken <= columns)
@@ -3322,7 +3770,9 @@ fn project_part(
                 if start <= end + 1 && placed[m].2 <= end {
                     let start = end + 1;
                     let taken = start - placed[m].2;
-                    if items[m].media.is_some() && placed[m].3 - placed[m].2 <= 4 {
+                    if along.contains(&m)
+                        || items[m].media.is_some() && placed[m].3 - placed[m].2 <= 4
+                    {
                         items[m].x1 += taken;
                         placed[m].3 += taken;
                     } else if let Some((_, _, cols)) = &mut items[m].media {
@@ -3350,8 +3800,14 @@ fn project_part(
                 .flat_map(|row| wrap_chars(&Span::new(row, "cyan"), item.x1 - item.x0, &[], &[]))
                 .collect();
         }
-        if let Some((index, first)) = &item.editor {
-            item.lines = editor_lines(&page.controls[*index], *index, first, item.x1 - item.x0);
+        if let Some((index, first, gutter)) = &item.editor {
+            item.lines = editor_lines(
+                &page.controls[*index],
+                *index,
+                first,
+                item.x1 - item.x0,
+                gutter,
+            );
         }
         if let Some(node) = item.log {
             let log = page
@@ -3369,7 +3825,7 @@ fn project_part(
             continue;
         };
         item.lines = wrap(spans, item.x1 - item.x0, first, &[]);
-        if item.one_line && item.lines.len() > 1 {
+        if (item.one_line || item.whole) && item.lines.len() > 1 {
             // A face keeps its closing bracket: `[Sign…]`.
             let width = item.x1 - item.x0;
             let hint: usize = first.iter().map(|s| cell_len(&s.text)).sum();
@@ -3446,7 +3902,15 @@ fn project_part(
             for i in window {
                 match group.last() {
                     Some(&g) if items[i].x0 < items[g].x1 => continue,
-                    Some(&g) if items[i].x0 > items[g].x1 + LEVEL_GUTTER_CELLS => {
+                    // (A whole face level with a text is in its row
+                    // however far the text's words end from it: a menu
+                    // button at the right edge of a card with a short
+                    // title. Alone, it packed upwards onto a row of its
+                    // own above the title.)
+                    Some(&g)
+                        if items[i].x0 > items[g].x1 + LEVEL_GUTTER_CELLS
+                            && !(items[i].whole && items[g].wrap.is_some()) =>
+                    {
                         groups.push(std::mem::take(&mut group));
                     }
                     _ => {}
@@ -3556,16 +4020,25 @@ fn project_part(
     // a paragraph Chrome starts level with it, a few pixels higher, is
     // still after it), in their own order. Then the rows it takes are
     // known when the text beside it is placed.
+    // (Where its boxes were moved, stacked with the flow around them by
+    // `figure-flow`, at the highest of them: it keeps its place among
+    // what that stack put above and under it.)
+    let mut float_tops: HashMap<usize, f64> = HashMap::new();
+    for item in &items {
+        if let Some(f) = item.float {
+            let top = float_tops.entry(f).or_insert(f64::INFINITY);
+            *top = top.min(item.top);
+        }
+    }
+    for (&f, top) in &mut float_tops {
+        if (*top - page.floats[f].rect.y).abs() <= ch {
+            *top = page.floats[f].rect.y;
+        }
+    }
     let key = |item: &Item| {
         let (row, index, left) = own(item);
         match item.float {
-            Some(f) => (
-                terminal_row(page.floats[f].rect.y - ch / 2.0),
-                0,
-                row,
-                index,
-                left,
-            ),
+            Some(f) => (terminal_row(float_tops[&f] - ch / 2.0), 0, row, index, left),
             None => (row, 1, row, index, left),
         }
     };
@@ -3655,6 +4128,8 @@ fn project_part(
     let mut skyline = vec![0usize; columns];
     // Under each column's last box: where Chrome ended it, in pixels.
     let mut under = vec![f64::NEG_INFINITY; columns];
+    // Whether the box each column's skyline ends with is a picture's.
+    let mut pictured = vec![false; columns];
     // Each cell holds its grapheme (a character and any zero-width marks
     // after it); an empty string is the second cell of a wide character.
     let mut grid: Vec<Vec<Option<(String, usize)>>> = Vec::new();
@@ -3791,6 +4266,48 @@ fn project_part(
                 break;
             }
         }
+        // A box with nothing to show takes no row: a button with no name
+        // and no picture (a pager's hidden arrows) would hold a blank row
+        // under what is above it.
+        if collapse
+            && media.is_none()
+            && float.is_none()
+            && table_row.is_none()
+            && !logs.iter().any(|(log, _)| *log == node)
+            && lines.iter().all(|l| {
+                l.spans
+                    .iter()
+                    .all(|s| s.text.trim().is_empty() && s.picture.is_none())
+            })
+        {
+            continue;
+        }
+        // A button's label is wrapped in full, so its action can be read,
+        // up to three rows more than Chrome gave its box: Chrome clips a
+        // long label to its box (a list of chapters on one line, ended
+        // with an ellipsis), and all of it would push the page down by a
+        // dozen rows.
+        if collapse && media.is_none() {
+            let of_button = |c: Option<usize>| {
+                c.and_then(|c| page.controls.get(c))
+                    .is_some_and(|control| control.role == Role::Button)
+            };
+            let button = lines.iter().any(|l| !l.spans.is_empty())
+                && lines.iter().all(|l| {
+                    l.spans
+                        .iter()
+                        .all(|s| s.text.trim().is_empty() || of_button(s.control))
+                });
+            let room = ((bottom - top) / ch).round().max(1.0) as usize + LABEL_EXTRA_ROWS;
+            if button && lines.len() > room {
+                lines.truncate(room);
+                if let Some(span) = lines.last_mut().and_then(|l| l.spans.last_mut()) {
+                    let width = cell_len(&span.text);
+                    let cut = crate::clean::truncate(&span.text, width.saturating_sub(2).max(1));
+                    span.text = format!("{}…]", cut.trim_end_matches(['…', ']']));
+                }
+            }
+        }
         // The row a box starts on, under the boxes above it in `ranges`
         // of columns. Chrome's own row, or the first free one. And the
         // space between two boxes is the page's, not the rounding's: a
@@ -3801,45 +4318,55 @@ fn project_part(
         // half apart) starts on the next row, with no blank row where
         // Chrome's pixels round to one: a float is a box of its own, with
         // no row beside it to stay level with.
-        let settle = |ranges: &[(usize, usize)], skyline: &[usize], under: &[f64]| {
-            let (mut sky, mut edge) = (0usize, f64::NEG_INFINITY);
-            for &(a, b) in ranges {
-                for c in a..b {
-                    if skyline[c] > sky {
-                        (sky, edge) = (skyline[c], under[c]);
-                    } else if skyline[c] == sky {
-                        edge = edge.max(under[c]);
+        let settle =
+            |ranges: &[(usize, usize)], skyline: &[usize], under: &[f64], in_table: bool| {
+                let (mut sky, mut edge) = (0usize, f64::NEG_INFINITY);
+                for &(a, b) in ranges {
+                    for c in a..b {
+                        if skyline[c] > sky {
+                            (sky, edge) = (skyline[c], under[c]);
+                        } else if skyline[c] == sky {
+                            edge = edge.max(under[c]);
+                        }
                     }
                 }
-            }
-            if sky == 0 || !collapse || !edge.is_finite() {
-                return sky.max(y0);
-            }
-            // Blocks pack upwards. Chrome's pixels are not rows: a card
-            // whose headline is at its top and whose summary is at its
-            // bottom, beside a tall picture, has eight blank rows in it
-            // when its pixels are carried over, and a column whose
-            // neighbour ended sooner starts fifteen rows down. Under the
-            // box above it, a box starts on the next row, or one blank row
-            // on when Chrome set it apart (a margin, most of a row or
-            // more); two, when it also starts a band of its own, with
-            // nothing beside it reaching lower (a new section). Never
-            // more.
-            let gap = top - edge;
-            let band = skyline.iter().copied().max().unwrap_or(0) <= sky;
-            if gap >= 2.5 * ch && band {
-                y0.clamp(sky + 1, sky + 2)
-            } else if gap >= 0.8 * ch {
-                sky + 1
-            } else if gap > -2.0 && float.is_some() {
-                sky
-            } else {
-                // (Or, where the rows above it took more than Chrome's
-                // pixels and it now starts over the box above it, right
-                // under that box.)
-                y0.clamp(sky, sky + 1)
-            }
-        };
+                if sky == 0 || !collapse || !edge.is_finite() {
+                    return sky.max(y0);
+                }
+                // Blocks pack upwards. Chrome's pixels are not rows: a card
+                // whose headline is at its top and whose summary is at its
+                // bottom, beside a tall picture, has eight blank rows in it
+                // when its pixels are carried over, and a column whose
+                // neighbour ended sooner starts fifteen rows down. Under the
+                // box above it, a box starts on the next row, or one blank row
+                // on when Chrome set it apart (a margin, most of a row or
+                // more); two, when it also starts a band of its own, with
+                // nothing beside it reaching lower (a new section). Never
+                // more.
+                let gap = top - edge;
+                let band = skyline.iter().copied().max().unwrap_or(0) <= sky;
+                if gap >= 2.5 * ch && band {
+                    y0.clamp(sky + 1, sky + 2)
+                } else if gap >= SET_APART * ch {
+                    sky + 1
+                } else if gap > -2.0 && float.is_some() {
+                    sky
+                } else if in_table && y0 < sky && gap >= PUSHED_GAP * ch {
+                    // A table's row pushed down by a row above it that took
+                    // more than Chrome's pixels (a cell's paragraphs set
+                    // apart, a text that wrapped longer): the room Chrome left
+                    // over it, less than a row but a margin all the same,
+                    // would be lost with the rounding that showed it. It
+                    // keeps its blank row. (Only a table's rows: they start
+                    // level whatever is above; cards side by side would part.)
+                    sky + 1
+                } else {
+                    // (Or, where the rows above it took more than Chrome's
+                    // pixels and it now starts over the box above it, right
+                    // under that box.)
+                    y0.clamp(sky, sky + 1)
+                }
+            };
         // What follows a box on its line (a time and the section after
         // it, a rank and its headline: Chrome's row, a few cells on) starts
         // on the row that box got, not on one counted again from what is
@@ -3878,7 +4405,7 @@ fn project_part(
                     sky.max(y0).max(row)
                 }
             }
-            None => settle(&[(x0, x1)], &skyline, &under),
+            None => settle(&[(x0, x1)], &skyline, &under, table_row.is_some()),
         };
         // A box follows the box Chrome put right above its text, though
         // its own box is wider than its text and something taller stands
@@ -3902,7 +4429,7 @@ fn project_part(
             }
             let gap = top - edge;
             if sky > 0 && gap > -2.0 && gap < 2.5 * ch {
-                y = y.min(if gap >= 0.8 * ch {
+                y = y.min(if gap >= SET_APART * ch {
                     sky + 1
                 } else {
                     y0.clamp(sky, sky + 1)
@@ -3915,13 +4442,13 @@ fn project_part(
         if let Some(key) = table_row {
             let row_y = *row_tops
                 .entry(key)
-                .or_insert_with(|| settle(&table_rows[&key], &skyline, &under));
+                .or_insert_with(|| settle(&table_rows[&key], &skyline, &under, true));
             y = y.max(row_y);
         } else if let Some(line) = line {
             // So do the boxes of one line that stand together.
             let row_y = line_tops
                 .entry(line)
-                .or_insert_with(|| settle(&lines_of[line], &skyline, &under));
+                .or_insert_with(|| settle(&lines_of[line], &skyline, &under, false));
             // (The first of them placed may be lower still: the rest
             // follow it.)
             y = y.max(*row_y);
@@ -3943,6 +4470,19 @@ fn project_part(
                 .entry(chrome_row)
                 .and_modify(|row| *row = (*row).min(y))
                 .or_insert(y);
+        }
+        // Stacked pictures keep one blank row between them: Chrome sets
+        // them a few pixels apart, or touching, which rounds to no row,
+        // and as cells two pictures with nothing between them are one
+        // block.
+        if collapse
+            && float.is_none()
+            // (Not a badge on a line, nor a strip of small avatars, whose
+            // pitch is two rows already.)
+            && media.is_some_and(|(_, rows, _)| rows >= NAMED_PICTURE_ROWS)
+            && (x0..x1).any(|c| pictured[c] && skyline[c] == y)
+        {
+            y += 1;
         }
         let rectangle = Region {
             row: y,
@@ -4040,6 +4580,10 @@ fn project_part(
                 skyline[c] = y + lines.len();
                 if !lines.is_empty() {
                     under[c] = bottom;
+                    // (Its last row is the picture's, not a caption's.)
+                    pictured[c] = media.is_some_and(|(_, rows, _)| {
+                        rows >= NAMED_PICTURE_ROWS && rows == lines.len()
+                    });
                 }
             }
         }
@@ -4516,6 +5060,115 @@ fn snap_grid<T>(
             *item_top += grown;
             *item_bottom += grown;
         }
+    }
+}
+
+/// A code sample's lines are consecutive rows, each line's number on its
+/// line. A box of several lines (an editor) draws its lines a row apart,
+/// whatever their pitch in pixels (22 on a page whose row is 18); the
+/// one-row boxes right beside it on its left that Chrome set at one even
+/// pitch along it (its line numbers) were placed by their pixels, drifted
+/// off their lines, and could be moved under a box in another column.
+/// They become part of the lines they were beside: the first before the
+/// line it was level with, each after it before the next line, and the
+/// box starts where the gutter did.
+fn gutter_rows(items: &mut [Item], page: &Page, ch: f64) {
+    /// A gutter starts at most this many cells left of its lines.
+    const GUTTER_CELLS: usize = 8;
+    let text = |item: &Item| -> String {
+        match &item.wrap {
+            Some((spans, _)) => spans.iter().map(|s| s.text.as_str()).collect(),
+            None => item.lines.first().map(Line::plain).unwrap_or_default(),
+        }
+    };
+    for c in 0..items.len() {
+        let Some((index, _, _)) = items[c].editor else {
+            continue;
+        };
+        let (top, bottom, x0) = (items[c].top, items[c].bottom, items[c].x0);
+        let mut beside: Vec<usize> = (0..items.len())
+            .filter(|&g| {
+                let item = &items[g];
+                g != c
+                    // (A text not wrapped yet has no line: its box is a row.)
+                    && item.lines.len() <= 1
+                    && item.media.is_none()
+                    && item.editor.is_none()
+                    && item.log.is_none()
+                    && item.x1 <= x0
+                    // Right beside it, not a column further left.
+                    && item.x0 + GUTTER_CELLS >= x0
+                    && item.top >= top - ch
+                    && item.top < bottom
+                    && item.bottom - item.top <= 1.5 * ch
+                    && !text(item).trim().is_empty()
+            })
+            .collect();
+        if beside.len() < 2 {
+            continue;
+        }
+        beside.sort_by(|&a, &b| items[a].top.total_cmp(&items[b].top));
+        let first = items[beside[0]].top;
+        let pitch = (items[beside[beside.len() - 1]].top - first) / (beside.len() - 1) as f64;
+        let even = beside
+            .windows(2)
+            .all(|w| (items[w[1]].top - items[w[0]].top - pitch).abs() <= 1.0);
+        let level = ((first - top) / pitch.max(1.0)).round().max(0.0) as usize;
+        let rows = page.controls[index]
+            .value
+            .as_deref()
+            .map_or(0, |v| v.split('\n').count());
+        if !even || pitch <= 0.5 * ch || pitch >= 2.5 * ch || level + beside.len() > rows + 1 {
+            continue;
+        }
+        let start = beside.iter().map(|&g| items[g].x0).min().unwrap_or(x0);
+        let mut gutter = vec![" ".repeat(x0 - start); level];
+        for &g in &beside {
+            let label = format!(
+                "{}{}",
+                " ".repeat(items[g].x0 - start),
+                text(&items[g]).trim()
+            );
+            let pad = (x0 - start).saturating_sub(cell_len(&label)).max(1);
+            gutter.push(format!("{label}{}", " ".repeat(pad)));
+            // Its text is in the line now: nothing of it is left to place.
+            items[g].wrap = None;
+            items[g].lines.clear();
+            items[g].one_line = false;
+        }
+        let cells = gutter.iter().map(|g| cell_len(g)).max().unwrap_or(0);
+        for label in &mut gutter {
+            let pad = cells - cell_len(label);
+            label.push_str(&" ".repeat(pad));
+        }
+        let left = beside
+            .iter()
+            .map(|&g| items[g].left)
+            .fold(items[c].left, f64::min);
+        let item = &mut items[c];
+        item.x0 = start;
+        item.source_x.0 = item.source_x.0.min(start);
+        item.left = left;
+        if let Some((index, first, _)) = item.editor.take() {
+            item.lines = editor_lines(
+                &page.controls[index],
+                index,
+                &first,
+                item.x1 - start,
+                &gutter,
+            );
+            item.editor = Some((index, first, gutter));
+        }
+    }
+}
+
+/// The fewest cells `item` needs: its whole face when that is never
+/// split ([`Item::whole`]), else its longest word ([`min_content`]).
+fn min_cells(item: &Item, first: &[Span], spans: &[Span]) -> usize {
+    if item.whole || item.run {
+        first.iter().chain(spans).map(|s| cell_len(&s.text)).sum()
+    } else {
+        min_content(first, spans)
     }
 }
 

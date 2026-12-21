@@ -62,6 +62,8 @@ pub struct FakeState {
     pub viewport_height: f64,
     /// Image nodes whose picture has not loaded (lazy, below the fold).
     pub not_loaded: std::collections::HashSet<i64>,
+    /// Image nodes whose load ended with no picture (a broken image).
+    pub failed: std::collections::HashSet<i64>,
     /// Whether the screencast is on.
     pub screencast: bool,
     /// The screencast's scale, as last asked for (0 until it is).
@@ -1062,7 +1064,10 @@ impl Engine for FakeEngine {
             state.paint.unwrap_or([30, 90, 220])
         };
         let (w, h) = (region.width.max(1.0) as u32, region.height.max(1.0) as u32);
-        let image = image::RgbImage::from_pixel(w, h, image::Rgb(paint));
+        let mut image = image::RgbImage::from_pixel(w, h, image::Rgb(paint));
+        // A stand-in for a picture, not a blank still: its last pixel is a
+        // shade off, so it is not taken for a load that ended empty.
+        image.put_pixel(w - 1, h - 1, image::Rgb([paint[0], paint[1], paint[2] ^ 1]));
         let mut bytes = Vec::new();
         image
             .write_to(
@@ -1133,6 +1138,10 @@ impl Engine for FakeEngine {
 
     fn image_ready(&mut self, _tab: TabId, node: i64) -> io::Result<bool> {
         Ok(!self.lock().not_loaded.contains(&node))
+    }
+
+    fn image_failed(&mut self, _tab: TabId, node: i64) -> io::Result<bool> {
+        Ok(self.lock().failed.contains(&node))
     }
 
     fn wake_image(&mut self, _tab: TabId, node: i64) -> io::Result<()> {
