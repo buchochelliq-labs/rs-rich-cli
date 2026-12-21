@@ -4226,6 +4226,12 @@ impl Walker<'_> {
                 BlockKind::Control(index)
                     if in_text
                         && self.page.controls[index].role == Role::Button
+                        && !self
+                            .dom
+                            .backend
+                            .iter()
+                            .position(|&n| n == block.node)
+                            .is_some_and(|i| form_button(self.dom, i))
                         && !self.page.controls[index].icon_only
                         && !self.page.controls[index].name.is_empty() =>
                 {
@@ -4573,6 +4579,28 @@ fn editor_box(dom: &Dom, i: usize) -> Option<Rect> {
     None
 }
 
+/// Whether `i` is a form's button (an `<input>` button, or a `<button>`
+/// in a form): drawn as a button, never as words among words.
+fn form_button(dom: &Dom, i: usize) -> bool {
+    if dom.name[i] == "INPUT" {
+        return true;
+    }
+    if dom.name[i] != "BUTTON" {
+        return false;
+    }
+    let mut at = dom.parent[i];
+    while let Ok(p) = usize::try_from(at) {
+        if p >= dom.name.len() {
+            break;
+        }
+        if dom.name[p] == "FORM" {
+            return true;
+        }
+        at = dom.parent[p];
+    }
+    false
+}
+
 /// The first text node under `i` the page shows: whose colour and weight
 /// its words are drawn in.
 fn first_text(dom: &Dom, i: usize) -> Option<usize> {
@@ -4605,7 +4633,16 @@ fn placeholder_of_sibling_box(dom: &Dom, i: usize) -> bool {
         if s == i || dom.kind[s] != 1 {
             return false;
         }
-        let text_box = matches!(dom.name[s].as_str(), "INPUT" | "TEXTAREA")
+        let typed = dom.name[s] == "INPUT"
+            && matches!(
+                dom.attr(s, "type")
+                    .unwrap_or("text")
+                    .to_ascii_lowercase()
+                    .as_str(),
+                "text" | "search" | "email" | "url" | "tel" | "password" | "number" | ""
+            );
+        let text_box = typed
+            || dom.name[s] == "TEXTAREA"
             || dom
                 .attr(s, "role")
                 .is_some_and(|r| r.eq_ignore_ascii_case("textbox"))
