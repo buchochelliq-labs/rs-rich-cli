@@ -863,6 +863,93 @@ fn paragraphs_keep_a_blank_row_between_them_and_a_quote_its_indent() {
     );
 }
 
+/// A page's tab bar (`Read`, `Edit`, `View history`, then `Save` a
+/// little lower) and a masthead whose logo is a two-row picture named
+/// longer than its box. Chrome's boxes are a little narrower than the
+/// terminal's cells for the same words.
+fn runs() -> noctiluca::model::SourcePage {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/runs.html",
+        "Runs fixture",
+        960.0,
+        400.0,
+    );
+    let body = p.body();
+    let bar = p.element(
+        body,
+        "UL",
+        &[],
+        &[("display", "flex")],
+        Some(Rect::new(700.0, 134.0, 260.0, 32.0)),
+    );
+    for (name, x, w) in [
+        ("Read", 707.0, 33.0),
+        ("Edit", 757.0, 24.0),
+        ("View history", 797.0, 75.0),
+    ] {
+        let item = p.element(
+            bar,
+            "LI",
+            &[],
+            &[("display", "list-item")],
+            Some(Rect::new(x, 134.0, w, 32.0)),
+        );
+        let a = p.element(
+            item,
+            "A",
+            &[("href", "#tab")],
+            &[("display", "inline-flex")],
+            Some(Rect::new(x, 134.0, w, 32.0)),
+        );
+        p.text(a, name, Rect::new(x, 142.0, w, 16.0));
+    }
+    let save = p.element(
+        body,
+        "A",
+        &[("href", "#save")],
+        &[("display", "inline")],
+        Some(Rect::new(896.0, 150.0, 32.0, 16.0)),
+    );
+    p.text(save, "Save", Rect::new(896.0, 150.0, 32.0, 16.0));
+    p.image(
+        body,
+        "logo.svg",
+        "British Broadcasting Corporation",
+        Rect::new(410.0, 20.0, 140.0, 40.0),
+    );
+    noctiluca::model::build_source(&p.snapshot(), &mut Revisions::new())
+}
+
+#[test]
+fn a_short_run_of_text_and_a_logos_name_are_not_split_over_rows() {
+    let source = runs();
+    let lines: Vec<String> =
+        noctiluca::__private::layout::project_source(&source, 120, (8.0, 18.0), &Marks::default())
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect();
+    // `View history` keeps its words on one row: `Save`, a short text
+    // with free cells after it, moves along a cell.
+    let row = lines
+        .iter()
+        .find(|l| l.contains("Read"))
+        .unwrap_or_else(|| panic!("{lines:#?}"));
+    assert!(row.contains("View history Save"), "{lines:#?}");
+    // The logo's name is one row, cut with `…` to its box.
+    let logo: Vec<&String> = lines.iter().filter(|l| l.contains("British")).collect();
+    assert_eq!(logo.len(), 1, "{lines:#?}");
+    assert!(logo[0].contains("British Broadcast"), "{lines:#?}");
+    assert!(
+        !lines
+            .iter()
+            .any(|l| l.trim_start().starts_with("Broadcasting")),
+        "{lines:#?}"
+    );
+}
+
 #[test]
 fn stacked_pictures_keep_one_blank_row_between_them() {
     // Three panels' pictures one under another: 4 pixels apart, 10 apart

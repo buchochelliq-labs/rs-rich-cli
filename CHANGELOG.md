@@ -509,6 +509,17 @@ fields, and the new rules are additions.
   quarter of its width or less (a quote, a list, a note) keeps the
   indent; not a text beside a float, which goes on at the whole width
   under it.
+- **A short run of text keeps its words on one row.** A text Chrome set
+  on one line, of a quarter of the screen or less (32 cells at most: a
+  tab's `View history`, a date, a category's `Grand Theft Auto VI`),
+  takes the cells its whole text needs where they are free at its right,
+  and a short text after it with free cells past it moves along a cell;
+  it no longer wraps its last word onto a row of its own. It takes no
+  cells from a text or a picture beside it, never starts left of its
+  box, and where there is no room it wraps as before: it is never cut.
+- **A logo's name is one row.** A small picture's name that its rows
+  cannot hold whole is one row cut with `…` (`British Broadcast…`), not
+  its first words over its rows (`British` over `Broadcasting…`).
 - **A picture's stand-in label reads on the page's backdrop.** Text
   with no colour of its own (an avatar's name standing in its box) takes
   black or white, whichever reads on the backdrop the page owns, not the

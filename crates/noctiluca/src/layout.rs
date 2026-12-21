@@ -1302,18 +1302,19 @@ fn picture_lines(
     {
         vec![crate::clean::truncate(media.alt.trim(), width)]
     } else {
-        // A small picture's name is the picture: as much as its rows hold.
-        let mut alt: Vec<String> = wrap(&[Span::new(media.alt.clone(), "")], width, &[], &[])
+        // A small picture's name is the picture: over its rows when they
+        // hold all of it, else one row cut with `…` (a logo's long name
+        // in a two-row box: `British Broadcast…`, not `British` over
+        // `Broadcasting…`, which reads as a label split over rows).
+        let alt: Vec<String> = wrap(&[Span::new(media.alt.clone(), "")], width, &[], &[])
             .iter()
             .map(Line::plain)
             .collect();
         if alt.len() > rows {
-            alt.truncate(rows);
-            if let Some(last) = alt.last_mut() {
-                *last = crate::clean::truncate(&format!("{last}…"), width);
-            }
+            vec![crate::clean::truncate(media.alt.trim(), width)]
+        } else {
+            alt
         }
-        alt
     };
     let first = (rows - alt.len().min(rows)) / 2;
     // A small picture shown as its name ([`name_reads`]) is its name and
@@ -1386,6 +1387,10 @@ fn narrow_placeholder(line: &mut Line, cells: usize) {
         last.text.pop();
     }
 }
+
+/// A short run of text ([`Item::run`]) is at most this many cells (and a
+/// quarter of the screen): a tab's name, a date, a logo's words.
+const RUN_CELLS: usize = 32;
 
 /// A box Chrome put at least this many rows (of the terminal's cell
 /// height) under the one above it is set apart from it (a paragraph's
@@ -1749,6 +1754,12 @@ struct Item {
     /// `…` to keep its row's boxes on one row. (Not an icon button named
     /// in words, whose box is a few cells: that one moves whole.)
     shrinks: bool,
+    /// A short text Chrome set on one line (a tab's `View history`, a
+    /// byline's date, a logo's name): it takes the cells its whole text
+    /// needs where there are any free beside it ([`min_cells`]), rather
+    /// than wrap a word onto a row of its own. Where there are none, it
+    /// wraps as before: unlike a face, it is never cut.
+    run: bool,
     /// A table cell's row (the table's node, the row's index): the
     /// cells of a row start on one terminal row.
     row: Option<(crate::engine::NodeId, usize)>,
@@ -1867,6 +1878,7 @@ fn project_part(
             one_line: false,
             whole: false,
             shrinks: false,
+            run: false,
             row: None,
             caption: None,
             editor: None,
@@ -1988,6 +2000,7 @@ fn project_part(
             one_line: false,
             whole: false,
             shrinks: false,
+            run: false,
             row: None,
             caption: None,
             editor: None,
@@ -2028,6 +2041,7 @@ fn project_part(
                 one_line: false,
                 whole: false,
                 shrinks: false,
+                run: false,
                 row: None,
                 caption: None,
                 editor: None,
@@ -2189,6 +2203,7 @@ fn project_part(
                     one_line: false,
                     whole: false,
                     shrinks: false,
+                    run: false,
                     row: None,
                     caption: None,
                     editor: None,
@@ -2253,6 +2268,7 @@ fn project_part(
                         one_line: false,
                         whole: false,
                         shrinks: false,
+                        run: false,
                         row: None,
                         caption: None,
                         editor: None,
@@ -2347,6 +2363,7 @@ fn project_part(
                     one_line: false,
                     whole: false,
                     shrinks: false,
+                    run: false,
                     row: None,
                     caption,
                     editor: None,
@@ -2398,6 +2415,7 @@ fn project_part(
                     one_line: false,
                     whole: false,
                     shrinks: false,
+                    run: false,
                     row: None,
                     caption: None,
                     editor: Some((*index, first, Vec::new())),
@@ -2521,6 +2539,7 @@ fn project_part(
                     one_line: false,
                     whole: false,
                     shrinks: false,
+                    run: false,
                     row: None,
                     caption: None,
                     editor: None,
@@ -2586,6 +2605,14 @@ fn project_part(
                         grounded(spans(&block.runs, base, page, marks)),
                         first,
                     ));
+                }
+                for item in &mut items[made..] {
+                    let Some((spans, first)) = &item.wrap else {
+                        continue;
+                    };
+                    let need: usize = first.iter().chain(spans).map(|s| cell_len(&s.text)).sum();
+                    item.run =
+                        item.bottom - item.top <= 1.5 * ch && need <= (columns / 4).min(RUN_CELLS);
                 }
                 if matches!(kind, BlockKind::Paragraph | BlockKind::Heading(_)) {
                     let heading = matches!(kind, BlockKind::Heading(_));
@@ -3577,7 +3604,14 @@ fn project_part(
         let Some((spans, first)) = &items[n].wrap else {
             continue;
         };
-        let want = min_cells(&items[n], first, spans).min(columns);
+        // (A short run takes its whole text's cells at its right only: it
+        // does not start left of its box.)
+        let want = if items[n].whole {
+            min_cells(&items[n], first, spans)
+        } else {
+            min_content(first, spans)
+        }
+        .min(columns);
         let (top, bottom, x0, x1) = placed[n];
         if x1 - x0 >= want {
             continue;
@@ -3630,6 +3664,28 @@ fn project_part(
                     == 1;
             let mut end = x0 + want;
             if end > columns {
+                // (A short run that is no label moves left only into
+                // cells nothing on its rows claims.)
+                let free = if items[n].run && !label {
+                    placed
+                        .iter()
+                        .enumerate()
+                        .filter(|&(m, &(t, b, _, m1))| {
+                            m != n && t < bottom - 0.5 && top < b - 0.5 && m1 <= x0
+                        })
+                        .map(|(_, &(_, _, _, m1))| m1 + 1)
+                        .max()
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+                // Without room for the whole run there, it wants its
+                // longest word only, as any text.
+                let want = if columns - free.min(columns) < want {
+                    min_content(first, spans).min(columns)
+                } else {
+                    want
+                };
                 x0 = columns - want;
                 end = columns;
                 // A whole face moved left takes its cells from the text
@@ -3662,20 +3718,42 @@ fn project_part(
             }
             // What starts in the cells it takes, on its rows, and what
             // each can give: its new first column.
+            // A short run that is not a label takes only free cells: a
+            // text beside it (a column of its own) keeps its width, and a
+            // picture its cells; a short text after it with free cells
+            // past it moves along.
+            let run_only = items[n].run && !label;
             let mut moves: Vec<(usize, usize)> = Vec::new();
+            // Texts that move along whole, a run's next word (`Save`
+            // after `View history`): their box keeps its width.
+            let mut along: Vec<usize> = Vec::new();
             for m in 0..items.len() {
                 let (t, b, m0, m1) = placed[m];
                 if m == n || t >= bottom - 0.5 || top >= b - 0.5 || m0 < x1 || m0 > end {
                     continue;
                 }
                 let start = end + 1;
+                // The cells free after it on its rows.
+                let room = placed
+                    .iter()
+                    .enumerate()
+                    .filter(|&(o, &(ot, ob, o0, _))| {
+                        o != m && o != n && ot < b - 0.5 && t < ob - 0.5 && o0 >= m1
+                    })
+                    .map(|(_, &(_, _, o0, _))| o0.saturating_sub(1))
+                    .min()
+                    .unwrap_or(columns);
                 let gives = match (&items[m].wrap, items[m].media) {
-                    (Some((spans, first)), _) => {
-                        !items[m].one_line && m1 >= start + min_content(first, spans)
+                    (Some((spans, first)), _) if !items[m].one_line => {
+                        let shrinks = !run_only && m1 >= start + min_content(first, spans);
+                        if !shrinks && items[m].run && m1 + (start - m0) <= room {
+                            along.push(m);
+                        }
+                        shrinks || along.contains(&m)
                     }
                     // A picture gives a few cells of its width; a small
                     // one (an icon, a badge) moves along whole.
-                    (None, Some((_, _, cols))) => {
+                    (None, Some((_, _, cols))) if !run_only => {
                         let taken = start - m0;
                         cols.min(m1 - m0) >= (3 * taken).max(8) + taken
                             || (m1 - m0 <= 4 && m1 + taken <= columns)
@@ -3692,7 +3770,9 @@ fn project_part(
                 if start <= end + 1 && placed[m].2 <= end {
                     let start = end + 1;
                     let taken = start - placed[m].2;
-                    if items[m].media.is_some() && placed[m].3 - placed[m].2 <= 4 {
+                    if along.contains(&m)
+                        || items[m].media.is_some() && placed[m].3 - placed[m].2 <= 4
+                    {
                         items[m].x1 += taken;
                         placed[m].3 += taken;
                     } else if let Some((_, _, cols)) = &mut items[m].media {
@@ -5076,7 +5156,7 @@ fn gutter_rows(items: &mut [Item], page: &Page, ch: f64) {
 /// The fewest cells `item` needs: its whole face when that is never
 /// split ([`Item::whole`]), else its longest word ([`min_content`]).
 fn min_cells(item: &Item, first: &[Span], spans: &[Span]) -> usize {
-    if item.whole {
+    if item.whole || item.run {
         first.iter().chain(spans).map(|s| cell_len(&s.text)).sum()
     } else {
         min_content(first, spans)
