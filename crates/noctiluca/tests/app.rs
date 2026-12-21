@@ -1914,3 +1914,63 @@ fn a_rich_text_editor_is_a_field_to_type_a_draft_in_that_never_posts() {
         );
     }
 }
+
+/// Open form.html's Mirror select in its box over the projection, from
+/// its hint.
+fn open_mirror_box(driver: &mut Driver) {
+    wait_for(driver, "First mirror");
+    driver.press("f");
+    wait_for(driver, "hints");
+    let label = hint_before(driver, "Mirror");
+    for key in label.chars() {
+        driver.press(&key.to_string());
+    }
+    wait_for(driver, "The \"Mirror\" select");
+}
+
+#[test]
+fn an_option_shown_by_the_arrows_then_picked_in_the_list_is_applied() {
+    // Down shows "Second mirror"; Space opens the list on it, and Enter
+    // there picks it: it is applied, though the field showed it already.
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver =
+        app(Box::new(engine), projection(Config::default(), "form.html")).driver(100, 40);
+    open_mirror_box(&mut driver);
+    driver.press("down");
+    wait_for(&mut driver, "Second mirror");
+    driver.press("space");
+    wait_for(&mut driver, "Unavailable mirror");
+    driver.press("enter");
+    let chosen = wait_action(&state, "choice", &mut driver, |a| {
+        matches!(a, PageAction::SelectOption { .. })
+    });
+    assert!(
+        matches!(chosen, PageAction::SelectOption { option: 199, .. }),
+        "{chosen:?}"
+    );
+}
+
+#[test]
+fn a_selects_box_and_its_open_list_both_close_when_the_page_is_replaced() {
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver =
+        app(Box::new(engine), projection(Config::default(), "form.html")).driver(100, 40);
+    open_mirror_box(&mut driver);
+    // Nothing shown to apply: Enter opens the list.
+    driver.press("enter");
+    wait_for(&mut driver, "Unavailable mirror");
+    state.lock().unwrap().go("second.html");
+    wait_for(&mut driver, "The second page");
+    settle_for(&mut driver, Duration::from_millis(200));
+    let text = screen(&driver);
+    assert!(
+        !text.contains("Unavailable mirror"),
+        "the list stayed:\n{text}"
+    );
+    assert!(
+        !text.contains("The \"Mirror\" select"),
+        "the box stayed:\n{text}"
+    );
+}
