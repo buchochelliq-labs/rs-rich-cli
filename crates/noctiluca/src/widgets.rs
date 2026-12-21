@@ -14,6 +14,12 @@
 //! commit as a conflict if the page changed the value meanwhile. A change
 //! the page makes under an edited draft marks the field in conflict, and
 //! never overwrites what was typed. Ctrl+R takes the page's value.
+//!
+//! A select is chosen the same way: a page's select can do anything when
+//! its value changes (a sort control reloads the page), so the arrows and
+//! letters only show another option, and Enter applies it (Esc puts the
+//! page's back). Its menu (Enter or Space with nothing to apply, or a
+//! click) applies the option picked in it, as a browser's open list does.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -102,6 +108,12 @@ pub struct WebControl {
     /// An action is on its way: the widget does not follow the page until
     /// it is answered.
     pub pending: Cell<bool>,
+    /// A select shows an option the arrows or letters reached, not yet
+    /// applied: it does not follow the page until Enter or Esc.
+    pub choosing: Cell<bool>,
+    /// Writes of `key` made here to show an option, not to apply one:
+    /// its watcher passes over them.
+    pub shown_writes: Cell<u32>,
     /// The widget's node, to focus it.
     pub widget: Cell<Option<rich_intuituive::NodeId>>,
 }
@@ -121,6 +133,8 @@ impl WebControl {
             draft: RefCell::new(DraftField::new(value, control.state_revision)),
             status: signal(String::new()),
             pending: Cell::new(false),
+            choosing: Cell::new(false),
+            shown_writes: Cell::new(0),
             widget: Cell::new(None),
         }
     }
@@ -168,7 +182,7 @@ impl WebControl {
                     .is_some_and(|c| c.checked == Some(Check::On))
             })
         };
-        if self.key.get_untracked() != key {
+        if !self.choosing.get() && self.key.get_untracked() != key {
             self.key.set(key);
         }
         if control.role == Role::Slider
@@ -225,6 +239,96 @@ fn act(browser: Browser, web: &Rc<WebControl>, node: NodeId, intent: Intent, cx:
         }
         browser.refresh_controls();
     });
+}
+
+/// What the line beside a select says while it shows an option not
+/// applied.
+const CHOOSING: &str = "[muted]● Enter applies · Esc puts it back[/]";
+
+/// Show option `key` in a select, not applying it: it is a choice to
+/// apply when it is not the page's own (`applied`).
+fn show_option(web: &WebControl, key: Option<NodeId>, applied: Option<NodeId>) {
+    if web.key.get_untracked() != key {
+        web.shown_writes.set(web.shown_writes.get() + 1);
+        web.key.set(key);
+    }
+    let choosing = key != applied;
+    web.choosing.set(choosing);
+    web.status.set(if choosing {
+        CHOOSING.into()
+    } else {
+        String::new()
+    });
+}
+
+/// A key on a select (`node`), before the select has it: whether it was
+/// used. Up and Down show the option before or after the one shown (a
+/// disabled one passed by, staying at the ends), a letter the next that
+/// starts with it; Enter applies the option shown, Esc puts the page's
+/// back. With nothing shown to apply, Enter and Esc are the select's and
+/// the box's own (its menu; closing).
+fn choose_key(
+    browser: Browser,
+    web: &Rc<WebControl>,
+    node: NodeId,
+    key: rich_intuituive::interact::Key,
+    cx: &mut Ctx,
+) -> bool {
+    use rich_intuituive::interact::KeyCode;
+    if key.modifiers.ctrl || key.modifiers.alt {
+        return false;
+    }
+    let Some(control) = browser.page.with_untracked(|p| control_of(p, node)) else {
+        return false;
+    };
+    if control.disabled || web.pending.get() {
+        return false;
+    }
+    let options = &control.options;
+    let applied = options.iter().find(|o| o.selected).map(|o| o.key);
+    let shown = web.key.get_untracked();
+    let at = shown.and_then(|k| options.iter().position(|o| o.key == k));
+    match key.code {
+        KeyCode::Up | KeyCode::Down => {
+            let order: Vec<usize> = if key.code == KeyCode::Down {
+                (at.map_or(0, |a| a + 1)..options.len()).collect()
+            } else {
+                (0..at.unwrap_or(options.len())).rev().collect()
+            };
+            if let Some(&to) = order.iter().find(|&&i| !options[i].disabled) {
+                show_option(web, Some(options[to].key), applied);
+            }
+            true
+        }
+        KeyCode::Char(c) if !c.is_whitespace() => {
+            let c: String = c.to_lowercase().collect();
+            let count = options.len();
+            let from = at.map_or(0, |a| a + 1);
+            let found = (0..count).map(|k| (from + k) % count).find(|&i| {
+                !options[i].disabled && options[i].label.trim_start().to_lowercase().starts_with(&c)
+            });
+            match found {
+                Some(to) => {
+                    show_option(web, Some(options[to].key), applied);
+                    true
+                }
+                None => false,
+            }
+        }
+        KeyCode::Enter if web.choosing.get() => {
+            web.choosing.set(false);
+            web.status.set(String::new());
+            if let Some(option) = shown {
+                act(browser, web, node, Intent::Select { option }, cx);
+            }
+            true
+        }
+        KeyCode::Escape if web.choosing.get() => {
+            show_option(web, applied, applied);
+            true
+        }
+        _ => false,
+    }
 }
 
 /// The widget of the controls `nodes` (one, or a group of radios).
@@ -367,6 +471,14 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
             };
             let web2 = web.clone();
             on_write(web.key, move |key, cx| {
+                // An option the arrows showed: nothing to apply yet.
+                if web2.shown_writes.get() > 0 {
+                    web2.shown_writes.set(web2.shown_writes.get() - 1);
+                    return;
+                }
+                // Picked in the menu (or clicked): applied now.
+                web2.choosing.set(false);
+                web2.status.set(String::new());
                 let Some(key) = key else { return };
                 let Some(now) = browser.page.with_untracked(|p| control_of(p, first)) else {
                     return;
@@ -386,6 +498,8 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                     cx,
                 );
             });
+            let status = web.status;
+            let web3 = web.clone();
             row([
                 caption(&name),
                 // As wide as a field, not the whole row: its arrow stays
@@ -394,8 +508,11 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                     .disabled_when(disabled)
                     .flex(1)
                     .max_size(SELECT_CELLS),
-                label("").flex(1),
+                text(move || status.get()).flex(1),
             ])
+            // Seen before the select: the keys that only show an option.
+            .previews_keys()
+            .on_any_key(move |cx, key| choose_key(browser, &web3, first, key, cx))
         }
         Role::Slider => {
             let (min, max) = (control.min.unwrap_or(0.0), control.max.unwrap_or(100.0));
@@ -590,6 +707,11 @@ thread_local! {
     /// Whether a field's box is open over the page (a hint on a field
     /// opens one in the projection): a search box's Enter closes it.
     pub(crate) static FIELD_POPUP: Cell<bool> = const { Cell::new(false) };
+    /// Whether the box of a control with no text of its own (a select,
+    /// a slider) is open over the page: when the page is replaced under
+    /// it (a select that sorts reloads the page), its control is gone, and
+    /// it closes rather than show an empty value.
+    pub(crate) static CHOICE_POPUP: Cell<bool> = const { Cell::new(false) };
 }
 
 /// How a hint or a reason names a control.
