@@ -2205,7 +2205,8 @@ fn project_part(
         // A short text inside a picture whose pixels are Chrome's own of
         // its box is in those pixels already (a duration badge over a
         // thumbnail): drawn again, it stood over its own picture a few
-        // pixels off. (A link's words too: the thumbnail's link holds
+        // pixels off. Without pictures the text is all there is, so it
+        // stays. (A link's words too: the thumbnail's link holds
         // them, and the picture and the title still take its hint.)
         if matches!(block.kind, BlockKind::Paragraph)
             && block.rect.height <= 1.5 * ch
@@ -2213,7 +2214,8 @@ fn project_part(
             && pictured.iter().any(|&m| {
                 let media = &page.media[m];
                 let r = media.rect;
-                media.captured
+                marks.pictures
+                    && media.captured
                     && media.picture.is_some()
                     && block.rect.width <= r.width / 3.0
                     && block.rect.x >= r.x - 0.5
@@ -4777,7 +4779,7 @@ fn project_part(
         // A picture of Chrome's pixels shows the text already (a
         // duration over a thumbnail): drawn again in its cells, it stood
         // over its own picture a few pixels off.
-        if media.captured && media.picture.is_some() {
+        if marks.pictures && media.captured && media.picture.is_some() {
             continue;
         }
         let line = cut_line(first, spans, region.cols);

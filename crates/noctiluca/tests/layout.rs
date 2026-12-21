@@ -4566,7 +4566,7 @@ fn a_duration_over_a_captured_thumbnail_is_drawn_once() {
     // its cells too stood over its own picture a few pixels off ("0:00"
     // twice). Over a picture read from its file, the text is drawn.
     use noctiluca::__private::layout::project;
-    for captured in [false, true] {
+    for (captured, pictures) in [(false, true), (true, true), (true, false)] {
         let mut page = page("overlays");
         let m = page
             .media
@@ -4577,14 +4577,19 @@ fn a_duration_over_a_captured_thumbnail_is_drawn_once() {
             image::DynamicImage::new_rgba8(40, 20),
         )));
         page.media[m].captured = captured;
-        let projection = project(&page, 100, (8.0, 18.0), &captions());
+        let marks = Marks {
+            pictures,
+            ..captions()
+        };
+        let projection = project(&page, 100, (8.0, 18.0), &marks);
         let text: String = projection
             .lines
             .iter()
             .map(Line::plain)
             .collect::<Vec<_>>()
             .join("\n");
-        assert_eq!(text.contains("1:02:33"), !captured, "{text}");
+        // Without pictures the duration is all there is of it: it stays.
+        assert_eq!(text.contains("1:02:33"), !(captured && pictures), "{text}");
         // The other overlays stay.
         assert!(text.contains("LIVE"), "{text}");
     }
@@ -4598,7 +4603,7 @@ fn a_links_duration_inside_a_captured_thumbnail_is_drawn_once() {
     // pixels that shows it already.
     use noctiluca::__private::engine::Rect;
     use noctiluca::__private::testing::PageBuilder;
-    for captured in [false, true] {
+    for (captured, pictures) in [(false, true), (true, true), (true, false)] {
         let mut p = PageBuilder::new(
             "file:///noctiluca/fixtures/thumbs.html",
             "Thumbs",
@@ -4631,11 +4636,15 @@ fn a_links_duration_inside_a_captured_thumbnail_is_drawn_once() {
             image::DynamicImage::ImageRgba8(img),
         )));
         page.media[0].captured = captured;
-        let text = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        let marks = Marks {
+            pictures,
+            ..Marks::default()
+        };
+        let text = projection(&page, 120, (8.0, 18.0), &marks)
             .iter()
             .map(Line::plain)
             .collect::<Vec<_>>()
             .join("\n");
-        assert_eq!(text.contains("2:29"), !captured, "{text}");
+        assert_eq!(text.contains("2:29"), !(captured && pictures), "{text}");
     }
 }
