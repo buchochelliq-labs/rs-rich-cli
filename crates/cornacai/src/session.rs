@@ -555,7 +555,9 @@ impl Session {
     fn push_tool(&self, call: ToolCall) {
         let id = call.tool_call_id.0.clone();
         let call = signal(call);
-        self.tools.update(|tools| drop(tools.insert(id, call)));
+        self.tools.update(|tools| {
+            tools.insert(id, call);
+        });
         self.push(Entry::Tool {
             call,
             open: signal(false),
