@@ -14,11 +14,11 @@
          2. Glow    │    Back (Nothing to go back to.)                      H  │                   ┃
                     │    Forward                                            L  │                   ┃
          │ The sea w│    Reload                                             R  │                   ┃
-                    │    Next tab (One tab is open.)                      g/t  │                   ┃
-         ▏glow = tou│    Previous tab (One tab is open.)                  g/T  │                   ┃
-         ▏sleep()   │    Close this tab (One tab is open.)                g/x  │                   ┃
-                    │    Reopen the tab closed last (No tab was closed.)  g/u  │                   ┃
-         Sizes      │    Tabs                                             g/l  │                   ┃
+                    │    Next tab (One tab is open.)                       gt  │                   ┃
+         ▏glow = tou│    Previous tab (One tab is open.)                   gT  │                   ┃
+         ▏sleep()   │    Close this tab (One tab is open.)                 gx  │                   ┃
+                    │    Reopen the tab closed last (No tab was closed.)   gu  │                   ┃
+         Sizes      │    Tabs                                              gl  │                   ┃
          Name      ││    Find in page                                       /  │                   ┃
          ──────────┼│   47/47 · ↑↓ move · enter run · esc close                │                   ┃
          Noctiluca │╰──────────────────────────────────────────────────────────╯                   ┃

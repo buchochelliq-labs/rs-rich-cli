@@ -2699,7 +2699,7 @@ video fps=None kitty=false repeat=None audio=false
 24: Show
 25: Type("noctiluca --images sixel https://fixture.example/media-grid.html")
 26: Key { key: Enter, count: 1 }
-27: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*PAUSED"), timeout: Some(60s) }
+27: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*play\\/pause"), timeout: Some(60s) }
 28: Sleep(1s)
 29: Screenshot("watch")
 30: Type("p")
@@ -3002,7 +3002,7 @@ video fps=None kitty=false repeat=None audio=false
 26: Show
 27: Type("noctiluca --images sixel https://fixture.example/news.html")
 28: Key { key: Enter, count: 1 }
-29: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*PAUSED"), timeout: Some(60s) }
+29: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*play\\/pause"), timeout: Some(60s) }
 30: Sleep(1s)
 31: Screenshot("news")
 32: Type("p")
