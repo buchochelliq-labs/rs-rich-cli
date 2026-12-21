@@ -3,7 +3,37 @@
 Status: handoff note, updated when a session ends mid-round. The loop and its
 rules are in [the demo gaps](intuituive-demo-gaps.md).
 
-## Where things stand (2026-12-20)
+## Where things stand (2026-12-21)
+
+- **0.1.1 is in release.** Every item of
+  [the overhaul](../plans/1.0.0.md#the-flagship-apps-overhaul-011) is
+  merged: Tide (#1019), both apps on the theme (#1024), Cornacai's audit
+  (#1017), and Noctiluca's projection, pixels, tabs, interaction and look
+  faults (#1018, #1020 to #1022, #1025 to #1027, #1029); four tests that
+  failed under load fixed (#1028). The release PR, on
+  `claude/release-0.1.1`, changes no version (all 21 crates and `rs-rich`
+  on PyPI were at 0.1.1 already) and adds
+  [the release notes](../releases/0.1.1.md), the CHANGELOG's heading, the
+  plan's items marked, and 0.1.2's new item (Noctiluca checked against
+  real sites in CI).
+- **`main` is red** since 2026-12-21: macOS (Cornacai's
+  `a_long_conversation_shows_its_end` timed out) and the nightly fuzz
+  (`noctiluca_model`, an overflow at `noctiluca/src/layout.rs`). Both are
+  fixed on `claude/main-ci-red`, which should merge before the tag; the
+  release PR's CI may show the same macOS failure until it does.
+- **Before the tag**, for the maintainer: walk Noctiluca's real-site
+  checklist on their own machine (the cloud walk of 2026-12-20 could not
+  reach a video watch page) and make the Cornacai run with a real agent;
+  both are open sections in the notes. CI on the release PR, and its line
+  in the notes' "Release test".
+- **After the merge:** `python3 .github/rab/scripts/release.py tag` on
+  `main`, with the maintainer's go-ahead; then the publication notes,
+  0.1.1's line in `docs-versions.toml`, the date of the fuzz clock in
+  [the fuzzing design](fuzzing.md#the-four-week-clock) once a night is
+  clean, and the commit that opens the next versions (0.1.2, stage 4's
+  hardening, about 13 January 2027).
+
+## Where things stood (2026-12-20)
 
 - **0.1.0 is published** (21 crates and `rs-rich` 0.1.0 on PyPI from
   `main` at `778433b1`, `release-0.1.0`, on 2026-12-09, by one run on
