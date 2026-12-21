@@ -9,6 +9,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca: a long page is fast again
+
+- A check added in 0.1.1's render fixes (a placeholder a page draws over
+  a text box beside it) looked through every element's siblings for a
+  text box, so a list of thousands of rows cost millions of steps: a
+  4,000-row page's test went from 1.4 s to about 5 s and timed out on
+  macOS. Each element's text-box children are now found once per page.
+
 ### Noctiluca: the organisation's sites and GitHub (0.1.2)
 
 Walked against the organisation's own sites (its home, the docs site with
