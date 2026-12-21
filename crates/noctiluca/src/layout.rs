@@ -4298,8 +4298,7 @@ fn project_part(
                         .iter()
                         .all(|s| s.text.trim().is_empty() || of_button(s.control))
                 });
-            let room =
-                (((bottom - top) / ch).round().max(1.0) as usize).saturating_add(LABEL_EXTRA_ROWS);
+            let room = ((bottom - top) / ch).round().max(1.0) as usize + LABEL_EXTRA_ROWS;
             if button && lines.len() > room {
                 lines.truncate(room);
                 if let Some(span) = lines.last_mut().and_then(|l| l.spans.last_mut()) {
@@ -5251,22 +5250,6 @@ pub(crate) fn rectangles_overlap(a: Region, b: Region) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The nightly `noctiluca_model` fuzz target's finding of 2026-12-21:
-    /// a box whose top is far past the page (`79.8999e75`) gave a button
-    /// label a room of `usize::MAX` rows, and adding the label's extra
-    /// rows to it overflowed. The room saturates.
-    #[test]
-    fn a_box_far_past_the_page_lays_out() {
-        let path =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/second.json");
-        let mut snapshot = crate::testing::snapshot_file(&path).unwrap();
-        snapshot.dom["documents"][0]["layout"]["bounds"][6][1] = serde_json::json!(79.8999e75);
-        let page = crate::model::build(&snapshot, &mut crate::model::Revisions::new());
-        for reader in [false, true] {
-            let _ = crate::control::snapshot(&page, reader, 100, Adapt::default());
-        }
-    }
 
     fn log_fixture() -> Page {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

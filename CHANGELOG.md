@@ -292,10 +292,6 @@ Kitty's shared-memory transmission for cheaper video frames.
     than a `u32` holds overflowed an addition (a panic with overflow
     checks). The hue wraps, as an angle does; every other colour is
     unchanged.
-  - **noctiluca** (found the first night after the fixes above, on
-    2026-12-21): a box whose top is far past the page (`79.8999e75`) made
-    the projection's room for a button's label overflow (a panic with
-    overflow checks). The room saturates.
 
 ### Cornacai and Noctiluca on the theme system
 
