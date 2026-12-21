@@ -9,7 +9,10 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
-use noctiluca::__private::engine::HistoryStep;
+use noctiluca::__private::engine::{
+    EngineEvent, Format, Frame, HistoryStep, LiveRead, Metrics, NodeId, PageAction, Playback, Rect,
+    TabId,
+};
 use noctiluca::__private::tab::{Command, Intent, Refusal, Tab, Update};
 use noctiluca::__private::url::file_url;
 use noctiluca::cdp::{ChromeBackend, ChromeOptions};
@@ -789,6 +792,239 @@ fn a_hung_page_holds_the_tabs_periodic_calls_only_for_the_short_wait() {
     assert!(asked.elapsed() <= PERIODIC + Duration::from_secs(1));
 }
 
+/// What the tab asked of its engine, in order: the calls that take a
+/// still, the frames it took, each turn of its loop, and the readings out
+/// on its reader's thread. One list over both threads, so its order is
+/// the order they happened in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Call {
+    /// A turn of the tab's loop began (it looks at the engine's state once
+    /// a turn).
+    Turn,
+    /// A screencast frame taken.
+    Frame,
+    /// A still: the image-ready check, its wake, the file read, Chrome's
+    /// pixels of its box.
+    Ready,
+    Wake,
+    FileRead,
+    Capture,
+    /// A reading began and ended on the reader's thread.
+    ReadOn,
+    ReadOff,
+}
+
+type Calls = Arc<std::sync::Mutex<Vec<Call>>>;
+
+fn note(calls: &Calls, call: Call) {
+    calls.lock().unwrap().push(call);
+}
+
+/// Chrome, with the calls above noted.
+struct Watched {
+    inner: ChromeBackend,
+    calls: Calls,
+}
+
+struct WatchedReader {
+    inner: Box<dyn noctiluca::__private::engine::PageReader>,
+    calls: Calls,
+}
+
+impl noctiluca::__private::engine::PageReader for WatchedReader {
+    fn snapshot(&mut self) -> std::io::Result<noctiluca::__private::engine::PageSnapshot> {
+        note(&self.calls, Call::ReadOn);
+        let read = self.inner.snapshot();
+        note(&self.calls, Call::ReadOff);
+        read
+    }
+    fn playback(
+        &mut self,
+        node: noctiluca::__private::engine::NodeId,
+    ) -> std::io::Result<noctiluca::__private::engine::Playback> {
+        self.inner.playback(node)
+    }
+}
+
+impl noctiluca::__private::Sealed for Watched {}
+impl noctiluca::__private::engine::Engine for Watched {
+    fn resize(&mut self, columns: u16, rows: u16) -> std::io::Result<()> {
+        self.inner.resize(columns, rows)
+    }
+    fn open(&mut self, tab: TabId, url: &str) -> std::io::Result<()> {
+        self.inner.open(tab, url)
+    }
+    fn new_tab(&mut self, url: &str) -> std::io::Result<TabId> {
+        self.inner.new_tab(url)
+    }
+    fn close_tab(&mut self, tab: TabId) -> std::io::Result<()> {
+        self.inner.close_tab(tab)
+    }
+    fn history(&mut self, tab: TabId, step: HistoryStep) -> std::io::Result<()> {
+        self.inner.history(tab, step)
+    }
+    fn state(&self, tab: TabId) -> rich_embed::PageState {
+        note(&self.calls, Call::Turn);
+        self.inner.state(tab)
+    }
+    fn snapshot(
+        &mut self,
+        tab: TabId,
+    ) -> std::io::Result<noctiluca::__private::engine::PageSnapshot> {
+        self.inner.snapshot(tab)
+    }
+    fn reader(&mut self, tab: TabId) -> Option<Box<dyn noctiluca::__private::engine::PageReader>> {
+        let inner = self.inner.reader(tab)?;
+        Some(Box::new(WatchedReader {
+            inner,
+            calls: self.calls.clone(),
+        }))
+    }
+    fn begin_read(&mut self, tab: TabId) -> std::io::Result<u64> {
+        self.inner.begin_read(tab)
+    }
+    fn adopt_read(&mut self, tab: TabId, read: u64) -> bool {
+        self.inner.adopt_read(tab, read)
+    }
+    fn capture(&mut self, tab: TabId, region: Rect, format: Format) -> std::io::Result<Frame> {
+        self.inner.capture(tab, region, format)
+    }
+    fn capture_model(
+        &mut self,
+        tab: TabId,
+        region: Rect,
+        format: Format,
+    ) -> std::io::Result<Frame> {
+        // Stills are PNG; a video region's own capture is JPEG.
+        if format == Format::Png {
+            note(&self.calls, Call::Capture);
+        }
+        self.inner.capture_model(tab, region, format)
+    }
+    fn act(&mut self, tab: TabId, action: &PageAction) -> std::io::Result<()> {
+        self.inner.act(tab, action)
+    }
+    fn playback(&mut self, tab: TabId, node: NodeId) -> std::io::Result<Playback> {
+        self.inner.playback(tab, node)
+    }
+    fn resource(&mut self, tab: TabId, url: &str) -> std::io::Result<Vec<u8>> {
+        note(&self.calls, Call::FileRead);
+        self.inner.resource(tab, url)
+    }
+    fn tab_open(&mut self, url: &str) -> std::io::Result<u64> {
+        self.inner.tab_open(url)
+    }
+    fn tab_switch(&mut self, page: u64) -> std::io::Result<()> {
+        self.inner.tab_switch(page)
+    }
+    fn tab_close(&mut self, page: u64) -> std::io::Result<()> {
+        self.inner.tab_close(page)
+    }
+    fn tab_front(&self) -> u64 {
+        self.inner.tab_front()
+    }
+    fn optional_resources(&mut self) -> Option<noctiluca::__private::engine::ResourceReader> {
+        self.inner.optional_resources()
+    }
+    fn image_ready(&mut self, tab: TabId, node: NodeId) -> std::io::Result<bool> {
+        note(&self.calls, Call::Ready);
+        self.inner.image_ready(tab, node)
+    }
+    fn metrics(&mut self, tab: TabId) -> std::io::Result<Metrics> {
+        self.inner.metrics(tab)
+    }
+    fn set_screencast(&mut self, tab: TabId, on: bool) -> std::io::Result<()> {
+        self.inner.set_screencast(tab, on)
+    }
+    fn set_screencast_scale(&mut self, tab: TabId, scale: f64) -> std::io::Result<()> {
+        self.inner.set_screencast_scale(tab, scale)
+    }
+    fn set_device_scale(&mut self, tab: TabId, scale: f64) -> std::io::Result<()> {
+        self.inner.set_device_scale(tab, scale)
+    }
+    fn wake_image(&mut self, tab: TabId, node: NodeId) -> std::io::Result<()> {
+        note(&self.calls, Call::Wake);
+        self.inner.wake_image(tab, node)
+    }
+    fn find_text(&mut self, tab: TabId, query: &str) -> std::io::Result<Vec<(Rect, String)>> {
+        self.inner.find_text(tab, query)
+    }
+    fn set_screencast_lossless(&mut self, tab: TabId, lossless: bool) -> std::io::Result<()> {
+        self.inner.set_screencast_lossless(tab, lossless)
+    }
+    fn set_screencast_area(&mut self, tab: TabId, area: Option<Rect>) -> std::io::Result<()> {
+        self.inner.set_screencast_area(tab, area)
+    }
+    fn screencast_frame(&mut self, tab: TabId) -> Option<rich_embed::ScreencastFrame> {
+        let frame = self.inner.screencast_frame(tab);
+        if frame.is_some() {
+            note(&self.calls, Call::Frame);
+        }
+        frame
+    }
+    fn can_play(&mut self, tab: TabId, types: &[&str]) -> std::io::Result<Vec<String>> {
+        self.inner.can_play(tab, types)
+    }
+    fn product(&mut self, tab: TabId) -> String {
+        self.inner.product(tab)
+    }
+    fn read_live(&mut self, tab: TabId, node: NodeId, full: bool) -> std::io::Result<LiveRead> {
+        self.inner.read_live(tab, node, full)
+    }
+    fn appended(&mut self, tab: TabId) -> std::io::Result<Vec<NodeId>> {
+        self.inner.appended(tab)
+    }
+    fn events(&mut self) -> Vec<EngineEvent> {
+        self.inner.events()
+    }
+}
+
+/// Where `calls` (from the first frame on) break what a cast video's
+/// turns promise: a turn starts one still at most (the tab was given no
+/// time for more), a capture never follows a file read in the same turn,
+/// and no still is taken while a reading is out. Each still's calls held
+/// the frames (Chrome paints none until the one it sent is taken).
+fn broken_promises(calls: &[Call]) -> Vec<String> {
+    let Some(first) = calls.iter().position(|c| *c == Call::Frame) else {
+        return vec!["no frame was taken".into()];
+    };
+    let mut broken = Vec::new();
+    let mut reading = false;
+    let (mut starts, mut captures, mut read_file) = (0, 0, false);
+    for (at, call) in calls.iter().enumerate().skip(first) {
+        let still = matches!(
+            call,
+            Call::Ready | Call::Wake | Call::FileRead | Call::Capture
+        );
+        if still && reading {
+            broken.push(format!("{call:?} at {at} while a reading was out"));
+        }
+        match call {
+            Call::Turn => (starts, captures, read_file) = (0, 0, false),
+            Call::ReadOn => reading = true,
+            Call::ReadOff => reading = false,
+            // A file read right after its image's ready check is that
+            // image's still; otherwise (a poster, an SVG) it starts one.
+            Call::Ready => starts += 1,
+            Call::FileRead => {
+                starts += usize::from(calls[at - 1] != Call::Ready);
+                read_file = true;
+            }
+            Call::Capture => {
+                captures += 1;
+                if read_file {
+                    broken.push(format!("a capture at {at} after a file read in its turn"));
+                }
+            }
+            Call::Wake | Call::Frame => {}
+        }
+        if starts > 1 || captures > 1 {
+            broken.push(format!("a second still at {at} in one turn"));
+        }
+    }
+    broken
+}
+
 #[test]
 fn a_video_beside_a_chat_that_brings_new_pictures_keeps_its_frames() {
     use noctiluca::model::MediaKind;
@@ -796,8 +1032,31 @@ fn a_video_beside_a_chat_that_brings_new_pictures_keeps_its_frames() {
     // Each reading of the page finds pictures with no still yet, as a
     // busy chat's badges do. Their stills' calls ran on the tab's thread,
     // eight a turn, and the frames waited for them: 0.5 to 0.9 s gaps
-    // here, 1 to 2.5 s on a busy live channel.
-    let mut live = Live::start(binary);
+    // here, 1 to 2.5 s on a busy live channel. A turn now takes no still
+    // once its time for stills is out, none while a reading is out on the
+    // reader's thread, and its captures share that time with its file
+    // reads.
+    //
+    // What the turns did is checked, not the gaps' lengths: on a loaded
+    // machine every call of Chrome's is slow, and so are the frames. The
+    // tab is given no time for stills, so the one still a turn may take
+    // is the same on a slow machine and a fast one.
+    let calls = Calls::default();
+    let backend = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
+    let engine = Watched {
+        inner: backend,
+        calls: calls.clone(),
+    };
+    let (send, updates) = mpsc::channel();
+    let tab = Tab::spawn_with_stills_time(Box::new(engine), Duration::ZERO, move |u| {
+        let _ = send.send(u);
+    });
+    let mut live = Live {
+        tab,
+        updates,
+        page: None,
+        done: Vec::new(),
+    };
     live.open("busy-pictures.html");
     let video = live
         .wait("the video", |p| {
@@ -815,12 +1074,29 @@ fn a_video_beside_a_chat_that_brings_new_pictures_keeps_its_frames() {
         intervals: Vec::new(),
         scale: 1.0,
     });
-    let mut frames = Vec::new();
+    // Until forty frames came and the chat's pictures got stills while
+    // they did: the deadline only stops a test that hangs.
+    let mut frames = 0;
     let mut stills = 0;
+    let stills_while_cast = |calls: &Calls| {
+        let calls = calls.lock().unwrap();
+        let first = calls.iter().position(|c| *c == Call::Frame);
+        first.map_or(0, |first| {
+            calls[first..]
+                .iter()
+                .filter(|c| matches!(c, Call::FileRead | Call::Capture))
+                .count()
+        })
+    };
     let start = Instant::now();
-    while start.elapsed() < Duration::from_secs(14) {
+    while frames < 40 || stills == 0 || stills_while_cast(&calls) < 5 {
+        assert!(
+            start.elapsed() < Duration::from_secs(120),
+            "frames={frames} stills={stills} stills_while_cast={}",
+            stills_while_cast(&calls)
+        );
         match live.updates.recv_timeout(Duration::from_millis(20)) {
-            Ok(Update::Frame(frame)) if frame.node == video => frames.push(Instant::now()),
+            Ok(Update::Frame(frame)) if frame.node == video => frames += 1,
             Ok(Update::Page(page)) => {
                 stills = stills.max(
                     page.media
@@ -833,27 +1109,14 @@ fn a_video_beside_a_chat_that_brings_new_pictures_keeps_its_frames() {
             _ => {}
         }
     }
-    // The first seconds start the screencast and settle the page.
-    let frames: Vec<_> = frames
-        .into_iter()
-        .filter(|t| t.duration_since(start) >= Duration::from_secs(4))
-        .collect();
-    let gaps: Vec<f64> = frames
-        .windows(2)
-        .map(|w| w[1].duration_since(w[0]).as_secs_f64())
-        .collect();
-    let long = gaps.iter().filter(|g| **g >= 0.5).count();
-    let max = gaps.iter().copied().fold(0.0, f64::max);
+    let calls = calls.lock().unwrap().clone();
+    let broken = broken_promises(&calls);
     eprintln!(
-        "busy-pictures: frames={} stills={stills} max_gap={max:.2}s gaps_over_0.5s={long}",
-        frames.len()
+        "busy-pictures: frames={frames} stills={stills} calls={} broken={}",
+        calls.len(),
+        broken.len()
     );
-    assert!(stills > 0, "the chat's pictures got no stills");
-    assert!(frames.len() > 20, "too few frames: {}", frames.len());
-    assert!(
-        max < 0.8 && long <= 2,
-        "the frames waited: longest gap {max:.2} s, {long} over 0.5 s"
-    );
+    assert!(broken.is_empty(), "the frames waited: {broken:#?}");
 }
 
 #[test]

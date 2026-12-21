@@ -6,9 +6,9 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use noctiluca::__private::engine::{
@@ -23,9 +23,17 @@ use noctiluca::model::{Entry, Page, Role};
 use rich_embed::{DevTools, PageState};
 use serde_json::json;
 
-/// How soon a new entry must show: the isolated world's 50 ms debounce,
-/// the tab's 25 ms tick and one read, with room for a slow machine.
-const BUDGET: Duration = Duration::from_millis(600);
+/// What the tab asked of the engine, in order: each turn of its loop (it
+/// looks at the engine's state once a turn), each live ping it took, and
+/// each live read, with the text of the entries it brought.
+#[derive(Clone, Debug, PartialEq)]
+enum Call {
+    Turn,
+    Ping,
+    ReadLive(String),
+    Snapshot,
+    Changed,
+}
 
 fn chrome() -> Option<PathBuf> {
     let binary = std::env::var_os("RICH_EMBED_CHROME");
@@ -50,10 +58,12 @@ fn fixture(name: &str) -> String {
     }
 }
 
-/// The Chrome backend, counting its full snapshots.
+/// The Chrome backend, counting its full snapshots and noting the calls
+/// above.
 struct Counting {
     inner: ChromeBackend,
     snapshots: Arc<AtomicUsize>,
+    calls: Arc<Mutex<Vec<Call>>>,
 }
 
 impl noctiluca::__private::Sealed for Counting {}
@@ -68,10 +78,12 @@ impl Engine for Counting {
         self.inner.history(tab, step)
     }
     fn state(&self, tab: TabId) -> PageState {
+        self.calls.lock().unwrap().push(Call::Turn);
         self.inner.state(tab)
     }
     fn snapshot(&mut self, tab: TabId) -> io::Result<PageSnapshot> {
         self.snapshots.fetch_add(1, Ordering::SeqCst);
+        self.calls.lock().unwrap().push(Call::Snapshot);
         self.inner.snapshot(tab)
     }
     fn capture(&mut self, tab: TabId, region: Rect, format: Format) -> io::Result<Frame> {
@@ -81,13 +93,28 @@ impl Engine for Counting {
         self.inner.act(tab, action)
     }
     fn read_live(&mut self, tab: TabId, node: NodeId, full: bool) -> io::Result<LiveRead> {
-        self.inner.read_live(tab, node, full)
+        let read = self.inner.read_live(tab, node, full);
+        let fresh = read.as_ref().map_or(String::new(), |r| {
+            r.fresh.iter().map(|(_, runs)| runs.to_string()).collect()
+        });
+        self.calls.lock().unwrap().push(Call::ReadLive(fresh));
+        read
     }
     fn appended(&mut self, tab: TabId) -> io::Result<Vec<NodeId>> {
         self.inner.appended(tab)
     }
     fn events(&mut self) -> Vec<EngineEvent> {
-        self.inner.events()
+        let events = self.inner.events();
+        let mut calls = self.calls.lock().unwrap();
+        for event in &events {
+            if *event == EngineEvent::Live {
+                calls.push(Call::Ping);
+            }
+            if *event == EngineEvent::Changed {
+                calls.push(Call::Changed);
+            }
+        }
+        events
     }
 }
 
@@ -97,6 +124,7 @@ struct Live {
     page: Option<Arc<Page>>,
     devtools: DevTools,
     snapshots: Arc<AtomicUsize>,
+    calls: Arc<Mutex<Vec<Call>>>,
 }
 
 impl Live {
@@ -104,9 +132,11 @@ impl Live {
         let inner = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
         let devtools = noctiluca::__private::devtools(&inner).clone();
         let snapshots = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::default();
         let engine = Counting {
             inner,
             snapshots: snapshots.clone(),
+            calls: Arc::clone(&calls),
         };
         let (send, updates) = mpsc::channel();
         let tab = Tab::spawn(Box::new(engine), move |u| {
@@ -118,6 +148,7 @@ impl Live {
             page: None,
             devtools,
             snapshots,
+            calls,
         }
     }
 
@@ -175,30 +206,104 @@ fn entries(page: &Page) -> Vec<String> {
     page.logs[0].entries.iter().map(Entry::text).collect()
 }
 
+/// How many turns of the tab's loop began between the live ping and the
+/// live read that first brought `words`' entry, posted when the calls were
+/// `from` long; why not, when no live read after a ping brought it or a
+/// full reading came first.
+fn how_it_came(calls: &[Call], from: usize, words: &str) -> Result<usize, String> {
+    let read = from
+        + calls[from..]
+            .iter()
+            .position(|c| matches!(c, Call::ReadLive(fresh) if fresh.contains(words)))
+            .ok_or("no live read brought it")?;
+    if calls[from..read].contains(&Call::Snapshot) {
+        return Err("a full reading came before it".into());
+    }
+    let ping = from
+        + calls[from..read]
+            .iter()
+            .rposition(|c| *c == Call::Ping)
+            .ok_or("it was read with no ping")?;
+    Ok(calls[ping..read]
+        .iter()
+        .filter(|c| **c == Call::Turn)
+        .count())
+}
+
+impl Live {
+    /// Wait until the tab has no reading due, so a ping is answered by a
+    /// live read alone: the new document's settling over, every change
+    /// the page pinged for read, two turns of the loop since the last
+    /// reading, and no ping waiting for its read. A loaded machine takes
+    /// longer to get there, not a different way.
+    fn quiet(&mut self, opened: Instant) {
+        use noctiluca::__private::tab::{SETTLE_MAX, SETTLE_STEP};
+        let settled = opened + SETTLE_MAX + SETTLE_STEP;
+        loop {
+            while let Ok(update) = self.updates.try_recv() {
+                if let Update::Page(p) = update {
+                    self.page = Some(p);
+                }
+            }
+            let quiet = {
+                let calls = self.calls.lock().unwrap();
+                let last = |call: &Call| calls.iter().rposition(|c| c == call);
+                let snapshot = last(&Call::Snapshot);
+                let read = calls.iter().rposition(|c| matches!(c, Call::ReadLive(_)));
+                let turns = calls[snapshot.map_or(0, |s| s + 1)..]
+                    .iter()
+                    .filter(|c| **c == Call::Turn)
+                    .count();
+                Instant::now() >= settled
+                    && last(&Call::Changed) < snapshot
+                    && last(&Call::Ping) < read
+                    && turns >= 2
+            };
+            if quiet {
+                return;
+            }
+            assert!(
+                opened.elapsed() < Duration::from_secs(60),
+                "the readings never settled"
+            );
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+}
+
 #[test]
 fn new_entries_come_within_the_budget_without_a_full_read() {
+    // The budget: the isolated world's 50 ms debounce, then the tab reads
+    // the log at the turn it sees the ping or the next (the ping can come
+    // after the turn's look), one 25 ms tick at most, and that read alone
+    // brings the entry. The debounce is Chrome's; the tab's part is
+    // counted in its turns, not timed: on a loaded machine every call of
+    // Chrome's is slow, and the entries came in 0.1 to 0.65 s.
     let Some(binary) = chrome() else { return };
     let mut live = Live::start(binary);
+    let opened = Instant::now();
     let page = live.open("stream-with-log.html?quiet");
     assert_eq!(page.logs[0].label, "Chat messages");
     assert_eq!(entries(&page).len(), 6);
-    // Let the first readings settle (load, stills, the first live read).
-    std::thread::sleep(Duration::from_millis(1500));
-    while let Ok(Update::Page(p)) = live.updates.try_recv() {
-        live.page = Some(p);
-    }
-    let before = live.snapshots.load(Ordering::SeqCst);
+    // The page's video beside the chat says it changed whenever it
+    // loops or, on a loaded machine, stalls and plays on: a change of the
+    // page's within the isolated world's 50 ms of a post makes its ping a
+    // plain one, and the entry comes with the page's next reading. Paused,
+    // only the log changes.
+    live.page_script("document.querySelector('video').pause()");
     for k in 0..5 {
+        // Let the readings before it end (load, settling, stills, the
+        // pause, the last entry's pictures).
+        live.quiet(opened);
         let words = format!("budget check {k}");
-        let sent = Instant::now();
+        let from = live.calls.lock().unwrap().len();
         live.page_script(&format!("post('dee', '#ffd700', '{words} :glow:', true)"));
-        let page = live
-            .wait_for(&words, BUDGET * 4, |p| {
-                entries(p).iter().any(|e| e.contains(&words))
-            })
-            .expect("the entry came");
-        let took = sent.elapsed();
-        assert!(took < BUDGET, "{words} took {took:?}");
+        let page = live.wait(&words, |p| entries(p).iter().any(|e| e.contains(&words)));
+        let came = how_it_came(&live.calls.lock().unwrap(), from, &words);
+        assert!(
+            came.as_ref().is_ok_and(|turns| *turns <= 1),
+            "{words}: {came:?}"
+        );
         let last = page.logs[0].entries.last().unwrap();
         assert_eq!(last.text(), format!("moderator dee: {words} :glow:"));
         // The author keeps the colour the page gave it.
@@ -212,12 +317,14 @@ fn new_entries_come_within_the_budget_without_a_full_read() {
                 .as_ref()
                 .is_some_and(|p| p.alt == ":glow:" && !p.decorative)
         }));
+        // Nor after it: the entry, its pictures and all, took no full
+        // reading.
+        live.quiet(opened);
+        assert!(
+            !live.calls.lock().unwrap()[from..].contains(&Call::Snapshot),
+            "a live entry must not take a full snapshot"
+        );
     }
-    assert_eq!(
-        live.snapshots.load(Ordering::SeqCst),
-        before,
-        "a live entry must not take a full snapshot"
-    );
 }
 
 #[test]

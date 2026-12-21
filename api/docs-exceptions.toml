@@ -251,6 +251,11 @@ items = [
 reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
 
 [[hidden]]
+file = "crates/noctiluca/src/tab.rs"
+items = ["spawn_with_stills_time"]
+reason = "A tab whose time for stills each turn is set, for the tests that check a turn's order of engine calls whatever the machine's speed; outside SemVer."
+
+[[hidden]]
 file = "crates/rich-cli/src/lib.rs"
 items = ["__private"]
 reason = "`__private`: `run` and `run_embedded`, the entry points of the `rich` binary and the Python wheel; rs-rich-cli has no supported Rust API (#963)."

@@ -260,26 +260,45 @@ def test_task_tree_add_is_not_quadratic():
 
 
 def test_tokenize_is_linear():
+    import gc
+
     from rs_rich import ext
 
-    ext.tokenize("a " * 1000)
-    small = "a " * 20000
-    big = "a " * 80000
+    def cpu(fn, arg, enough=0.5):
+        # CPU seconds per call, over as many calls as take `enough` of this
+        # thread's CPU time: wall time counts the time a loaded runner's
+        # scheduler gives others, and a call longer than a time slice was
+        # charged it where a short one was not (8x for 4x the input on a
+        # Windows runner, 10 to 40x on a loaded machine). Many calls, as a
+        # thread's CPU clock can tick in 15.6 ms steps (Windows).
+        calls, start = 0, time.thread_time()
+        while time.thread_time() - start < enough:
+            fn(arg)
+            calls += 1
+        return (time.thread_time() - start) / calls
 
-    def best(text):
-        # The fastest of a few runs: one call of a few milliseconds is at the
-        # mercy of a shared runner's scheduler.
-        times = []
-        for _ in range(5):
-            start = time.perf_counter()
-            ext.tokenize(text)
-            times.append(time.perf_counter() - start)
-        return min(times)
+    def pairs(text):
+        # Linear, with tokenize's output: a list of two-int tuples.
+        return list(zip(range(0, len(text), 2), range(1, len(text), 2)))
 
-    small_time, big_time = best(small), best(big)
-    # 4x the input: ~4x the time for a linear conversion, ~16x for the old
-    # quadratic one (common::char_index recounted the prefix per offset).
-    assert big_time < 8 * max(small_time, 1e-3), (small_time, big_time)
+    # Python's collector walks the objects made so far: a cost that grows
+    # with the output, not with tokenize's conversion.
+    gc.disable()
+    try:
+        # ASCII offsets are converted without a scan; the conversion's
+        # binary search is the path for the rest.
+        for unit in ("a ", "\u00e9 "):
+            small, big = unit * 5000, unit * 80000
+            ext.tokenize(small)
+            tokenize = cpu(ext.tokenize, big) / cpu(ext.tokenize, small)
+            baseline = cpu(pairs, big) / cpu(pairs, small)
+            # 16x the input: as much again as building a list of that size
+            # for a linear conversion (0.8 to 1.2 here, loaded or not),
+            # 16x that for the old quadratic one (common::char_index
+            # recounted the prefix per offset).
+            assert tokenize < 4 * baseline, (unit, tokenize, baseline)
+    finally:
+        gc.enable()
 
 
 # ---------------------------------------------------------------------------
