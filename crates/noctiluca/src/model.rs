@@ -548,6 +548,18 @@ pub struct Media {
     /// from a snapshot alone has it off, its boxes kept for pictures that
     /// may still come.
     pub empty: bool,
+    /// Where Chrome paints it, when the projection draws it elsewhere (a
+    /// side column right of the window, stacked under the page): Chrome's
+    /// pixels of it are taken there ([`painted_rect`](Self::painted_rect)).
+    pub painted: Option<Rect>,
+}
+
+impl Media {
+    /// Where Chrome paints it: [`rect`](Self::rect), unless the
+    /// projection moved it ([`painted`](Self::painted)).
+    pub fn painted_rect(&self) -> Rect {
+        self.painted.unwrap_or(self.rect)
+    }
 }
 
 /// What an [`Indicator`] is.
@@ -1221,6 +1233,9 @@ struct Dom {
     /// Moved under the page from the right of the window
     /// ([`stack_right_of_window`]).
     stacked: Vec<bool>,
+    /// Where Chrome lays out each node so moved: its bounds before the
+    /// move, which are where Chrome paints it.
+    painted: HashMap<usize, Rect>,
     /// The [screen-reader twins](Twin): each element of a pair.
     twins: HashMap<usize, (Twin, usize)>,
     /// Elements by their `id`, the first of each.
@@ -1415,6 +1430,7 @@ impl Dom {
             veiled: Vec::new(),
             overflow_clipped: Vec::new(),
             stacked: vec![false; n],
+            painted: HashMap::new(),
             twins: HashMap::new(),
             ids: HashMap::new(),
             paint: ints(&layout_tree["paintOrders"]),
@@ -1708,6 +1724,7 @@ fn stack_right_of_window(dom: &mut Dom) {
         let Some(r) = dom.bounds.get_mut(k) else {
             continue;
         };
+        dom.painted.insert(i, *r);
         let nth = ((r.x + 0.5) / view).floor().max(1.0);
         r.x -= nth * view;
         r.y += bottom + STACKED_GAP - top + (nth - 1.0) * band;
@@ -3273,6 +3290,7 @@ impl Walker<'_> {
             text: truncate(&text, 500),
             pending: false,
             empty: false,
+            painted: dom.painted.get(&i).copied(),
         });
         self.block(BlockKind::Media(index), i, context);
     }

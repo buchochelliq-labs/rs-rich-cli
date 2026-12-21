@@ -1768,7 +1768,7 @@ impl Worker<'_> {
                     let mut state = StillRecovery::new(media.kind);
                     state.empty = true;
                     self.recovery.insert(key_of(media), state);
-                } else if (media.rect.y - view).abs() <= WAKE_WITHIN
+                } else if (media.painted_rect().y - view).abs() <= WAKE_WITHIN
                     && self.woken.insert(media.node)
                 {
                     // One near the view that the browser put off (it is not
@@ -1834,7 +1834,9 @@ impl Worker<'_> {
                 None
             };
             if shot {
-                shots.push((key, state, media.rect));
+                // Where Chrome paints it, not where the projection
+                // draws it (a side column stacked under the page).
+                shots.push((key, state, media.painted_rect()));
                 continue;
             }
             if let Some((bytes, origin)) = bytes {
@@ -2229,7 +2231,7 @@ impl Worker<'_> {
             })
             .map(|m| Region {
                 node: m.node,
-                rect: m.rect,
+                rect: m.painted_rect(),
                 playing: if m.kind == MediaKind::Video {
                     m.playback.is_some_and(|p| p.playing())
                 } else {
@@ -2250,7 +2252,7 @@ impl Worker<'_> {
             .iter()
             .filter(|m| m.kind == MediaKind::Canvas && self.on_screen.contains(&m.node))
             .filter(|m| m.rect.width >= 4.0 && m.rect.height >= 4.0)
-            .map(|m| (m.node, m.rect))
+            .map(|m| (m.node, m.painted_rect()))
             .collect();
         live.sort_by(|a, b| (a.1.y - view).abs().total_cmp(&(b.1.y - view).abs()));
         live.truncate(MAX_LIVE_CANVASES);
@@ -2364,7 +2366,7 @@ impl Worker<'_> {
             p.media
                 .iter()
                 .find(|m| m.node == video.node && m.kind == MediaKind::Canvas)
-                .map(|m| m.rect)
+                .map(|m| m.painted_rect())
         });
         if let Some(rect) = canvas
             && !self.observe(video.node, rect, &video.pixels, now)
@@ -3119,7 +3121,11 @@ const SHOT_BAND: f64 = 1600.0;
 /// containing block, which may end it sooner, is not known here).
 fn under_a_layer(page: &Page, scroll: f64, node: NodeId, rect: &Rect) -> bool {
     use crate::model::Place;
-    let read = page.media.iter().find(|m| m.node == node).map(|m| m.rect);
+    let read = page
+        .media
+        .iter()
+        .find(|m| m.node == node)
+        .map(|m| m.painted_rect());
     let layered = page.blocks.iter().any(|b| {
         b.node == node || matches!(b.kind, BlockKind::Media(i) if page.media[i].node == node)
     } && b.stack.layer.is_some());

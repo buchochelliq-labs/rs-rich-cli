@@ -733,6 +733,7 @@ mod tests {
             text: String::new(),
             pending: false,
             empty: false,
+            painted: None,
         });
         page
     }

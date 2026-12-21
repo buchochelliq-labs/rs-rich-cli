@@ -80,6 +80,8 @@ fn media_key(media: &Media) -> impl PartialEq + '_ {
         text,
         pending,
         empty,
+        // Where Chrome paints it: for capture, not for drawing.
+        painted: _,
     } = media;
     (
         (node, kind, rect, alt, src, captioned, poster),

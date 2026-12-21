@@ -546,6 +546,12 @@ fields, and the new rules are additions.
   it no longer wraps its last word onto a row of its own. It takes no
   cells from a text or a picture beside it, never starts left of its
   box, and where there is no room it wraps as before: it is never cut.
+- **A picture in a column past the window is captured where Chrome
+  paints it.** A side column stacked under the page keeps the browser's
+  own box for its canvases, drawings and other pictures taken from
+  Chrome's pixels (`Media::painted`); only the projection draws it at
+  its new place. It was captured at the new place: someone else's
+  pixels, or nothing.
 - **A logo's name is one row.** A small picture's name that its rows
   cannot hold whole is one row cut with `…` (`British Broadcast…`), not
   its first words over its rows (`British` over `Broadcasting…`).

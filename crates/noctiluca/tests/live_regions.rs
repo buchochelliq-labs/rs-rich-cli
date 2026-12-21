@@ -416,3 +416,62 @@ fn a_big_canvas_that_changes_all_the_time_is_cut_from_the_screencast() {
     }
     assert!(!cast, "the screencast ran on for a canvas holding still");
 }
+
+#[test]
+fn a_canvas_in_a_side_column_past_the_window_is_captured_where_chrome_paints_it() {
+    // A page wider than the window keeps a side column right of it; the
+    // projection stacks that column under the main one, but Chrome still
+    // paints its canvas at its own place: the capture is taken there, not
+    // at the place the column is drawn in the projection.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/side-canvas.html",
+        "Side canvas fixture",
+        800.0,
+        400.0,
+    );
+    let body = p.body();
+    let h1 = p.element(body, "H1", &[], &[], Some(Rect::new(8.0, 0.0, 700.0, 30.0)));
+    p.text(h1, "Speed test", Rect::new(8.0, 0.0, 180.0, 30.0));
+    let side = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(900.0, 40.0, 260.0, 220.0)),
+    );
+    p.element(
+        side,
+        "CANVAS",
+        &[("width", "240"), ("height", "200")],
+        &[("display", "block")],
+        Some(Rect::new(910.0, 50.0, 240.0, 200.0)),
+    );
+    let (_tab, updates, state) = open("side-canvas", p.snapshot());
+    let mut seen = Seen::default();
+    let canvas = |s: &Seen| {
+        s.page().and_then(|p| {
+            p.media
+                .iter()
+                .find(|m| m.kind == MediaKind::Canvas)
+                .cloned()
+        })
+    };
+    assert!(
+        seen.until(&updates, Duration::from_secs(10), |s| {
+            canvas(s).is_some_and(|m| m.picture.is_some() || m.still.is_some())
+        }),
+        "the canvas never got a picture: {:?}",
+        state.lock().unwrap().captures
+    );
+    // The projection stacked it under the page (left of the window).
+    let media = canvas(&seen).unwrap();
+    assert!(media.rect.x < 900.0, "not stacked: {:?}", media.rect);
+    let captures = state.lock().unwrap().captures.clone();
+    assert!(!captures.is_empty());
+    assert!(
+        captures
+            .iter()
+            .all(|r| (r.x - 910.0).abs() < 1.0 && (r.y - 50.0).abs() < 1.0),
+        "captured away from where Chrome paints it: {captures:?}"
+    );
+}
