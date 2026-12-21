@@ -3,9 +3,9 @@
        Lanternfish Lab
 
        Live: the bay glows tonight
+
                                                               Chat
-                                                              moderator ada: the water is glowing
-                                                                 #1
+                                                                 ada: the water is glowing    #1
 
 
 

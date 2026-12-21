@@ -24,7 +24,7 @@
      │   action page.up  Page up                                                              │    ┃
      │                                                                                        │    ┃
      │ Enter chooses · Esc closes                                                             │    ┃
-     ╰────────────────────────────────────────────────────────────────────────────────────────╯    │
-         image: A glowing wave                                                                     │
- reader · row 1/28
+     ╰────────────────────────────────────────────────────────────────────────────────────────╯    ┃
+                                                                                                   │
+ reader · row 1/27
  f1 actions · f hints · o open · r reader · q quit

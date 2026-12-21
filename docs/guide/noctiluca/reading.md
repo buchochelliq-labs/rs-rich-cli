@@ -119,7 +119,7 @@ The column is at most 80 cells wide, centred in a wider window. A table
 with no header whose rows leave cells empty (a list laid out as a table,
 as Hacker News is) reads as lines, a short first cell in front.
 
-![The article in reader mode, its picture under its alt text](../../media/tapes/noctiluca-reading/article-reader.png)
+![The article in reader mode, its picture drawn with its caption under it](../../media/tapes/noctiluca-reading/article-reader.png)
 
 ### Pictures and their descriptions
 

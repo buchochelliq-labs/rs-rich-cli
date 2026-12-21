@@ -20,11 +20,11 @@
                     │    Tabs                                              gl  │                   ┃
          Sizes      │    Find in page                                       /  │                   ┃
          Name      ││    Next match (Find something first.)                 n  │                   ┃
-         ──────────┼│   46/46 · ↑↓ move · enter run · esc close                │                   ┃
+         ──────────┼│   47/47 · ↑↓ move · enter run · esc close                │                   ┃
          Noctiluca │╰──────────────────────────────────────────────────────────╯                   ┃
          Copepod   │ 2 mm                                                                          ┃
          ▀▀▀▀▀                                                                                     ┃
+                                                                                                   ┃
                                                                                                    │
-         image: A glowing wave                                                                     │
- reader · row 1/28
+ reader · row 1/27
  f1 actions · f hints · o open · r reader · q quit
