@@ -4020,16 +4020,25 @@ fn project_part(
     // a paragraph Chrome starts level with it, a few pixels higher, is
     // still after it), in their own order. Then the rows it takes are
     // known when the text beside it is placed.
+    // (Where its boxes were moved, stacked with the flow around them by
+    // `figure-flow`, at the highest of them: it keeps its place among
+    // what that stack put above and under it.)
+    let mut float_tops: HashMap<usize, f64> = HashMap::new();
+    for item in &items {
+        if let Some(f) = item.float {
+            let top = float_tops.entry(f).or_insert(f64::INFINITY);
+            *top = top.min(item.top);
+        }
+    }
+    for (&f, top) in &mut float_tops {
+        if (*top - page.floats[f].rect.y).abs() <= ch {
+            *top = page.floats[f].rect.y;
+        }
+    }
     let key = |item: &Item| {
         let (row, index, left) = own(item);
         match item.float {
-            Some(f) => (
-                terminal_row(page.floats[f].rect.y - ch / 2.0),
-                0,
-                row,
-                index,
-                left,
-            ),
+            Some(f) => (terminal_row(float_tops[&f] - ch / 2.0), 0, row, index, left),
             None => (row, 1, row, index, left),
         }
     };

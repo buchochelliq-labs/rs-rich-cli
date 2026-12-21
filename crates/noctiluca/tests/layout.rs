@@ -737,7 +737,8 @@ fn paragraphs() -> noctiluca::model::SourcePage {
     );
     // A figure the section floats at its right, as an article's
     // pictures are: its container's flow is stacked by the terminal's
-    // rows (figure-flow), which must keep the quote's indent.
+    // rows (figure-flow), which must keep the quote's indent. Chrome
+    // set it lower than the text after it in the page's order.
     let figure = p.element(
         section,
         "FIGURE",
@@ -842,7 +843,13 @@ fn paragraphs_keep_a_blank_row_between_them_and_a_quote_its_indent() {
     // One blank row between paragraphs, as the page's margins say.
     let (first, second) = (at("The first paragraph"), at("The second paragraph"));
     let (quote, after) = (at("While sailing"), at("The paragraph after"));
-    assert_eq!(second, first + 2, "{lines:#?}");
+    // The figure, after the first paragraph in the page's order, keeps
+    // its place in the section's stack (it was sorted by Chrome's
+    // pixels, under everything the stack had moved down), a blank row
+    // on each side.
+    let (picture, caption) = (at("A glowing jelly") - 1, at("A jelly"));
+    assert_eq!(picture, first + 2, "{lines:#?}");
+    assert_eq!(second, caption + 2, "{lines:#?}");
     assert_eq!(quote, second + 2, "{lines:#?}");
     assert!(
         lines[after - 1].trim().is_empty() && !lines[after - 2].trim().is_empty(),

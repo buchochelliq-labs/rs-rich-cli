@@ -508,7 +508,9 @@ fields, and the new rules are additions.
   margin or more), and a text the page indents in its section by a
   quarter of its width or less (a quote, a list, a note) keeps the
   indent; not a text beside a float, which goes on at the whole width
-  under it.
+  under it. A floated figure in such a section keeps its place in the
+  stack (it was sorted by Chrome's pixels, and came out above the
+  paragraph before it once the rows above had grown).
 - **A short run of text keeps its words on one row.** A text Chrome set
   on one line, of a quarter of the screen or less (32 cells at most: a
   tab's `View history`, a date, a category's `Grand Theft Auto VI`),
