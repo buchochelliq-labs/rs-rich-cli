@@ -5168,11 +5168,18 @@ fn code_gutters(items: &mut [Item], ch: f64) {
                 " ".repeat(items[c].x0.saturating_sub(at).max(1)),
                 "",
             ));
-            let face = items[c]
+            let mut face = items[c]
                 .wrap
                 .take()
                 .map(|(spans, _)| spans)
                 .unwrap_or_default();
+            // (Its glyph alone: the gutter has no room for brackets.)
+            for span in &mut face {
+                let bare = span.text.trim_matches(['[', ']', ' ']).to_string();
+                if !bare.is_empty() {
+                    span.text = bare;
+                }
+            }
             at = items[c].x0.max(at + 1) + face.iter().map(|s| cell_len(&s.text)).sum::<usize>();
             joined.extend(face);
             items[c].lines = Vec::new();

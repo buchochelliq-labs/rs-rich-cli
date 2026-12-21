@@ -2104,8 +2104,7 @@ fn a_link_to_a_place_in_the_page_goes_there() {
     // to it and the address takes its fragment, in the same document.
     use noctiluca::__private::engine::{EngineEvent, Rect};
     let url = "https://fixture.example/barred.html";
-    let mut page = barred(3000.0);
-    {
+    let page = {
         let mut p = noctiluca::__private::testing::PageBuilder::new(url, "Bars", 800.0, 3000.0);
         p.view(0.0, 360.0);
         let body = p.body();
@@ -2127,8 +2126,8 @@ fn a_link_to_a_place_in_the_page_goes_there() {
             );
             y += 100.0;
         }
-        page = p.snapshot();
-    }
+        p.snapshot()
+    };
     let dir = std::env::temp_dir().join(format!("noctiluca-anchor-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let engine = FakeEngine::from_dir(&dir)
