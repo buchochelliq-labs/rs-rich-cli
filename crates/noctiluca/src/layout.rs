@@ -955,16 +955,11 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                 ));
             }
             BlockKind::Code => {
-                let code = crate::model::plain(&block.runs);
-                for row in code.split('\n') {
-                    let mut first = quote.clone();
-                    first.push(Span::new("▏", "bright_black"));
-                    let rest = first.clone();
-                    let span = Span::new(row, "cyan");
-                    // Code is cut by characters, never by words.
-                    let mut lines = wrap_chars(&span, width, &first, &rest);
-                    text.append(&mut lines);
-                }
+                let mut first = quote.clone();
+                first.push(Span::new("▏", "bright_black"));
+                // Code is cut by characters, never by words.
+                let code = code_spans(&block.runs, page, marks);
+                text.extend(code_rows(&code, width, &first, &first));
             }
             BlockKind::Table(table) => {
                 text.extend(table_lines(table, width, page, marks));
@@ -1145,6 +1140,80 @@ fn editor_lines(
 }
 
 /// One span cut into lines of `width` cells by characters.
+/// A code block's runs as spans: code's colour, and the page's own where
+/// it gives one (a highlighter's keywords and strings).
+fn code_spans(runs: &[Run], page: &Page, marks: &Marks) -> Vec<Span> {
+    runs.iter()
+        .filter(|run| run.picture.is_none())
+        .map(|run| {
+            // (Code's colour once: a `<pre>`'s runs are code already.)
+            let base = if run.code { "" } else { "cyan" };
+            Span::new(
+                run.text.clone(),
+                run_style(run, base, page, marks.adapt, false),
+            )
+        })
+        .collect()
+}
+
+/// Code's rows: a row for each of its lines, cut by characters to
+/// `width` (each row after the first of a line starts with `rest`).
+fn code_rows(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<Line> {
+    let prefix = |p: &[Span]| p.iter().map(|s| cell_len(&s.text)).sum::<usize>();
+    let mut rows = Vec::new();
+    let mut line = Line {
+        spans: first.to_vec(),
+    };
+    let mut used = prefix(first);
+    for span in spans {
+        let mut chunk = String::new();
+        for c in span.text.chars() {
+            if c == '\n' {
+                if !chunk.is_empty() {
+                    line.spans.push(Span {
+                        text: std::mem::take(&mut chunk),
+                        ..span.clone()
+                    });
+                }
+                rows.push(std::mem::replace(
+                    &mut line,
+                    Line {
+                        spans: first.to_vec(),
+                    },
+                ));
+                used = prefix(first);
+                continue;
+            }
+            let w = cell_len(&c.to_string());
+            if used + w > width && used > prefix(rest) {
+                if !chunk.is_empty() {
+                    line.spans.push(Span {
+                        text: std::mem::take(&mut chunk),
+                        ..span.clone()
+                    });
+                }
+                rows.push(std::mem::replace(
+                    &mut line,
+                    Line {
+                        spans: rest.to_vec(),
+                    },
+                ));
+                used = prefix(rest);
+            }
+            chunk.push(c);
+            used += w;
+        }
+        if !chunk.is_empty() {
+            line.spans.push(Span {
+                text: chunk,
+                ..span.clone()
+            });
+        }
+    }
+    rows.push(line);
+    rows
+}
+
 fn wrap_chars(span: &Span, width: usize, first: &[Span], rest: &[Span]) -> Vec<Line> {
     let prefix = |p: &[Span]| p.iter().map(|s| cell_len(&s.text)).sum::<usize>();
     let mut lines = Vec::new();
@@ -1194,11 +1263,12 @@ pub fn face_in(control: &Control, adapt: Adapt, cells: usize) -> String {
                     // The words it keeps for screen readers ("Theme").
                     || (glyph.chars().filter(|c| c.is_alphabetic()).count() >= 3
                         && !glyph.ends_with('…'))
-                    // An icon's one word too wide for its box (an
-                    // editor's toolbar): its glyph.
-                    || (!control.name.contains(' ')
-                        && cells <= 3
-                        && cells < cell_len(&control.name) + 2)
+                    // An icon's name too wide for its box of a few
+                    // cells (an editor's toolbar, a code view's fold
+                    // chevron in its gutter): its glyph.
+                    || (cells <= 3
+                        && cells < cell_len(&control.name) + 2
+                        && (!control.name.contains(' ') || glyph.chars().count() <= 2))
             })
             .unwrap_or(&control.name);
         return format!("[ {face} ]");
@@ -1870,7 +1940,7 @@ struct Item {
     /// lines kept as they are (code, media).
     wrap: Option<(Vec<Span>, Vec<Span>)>,
     /// Original code, retained until source allocation gives its final width.
-    code: Option<String>,
+    code: Option<Vec<Span>>,
     lines: Vec<Line>,
     /// The node it shows.
     node: crate::engine::NodeId,
@@ -2208,16 +2278,23 @@ fn project_part(
         // pixels off. Without pictures the text is all there is, so it
         // stays. (A link's words too: the thumbnail's link holds
         // them, and the picture and the title still take its hint.)
-        if matches!(block.kind, BlockKind::Paragraph)
-            && block.rect.height <= 1.5 * ch
+        // So is text the page sets over such a picture, wholly inside it,
+        // however much (a terminal player's lines over its canvas), when
+        // it holds no control.
+        if matches!(block.kind, BlockKind::Paragraph | BlockKind::Code)
             && block.runs.iter().all(|r| r.picture.is_none())
             && pictured.iter().any(|&m| {
                 let media = &page.media[m];
                 let r = media.rect;
+                let short = matches!(block.kind, BlockKind::Paragraph)
+                    && block.rect.height <= 1.5 * ch
+                    && block.rect.width <= r.width / 3.0;
+                let set_over =
+                    block.stack.over == Some(m) && block.runs.iter().all(|r| r.control.is_none());
                 marks.pictures
                     && media.captured
                     && media.picture.is_some()
-                    && block.rect.width <= r.width / 3.0
+                    && (short || set_over)
                     && block.rect.x >= r.x - 0.5
                     && block.rect.right() <= r.right() + 0.5
                     && block.rect.y >= r.y - 0.5
@@ -2675,12 +2752,18 @@ fn project_part(
                 items.push(item);
             }
             BlockKind::Code => {
+                // Code keeps its lines: its box goes to the right edge of
+                // the box that holds it (a code view's line is as wide as
+                // its words in Chrome's font, narrower than in cells).
+                let right =
+                    if block.frame.y < block.rect.bottom() && block.rect.y < block.frame.bottom() {
+                        right.max(block.frame.right())
+                    } else {
+                        right
+                    };
                 let (x0, x1) = snap(left, right);
-                let code = crate::model::plain(&block.runs);
-                let lines = code
-                    .split('\n')
-                    .flat_map(|row| wrap_chars(&Span::new(row, "cyan"), x1 - x0, &[], &[]))
-                    .collect();
+                let code = code_spans(&block.runs, page, marks);
+                let lines = code_rows(&code, x1 - x0, &[], &[]);
                 items.push(Item {
                     source: None,
                     anchor: None,
@@ -2821,6 +2904,7 @@ fn project_part(
         }
     }
     gutter_rows(&mut items, page, ch);
+    code_gutters(&mut items, ch);
     if adapt.on(Rule::FoldLabels) {
         fold_labels(&mut items, &texts, (cw, ch));
     }
@@ -3964,10 +4048,7 @@ fn project_part(
     }
     for item in items.iter_mut() {
         if let Some(code) = &item.code {
-            item.lines = code
-                .split('\n')
-                .flat_map(|row| wrap_chars(&Span::new(row, "cyan"), item.x1 - item.x0, &[], &[]))
-                .collect();
+            item.lines = code_rows(code, item.x1 - item.x0, &[], &[]);
         }
         if let Some((index, first, gutter)) = &item.editor {
             item.lines = editor_lines(
@@ -4019,6 +4100,7 @@ fn project_part(
         source::stack_grids(source, &mut items, &stacked_grids, columns, (cw, ch));
         source::stack_figures(source, &mut items, columns, (cw, ch), marks);
     }
+    code_pitch(&mut items, ch);
     // Boxes Chrome started at one height, side by side, are a row (a row
     // of cards, a lead's headline and its picture, a sidebar's first
     // entry and the paragraph beside it): they start level, under the
@@ -4256,6 +4338,12 @@ fn project_part(
     let mut extents: Vec<(f64, f64, usize, usize)> = Vec::new();
     // The highest row a box of each of Chrome's rows got.
     let mut level_tops: HashMap<i64, usize> = HashMap::new();
+    // No box ends past the screen (one moved along by a widened word
+    // might).
+    for item in &mut items {
+        item.x1 = item.x1.min(columns);
+        item.x0 = item.x0.min(item.x1.saturating_sub(1));
+    }
     let mut boxes: std::collections::VecDeque<Placed> = items
         .into_iter()
         .map(|i| {
@@ -4997,6 +5085,146 @@ fn fold_labels(items: &mut [Item], texts: &[(usize, bool, Option<usize>)], cell:
             );
         }
         item.top = top;
+    }
+}
+
+/// A code view's lines, each a box of its own beside its number (a file
+/// view's numbers in a column of their own): each number and its line
+/// are one row of code, so they stay level whatever pushes the line down
+/// (a toolbar over the code's columns but not the numbers'), and the
+/// lines, each a little taller in Chrome than a row, stack with no row
+/// between them.
+fn code_gutters(items: &mut [Item], ch: f64) {
+    let one_row = |item: &Item| {
+        item.code.is_some() && item.lines.len() == 1 && item.bottom - item.top <= 1.5 * ch
+    };
+    // A line's number set apart from the code (not in the code's font):
+    // a one-row text of a few digits.
+    let number = |item: &Item| {
+        item.bottom - item.top <= 1.5 * ch
+            && item.wrap.as_ref().is_some_and(|(spans, first)| {
+                let text: String = spans.iter().map(|s| s.text.as_str()).collect();
+                first.is_empty()
+                    && spans
+                        .iter()
+                        .all(|s| s.control.is_none() && s.picture.is_none())
+                    && (1..=6).contains(&text.trim().len())
+                    && text.trim().chars().all(|c| c.is_ascii_digit())
+            })
+    };
+    let mut order: Vec<usize> = (0..items.len())
+        .filter(|&i| one_row(&items[i]) || number(&items[i]))
+        .collect();
+    order.sort_by(|&a, &b| {
+        items[a]
+            .top
+            .total_cmp(&items[b].top)
+            .then(items[a].x0.cmp(&items[b].x0))
+    });
+    for (k, &a) in order.iter().enumerate() {
+        let Some(&b) = order[k + 1..].iter().find(|&&b| {
+            one_row(&items[b])
+                && (items[b].top - items[a].top).abs() < LEVEL_PIXELS
+                && items[b].x0 >= items[a].x1
+                && items[b].x0 <= items[a].x1 + LINE_GAP_CELLS
+        }) else {
+            continue;
+        };
+        if items[a].code.is_none() {
+            // The number, as code is: its spans kept as they are.
+            let spans = items[a]
+                .wrap
+                .take()
+                .map(|(spans, _)| spans)
+                .unwrap_or_default();
+            items[a].code = Some(spans);
+        }
+        if items[a]
+            .code
+            .as_ref()
+            .is_none_or(|c| c.iter().all(|s| s.text.trim().is_empty()))
+        {
+            continue;
+        }
+        // A small control between them (a fold's chevron in the gutter)
+        // goes in the row too, where it is.
+        let (a0, b0, top) = (items[a].x0, items[b].x0, items[a].top);
+        let between = (0..items.len()).find(|&c| {
+            items[c].code.is_none()
+                && items[c].media.is_none()
+                && items[c].x0 >= a0
+                && items[c].x1 <= b0 + 1
+                && (items[c].top - top).abs() < ch / 2.0
+                && items[c].wrap.as_ref().is_some_and(|(spans, first)| {
+                    first.is_empty()
+                        && spans.iter().all(|s| s.control.is_some())
+                        && spans.iter().map(|s| cell_len(&s.text)).sum::<usize>() <= 4
+                })
+        });
+        let mut joined = items[a].code.take().unwrap_or_default();
+        let mut at = items[a].x0 + joined.iter().map(|s| cell_len(&s.text)).sum::<usize>();
+        if let Some(c) = between {
+            joined.push(Span::new(
+                " ".repeat(items[c].x0.saturating_sub(at).max(1)),
+                "",
+            ));
+            let mut face = items[c]
+                .wrap
+                .take()
+                .map(|(spans, _)| spans)
+                .unwrap_or_default();
+            // (Its glyph alone: the gutter has no room for brackets.)
+            for span in &mut face {
+                let bare = span.text.trim_matches(['[', ']', ' ']).to_string();
+                if !bare.is_empty() {
+                    span.text = bare;
+                }
+            }
+            at = items[c].x0.max(at + 1) + face.iter().map(|s| cell_len(&s.text)).sum::<usize>();
+            joined.extend(face);
+            items[c].lines = Vec::new();
+            items[c].bottom = items[c].top;
+        }
+        joined.push(Span::new(" ".repeat(b0.saturating_sub(at).max(1)), ""));
+        joined.extend(items[b].code.take().unwrap_or_default());
+        items[b].code = Some(joined);
+        items[b].x0 = items[a].x0;
+        items[b].left = items[a].left;
+        items[b].source_x.0 = items[a].source_x.0;
+        items[a].lines = Vec::new();
+        items[a].bottom = items[a].top;
+    }
+}
+
+/// A run of code lines one under another, each a little more than a row
+/// apart in Chrome (20 pixels to a row's 18), is a row apart: they drifted
+/// a row apart every ten lines.
+fn code_pitch(items: &mut [Item], ch: f64) {
+    let one_row = |item: &Item| {
+        item.code.is_some() && item.lines.len() == 1 && item.bottom - item.top <= 1.5 * ch
+    };
+    let mut runs: Vec<usize> = (0..items.len())
+        .filter(|&i| one_row(&items[i]) && !items[i].lines.is_empty())
+        .collect();
+    runs.sort_by(|&a, &b| items[a].top.total_cmp(&items[b].top));
+    // The line above each, by the column its line ends at (a number of
+    // two digits starts a cell further left than one of one).
+    let mut above: HashMap<usize, usize> = HashMap::new();
+    // (Each pair as far apart as Chrome has them, before any moved.)
+    let tops: Vec<f64> = items.iter().map(|item| item.top).collect();
+    for b in runs {
+        let Some(a) = above.insert(items[b].x1, b) else {
+            continue;
+        };
+        let pitch = tops[b] - tops[a];
+        if items[a].x0.abs_diff(items[b].x0) <= 2 && pitch > 0.5 * ch && pitch < 1.5 * ch {
+            let height = items[b].bottom - items[b].top;
+            items[b].top = items[a].top + ch;
+            items[b].bottom = items[b].top + height;
+            if items[b].anchor.is_some() {
+                items[b].anchor = Some(items[b].top);
+            }
+        }
     }
 }
 

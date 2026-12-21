@@ -1172,8 +1172,12 @@ impl Revisions {
     }
 
     /// The document id for this snapshot's document, a new one when it
-    /// changed (its address or its root node).
+    /// changed (its address or its root node). A fragment is not another
+    /// document: a page's scroll spy writes the heading in view into the
+    /// address as it is read (`#keywords`), and a link to a place in the
+    /// page goes there in the same document.
     fn document(&mut self, url: &str, root: i64) -> u64 {
+        let url = url.split('#').next().unwrap_or(url);
         let key = (url.to_string(), root);
         if self.document.as_ref() != Some(&key) {
             self.document = Some(key);
@@ -1306,7 +1310,7 @@ impl Dom {
             all.resize(n, Value::Null);
             all
         };
-        let name = column("nodeName")
+        let name: Vec<String> = column("nodeName")
             .iter()
             .map(|v| string(v).to_ascii_uppercase())
             .collect();
@@ -1333,6 +1337,13 @@ impl Dom {
         for (i, &p) in parent.iter().enumerate() {
             if let Some(p) = usize::try_from(p).ok().filter(|&p| p < n) {
                 children[p].push(i);
+            }
+        }
+        // A snapshot lists a box's `::after` with its `::before`, ahead of
+        // its children; it comes after them, where it is drawn.
+        for list in &mut children {
+            if list.len() > 1 {
+                list.sort_by_key(|&c| name[c] == "::AFTER");
             }
         }
         let rare_strings = |key: &str| -> HashMap<usize, String> {
@@ -1453,6 +1464,7 @@ impl Dom {
             view_height: 0.0,
         };
         dom.view_height = dom.rect(0).map_or(0.0, |r| r.height);
+        fold_closed_details(&mut dom);
         // Parents come before their children in a snapshot's order; a
         // parent after its child is read as not concealing.
         let (mut faded, mut veiled) = (vec![false; n], vec![false; n]);
@@ -1596,6 +1608,29 @@ fn script_value(text: &str) -> bool {
         text.trim(),
         "true" | "false" | "null" | "undefined" | "NaN" | "[object Object]"
     )
+}
+
+/// What a closed `<details>` holds past its summary is not drawn, though
+/// Chrome's snapshot still gives it boxes (where it was last laid out, over
+/// what follows): it has no layout here, as if it were `display: none`.
+fn fold_closed_details(dom: &mut Dom) {
+    let n = dom.parent.len();
+    let mut folded = vec![false; n];
+    for i in 0..n {
+        let Some(parent) = usize::try_from(dom.parent[i]).ok().filter(|&p| p < i) else {
+            continue;
+        };
+        folded[i] = folded[parent]
+            || (dom.name[parent] == "DETAILS"
+                && dom.attr(parent, "open").is_none()
+                && dom.children[parent]
+                    .iter()
+                    .find(|&&c| dom.name[c] == "SUMMARY")
+                    .is_none_or(|&summary| summary != i));
+        if folded[i] {
+            dom.layout[i] = None;
+        }
+    }
 }
 
 /// Whether element `i` conceals what is in it from sight, though it is
@@ -2123,6 +2158,141 @@ fn shows_content(dom: &Dom, i: usize) -> bool {
         }
 }
 
+/// Whether `c` is a private-use character: an icon font's glyph, which
+/// reads as nothing (or a box) in a terminal's font.
+fn private_glyph(c: char) -> bool {
+    matches!(c, '\u{E000}'..='\u{F8FF}' | '\u{F0000}'..='\u{10FFFF}')
+}
+
+/// Whether a computed `color` is fully transparent: text in it is not
+/// seen.
+fn clear_ink(color: &str) -> bool {
+    color.trim() == "transparent"
+        || color
+            .trim()
+            .strip_prefix("rgba(")
+            .and_then(|c| c.strip_suffix(')'))
+            .and_then(|c| c.rsplit([',', '/']).next())
+            .and_then(|a| a.trim().parse::<f64>().ok())
+            .is_some_and(|alpha| alpha <= 0.0)
+}
+
+/// Whether text `after` goes right after `before` with no space, though
+/// a gap in Chrome's pixels is between them (the padding of an inline
+/// code, a box's margin): it closes on punctuation (`)`, `,`, `.`, `'s`)
+/// or `before` opens one (`(`).
+fn tight(before: &str, after: &str) -> bool {
+    let mut next = after.chars();
+    let closes = match next.next() {
+        Some(')' | ']' | '}' | ',' | '.' | ';' | ':' | '!' | '?') => true,
+        // An apostrophe after a word: `rich's`.
+        Some('\'' | '\u{2019}') => {
+            next.next().is_some_and(char::is_alphabetic)
+                && before.chars().last().is_some_and(char::is_alphanumeric)
+        }
+        _ => false,
+    };
+    closes || before.ends_with(['(', '[', '{'])
+}
+
+/// The tallest a chip's box is, in CSS pixels: a line of text and its
+/// padding (a tag, a pill, a nav's link, a fact in a facts row).
+pub(crate) const CHIP_HEIGHT: f64 = 54.0;
+
+/// Whether flex box `parent` is a row of chips: two or more boxes, each
+/// no taller than [`CHIP_HEIGHT`], side by side (or wrapped onto rows),
+/// packed close (not a title and its actions pushed to the two ends).
+fn chip_row(dom: &Dom, parent: usize) -> bool {
+    if !matches!(dom.style(parent, 0), "flex" | "inline-flex") {
+        return false;
+    }
+    let kids: Vec<usize> = dom.children[parent]
+        .iter()
+        .copied()
+        .filter(|&c| dom.kind[c] == 1 && dom.rect(c).is_some())
+        .collect();
+    // Each holds words only (a link's words, or a fact's): no control,
+    // picture or box of its own inside.
+    let words_only = |c: usize| {
+        dom.descendants(c).into_iter().filter(|&d| d != c).all(|d| {
+            !dom.is_element(d)
+                || (dom.style(d, 0) == "inline"
+                    && !matches!(
+                        dom.name[d].as_str(),
+                        "IMG"
+                            | "SVG"
+                            | "svg"
+                            | "BUTTON"
+                            | "INPUT"
+                            | "SELECT"
+                            | "TEXTAREA"
+                            | "VIDEO"
+                            | "CANVAS"
+                            | "PICTURE"
+                            | "IFRAME"
+                    ))
+        })
+    };
+    // And its words are one line, as tall as the row's shortest line (a
+    // list's number and a title of two lines beside it keep the title's
+    // indent).
+    let lines = |c: usize| -> Vec<Rect> {
+        dom.descendants(c)
+            .into_iter()
+            .filter(|&d| dom.kind[d] == 3)
+            .filter_map(|d| dom.rect(d))
+            .filter(|r| r.width > 0.0 && r.height > 0.0)
+            .collect()
+    };
+    let Some(low) = kids
+        .iter()
+        .flat_map(|&c| lines(c))
+        .map(|r| r.height)
+        .reduce(f64::min)
+    else {
+        return false;
+    };
+    let one_line = |c: usize| {
+        let lines = lines(c);
+        let top = lines.iter().map(|r| r.y).fold(f64::INFINITY, f64::min);
+        let bottom = lines.iter().map(|r| r.bottom()).fold(0.0, f64::max);
+        !lines.is_empty() && bottom - top <= 1.5 * low
+    };
+    if !kids.iter().all(|&c| {
+        words_only(c)
+            && one_line(c)
+            && !matches!(
+                dom.name[c].as_str(),
+                "BUTTON" | "INPUT" | "SELECT" | "TEXTAREA"
+            )
+    }) {
+        return false;
+    }
+    let mut boxes: Vec<Rect> = kids
+        .iter()
+        .filter_map(|&c| dom.rect(c))
+        .filter(|r| r.width > 0.0 && r.height > 0.0)
+        .collect();
+    if boxes.len() < 2 || boxes.iter().any(|r| r.height > CHIP_HEIGHT) {
+        return false;
+    }
+    boxes.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    boxes.windows(2).all(|w| {
+        let (a, b) = (w[0], w[1]);
+        let same_row = b.y < a.bottom() - 2.0 && a.y < b.bottom() - 2.0;
+        // Side by side and close, or the first of a new row.
+        (same_row && b.x >= a.right() - 1.0 && b.x - a.right() <= CHIP_GAP)
+            || (!same_row && b.y >= a.bottom() - 2.0)
+    }) && boxes.iter().any(|a| {
+        boxes
+            .iter()
+            .any(|b| b != a && b.y < a.bottom() - 2.0 && a.y < b.bottom() - 2.0)
+    })
+}
+
+/// The widest gap between two chips of a row, in CSS pixels.
+const CHIP_GAP: f64 = 32.0;
+
 /// A boxless link's footprint comes from its visible content, never an
 /// empty wrapper's box or the hidden words of its accessible name.
 /// Whether flex or grid box `parent` stacks child `i` with another of its
@@ -2623,12 +2793,17 @@ impl Walker<'_> {
         if added < 3 || words.trim().chars().count() < 3 {
             return false;
         }
+        let added_text = first.text[at..].to_string();
         let ends = if at > 0 {
-            first.text[..at].ends_with(char::is_whitespace)
+            first.text[..at].ends_with(char::is_whitespace) || tight(&first.text[..at], &added_text)
         } else {
             run.checked_sub(1)
                 .and_then(|r| self.runs.get(r))
-                .is_none_or(|r| r.text.is_empty() || r.text.ends_with(char::is_whitespace))
+                .is_none_or(|r| {
+                    r.text.is_empty()
+                        || r.text.ends_with(char::is_whitespace)
+                        || tight(&r.text, &added_text)
+                })
         };
         if !ends && !first.text[at..].starts_with(char::is_whitespace) {
             let index = self.runs[run].text[..at].chars().count();
@@ -2644,13 +2819,19 @@ impl Walker<'_> {
 
     fn push(&mut self, run: Run, rect: Option<Rect>, node: usize) {
         // After a box in the line, a space (see [`Walker::apart`]).
+        // Text that keeps its spaces has all it needs: none is added for
+        // a gap in Chrome's pixels (a code view's coloured spans, each a
+        // box of its own).
+        let pre = self.dom.style(node, 7).starts_with("pre");
         if std::mem::take(&mut self.gap)
+            && !pre
             && !run.text.starts_with(char::is_whitespace)
             && !run.text.is_empty()
-            && self
-                .runs
-                .last()
-                .is_some_and(|r| !r.text.is_empty() && !r.text.ends_with(char::is_whitespace))
+            && self.runs.last().is_some_and(|r| {
+                !r.text.is_empty()
+                    && !r.text.ends_with(char::is_whitespace)
+                    && !tight(&r.text, &run.text)
+            })
         {
             self.runs.push(Run::plain(" "));
             if let Some(source) = &mut self.source {
@@ -2667,11 +2848,11 @@ impl Walker<'_> {
             // links spaced by margins) keep a space between their texts.
             if let Some(last) = self.last {
                 let one_line = rect.y < last.bottom() - 2.0 && last.y < rect.bottom() - 2.0;
-                let ends = self
-                    .runs
-                    .last()
-                    .is_none_or(|r| r.text.ends_with(char::is_whitespace));
+                let ends = self.runs.last().is_none_or(|r| {
+                    r.text.ends_with(char::is_whitespace) || tight(&r.text, &run.text)
+                });
                 if one_line
+                    && !pre
                     && rect.x - last.right() >= GAP
                     && !ends
                     && !run.text.starts_with(char::is_whitespace)
@@ -2833,7 +3014,20 @@ impl Walker<'_> {
                     picture: None,
                     twin: context.twin,
                 };
-                self.push(run, dom.rect(i), i);
+                // Words for screen readers only are not always where
+                // their box is (clipped to a pixel, often off at the
+                // page's edge): a box outside the block's says nothing of
+                // where the line is.
+                let frame = context.frame;
+                let rect = dom.rect(i).filter(|r| {
+                    !dom.concealed[i]
+                        || (frame.width > 0.0
+                            && r.x >= frame.x - 1.0
+                            && r.right() <= frame.right() + 1.0
+                            && r.y >= frame.y - 1.0
+                            && r.bottom() <= frame.bottom() + 1.0)
+                });
+                self.push(run, rect, i);
             }
             1 => self.element(i, context),
             // The document, shadow roots, and anything else with children.
@@ -2855,6 +3049,41 @@ impl Walker<'_> {
             if let Some(text) = &dom.text[i] {
                 self.marker = Some(clean(text));
             }
+            return;
+        }
+        // Words the page's style sheet adds before or after a box's own
+        // (`content: attr(data-line-number)`, a diff line's `+`): shown as
+        // text is, an icon font's private glyphs left out.
+        if matches!(name, "::BEFORE" | "::AFTER") {
+            if context.silent || !dom.shows(i) || dom.concealed[i] {
+                return;
+            }
+            let Some(text) = dom.text[i].as_deref() else {
+                return;
+            };
+            let text: String = text.chars().filter(|&c| !private_glyph(c)).collect();
+            let pre = context.pre || dom.style(i, 7).starts_with("pre");
+            let text = if pre {
+                clean_pre(&text)
+            } else {
+                clean_inline(&text)
+            };
+            if text.trim().is_empty() {
+                return;
+            }
+            let color = dom.style(i, 2);
+            let weight = dom.style(i, 4).parse::<u32>().unwrap_or(400);
+            let run = Run {
+                text: truncate(&text, MAX_TEXT),
+                bold: context.bold || weight >= 600,
+                italic: context.italic,
+                code: context.code,
+                control: context.control,
+                color: (!color.is_empty()).then(|| truncate(&clean(color), 64)),
+                picture: None,
+                twin: context.twin,
+            };
+            self.push(run, dom.rect(i), i);
             return;
         }
         if name.starts_with("::") {
@@ -3045,6 +3274,17 @@ impl Walker<'_> {
             if context.silent && context.control.is_some() {
                 return;
             }
+            // A read-only text box in transparent ink over the page's own
+            // text (a code view's textarea, for the caret and the
+            // selection, over its coloured lines) shows nothing of its
+            // own: the text under it is what is read. It stays a control.
+            if role.is_text()
+                && clear_ink(dom.style(i, 2))
+                && (dom.attr(i, "readonly").is_some()
+                    || dom.attr(i, "aria-readonly").is_some_and(|v| v == "true"))
+            {
+                return;
+            }
             // A control inside a block's text ends that text, and stands
             // as a block of its own.
             self.flush(context);
@@ -3215,6 +3455,43 @@ impl Walker<'_> {
             (node["role"]["value"] == "heading")
                 .then(|| property(node, "level").and_then(Value::as_u64).unwrap_or(2) as u8)
         });
+        // A chip in a row of chips (a facts row's spans, a pill) is a box in
+        // the line, as Chrome shows it: one line of words, not a block each.
+        let chip = is_block
+            && heading.is_none()
+            && usize::try_from(dom.parent[i]).is_ok_and(|p| chip_row(dom, p));
+        // Words for screen readers only, hidden in a box of a pixel (a
+        // tab's count, " (9)"), are read in the line they are in, as a
+        // screen reader reads them: not a block of their own, placed apart.
+        // (Beside words of its parent's that show, inside its parent's
+        // box: a box for screen readers elsewhere, a skip link or a
+        // menu's hidden label, stays apart.)
+        let whisper = is_block
+            && dom.veiled[i]
+            && !dom.faded[i]
+            && heading.is_none()
+            && usize::try_from(dom.parent[i]).is_ok_and(|p| {
+                let inside = match (dom.rect(i), dom.rect(p)) {
+                    (Some(r), Some(outer)) => {
+                        r.x >= outer.x - 1.0
+                            && r.right() <= outer.right() + 1.0
+                            && r.y >= outer.y - 1.0
+                            && r.bottom() <= outer.bottom() + 1.0
+                    }
+                    _ => false,
+                };
+                inside
+                    && dom.children[p].iter().any(|&c| {
+                        c != i
+                            && dom.descendants(c).into_iter().chain([c]).any(|d| {
+                                dom.kind[d] == 3
+                                    && dom.shows(d)
+                                    && !dom.concealed[d]
+                                    && dom.text[d].as_deref().is_some_and(|t| !t.trim().is_empty())
+                            })
+                    })
+            });
+        let is_block = is_block && !chip && !whisper;
         if !is_block && heading.is_none() && !matches!(name, "LI" | "PRE" | "BLOCKQUOTE") {
             // A box in the line (`inline-block`: a headline's kicker, a
             // tag, a badge) stands apart from the words around it by its
@@ -3223,10 +3500,11 @@ impl Walker<'_> {
             // headline after it. Not a letter or two (letters set one a
             // box, to animate them).
             let atomic = laid_out
-                && matches!(
-                    dom.style(i, 0),
-                    "inline-block" | "inline-flex" | "inline-grid"
-                );
+                && (chip
+                    || matches!(
+                        dom.style(i, 0),
+                        "inline-block" | "inline-flex" | "inline-grid"
+                    ));
             let before = atomic.then(|| self.mark());
             // (A main part with no box of its own, `display: contents`,
             // still holds the page's content.)
@@ -3246,6 +3524,8 @@ impl Walker<'_> {
                 }
             }
             if let Some(before) = before
+                && !inner.pre
+                && !dom.style(i, 7).starts_with("pre")
                 && self.apart(before)
             {
                 self.gap = true;
@@ -3270,6 +3550,13 @@ impl Walker<'_> {
                 inner.code = true;
                 BlockKind::Code
             }
+            // A box that keeps its text's spaces and lines, in a page that
+            // does not (a code view's line, a `div` set `white-space:
+            // pre`), is code too: its indent is kept, nothing added.
+            _ if !context.pre && dom.style(i, 7) == "pre" && !matches!(name, "TEXTAREA") => {
+                inner.pre = true;
+                BlockKind::Code
+            }
             (None, "UL" | "OL" | "MENU" | "DL") => {
                 inner.depth = context.depth + 1;
                 context.kind.clone()
@@ -3284,6 +3571,13 @@ impl Walker<'_> {
         };
         if matches!(name, "UL" | "OL" | "MENU" | "DL") {
             inner.kind = BlockKind::Paragraph;
+        }
+        // A box inside code (a code view's line inside its row) spans the
+        // code's width: its lines are cut there, not at its words' end.
+        if context.pre && inner.kind == BlockKind::Code {
+            let (outer, own) = (context.frame, inner.frame);
+            let x = outer.x.min(own.x);
+            inner.frame = Rect::new(x, own.y, outer.right().max(own.right()) - x, own.height);
         }
         // The page's main content, for the reader: what it says is its
         // article or its main part, by the blocks it holds.

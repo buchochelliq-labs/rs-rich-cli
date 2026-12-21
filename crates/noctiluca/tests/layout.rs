@@ -2668,7 +2668,13 @@ fn a_results_metadata_stays_on_one_row_and_a_crowded_menu_keeps_its_face() {
         .map(Line::plain)
         .collect();
     let text = lines.join("\n");
-    for pair in ["23M 11y ago", "9M 18y ago", "28K 2d ago", "4K 3w ago"] {
+    // (With the dot the page's style sheet sets between them.)
+    for pair in [
+        "23M • 11y ago",
+        "9M • 18y ago",
+        "28K • 2d ago",
+        "4K • 3w ago",
+    ] {
         assert!(lines.iter().any(|l| l.contains(pair)), "{pair}: {text}");
     }
     let crowded = lines
@@ -4385,13 +4391,14 @@ fn a_link_set_on_a_headings_line_stays_at_its_row_end_beside_a_figure() {
             .find(|l| l.trim_start().starts_with(name))
             .unwrap_or_else(|| panic!("no {name}: {lines:#?}"));
         let after = &row[row.find(name).unwrap() + name.len()..];
+        // (In the brackets the page's style sheet sets around it.)
         assert!(
-            after.trim_start().starts_with("edit"),
+            after.trim_start().starts_with("[edit]"),
             "{name}'s edit link is not on its row: {lines:#?}"
         );
     }
     assert!(
-        !lines.iter().any(|l| l.trim() == "edit"),
+        !lines.iter().any(|l| l.trim() == "[edit]"),
         "a link alone on a row: {lines:#?}"
     );
 }
@@ -4646,5 +4653,246 @@ fn a_links_duration_inside_a_captured_thumbnail_is_drawn_once() {
             .collect::<Vec<_>>()
             .join("\n");
         assert_eq!(text.contains("2:29"), !(captured && pictures), "{text}");
+    }
+}
+
+/// The plain lines of a saved fixture's projection as the app lays it out
+/// (with the source's relationships), pinned strips first.
+fn source_lines(name: &str, columns: u16) -> Vec<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("tests/snapshots/{name}.json"));
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let projected = noctiluca::__private::layout::project_source(
+        &source,
+        columns,
+        (8.0, 18.0),
+        &Marks::default(),
+    );
+    projected
+        .pinned
+        .iter()
+        .flat_map(|p| p.lines.iter())
+        .chain(&projected.lines)
+        .map(Line::plain)
+        .collect()
+}
+
+#[test]
+fn a_wrapping_flex_row_of_links_stays_one_line() {
+    // tests/fixtures/flex-chips.html: a header's nav of padded links, each
+    // a flex box, in a wrapping flex row; a card's facts row of block
+    // spans and a block link, and its row of block links. Chrome draws
+    // each row as one line; the projection put each piece on a row of its
+    // own, one under another, the nav running into the card.
+    let lines = source_lines("flex-chips", 100);
+    let joined = lines.join("\n");
+    let nav = lines
+        .iter()
+        .find(|l| l.contains("Notices"))
+        .unwrap_or_else(|| panic!("{joined}"));
+    for name in ["Tides", "Log", "Charts", "Crew"] {
+        assert!(
+            nav.contains(name),
+            "{name} is not on the nav's row:\n{joined}"
+        );
+    }
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("Source") && l.contains("Listing")),
+        "{joined}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("214 downloads") && l.contains("2 reviews written")),
+        "{joined}"
+    );
+    // Pill buttons taller than their line are faces on one row, not
+    // narrow cards one under another.
+    assert!(
+        lines.iter().any(|l| l.contains("Follow along")
+            && l.contains("+ Tides")
+            && l.contains("+ Log")
+            && l.contains("+ Crew")),
+        "{joined}"
+    );
+}
+
+#[test]
+fn a_closed_details_shows_its_summary_only() {
+    // tests/fixtures/details.html: listing cards ending in a closed
+    // <details> (a definition list and a table under its summary), and an
+    // open one. Chrome's snapshot gives a closed details' content boxes
+    // where it was last laid out, and the projection drew it over the next
+    // card; reader mode read it as text.
+    let projected = source_lines("details", 100).join("\n");
+    let read = text_of(&reader(&page("details"), 100, &Marks::default())).join("\n");
+    for joined in [&projected, &read] {
+        assert!(joined.contains("Details and every version"), "{joined}");
+        for hidden in [
+            "Hidden licence",
+            "Hidden source",
+            "Hidden version",
+            "Status",
+        ] {
+            assert!(!joined.contains(hidden), "{hidden}: {joined}");
+        }
+        assert!(joined.contains("Shown words about tides."), "{joined}");
+    }
+    // The cards stay in order, each title on a row of its own.
+    let lines = source_lines("details", 100);
+    let row = |text: &str| lines.iter().position(|l| l.trim() == text);
+    assert!(row("Lantern pack") < row("Buoy theme"), "{projected}");
+    assert!(row("Buoy theme") < row("Tide charts"), "{projected}");
+}
+
+#[test]
+fn padded_inline_code_keeps_its_punctuation_close() {
+    // tests/fixtures/inline-code.html: a docs theme's padded inline code
+    // against punctuation. The padding is a gap in Chrome's pixels, and it
+    // was read as a space: "lantern.toml ):", "( UPSTREAM.toml",
+    // "glow 's", "lantern ,".
+    let projected = source_lines("inline-code", 100).join("\n");
+    let read = text_of(&reader(&page("inline-code"), 100, &Marks::default())).join("\n");
+    for joined in [&projected, &read] {
+        for close in [
+            "api/lantern.toml):",
+            "(UPSTREAM.toml),",
+            ".lamp;",
+            "glow's config.toml,",
+            "wick.json,",
+            "--dump.",
+            "Python's lantern, ported",
+        ] {
+            assert!(joined.contains(close), "{close}: {joined}");
+        }
+        // Spaces the page has stay.
+        assert!(joined.contains("run glow then dim to see"), "{joined}");
+    }
+}
+
+#[test]
+fn a_code_views_transparent_textarea_leaves_the_coloured_lines() {
+    // tests/fixtures/code-view.html: a code host's file view, its lines
+    // coloured spans beside their numbers, under a read-only textarea of
+    // the same text in transparent ink. The projection drew the
+    // textarea's plain text, and the coloured lines under it, pushed down.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/code-view.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let projected =
+        noctiluca::__private::layout::project_source(&source, 100, (8.0, 18.0), &Marks::default());
+    let text: Vec<String> = projected.lines.iter().map(Line::plain).collect();
+    let joined = text.join("\n");
+    assert_eq!(joined.matches("pub fn glow").count(), 1, "{joined}");
+    let row = text.iter().position(|l| l.contains("pub fn glow")).unwrap();
+    // Beside its number, in the page's colours, each line a row under
+    // the one before, with its indent.
+    assert!(text[row].trim_start().starts_with('2'), "{joined}");
+    assert!(
+        text[row - 1].trim_start().starts_with("1   // A lamp"),
+        "{joined}"
+    );
+    assert!(
+        text[row + 1].trim_start().starts_with("3       level."),
+        "{joined}"
+    );
+    assert!(text[row + 2].trim_start().starts_with("4   }"), "{joined}");
+    let glow = projected.lines[row]
+        .spans
+        .iter()
+        .find(|s| s.text.contains("glow"))
+        .unwrap();
+    assert!(!glow.style.is_empty(), "{:?}", projected.lines[row]);
+    // The textarea is still a control (a click on the code selects).
+    assert!(
+        source
+            .page()
+            .controls
+            .iter()
+            .any(|c| c.name == "file content")
+    );
+}
+
+#[test]
+fn a_tabs_count_for_screen_readers_stays_beside_its_label() {
+    // tests/fixtures/tab-counters.html: a tab bar, each tab a block link
+    // in a flex row: its label, a counter pill, and the count again in a
+    // visually hidden span. Each count drew a row under its label, and the
+    // tabs fell down the screen as a staircase.
+    let lines = source_lines("tab-counters", 100);
+    let joined = lines.join("\n");
+    let row = lines
+        .iter()
+        .find(|l| l.contains("Conversation"))
+        .unwrap_or_else(|| panic!("{joined}"));
+    for tab in [
+        "Conversation (9)",
+        "Commits (21)",
+        "Checks (37)",
+        "Files changed (101)",
+    ] {
+        assert!(row.contains(tab), "{tab}: {joined}");
+    }
+}
+
+#[test]
+fn a_players_terminal_text_over_its_canvas_is_drawn_once() {
+    // tests/fixtures/tape-player.html: a terminal recording's player, a
+    // canvas and, positioned over it, a `pre` of the terminal's lines in a
+    // small font. With pictures drawn the player is its picture, Chrome's
+    // pixels, lines and all; its lines were drawn again under it, out of
+    // their columns. Without pictures they are read as text.
+    for pictures in [true, false] {
+        let mut page = page("tape-player");
+        let mut img = image::RgbaImage::new(40, 20);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            *px = image::Rgba([(x * 6) as u8, (y * 12) as u8, 90, 255]);
+        }
+        page.media[0].picture = Some(rich_intuituive::Picture::new(rich_art::Raster::from(
+            image::DynamicImage::ImageRgba8(img),
+        )));
+        page.media[0].captured = true;
+        let marks = Marks {
+            pictures,
+            graphics: pictures,
+            ..Marks::default()
+        };
+        let text = projection(&page, 100, (8.0, 18.0), &marks)
+            .iter()
+            .map(Line::plain)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(text.contains("Tiny drifters of the"), !pictures, "{text}");
+        assert!(text.contains("After the recording"), "{text}");
+    }
+}
+
+#[test]
+fn a_diffs_generated_line_numbers_and_markers_are_read() {
+    // tests/fixtures/diff-table.html: a diff table whose line numbers and
+    // `+` and `-` markers are the style sheet's generated content. None
+    // was read: the lines had no numbers and added and removed lines
+    // looked alike. An icon font's glyph set the same way is not text.
+    for joined in [
+        source_lines("diff-table", 100).join("\n"),
+        text_of(&reader(&page("diff-table"), 100, &Marks::default())).join("\n"),
+    ] {
+        let row = |words: &str| {
+            joined
+                .lines()
+                .find(|l| l.contains(words))
+                .unwrap_or_else(|| panic!("{words}: {joined}"))
+                .to_string()
+        };
+        let removed = row("dim();");
+        let added = row("shine();");
+        assert!(removed.contains('8') && removed.contains('-'), "{joined}");
+        assert!(added.contains('8') && added.contains('+'), "{joined}");
+        assert!(row("fn glow()").contains('7'), "{joined}");
+        assert!(!joined.contains('\u{e900}'), "{joined}");
     }
 }

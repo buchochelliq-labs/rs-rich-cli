@@ -212,6 +212,11 @@ pub struct Browser {
     /// Another tab was brought in front and its page is not here yet:
     /// what the page still shown says is not that tab's.
     pub tab_switch: Signal<bool>,
+    /// A move within this page the user just asked for: a link to a place
+    /// in it, Back or Forward. The view goes where Chrome scrolled for it,
+    /// as the address changes to match (a page writing a fragment itself,
+    /// a scroll spy, moves nothing).
+    anchor: Signal<Option<Anchor>>,
     /// The tabs whose pages are loaded in the browser, by their numbers
     /// (empty until a second tab is shown): the rest are addresses.
     pub tabs_live: Signal<Vec<u64>>,
@@ -650,6 +655,43 @@ fn follow_scroll(b: Browser, row: u64, cx: &mut Ctx) {
     b.follow.set(Some(timer));
 }
 
+/// How long after an in-page link is followed the view follows Chrome's
+/// scroll to its place.
+/// A move within the page the user asked for (see [`Browser::anchor`]).
+#[derive(Clone, Debug, PartialEq)]
+struct Anchor {
+    /// The fragment a link names (empty for `#`, the page's top), or none
+    /// for Back and Forward, which may land on any address of the page.
+    fragment: Option<String>,
+    /// The address when it was asked for.
+    from: String,
+    when: std::time::Instant,
+}
+
+impl Anchor {
+    fn new(fragment: Option<String>, from: &str) -> Self {
+        Anchor {
+            fragment,
+            from: from.to_string(),
+            when: std::time::Instant::now(),
+        }
+    }
+
+    /// Whether `url`, a page's address now, is where this move went.
+    fn reached(&self, url: &str) -> bool {
+        let moved = url != self.from;
+        match &self.fragment {
+            Some(fragment) => {
+                url.split_once('#').is_some_and(|(_, f)| f == fragment)
+                    || (fragment.is_empty() && moved)
+            }
+            None => moved,
+        }
+    }
+}
+
+const ANCHOR_SCROLL: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// How often moving pictures are looked at: a GIF's frame steps on the
 /// first look after its time (and its byte budget) allows.
 const MOTION: std::time::Duration = std::time::Duration::from_millis(25);
@@ -866,8 +908,20 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
                 }
             ));
         }
-        "back" => drop(b.send(Command::History(HistoryStep::Back))),
-        "forward" => drop(b.send(Command::History(HistoryStep::Forward))),
+        "back" | "forward" => {
+            // Within one page (a section link followed, then Back), Chrome
+            // scrolls where the entry was: the view follows it.
+            let from = b.page.with_untracked(|p| p.as_ref().map(|p| p.url.clone()));
+            if let Some(from) = from {
+                b.anchor.set(Some(Anchor::new(None, &from)));
+            }
+            let step = if id == "back" {
+                HistoryStep::Back
+            } else {
+                HistoryStep::Forward
+            };
+            b.send(Command::History(step));
+        }
         "reload" => {
             // A dropped tunnel is reconnected first, at once.
             b.tunnel_now.set(true);
@@ -1720,6 +1774,14 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
         crate::pixel_view::used(b, &control);
     }
     if clicks || (in_pixels && crate::pixel_view::typed_into(&control)) {
+        if control.role == Role::Link
+            && let Some((to, fragment)) = control.href.as_deref().and_then(|h| h.split_once('#'))
+            && to == page.url.split('#').next().unwrap_or_default()
+        {
+            // An empty fragment (`href="#"`) is the page's top.
+            b.anchor
+                .set(Some(Anchor::new(Some(fragment.to_string()), &page.url)));
+        }
         b.act(control.binding(&page), Intent::Click, move |result, cx| {
             if let Err(refusal) = result {
                 b.refused(&refusal, cx);
@@ -3046,6 +3108,23 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 && let Some(now) = page.media.iter().find(|m| playing(m))
             {
                 b.media_target.set(Some(now.node));
+            }
+            // An in-page link just followed: the view goes where Chrome
+            // scrolled for it, once the address has its fragment (for a
+            // moment after, as a smooth scroll ends).
+            let anchored = b.anchor.with_untracked(|a| {
+                a.as_ref()
+                    .is_some_and(|a| a.when.elapsed() < ANCHOR_SCROLL && a.reached(&page.url))
+            });
+            if anchored && !new_document {
+                let y = page.scroll_y;
+                let row = b
+                    .layout
+                    .with_untracked(|l| l.y.iter().position(|&row_y| row_y >= y - 1.0));
+                if let Some(row) = row {
+                    b.chrome_y.set(y);
+                    b.scroll.set(row as u64);
+                }
             }
             // Signal::update batches nested writes: observers see one exact pair.
             b.source.update(|current| {
@@ -4615,6 +4694,7 @@ pub fn app_with_presentation(
             history: signal(history),
             tabs: signal(tabs),
             tab_switch: signal(false),
+            anchor: signal(None),
             tabs_live: signal(Vec::new()),
             tab_scroll: signal(HashMap::new()),
             tab_models: signal(HashMap::new()),
@@ -4925,6 +5005,24 @@ fn trace_frames(app: App, stats: rich_intuituive::StatsHandle) -> App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_move_within_the_page_is_reached_when_the_address_follows_it() {
+        let page = "https://example.test/doc";
+        // A link to a section: reached when the address has its fragment.
+        let to = Anchor::new(Some("usage".into()), page);
+        assert!(!to.reached(page));
+        assert!(to.reached("https://example.test/doc#usage"));
+        assert!(!to.reached("https://example.test/doc#other"));
+        // `href="#"`, the page's top: the empty fragment, or any change.
+        let top = Anchor::new(Some(String::new()), "https://example.test/doc#usage");
+        assert!(top.reached("https://example.test/doc#"));
+        assert!(top.reached(page));
+        // Back from a section: wherever the address goes.
+        let back = Anchor::new(None, "https://example.test/doc#usage");
+        assert!(back.reached(page));
+        assert!(!back.reached("https://example.test/doc#usage"));
+    }
 
     #[test]
     fn popup_underlay_retains_configured_semantic_twins_through_scroll_and_close() {

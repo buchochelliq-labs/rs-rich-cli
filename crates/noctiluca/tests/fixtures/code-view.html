@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>lamp.rs - Fixture Code Host</title>
+<!-- Written for Noctiluca's corpus: a code host's file view. The highlighted
+     lines are positioned divs of coloured spans beside a column of line numbers,
+     and a read-only textarea with the same text in transparent ink lies over them
+     (for the caret and selection), as code hosts' file views are built. The
+     projection drew the textarea's plain text over the coloured lines. -->
+<style>
+  body { font: 14px/20px monospace; margin: 0; background: #0d1117; color: #f0f6fc; }
+  .view { position: relative; margin: 20px; }
+  .numbers { position: absolute; left: 0; top: 0; width: 40px; text-align: right; color: #8b949e; }
+  .lines { position: absolute; left: 56px; top: 0; white-space: pre; }
+  .line { height: 20px; }
+  .k { color: #ff7b72; } .f { color: #d2a8ff; } .s { color: #a5d6ff; } .c { color: #8b949e; }
+  textarea { position: absolute; left: 0; top: 0; width: 640px; height: 120px; padding: 0 0 0 56px;
+             margin: 0; border: 0; resize: none; overflow: hidden; background: transparent;
+             color: transparent; caret-color: #f0f6fc; font: 14px/20px monospace; white-space: pre; }
+</style>
+<div class="view">
+  <div class="numbers"><div class="line">1</div><div class="line">2</div><div class="line">3</div><div class="line">4</div><div class="line">5</div></div>
+  <div class="lines"><div class="line"><span class="c">// A lamp that glows.</span></div><div class="line"><span class="k">pub fn</span> <span class="f">glow</span>(level: u8) -&gt; u8 {</div><div class="line">    level.<span class="f">saturating_add</span>(<span class="s">1</span>)</div><div class="line">}</div><div class="line"></div></div>
+  <textarea aria-label="file content" aria-readonly="true" spellcheck="false">// A lamp that glows.
+pub fn glow(level: u8) -> u8 {
+    level.saturating_add(1)
+}
+</textarea>
+</div>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lantern change - Fixture Code Host</title>
+<!-- Written for Noctiluca's corpus: a code host's tab bar, each tab a block link
+     in a flex row holding an icon, its label, a counter in a rounded pill and the
+     same count for screen readers in a visually hidden span (" (9)"), as review
+     pages mark up their tabs. The projection drew each count a row under its
+     label, the tabs falling down the screen as a staircase. -->
+<style>
+  body { font: 14px/1.5 sans-serif; margin: 24px; }
+  .tabs { display: flex; overflow: auto; border-bottom: 1px solid #ccc; }
+  .tabs a { display: block; position: relative; padding: 8px 14px; color: #333; text-decoration: none; }
+  .tabs svg { display: inline-block; vertical-align: middle; margin-right: 8px; }
+  .count { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 10px; background: #ddd; font-size: 12px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+<h1>Lantern change #12</h1>
+<nav aria-label="Change navigation">
+  <div class="tabs">
+    <a href="#talk"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg>Conversation<span class="count" aria-hidden="true">9</span><span class="sr">&nbsp;(9)</span></a>
+    <a href="#commits"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg>Commits<span class="count" aria-hidden="true">21</span><span class="sr">&nbsp;(21)</span></a>
+    <a href="#checks"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg>Checks<span class="count" aria-hidden="true">37</span><span class="sr">&nbsp;(37)</span></a>
+    <a href="#files"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg>Files changed<span class="count" aria-hidden="true">101</span><span class="sr">&nbsp;(101)</span></a>
+  </div>
+</nav>
+<p>Placeholder words about the change.</p>
+</html>

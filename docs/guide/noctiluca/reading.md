@@ -57,6 +57,24 @@ alt text.
   (`prefers-color-scheme`): dark unless `COLORFGBG` says the terminal is
   light.
 
+### Code, rows of chips and what a page hides
+
+- Code keeps the page's highlighting colours, its indent and its lines.
+  A code view built of lines of its own (a code host's file view, a
+  diff) reads as code: each line beside its number, a row a line, and a
+  diff's `+` and `-` markers in place. Words the page's style sheet adds
+  (a line number, a separator dot, the brackets round an `edit` link)
+  are read as the text they are; an icon font's glyphs are not.
+- A row of chips (a nav's links, tags, a facts row, pill buttons) stays
+  one line, as the page has it, not one piece under another.
+- What a closed `<details>` holds past its summary is not shown until
+  it is opened, as a browser shows it.
+- Inline code padded by the page keeps its punctuation close:
+  `(config.toml)`, not `( config.toml )`.
+- A page that writes the heading you are reading into its address (a
+  docs site's `#section`) stays where you read it; a link to a place in
+  the page (`#usage`) takes you there.
+
 ### Top bars, bottom bars and layers
 
 A page's own layers are kept apart from its flow:

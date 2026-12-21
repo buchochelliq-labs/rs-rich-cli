@@ -183,6 +183,10 @@ pub(super) fn cell_groups(
     })
 }
 
+/// How far after a text, in CSS pixels, its twin may start and still go
+/// on in its line.
+const ALONG: f64 = 16.0;
+
 fn groups_at(
     source: &Context<'_>,
     block: usize,
@@ -218,7 +222,17 @@ fn groups_at(
     let mixed_owner = pieces
         .iter()
         .any(|p| source.boundaries[p.node] != own_boundary);
-    if !mixed_alias && !mixed_owner {
+    // Pieces of a row of chips (tags, a nav's links, a facts row: items
+    // no taller than a padded line) stay one text, wrapped in the block as
+    // a line of words: in their own boxes, narrower in Chrome's font than
+    // in cells, they ran into each other and stacked.
+    let chips = pieces.iter().all(|p| {
+        source.boundaries[p.node] == own_boundary
+            || source.boundaries[p.node]
+                .and_then(|b| rel.nodes[b].rect)
+                .is_none_or(|r| r.height <= crate::model::CHIP_HEIGHT)
+    });
+    if !mixed_alias && (!mixed_owner || chips) {
         return vec![TextGroup {
             runs: runs.to_vec(),
             owner,
@@ -263,9 +277,66 @@ fn groups_at(
             let mut fragment = run.clone();
             fragment.text = run.text[piece.bytes.clone()].to_string();
             let key = source.boundaries[at].unwrap_or(at);
+            // Text split between a grid's items (links in a wrapping flex
+            // row) stands where its own item's text is, not at the whole
+            // block's place: there each piece started at the block's left,
+            // and the pieces stacked one under another.
+            let placed = !mixed_alias && rect.is_none() && source.boundaries[at].is_some();
+            // It is as wide as its item, whose box holds it (a proportional
+            // word can be wider in cells than in Chrome's pixels).
+            let rect = if placed {
+                let item = source.boundaries[at].and_then(|b| rel.nodes[b].rect);
+                rel.nodes[piece.node].rect.map(|r| match item {
+                    Some(b) => Rect::new(b.x, r.y, b.width, r.height),
+                    None => r,
+                })
+            } else {
+                rect
+            };
+            // A screen reader's twin that goes on the line of the text
+            // before it, in the same control (a tab's count after its
+            // label), goes on in that text: placed apart, each a little
+            // wider in cells than in pixels, they fell a row each.
+            let continues = |g: &TextGroup| {
+                mixed_alias
+                    && g.runs
+                        .iter()
+                        .rev()
+                        .find(|r| !r.text.trim().is_empty())
+                        .is_some_and(|r| r.control == fragment.control)
+                    && match (g.rect, rect) {
+                        (Some(a), Some(b)) => {
+                            b.y < a.bottom()
+                                && a.y < b.bottom()
+                                && b.x >= a.x
+                                && b.x <= a.right() + ALONG
+                        }
+                        _ => false,
+                    }
+            };
+            let joins = groups.last().is_some_and(&continues);
+            if joins
+                && groups
+                    .last()
+                    .and_then(|g| {
+                        // (The words it twins are not drawn beside it.)
+                        g.runs
+                            .iter()
+                            .rev()
+                            .find(|r| r.twin != Some(crate::model::Twin::Shown))
+                    })
+                    .is_some_and(|r| r.text.ends_with(char::is_whitespace))
+            {
+                fragment.text = fragment.text.trim_start().to_string();
+            }
             if let Some(last) = groups.last_mut().filter(|g| {
-                g.rect == rect && g.owner.map(|n| source.boundaries[n].unwrap_or(n)) == Some(key)
+                joins
+                    || ((g.rect == rect || (placed && g.rect.is_some() && rect.is_some()))
+                        && g.owner.map(|n| source.boundaries[n].unwrap_or(n)) == Some(key))
             }) {
+                if let (true, Some(a), Some(b)) = (placed || mixed_alias, last.rect, rect) {
+                    last.rect = Some(union_rect(a, b));
+                }
                 last.runs.push(fragment);
             } else {
                 groups.push(TextGroup {
@@ -492,9 +563,32 @@ pub(super) fn allocate(
             // A row of short one-line pieces (a result's `23M` and
             // `11y ago`, chips) is not cards: snapped to card columns,
             // each would take a row of its own.
+            // (A padded chip or pill is taller than its line, up to three
+            // rows: what it holds is one line of text.)
+            let one_line = |root: usize| {
+                let held: Vec<_> = items
+                    .iter()
+                    .filter(|it| it.source.is_some_and(|n| rel.contains(root, n)))
+                    .collect();
+                // (A control's face is one row, however tall its box.)
+                let face = |it: &Item| {
+                    it.wrap
+                        .as_ref()
+                        .is_some_and(|(spans, _)| spans.iter().all(|s| s.control.is_some()))
+                };
+                held.first().is_some_and(|first| {
+                    held.iter().all(|it| {
+                        (it.bottom - it.top <= 1.5 * ch || face(it))
+                            && (it.top - first.top).abs() < ch / 2.0
+                    })
+                })
+            };
+            let one_line = |r: &Rect, root: usize| r.height <= 3.0 * ch && one_line(root);
+            let label = |r: &Rect, root: usize| r.height <= 1.5 * ch || one_line(r, root);
             if boxes
                 .iter()
-                .all(|r| r.height <= 1.5 * ch && r.width / cw < minimum as f64 / 2.0)
+                .zip(&grid.items)
+                .all(|(r, &root)| label(r, root) && r.width / cw < minimum as f64 / 2.0)
             {
                 continue;
             }
@@ -512,7 +606,12 @@ pub(super) fn allocate(
             let scale = (target.width / rect.width.max(1.0)).min(1.0);
             let narrow = |r: &Rect| r.width * scale / cw < fits as f64;
             let fit = if widths_differ {
-                if in_room && !boxes.iter().any(|r| narrow(r) && r.height > 2.0 * ch) {
+                if in_room
+                    && !boxes
+                        .iter()
+                        .zip(&grid.items)
+                        .any(|(r, &root)| narrow(r) && r.height > 2.0 * ch && !one_line(r, root))
+                {
                     continue;
                 }
                 1
@@ -966,29 +1065,50 @@ fn measure_grid(
     let mut skyline = vec![0usize; columns];
     let mut rows = HashMap::new();
     let mut placed = Vec::new();
+    // An item's columns, within the screen (a box widened for its longest
+    // word may end past it).
+    let span = |item: &Item| {
+        let x1 = item.x1.min(columns);
+        (item.x0.min(x1), x1)
+    };
     for i in order {
         let item = &items[i];
+        let (x0, x1) = span(item);
         let desired = ((item.top - top) / ch).round().max(0.0) as usize;
         let y = match item.row {
             Some(key) => *rows.entry(key).or_insert_with(|| {
                 unit.iter()
                     .filter(|&&j| items[j].row == Some(key))
-                    .flat_map(|&j| skyline[items[j].x0..items[j].x1].iter().copied())
+                    .flat_map(|&j| {
+                        let (x0, x1) = span(&items[j]);
+                        skyline[x0..x1].iter().copied()
+                    })
                     .max()
                     .unwrap_or(0)
                     .max(desired)
             }),
-            None => skyline[item.x0..item.x1]
+            None => skyline[x0..x1]
                 .iter()
                 .copied()
                 .max()
                 .unwrap_or(0)
                 .max(desired),
         };
-        for slot in &mut skyline[item.x0..item.x1] {
+        for slot in &mut skyline[x0..x1] {
             *slot = y + item.lines.len();
         }
         placed.push((i, y));
     }
     (placed, skyline.into_iter().max().unwrap_or(0))
+}
+
+/// The box holding both `a` and `b`.
+fn union_rect(a: Rect, b: Rect) -> Rect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    Rect::new(
+        x,
+        y,
+        a.right().max(b.right()) - x,
+        a.bottom().max(b.bottom()) - y,
+    )
 }

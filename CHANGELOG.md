@@ -9,6 +9,46 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca: the organisation's sites and GitHub (0.1.2)
+
+Walked against the organisation's own sites (its home, the docs site with
+its tape players, release notes and playground, the marketplace, the hub,
+rab's docs) and GitHub's public pages (a repository, a file view, a
+README, a pull request and its diff, an issue, Actions, a release). Every
+fix is a general rule about page structure, with a test on a hand-written
+fixture.
+
+- **A docs page keeps its place.** A scroll spy that writes the heading
+  being read into the address (`replaceState` to `#keywords`) made each
+  heading a new document: the view went back to the top and its pictures
+  were lost. A fragment is the same document now, and a link to a place
+  in the page goes there, a `href="#"` link to the page's top too; Back
+  and Forward between places in one page take the view where Chrome
+  scrolled.
+- **A row of chips stays one line.** A nav of padded links, each a flex
+  box, a facts row of block spans and pill buttons beside a label read
+  one piece a row; they are one line, as Chrome has them.
+- **A closed `<details>` shows its summary only.** Its content, which
+  Chrome's snapshot still places where it was last laid out, was drawn
+  over the next card.
+- **Punctuation stays against padded inline code** (`(UPSTREAM.toml)`,
+  not `( UPSTREAM.toml )`).
+- **A code view reads as code.** A code host's file view (lines set
+  `white-space: pre` under a read-only textarea in transparent ink) was
+  the textarea's plain text, with the lines again under it. Code now
+  keeps the page's highlighting colours (a `<pre>` too), its indent and
+  its lines, each beside its number a row apart, a fold chevron as a
+  glyph in the gutter.
+- **Words a style sheet adds are read**: a diff's line numbers and `+`/`-`
+  markers, separators, brackets; ::after after the box's own words; an
+  icon font's glyphs left out.
+- **A tab's count stays by its label.** Counts for screen readers in a
+  visually hidden box after a tab's label ("Conversation (9)") fell a row
+  each, the tab bar a staircase.
+- **A terminal player is drawn once.** Its lines, set over its canvas, are
+  in the picture already; they were drawn again under it.
+- An icon button whose name is too wide for its few cells draws its glyph.
+
 ### Infrastructure: the release's SemVer job installs ALSA and libdav1d
 
 - `release.yml`'s `semver` job runs cargo-semver-checks, which builds each

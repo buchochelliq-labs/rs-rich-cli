@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lantern listings - Fixture Market</title>
+<!-- Written for Noctiluca's corpus: listing cards, each ending in a closed
+     <details> whose summary hides a definition list and a table (as package
+     listings mark up "details and every version"), and one open <details>.
+     Chrome's snapshot still gives a closed details' content boxes where it was
+     last laid out, over the next card; the projection drew it there. -->
+<style>
+  body { font: 15px/1.5 sans-serif; margin: 20px; }
+  article { border: 1px solid #ccc; border-radius: 10px; padding: 12px 20px; margin-bottom: 16px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+  dd { margin: 0; }
+</style>
+<article>
+  <h3>Lantern pack</h3>
+  <p>Placeholder words about lanterns.</p>
+  <details>
+    <summary>Details and every version</summary>
+    <dl>
+      <dt>Licence</dt><dd>Hidden licence words</dd>
+      <dt>Source</dt><dd><a href="#src">Hidden source link</a></dd>
+    </dl>
+    <table><tr><th>Version</th><th>Status</th></tr><tr><td>Hidden version one</td><td>Listed</td></tr></table>
+  </details>
+</article>
+<article>
+  <h3>Buoy theme</h3>
+  <p>Placeholder words about buoys.</p>
+  <details>
+    <summary>Details and every version</summary>
+    <p>More hidden words about buoys.</p>
+  </details>
+</article>
+<article>
+  <h3>Tide charts</h3>
+  <details open>
+    <summary>Open details</summary>
+    <p>Shown words about tides.</p>
+  </details>
+</article>
+</html>
