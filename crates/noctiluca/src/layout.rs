@@ -938,7 +938,18 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                     MediaKind::Svg => "drawing",
                     MediaKind::Frame => "frame",
                 };
-                let alt = if media.alt.is_empty() {
+                // A picture is named only by words it has: none for one
+                // with no alt text (a bare "image" says nothing the
+                // picture's place does not), and none when its figure's
+                // caption already says the same, so it is read once. A
+                // player keeps its kind, which names what its keys work.
+                let picture = matches!(
+                    media.kind,
+                    MediaKind::Image | MediaKind::Svg | MediaKind::Canvas
+                );
+                let alt = if picture && (media.alt.is_empty() || media.captioned) {
+                    String::new()
+                } else if media.alt.is_empty() {
                     kind.to_string()
                 } else {
                     format!("{kind}: {}", media.alt)
@@ -956,12 +967,14 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                         rows: media_rows(media.rect.height),
                     });
                 }
-                text.extend(wrap(
-                    &[Span::new(alt, "italic bright_black")],
-                    width,
-                    &quote,
-                    &quote,
-                ));
+                if !alt.is_empty() {
+                    text.extend(wrap(
+                        &[Span::new(alt, "italic bright_black")],
+                        width,
+                        &quote,
+                        &quote,
+                    ));
+                }
                 // A drawing's own words (a dial's number), as it reads now.
                 if !media.text.is_empty() && media.text != media.alt {
                     text.extend(wrap(

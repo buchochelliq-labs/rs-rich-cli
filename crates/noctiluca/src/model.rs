@@ -508,7 +508,7 @@ pub struct Media {
     /// carries its frames.
     pub picture: Option<rich_intuituive::Picture>,
     /// Whether a source figure caption supplies the complete normalized alt.
-    /// Reader view always retains the original alternative text.
+    /// Reader view then reads the caption only, once.
     pub captioned: bool,
     /// A video's or an audio's playback, read from the element.
     pub playback: Option<crate::engine::Playback>,
@@ -2281,6 +2281,56 @@ fn svg_content(dom: &Dom, svg: usize) -> (u64, String, String) {
     (hasher.finish(), clean(&words.join(" ")), title)
 }
 
+/// A picture's alt text without a credit its figure draws apart from it
+/// (an agency's name laid over the picture's corner) and the alt text
+/// repeats first or last: "Agency Women in the crowd…" reads "Women in the
+/// crowd…", and the credit is read once, where the page puts it. Only text
+/// of the same figure (up to three ancestors) that is not its caption, and
+/// only whole words at either end.
+fn without_credit(dom: &Dom, i: usize, alt: String) -> String {
+    let mut at = i;
+    for _ in 0..3 {
+        let Some(parent) = usize::try_from(dom.parent[at])
+            .ok()
+            .filter(|&p| p < dom.name.len())
+        else {
+            return alt;
+        };
+        if dom.name[parent] == "FIGURE" {
+            let captions: Vec<usize> = dom
+                .descendants(parent)
+                .into_iter()
+                .filter(|&d| dom.name[d] == "FIGCAPTION")
+                .flat_map(|d| dom.descendants(d))
+                .collect();
+            for t in dom.descendants(parent) {
+                if dom.kind[t] != 3 || !dom.shows(t) || dom.concealed[t] || captions.contains(&t) {
+                    continue;
+                }
+                let Some(credit) = dom.text[t].as_deref().map(clean) else {
+                    continue;
+                };
+                if credit.is_empty() || credit.chars().count() * 2 > alt.chars().count() {
+                    continue;
+                }
+                if let Some(rest) = alt.strip_prefix(credit.as_str())
+                    && rest.starts_with(' ')
+                {
+                    return rest.trim_start().to_string();
+                }
+                if let Some(rest) = alt.strip_suffix(credit.as_str())
+                    && rest.ends_with(' ')
+                {
+                    return rest.trim_end().to_string();
+                }
+            }
+            return alt;
+        }
+        at = parent;
+    }
+    alt
+}
+
 /// Whether a source figure caption (up to three ancestors) supplies all
 /// of the alternative text. Mere proximity or a partial title is insufficient.
 fn captioned(dom: &Dom, i: usize, alt: &str) -> bool {
@@ -3224,6 +3274,7 @@ impl Walker<'_> {
         } else {
             alt
         };
+        let alt = without_credit(dom, i, alt);
         let src = dom
             .source
             .get(&i)

@@ -4285,3 +4285,36 @@ fn a_pictures_alt_text_is_one_cut_row_in_its_box_not_a_paragraph() {
 fn unicode_width(s: &str) -> usize {
     s.chars().count()
 }
+
+#[test]
+fn reader_mode_names_a_picture_only_by_words_it_has_once() {
+    // tests/fixtures/figures.html: a picture with no alt text, one whose
+    // alt text starts with the credit drawn over it, and one whose caption
+    // says what its alt text says. Reader mode used to write "image" under
+    // the first, "image: Agency Photo Women on…" under the second, and the
+    // third's words twice.
+    let text = text_of(&reader(&page("figures"), 100, &Marks::default()));
+    let joined = text.join("\n");
+    assert!(
+        !text.iter().any(|l| l.trim() == "image"),
+        "a bare name: {joined}"
+    );
+    assert!(!joined.contains("Agency Photo Women"), "{joined}");
+    assert!(
+        joined.contains("Women on the pier hold lanterns"),
+        "{joined}"
+    );
+    assert_eq!(
+        text.iter().filter(|l| l.trim() == "Agency Photo").count(),
+        1,
+        "the credit, once and apart: {joined}"
+    );
+    assert!(joined.contains("Crowds gathered on the pier"), "{joined}");
+    assert_eq!(
+        joined.matches("A wave breaking blue on the sand").count(),
+        1,
+        "{joined}"
+    );
+    // Every picture keeps its place.
+    assert_eq!(joined.matches("<media").count(), 3, "{joined}");
+}
