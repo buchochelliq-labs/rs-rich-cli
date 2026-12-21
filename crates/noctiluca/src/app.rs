@@ -212,6 +212,11 @@ pub struct Browser {
     /// Another tab was brought in front and its page is not here yet:
     /// what the page still shown says is not that tab's.
     pub tab_switch: Signal<bool>,
+    /// A link to a place in this page was just followed: its fragment, and
+    /// when. The view goes where Chrome scrolled for it, as the address
+    /// takes the fragment (a page writing one itself, a scroll spy, moves
+    /// nothing).
+    anchor: Signal<Option<(String, std::time::Instant)>>,
     /// The tabs whose pages are loaded in the browser, by their numbers
     /// (empty until a second tab is shown): the rest are addresses.
     pub tabs_live: Signal<Vec<u64>>,
@@ -649,6 +654,10 @@ fn follow_scroll(b: Browser, row: u64, cx: &mut Ctx) {
     });
     b.follow.set(Some(timer));
 }
+
+/// How long after an in-page link is followed the view follows Chrome's
+/// scroll to its place.
+const ANCHOR_SCROLL: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// How often moving pictures are looked at: a GIF's frame steps on the
 /// first look after its time (and its byte budget) allows.
@@ -1720,6 +1729,14 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
         crate::pixel_view::used(b, &control);
     }
     if clicks || (in_pixels && crate::pixel_view::typed_into(&control)) {
+        if control.role == Role::Link
+            && let Some((to, fragment)) = control.href.as_deref().and_then(|h| h.split_once('#'))
+            && to == page.url.split('#').next().unwrap_or_default()
+            && !fragment.is_empty()
+        {
+            b.anchor
+                .set(Some((fragment.to_string(), std::time::Instant::now())));
+        }
         b.act(control.binding(&page), Intent::Click, move |result, cx| {
             if let Err(refusal) = result {
                 b.refused(&refusal, cx);
@@ -3046,6 +3063,25 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 && let Some(now) = page.media.iter().find(|m| playing(m))
             {
                 b.media_target.set(Some(now.node));
+            }
+            // An in-page link just followed: the view goes where Chrome
+            // scrolled for it, once the address has its fragment (for a
+            // moment after, as a smooth scroll ends).
+            let anchored = b.anchor.with_untracked(|a| {
+                a.as_ref().is_some_and(|(fragment, when)| {
+                    when.elapsed() < ANCHOR_SCROLL
+                        && page.url.split_once('#').is_some_and(|(_, f)| f == fragment)
+                })
+            });
+            if anchored && !new_document {
+                let y = page.scroll_y;
+                let row = b
+                    .layout
+                    .with_untracked(|l| l.y.iter().position(|&row_y| row_y >= y - 1.0));
+                if let Some(row) = row {
+                    b.chrome_y.set(y);
+                    b.scroll.set(row as u64);
+                }
             }
             // Signal::update batches nested writes: observers see one exact pair.
             b.source.update(|current| {
@@ -4615,6 +4651,7 @@ pub fn app_with_presentation(
             history: signal(history),
             tabs: signal(tabs),
             tab_switch: signal(false),
+            anchor: signal(None),
             tabs_live: signal(Vec::new()),
             tab_scroll: signal(HashMap::new()),
             tab_models: signal(HashMap::new()),

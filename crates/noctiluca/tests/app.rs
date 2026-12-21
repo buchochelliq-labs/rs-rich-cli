@@ -2061,3 +2061,106 @@ fn picture_descriptions_switch_on_and_off_with_a_key_and_persist() {
     assert!(text.contains("captions = false"), "{text}");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn a_fragment_the_page_sets_while_read_keeps_the_place() {
+    // A docs site's scroll spy writes the heading in view into the
+    // address (`history.replaceState(…, "#keywords")`) as the page is
+    // read. That is the same document: the view stayed where it was read
+    // to, but it went back to the top, its pictures lost.
+    let engine = barred_engine(3000.0);
+    let state = engine.state.clone();
+    let url = "https://fixture.example/barred.html";
+    let mut driver = app(Box::new(engine), projection(Config::default(), url)).driver(80, 24);
+    wait_for(&mut driver, "Paragraph 1");
+    driver.press("G");
+    wait_for(&mut driver, "Paragraph 29");
+    {
+        let mut state = state.lock().unwrap();
+        let snapshot = state.pages.get_mut("barred").unwrap();
+        let doc = &snapshot.dom["documents"][0];
+        let at = doc["documentURL"].as_u64().unwrap() as usize;
+        snapshot.dom["strings"][at] = format!("{url}#paragraph-29").into();
+        state
+            .events
+            .push(noctiluca::__private::engine::EngineEvent::Changed);
+    }
+    wait_for(&mut driver, "#paragraph-29");
+    for _ in 0..10 {
+        driver.advance(Duration::from_millis(40));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let rows = driver.screen().plain();
+    assert!(rows.iter().any(|r| r.contains("Paragraph 29")), "{rows:#?}");
+    assert!(
+        !rows.iter().any(|r| r.trim_end().ends_with("Paragraph 1")),
+        "{rows:#?}"
+    );
+}
+
+#[test]
+fn a_link_to_a_place_in_the_page_goes_there() {
+    // A table of contents' link to a heading further down: Chrome scrolls
+    // to it and the address takes its fragment, in the same document.
+    use noctiluca::__private::engine::{EngineEvent, Rect};
+    let url = "https://fixture.example/barred.html";
+    let mut page = barred(3000.0);
+    {
+        let mut p = noctiluca::__private::testing::PageBuilder::new(url, "Bars", 800.0, 3000.0);
+        p.view(0.0, 360.0);
+        let body = p.body();
+        let link = p.element(
+            body,
+            "A",
+            &[("href", "#p25")],
+            &[("display", "inline")],
+            Some(Rect::new(8.0, 40.0, 160.0, 18.0)),
+        );
+        p.text(link, "To paragraph 25", Rect::new(8.0, 40.0, 160.0, 18.0));
+        let mut y = 60.0;
+        for n in 1..=29 {
+            let para = p.element(body, "P", &[], &[], Some(Rect::new(8.0, y, 784.0, 18.0)));
+            p.text(
+                para,
+                &format!("Paragraph {n}"),
+                Rect::new(8.0, y, 100.0, 18.0),
+            );
+            y += 100.0;
+        }
+        page = p.snapshot();
+    }
+    let dir = std::env::temp_dir().join(format!("noctiluca-anchor-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let engine = FakeEngine::from_dir(&dir)
+        .unwrap()
+        .on_act(move |action, state| {
+            if matches!(action, PageAction::Click(_)) {
+                let snapshot = state.pages.get_mut("barred").unwrap();
+                let at = snapshot.dom["documents"][0]["documentURL"]
+                    .as_u64()
+                    .unwrap() as usize;
+                snapshot.dom["strings"][at] = format!("{url}#p25").into();
+                // (A snapshot says where Chrome is scrolled.)
+                snapshot.dom["documents"][0]["scrollOffsetY"] = (60.0 + 24.0 * 100.0).into();
+                state.scroll_y = 60.0 + 24.0 * 100.0;
+                state.events.push(EngineEvent::Changed);
+            }
+        });
+    {
+        let mut state = engine.state.lock().unwrap();
+        state.pages.insert("barred".into(), page);
+        state.viewport_height = 360.0;
+    }
+    let mut driver = app(Box::new(engine), projection(Config::default(), url)).driver(80, 24);
+    wait_for(&mut driver, "To paragraph 25");
+    driver.press("f");
+    wait_for(&mut driver, "[a]");
+    driver.press("a");
+    wait_for(&mut driver, "#p25");
+    wait_for(&mut driver, "Paragraph 25");
+    let rows = driver.screen().plain();
+    assert!(
+        !rows.iter().any(|r| r.trim_end().ends_with("Paragraph 1")),
+        "{rows:#?}"
+    );
+}

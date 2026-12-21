@@ -1172,8 +1172,12 @@ impl Revisions {
     }
 
     /// The document id for this snapshot's document, a new one when it
-    /// changed (its address or its root node).
+    /// changed (its address or its root node). A fragment is not another
+    /// document: a page's scroll spy writes the heading in view into the
+    /// address as it is read (`#keywords`), and a link to a place in the
+    /// page goes there in the same document.
     fn document(&mut self, url: &str, root: i64) -> u64 {
+        let url = url.split('#').next().unwrap_or(url);
         let key = (url.to_string(), root);
         if self.document.as_ref() != Some(&key) {
             self.document = Some(key);
