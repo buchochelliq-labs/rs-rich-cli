@@ -4731,3 +4731,28 @@ fn a_closed_details_shows_its_summary_only() {
     assert!(row("Lantern pack") < row("Buoy theme"), "{projected}");
     assert!(row("Buoy theme") < row("Tide charts"), "{projected}");
 }
+
+#[test]
+fn padded_inline_code_keeps_its_punctuation_close() {
+    // tests/fixtures/inline-code.html: a docs theme's padded inline code
+    // against punctuation. The padding is a gap in Chrome's pixels, and it
+    // was read as a space: "lantern.toml ):", "( UPSTREAM.toml",
+    // "glow 's", "lantern ,".
+    let projected = source_lines("inline-code", 100).join("\n");
+    let read = text_of(&reader(&page("inline-code"), 100, &Marks::default())).join("\n");
+    for joined in [&projected, &read] {
+        for close in [
+            "api/lantern.toml):",
+            "(UPSTREAM.toml),",
+            ".lamp;",
+            "glow's config.toml,",
+            "wick.json,",
+            "--dump.",
+            "Python's lantern, ported",
+        ] {
+            assert!(joined.contains(close), "{close}: {joined}");
+        }
+        // Spaces the page has stay.
+        assert!(joined.contains("run glow then dim to see"), "{joined}");
+    }
+}

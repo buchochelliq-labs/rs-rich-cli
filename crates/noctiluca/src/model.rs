@@ -2151,6 +2151,24 @@ fn shows_content(dom: &Dom, i: usize) -> bool {
         }
 }
 
+/// Whether text `after` goes right after `before` with no space, though
+/// a gap in Chrome's pixels is between them (the padding of an inline
+/// code, a box's margin): it closes on punctuation (`)`, `,`, `.`, `'s`)
+/// or `before` opens one (`(`).
+fn tight(before: &str, after: &str) -> bool {
+    let mut next = after.chars();
+    let closes = match next.next() {
+        Some(')' | ']' | '}' | ',' | '.' | ';' | ':' | '!' | '?') => true,
+        // An apostrophe after a word: `rich's`.
+        Some('\'' | '\u{2019}') => {
+            next.next().is_some_and(char::is_alphabetic)
+                && before.chars().last().is_some_and(char::is_alphanumeric)
+        }
+        _ => false,
+    };
+    closes || before.ends_with(['(', '[', '{'])
+}
+
 /// The tallest a chip's box is, in CSS pixels: a line of text and its
 /// padding (a tag, a pill, a nav's link, a fact in a facts row).
 pub(crate) const CHIP_HEIGHT: f64 = 54.0;
@@ -2749,12 +2767,17 @@ impl Walker<'_> {
         if added < 3 || words.trim().chars().count() < 3 {
             return false;
         }
+        let added_text = first.text[at..].to_string();
         let ends = if at > 0 {
-            first.text[..at].ends_with(char::is_whitespace)
+            first.text[..at].ends_with(char::is_whitespace) || tight(&first.text[..at], &added_text)
         } else {
             run.checked_sub(1)
                 .and_then(|r| self.runs.get(r))
-                .is_none_or(|r| r.text.is_empty() || r.text.ends_with(char::is_whitespace))
+                .is_none_or(|r| {
+                    r.text.is_empty()
+                        || r.text.ends_with(char::is_whitespace)
+                        || tight(&r.text, &added_text)
+                })
         };
         if !ends && !first.text[at..].starts_with(char::is_whitespace) {
             let index = self.runs[run].text[..at].chars().count();
@@ -2773,10 +2796,11 @@ impl Walker<'_> {
         if std::mem::take(&mut self.gap)
             && !run.text.starts_with(char::is_whitespace)
             && !run.text.is_empty()
-            && self
-                .runs
-                .last()
-                .is_some_and(|r| !r.text.is_empty() && !r.text.ends_with(char::is_whitespace))
+            && self.runs.last().is_some_and(|r| {
+                !r.text.is_empty()
+                    && !r.text.ends_with(char::is_whitespace)
+                    && !tight(&r.text, &run.text)
+            })
         {
             self.runs.push(Run::plain(" "));
             if let Some(source) = &mut self.source {
@@ -2793,10 +2817,9 @@ impl Walker<'_> {
             // links spaced by margins) keep a space between their texts.
             if let Some(last) = self.last {
                 let one_line = rect.y < last.bottom() - 2.0 && last.y < rect.bottom() - 2.0;
-                let ends = self
-                    .runs
-                    .last()
-                    .is_none_or(|r| r.text.ends_with(char::is_whitespace));
+                let ends = self.runs.last().is_none_or(|r| {
+                    r.text.ends_with(char::is_whitespace) || tight(&r.text, &run.text)
+                });
                 if one_line
                     && rect.x - last.right() >= GAP
                     && !ends
