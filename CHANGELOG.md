@@ -76,6 +76,16 @@ removed, and no deprecation. An `rs_rich.tui` app that sets no theme
 draws in Tide, as a Rust app does; the Python docs pictures were recorded
 again in it.
 
+### Dependencies: off four withdrawn versions (0.1.1)
+
+- `serde`, `serde_core` and `serde_derive` 1.0.229 and `pin-project-lite`
+  0.2.17 were yanked from crates.io after the lockfiles took them, so a
+  `--locked` build warned about each. Every lockfile (the workspace's,
+  rs-rich-py's, fuzz's, the playground's and its spike's) now holds
+  `serde` 1.0.230 and `pin-project-lite` 0.2.19, which are current;
+  `serde` 1.0.230 asks for Rust 1.71, under the 1.90 minimum. The Python
+  package's `THIRD_PARTY.md` is regenerated to match.
+
 ### Main's CI: a fuzz crash and a slow test, fixed at their cause (0.1.1)
 
 - **Noctiluca: a box of absurd height no longer panics.** A page can give
