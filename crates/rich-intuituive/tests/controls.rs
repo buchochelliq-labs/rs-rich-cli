@@ -502,6 +502,29 @@ fn a_select_field_opens_a_menu_under_it_at_its_choice() {
 }
 
 #[test]
+fn a_pick_in_the_menu_is_written_even_when_it_is_the_choice() {
+    // An app that applies a choice when it is picked hears every pick,
+    // the option chosen already among them.
+    let app = App::new(|| {
+        let theme = signal(1usize);
+        let picks = signal(0usize);
+        on_write(theme, move |_, _| picks.update(|n| *n += 1));
+        let names = || vec!["Dark".into(), "Light".into(), "Blue".into()];
+        column([
+            select_field(names, theme).fixed(1),
+            text!("{picks}").fixed(1),
+        ])
+    });
+    let mut driver = app.driver(14, 8);
+    driver.settle();
+    // Opened at Light, the choice: Enter picks it again.
+    driver.press("enter");
+    driver.press("enter");
+    driver.settle();
+    assert_eq!(rows(&driver)[1], "1");
+}
+
+#[test]
 fn typing_jumps_to_the_option_it_starts() {
     let mut driver = themes().driver(14, 8);
     driver.settle();

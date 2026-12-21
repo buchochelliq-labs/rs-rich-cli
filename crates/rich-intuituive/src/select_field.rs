@@ -166,7 +166,9 @@ impl Choices {
                 // An index the options no longer reach chooses nothing.
                 Rc::new(move || {
                     if index < count().len() {
-                        selected.set(index);
+                        // Written even when it is the option chosen: a pick
+                        // in the menu is an answer ([`select_field`]).
+                        selected.update(|s| *s = index);
                     }
                 })
             }),
@@ -236,7 +238,9 @@ impl Choices {
                     // The option with that key now, if it is still there and
                     // may still be chosen.
                     if options().iter().any(|o| o.key == *key && o.enabled) {
-                        selected.set(Some(key.clone()));
+                        // Written even when it is the option chosen: a pick
+                        // in the menu is an answer ([`select_field`]).
+                        selected.update(|s| *s = Some(key.clone()));
                     }
                 })
             }),
@@ -341,6 +345,11 @@ struct SelectField {
 /// [`label`](Node::label); its value is the choice, with its place among
 /// the options and whether the menu is open. [`select_field_keyed`] knows
 /// its options by key, and may disable some.
+///
+/// A choice made in the menu writes `selected` even when it is the option
+/// already chosen, so an [`on_write`](crate::on_write) watcher hears every
+/// pick: an app that applies a choice on a pick (and only shows the one the
+/// arrows reach) applies it.
 ///
 /// ```
 /// use intuituive::prelude::*;

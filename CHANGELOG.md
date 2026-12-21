@@ -32,8 +32,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   and letters now only show an option (`● Enter applies · Esc puts it
   back`); Enter applies it and Esc puts the page's back, the rule of
   Chrome's open option list. The list (Enter or Space with nothing to
-  apply, or a click) applies what is picked in it, as before. A select's
-  or a slider's box closes when the page is replaced under it.
+  apply, or a click) applies what is picked in it, the option the arrows
+  showed included. A select's or a slider's box closes when the page is
+  replaced under it, with the select's list if that is open.
+- **rs-rich-intuituive:** a pick in a `select_field`'s or
+  `select_field_keyed`'s menu writes its signal even when it is the
+  option already chosen, so an `on_write` watcher hears every pick.
 - **Hint keys no longer fall through after a reload.** Hints end when
   the page is replaced, and the rest of a label being typed is now
   swallowed (it turned the adaptations off with `a`); the status line
