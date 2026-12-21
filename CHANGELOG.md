@@ -41,6 +41,13 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   icon buttons draws each icon's glyph (`B`, `I`, `❝`, `☰`) where it drew
   `[]`, and a short face too wide for its cells loses its brackets, not
   its glyph. The name stays the name, in hints and lists.
+- **A sprite sheet's region, not the whole sheet.** A box whose
+  background picture is placed at an offset (`background-position`, a
+  logo cut from a sheet of icons) is drawn from Chrome's pixels of the
+  box, not the whole file shrunk to a strip. The snapshot reads
+  `background-position` and `background-size` for it.
+- **A chapter's thumbnail on its text's row.** A two-row picture whose
+  line Chrome centred beside it no longer starts a row above the line.
 - **A heading's inline link stays on the heading's row.** A short link
   Chrome sets on a heading's line after its words (a wiki's section
   `edit`), in a section that holds a floated figure, stood on a row of

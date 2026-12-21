@@ -1217,3 +1217,43 @@ fn an_editors_hidden_textarea_is_the_field_on_its_last_line() {
     assert!(block.rect.y > toolbar.rect.bottom(), "{:?}", block.rect);
     assert!(block.rect.width > 300.0, "{:?}", block.rect);
 }
+
+#[test]
+fn a_sprite_sheets_region_is_taken_from_chromes_pixels_not_its_whole_file() {
+    // A logo drawn as a region of a sprite sheet (one file of a site's
+    // icons, `background-position` at an offset): the file was drawn
+    // whole, a strip of every icon. With no source, Chrome's own pixels
+    // of the box are taken. A background placed at its origin, or scaled
+    // to its box, is still read from its file.
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    for (position, size, sprite) in [
+        ("-10px -64px", "auto", true),
+        ("0% 0%", "auto", false),
+        ("50% 50%", "cover", false),
+        ("0px -32px", "auto", true),
+    ] {
+        let mut p = PageBuilder::new("file:///noctiluca/fixtures/logo.html", "Logo", 800.0, 600.0);
+        let body = p.body();
+        let logo = p.element(
+            body,
+            "DIV",
+            &[],
+            &[
+                ("background-image", "url(\"sprites.png\")"),
+                ("background-position", position),
+                ("background-size", size),
+            ],
+            Some(Rect::new(10.0, 10.0, 100.0, 30.0)),
+        );
+        let _ = logo;
+        let page = noctiluca::model::build(&p.snapshot(), &mut noctiluca::model::Revisions::new());
+        assert_eq!(page.media.len(), 1, "{position}");
+        assert_eq!(
+            page.media[0].src.is_empty(),
+            sprite,
+            "{position} {size}: {:?}",
+            page.media[0].src
+        );
+    }
+}

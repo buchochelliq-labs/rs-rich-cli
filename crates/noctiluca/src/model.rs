@@ -64,6 +64,10 @@ const SNAPSHOT_OVERFLOW_CLIP_MARGIN: usize = 16;
 /// `float`'s place in [`SNAPSHOT_STYLES`](crate::cdp::SNAPSHOT_STYLES).
 /// A snapshot saved before it was read has no such style: no float.
 const SNAPSHOT_FLOAT: usize = 17;
+/// `background-position`'s and `background-size`'s places: a snapshot
+/// saved before they were read has neither, and no sprite.
+const SNAPSHOT_BACKGROUND_POSITION: usize = 18;
+const SNAPSHOT_BACKGROUND_SIZE: usize = 19;
 /// The most floats a page's text is run beside.
 const MAX_FLOATS: usize = 200;
 
@@ -2243,7 +2247,29 @@ fn background_picture(dom: &Dom, i: usize) -> Option<String> {
         .descendants(i)
         .into_iter()
         .any(|d| dom.kind[d] == 3 && dom.layout[d].is_some() && !dom.value[d].trim().is_empty());
-    (!has_text).then_some(url)
+    if has_text {
+        return None;
+    }
+    // A sprite sheet (a site's logo and icons in one file, the box shows
+    // a region of it): the file drawn whole is a strip of every icon.
+    // No source then: Chrome's own pixels of the box are taken.
+    Some(if sprite(dom, i) { String::new() } else { url })
+}
+
+/// Whether box `i`'s background picture is a region of a larger one: it
+/// is placed at an offset (`background-position` with a length or a
+/// percentage other than zero), and not scaled to the box (`cover`,
+/// `contain`).
+fn sprite(dom: &Dom, i: usize) -> bool {
+    let position = dom.style(i, SNAPSHOT_BACKGROUND_POSITION);
+    let size = dom.style(i, SNAPSHOT_BACKGROUND_SIZE);
+    if matches!(size.trim(), "cover" | "contain") {
+        return false;
+    }
+    position.split([' ', ',']).any(|part| {
+        let number = part.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%');
+        number.parse::<f64>().is_ok_and(|n| n != 0.0)
+    })
 }
 
 /// An inline `<svg>`'s content: a hash of its subtree (element names,
@@ -3325,6 +3351,7 @@ impl Walker<'_> {
             .or_else(|| dom.attr(i, "src").filter(|s| !s.trim().is_empty()))
             .map(str::to_string)
             .or_else(|| background_picture(dom, i))
+            .filter(|s| !s.is_empty())
             .map(|s| clean(&crate::url::resolve(&dom.url, &s)))
             .unwrap_or_default();
         let poster = dom
