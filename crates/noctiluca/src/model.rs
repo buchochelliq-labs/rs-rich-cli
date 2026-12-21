@@ -1259,6 +1259,9 @@ struct Dom {
     twins: HashMap<usize, (Twin, usize)>,
     /// Elements by their `id`, the first of each.
     ids: HashMap<String, usize>,
+    /// Each element's children that are text boxes ([`text_box`]), for
+    /// the elements that have any.
+    text_boxes: HashMap<usize, Vec<usize>>,
     /// Each layout object's paint order (`paintOrders`): boxes painted
     /// together share one; empty when the snapshot has none.
     paint: Vec<i64>,
@@ -1459,11 +1462,19 @@ impl Dom {
             painted: HashMap::new(),
             twins: HashMap::new(),
             ids: HashMap::new(),
+            text_boxes: HashMap::new(),
             paint: ints(&layout_tree["paintOrders"]),
             scroll_y: document["scrollOffsetY"].as_f64().unwrap_or(0.0),
             view_height: 0.0,
         };
         dom.view_height = dom.rect(0).map_or(0.0, |r| r.height);
+        for i in 0..n {
+            if let Some(p) = usize::try_from(dom.parent[i]).ok().filter(|&p| p < n)
+                && text_box(&dom, i)
+            {
+                dom.text_boxes.entry(p).or_default().push(i);
+            }
+        }
         fold_closed_details(&mut dom);
         // Parents come before their children in a snapshot's order; a
         // parent after its child is read as not concealing.
@@ -4998,6 +5009,15 @@ fn placeholder_of_sibling_box(dom: &Dom, i: usize) -> bool {
     else {
         return false;
     };
+    // The text boxes beside it, found once for the whole page: most
+    // elements have none (looked for among every element's siblings, a
+    // long list of rows took seconds).
+    let Some(boxes) = dom.text_boxes.get(&parent) else {
+        return false;
+    };
+    if !boxes.iter().any(|&s| s != i) {
+        return false;
+    }
     let Some(rect) = dom.rect(i) else {
         return false;
     };
@@ -5005,27 +5025,8 @@ fn placeholder_of_sibling_box(dom: &Dom, i: usize) -> bool {
     if words.is_empty() || words.chars().count() > 80 {
         return false;
     }
-    dom.children[parent].iter().any(|&s| {
-        if s == i || dom.kind[s] != 1 {
-            return false;
-        }
-        let typed = dom.name[s] == "INPUT"
-            && matches!(
-                dom.attr(s, "type")
-                    .unwrap_or("text")
-                    .to_ascii_lowercase()
-                    .as_str(),
-                "text" | "search" | "email" | "url" | "tel" | "password" | "number" | ""
-            );
-        let text_box = typed
-            || dom.name[s] == "TEXTAREA"
-            || dom
-                .attr(s, "role")
-                .is_some_and(|r| r.eq_ignore_ascii_case("textbox"))
-            || dom
-                .attr(s, "contenteditable")
-                .is_some_and(|v| v.is_empty() || v.eq_ignore_ascii_case("true"));
-        if !text_box {
+    boxes.iter().any(|&s| {
+        if s == i {
             return false;
         }
         let named = ["aria-label", "placeholder"]
@@ -5037,6 +5038,30 @@ fn placeholder_of_sibling_box(dom: &Dom, i: usize) -> bool {
         });
         named && over
     })
+}
+
+/// Whether node `s` is an element that takes typed text: a text-like
+/// `<input>`, a `<textarea>`, a `textbox` role or an editable box.
+fn text_box(dom: &Dom, s: usize) -> bool {
+    if dom.kind[s] != 1 {
+        return false;
+    }
+    let typed = dom.name[s] == "INPUT"
+        && matches!(
+            dom.attr(s, "type")
+                .unwrap_or("text")
+                .to_ascii_lowercase()
+                .as_str(),
+            "text" | "search" | "email" | "url" | "tel" | "password" | "number" | ""
+        );
+    typed
+        || dom.name[s] == "TEXTAREA"
+        || dom
+            .attr(s, "role")
+            .is_some_and(|r| r.eq_ignore_ascii_case("textbox"))
+        || dom
+            .attr(s, "contenteditable")
+            .is_some_and(|v| v.is_empty() || v.eq_ignore_ascii_case("true"))
 }
 
 /// The one small picture an icon-only button `i` holds and shows (at
