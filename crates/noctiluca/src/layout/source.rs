@@ -581,6 +581,12 @@ pub(super) fn allocate(
             let Some(rect) = rel.nodes[root].rect else {
                 continue;
             };
+            // The container's columns as the page has them, for its
+            // members' indents.
+            let (o0, o1) = (
+                (rect.x / cw).round().max(0.0) as usize,
+                (rect.right() / cw).round().max(0.0) as usize,
+            );
             let rect = inherited(rel, &allocations, root, rect);
             let x0 = ((rect.x / cw).round().max(0.0) as usize).min(columns - 1);
             let x1 = ((rect.right() / cw).round().max(0.0) as usize).clamp(x0 + 1, columns);
@@ -605,9 +611,36 @@ pub(super) fn allocate(
                     item.x1 = scale(item.source_x.1).clamp(item.x0 + 1, x1);
                     item.allocation = Some((item.x0, item.x1));
                 } else {
-                    item.x0 = x0;
+                    // A text the page indents in its container (a block
+                    // quote, a list's items) keeps its indent: it starts
+                    // as many cells in, when the indent is a quarter of
+                    // the container at most (not a box at its right, such
+                    // as a floated figure's caption, which starts at the
+                    // left).
+                    let indent = item.source_x.0.saturating_sub(o0);
+                    let width = o1.saturating_sub(o0);
+                    // (Not a text that starts right of a float beside it:
+                    // that is the float's room, and the text goes on
+                    // under the float at the container's whole width.)
+                    let beside_float = source.page.floats.iter().any(|f| {
+                        !f.right
+                            && f.rect.right() <= item.left + 1.0
+                            && f.rect.x >= rect.x - 1.0
+                            && f.rect.y < item.bottom
+                            && item.top < f.rect.bottom()
+                    });
+                    let indented = item.wrap.is_some()
+                        && item.media.is_none()
+                        && !beside_float
+                        && 4 * indent <= width;
+                    let start = if indented {
+                        (x0 + indent).min(x0 + (x1 - x0) / 4)
+                    } else {
+                        x0
+                    };
+                    item.x0 = start;
                     item.x1 = x1;
-                    item.allocation = Some((x0, x1));
+                    item.allocation = Some((start, x1));
                 }
             }
         }
@@ -765,7 +798,38 @@ pub(super) fn stack_figures(
                 }
             })
             .collect();
-        let heights: Vec<_> = measured.iter().map(|(_, h)| *h).collect();
+        // With `collapse-gaps`, the room Chrome left between units is
+        // that rule's: a unit set apart from what ends above it (a
+        // paragraph's margin, most of a row or more) starts a blank row
+        // on. Stacked by their rows alone, an article's paragraphs and a
+        // block quote ran together. (Without it, the stack has no gaps.)
+        let apart = marks.adapt.on(Rule::CollapseGaps);
+        let spans: Vec<(f64, f64)> = units
+            .iter()
+            .map(|(_, unit)| {
+                unit.iter()
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(t, b), &i| {
+                        (t.min(items[i].top), b.max(items[i].bottom))
+                    })
+            })
+            .collect();
+        let gaps: Vec<usize> = spans
+            .iter()
+            .enumerate()
+            .map(|(k, &(t, _))| {
+                let edge = spans[..k]
+                    .iter()
+                    .map(|&(_, b)| b)
+                    .filter(|&b| b <= t + 2.0)
+                    .fold(f64::NEG_INFINITY, f64::max);
+                usize::from(apart && edge.is_finite() && t - edge >= SET_APART * cell.1)
+            })
+            .collect();
+        let heights: Vec<_> = measured
+            .iter()
+            .zip(&gaps)
+            .map(|((_, h), gap)| *h + gap)
+            .collect();
         let total: usize = heights.iter().sum();
         // Unrepresentably large groups keep their source placement.
         if total > u16::MAX as usize {
@@ -781,9 +845,9 @@ pub(super) fn stack_figures(
             &tracks,
             StackLayout::default(),
         );
-        for ((unit, _), slot) in measured.iter().zip(slots) {
+        for (((unit, _), slot), gap) in measured.iter().zip(slots).zip(&gaps) {
             for &(i, row) in unit {
-                items[i].top = top + (slot.y as usize + row) as f64 * cell.1;
+                items[i].top = top + (slot.y as usize + gap + row) as f64 * cell.1;
                 items[i].bottom = items[i].top + items[i].lines.len() as f64 * cell.1;
             }
         }

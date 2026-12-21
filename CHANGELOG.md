@@ -500,6 +500,15 @@ fields, and the new rules are additions.
   far as it is on the page. A box under a fixed layer (a bar fixed to
   the top of the screen), as Chrome is scrolled now, is not taken from
   Chrome's pixels, which would be the layer's, and is asked again later.
+- **Paragraphs keep a blank row between them, and a quote its indent.**
+  An article whose section holds a figure is stacked by the terminal's
+  rows (`figure-flow`); its paragraphs ran together and a block quote or
+  a list started at the section's left edge. Each keeps the blank row
+  `collapse-gaps` keeps where the page set a box apart (most of a row of
+  margin or more), and a text the page indents in its section by a
+  quarter of its width or less (a quote, a list, a note) keeps the
+  indent; not a text beside a float, which goes on at the whole width
+  under it.
 - **A picture's stand-in label reads on the page's backdrop.** Text
   with no colour of its own (an avatar's name standing in its box) takes
   black or white, whichever reads on the backdrop the page owns, not the

@@ -1387,6 +1387,11 @@ fn narrow_placeholder(line: &mut Line, cells: usize) {
     }
 }
 
+/// A box Chrome put at least this many rows (of the terminal's cell
+/// height) under the one above it is set apart from it (a paragraph's
+/// margin): it keeps a blank row between them.
+const SET_APART: f64 = 0.8;
+
 /// How far apart, in pixels, the tops of two boxes side by side may be
 /// for them to be one row (a headline's first line and the picture beside
 /// it are a pixel or two apart).
@@ -4253,7 +4258,7 @@ fn project_part(
                 let band = skyline.iter().copied().max().unwrap_or(0) <= sky;
                 if gap >= 2.5 * ch && band {
                     y0.clamp(sky + 1, sky + 2)
-                } else if gap >= 0.8 * ch {
+                } else if gap >= SET_APART * ch {
                     sky + 1
                 } else if gap > -2.0 && float.is_some() {
                     sky
@@ -4335,7 +4340,7 @@ fn project_part(
             }
             let gap = top - edge;
             if sky > 0 && gap > -2.0 && gap < 2.5 * ch {
-                y = y.min(if gap >= 0.8 * ch {
+                y = y.min(if gap >= SET_APART * ch {
                     sky + 1
                 } else {
                     y0.clamp(sky, sky + 1)

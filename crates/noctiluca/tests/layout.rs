@@ -693,6 +693,176 @@ fn rows_blank_in_every_column_collapse_and_rows_beside_a_sidebar_stay() {
     );
 }
 
+/// An encyclopedia's section: paragraphs of 26 px lines set 7 px apart
+/// (`margin: 0.5em 0`), a block quote indented 32 px between them, and a
+/// list of links with no margins. Chrome's margins are less than a row:
+/// rounded, the paragraphs ran together and the quote lost its indent.
+fn paragraphs() -> noctiluca::model::SourcePage {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/paragraphs.html",
+        "Paragraphs fixture",
+        960.0,
+        700.0,
+    );
+    let body = p.body();
+    let section = p.element(
+        body,
+        "SECTION",
+        &[],
+        &[],
+        Some(Rect::new(24.0, 100.0, 912.0, 400.0)),
+    );
+    let para = |p: &mut PageBuilder, parent: usize, x: f64, y: f64, text: &str| {
+        let el = p.element(
+            parent,
+            "P",
+            &[],
+            &[],
+            Some(Rect::new(x, y, 936.0 - x, 26.0)),
+        );
+        p.text(
+            el,
+            text,
+            Rect::new(x, y + 4.5, 8.0 * text.len() as f64, 17.0),
+        );
+    };
+    para(
+        &mut p,
+        section,
+        24.0,
+        100.0,
+        "The first paragraph says where the light comes from.",
+    );
+    // A figure the section floats at its right, as an article's
+    // pictures are: its container's flow is stacked by the terminal's
+    // rows (figure-flow), which must keep the quote's indent.
+    let figure = p.element(
+        section,
+        "FIGURE",
+        &[],
+        &[("float", "right")],
+        Some(Rect::new(736.0, 400.0, 200.0, 90.0)),
+    );
+    p.image(
+        figure,
+        "glow.png",
+        "A glowing jelly",
+        Rect::new(736.0, 400.0, 200.0, 72.0),
+    );
+    let caption = p.element(
+        figure,
+        "FIGCAPTION",
+        &[],
+        &[],
+        Some(Rect::new(736.0, 472.0, 200.0, 18.0)),
+    );
+    p.text(caption, "A jelly", Rect::new(736.0, 472.0, 56.0, 17.0));
+    para(
+        &mut p,
+        section,
+        24.0,
+        133.0,
+        "The second paragraph, a margin under it, describes it in a journal:",
+    );
+    let quote = p.element(
+        section,
+        "BLOCKQUOTE",
+        &[],
+        &[("overflow-y", "hidden"), ("overflow-x", "hidden")],
+        Some(Rect::new(24.0, 166.0, 912.0, 94.0)),
+    );
+    let inner = p.element(
+        quote,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(56.0, 174.0, 848.0, 78.0)),
+    );
+    p.text(
+        inner,
+        "While sailing on one very dark night, the sea presented a wonderful and most \
+         beautiful spectacle. There was a fresh breeze, and every part of the surface, \
+         which during the day is seen as foam, now glowed with a pale light.",
+        Rect::new(56.0, 178.5, 840.0, 69.0),
+    );
+    para(
+        &mut p,
+        section,
+        24.0,
+        267.0,
+        "The paragraph after the quote goes on with what was observed next.",
+    );
+    let list = p.element(
+        section,
+        "UL",
+        &[],
+        &[],
+        Some(Rect::new(24.0, 300.0, 912.0, 52.0)),
+    );
+    for (k, name) in ["Light", "Chemistry"].iter().enumerate() {
+        let y = 300.0 + 26.0 * k as f64;
+        let item = p.element(
+            list,
+            "LI",
+            &[],
+            &[("display", "list-item")],
+            Some(Rect::new(48.0, y, 888.0, 26.0)),
+        );
+        let a = p.element(
+            item,
+            "A",
+            &[("href", "#x")],
+            &[("display", "inline")],
+            Some(Rect::new(48.0, y + 4.5, 80.0, 17.0)),
+        );
+        p.text(a, name, Rect::new(48.0, y + 4.5, 80.0, 17.0));
+    }
+    noctiluca::model::build_source(&p.snapshot(), &mut Revisions::new())
+}
+
+#[test]
+fn paragraphs_keep_a_blank_row_between_them_and_a_quote_its_indent() {
+    // As the app lays a page out: with the source's relationships.
+    let source = paragraphs();
+    let lines: Vec<String> =
+        noctiluca::__private::layout::project_source(&source, 120, (8.0, 18.0), &Marks::default())
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect();
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
+    };
+    let column = |text: &str| lines[at(text)].find(text).unwrap();
+    // One blank row between paragraphs, as the page's margins say.
+    let (first, second) = (at("The first paragraph"), at("The second paragraph"));
+    let (quote, after) = (at("While sailing"), at("The paragraph after"));
+    assert_eq!(second, first + 2, "{lines:#?}");
+    assert_eq!(quote, second + 2, "{lines:#?}");
+    assert!(
+        lines[after - 1].trim().is_empty() && !lines[after - 2].trim().is_empty(),
+        "{lines:#?}"
+    );
+    // The quote is indented as the page indents it: four cells.
+    assert_eq!(
+        column("While sailing"),
+        column("The second paragraph") + 4,
+        "{lines:#?}"
+    );
+    // A list's items, with no margins, stay a row apart, indented.
+    assert_eq!(at("Chemistry"), at("Light") + 1, "{lines:#?}");
+    assert_eq!(
+        column("Light"),
+        column("The second paragraph") + 3,
+        "{lines:#?}"
+    );
+}
+
 #[test]
 fn stacked_pictures_keep_one_blank_row_between_them() {
     // Three panels' pictures one under another: 4 pixels apart, 10 apart
