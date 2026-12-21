@@ -26,7 +26,7 @@ Wait /❯\s*$/
 Show
 Type "noctiluca --images sixel https://fixture.example/news.html"
 Enter
-Wait /^(?![\s\S]*░)[\s\S]*PAUSED/ 60s
+Wait /^(?![\s\S]*░)[\s\S]*play\/pause/ 60s
 Sleep 1s
 Screenshot news
 Type "p"

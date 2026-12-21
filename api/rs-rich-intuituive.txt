@@ -6780,10 +6780,12 @@ impl core::panic::unwind_safe::UnwindSafe for intuituive::Window
 pub intuituive::Action::id: alloc::string::String
 pub intuituive::Action::keys: alloc::vec::Vec<rich_interact::event::Key>
 pub intuituive::Action::label: alloc::string::String
+pub intuituive::Action::sequence: bool
 pub intuituive::Action::unavailable: core::option::Option<alloc::string::String>
 impl intuituive::Action
 pub fn intuituive::Action::keys(self, &str) -> intuituive::Action
 pub fn intuituive::Action::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> intuituive::Action
+pub fn intuituive::Action::sequence(self) -> intuituive::Action
 pub fn intuituive::Action::unavailable(self, impl core::convert::Into<alloc::string::String>) -> intuituive::Action
 impl core::clone::Clone for intuituive::Action
 pub fn intuituive::Action::clone(&self) -> intuituive::Action

@@ -13,11 +13,11 @@
          1. Bloom   │    Back (Nothing to go back to.)                      H  │                   ┃
          2. Glow    │    Forward                                            L  │                   ┃
                     │    Reload                                             R  │                   ┃
-         │ The sea w│    Next tab (One tab is open.)                      g/t  │                   ┃
-                    │    Previous tab (One tab is open.)                  g/T  │                   ┃
-         ▏glow = tou│    Close this tab (One tab is open.)                g/x  │                   ┃
-         ▏sleep()   │    Reopen the tab closed last (No tab was closed.)  g/u  │                   ┃
-                    │    Tabs                                             g/l  │                   ┃
+         │ The sea w│    Next tab (One tab is open.)                       gt  │                   ┃
+                    │    Previous tab (One tab is open.)                   gT  │                   ┃
+         ▏glow = tou│    Close this tab (One tab is open.)                 gx  │                   ┃
+         ▏sleep()   │    Reopen the tab closed last (No tab was closed.)   gu  │                   ┃
+                    │    Tabs                                              gl  │                   ┃
          Sizes      │    Find in page                                       /  │                   ┃
          Name      ││    Next match (Find something first.)                 n  │                   ┃
          ──────────┼│   46/46 · ↑↓ move · enter run · esc close                │                   ┃

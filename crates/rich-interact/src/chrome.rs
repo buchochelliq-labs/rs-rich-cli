@@ -95,13 +95,35 @@ pub fn keys_hint(keys: &[Key]) -> String {
     keys_hint_of(keys, false)
 }
 
-/// [`keys_hint`], or for keys pressed one after another, joined with
-/// spaces: `g g`.
+/// [`keys_hint`], or for keys pressed one after another, as one word:
+/// `gg`, `gT`. A key of a sequence whose hint is longer than a character
+/// is in angle brackets (`<ctrl+x>s`), so the word still reads key by
+/// key. Joined with spaces, a sequence beside what it does reads as two
+/// hints (`g t next tab`).
+///
+/// ```
+/// use rich_interact::Key;
+/// use rich_interact::chrome::keys_hint_of;
+///
+/// let keys = |names: &[&str]| names.iter().map(|n| Key::parse(n).unwrap()).collect::<Vec<_>>();
+/// assert_eq!(keys_hint_of(&keys(&["g", "t"]), true), "gt");
+/// assert_eq!(keys_hint_of(&keys(&["ctrl+x", "s"]), true), "<ctrl+x>s");
+/// assert_eq!(keys_hint_of(&keys(&["up", "k"]), false), "↑/k");
+/// ```
 pub fn keys_hint_of(keys: &[Key], sequence: bool) -> String {
-    keys.iter()
-        .map(|key| key_hint(*key))
-        .collect::<Vec<_>>()
-        .join(if sequence { " " } else { "/" })
+    let hints = keys.iter().map(|key| key_hint(*key));
+    if !sequence {
+        return hints.collect::<Vec<_>>().join("/");
+    }
+    hints
+        .map(|hint| {
+            if hint.chars().count() == 1 {
+                hint
+            } else {
+                format!("<{hint}>")
+            }
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------

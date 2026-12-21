@@ -1651,6 +1651,50 @@ fn a_reading_of_a_tab_passed_through_is_not_shown_for_the_tab_in_front() {
     }
 }
 
+#[test]
+fn a_key_sequence_reads_as_one_key_in_the_key_row_and_the_actions() {
+    // `g t` is two keys pressed one after the other: the key row and the
+    // F1 list write it as one word, `gt`, so it does not read as two
+    // hints (`g`, then `t next tab`) or as two keys that do the same
+    // (`g/t`).
+    let mut driver = app(
+        Box::new(engine()),
+        options(Config::default(), "reader.html"),
+    )
+    .driver(100, 30);
+    wait_for(&mut driver, "Tiny drifters of the open sea");
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "tab 2/2");
+    let lines = driver.screen().plain();
+    let keys = &lines[lines.len() - 1];
+    assert!(keys.contains("gt next tab"), "{keys}");
+    driver.press("f1");
+    wait_for(&mut driver, "Link hints");
+    driver.type_text("tab");
+    wait_for(&mut driver, "Previous tab");
+    let list = screen(&driver);
+    let row = |label: &str| {
+        list.lines()
+            .find(|l| l.contains(label))
+            .unwrap_or_else(|| panic!("{label:?} not in\n{list}"))
+            .to_string()
+    };
+    assert!(row("Next tab").contains(" gt "), "{}", row("Next tab"));
+    assert!(
+        row("Previous tab").contains(" gT "),
+        "{}",
+        row("Previous tab")
+    );
+    assert!(
+        row("Close this tab").contains(" gx "),
+        "{}",
+        row("Close this tab")
+    );
+}
+
 /// The hint label drawn right before `face` on the screen.
 fn hint_before(driver: &Driver, face: &str) -> String {
     let text = screen(driver);
@@ -1913,4 +1957,64 @@ fn a_rich_text_editor_is_a_field_to_type_a_draft_in_that_never_posts() {
             "{page}: {set:?} then {actions:?}"
         );
     }
+}
+
+/// Open form.html's Mirror select in its box over the projection, from
+/// its hint.
+fn open_mirror_box(driver: &mut Driver) {
+    wait_for(driver, "First mirror");
+    driver.press("f");
+    wait_for(driver, "hints");
+    let label = hint_before(driver, "Mirror");
+    for key in label.chars() {
+        driver.press(&key.to_string());
+    }
+    wait_for(driver, "The \"Mirror\" select");
+}
+
+#[test]
+fn an_option_shown_by_the_arrows_then_picked_in_the_list_is_applied() {
+    // Down shows "Second mirror"; Space opens the list on it, and Enter
+    // there picks it: it is applied, though the field showed it already.
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver =
+        app(Box::new(engine), projection(Config::default(), "form.html")).driver(100, 40);
+    open_mirror_box(&mut driver);
+    driver.press("down");
+    wait_for(&mut driver, "Second mirror");
+    driver.press("space");
+    wait_for(&mut driver, "Unavailable mirror");
+    driver.press("enter");
+    let chosen = wait_action(&state, "choice", &mut driver, |a| {
+        matches!(a, PageAction::SelectOption { .. })
+    });
+    assert!(
+        matches!(chosen, PageAction::SelectOption { option: 199, .. }),
+        "{chosen:?}"
+    );
+}
+
+#[test]
+fn a_selects_box_and_its_open_list_both_close_when_the_page_is_replaced() {
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver =
+        app(Box::new(engine), projection(Config::default(), "form.html")).driver(100, 40);
+    open_mirror_box(&mut driver);
+    // Nothing shown to apply: Enter opens the list.
+    driver.press("enter");
+    wait_for(&mut driver, "Unavailable mirror");
+    state.lock().unwrap().go("second.html");
+    wait_for(&mut driver, "The second page");
+    settle_for(&mut driver, Duration::from_millis(200));
+    let text = screen(&driver);
+    assert!(
+        !text.contains("Unavailable mirror"),
+        "the list stayed:\n{text}"
+    );
+    assert!(
+        !text.contains("The \"Mirror\" select"),
+        "the box stayed:\n{text}"
+    );
 }

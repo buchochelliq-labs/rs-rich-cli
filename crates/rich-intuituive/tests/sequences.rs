@@ -182,19 +182,20 @@ fn the_help_and_the_palette_list_sequences() {
             .cloned()
             .unwrap_or_default()
     };
+    // A sequence is one word: its keys are pressed one after another.
     assert!(
-        line("Go to the top").contains("  g g    Go to the top"),
+        line("Go to the top").contains("  gg   Go to the top"),
         "{help:#?}"
     );
     assert!(
-        line("Sort by mtime").contains("  , m t  Sort by mtime"),
+        line("Sort by mtime").contains("  ,mt  Sort by mtime"),
         "{help:#?}"
     );
     driver.press("esc esc");
     driver.press("ctrl+p");
     let palette = driver.screen().plain().join("\n");
     assert!(
-        palette.contains("Go home") && palette.contains("g h"),
+        palette.contains("Go home") && palette.contains(" gh "),
         "{palette}"
     );
     // Run from the palette, as its keys would.

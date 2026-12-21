@@ -227,7 +227,8 @@ this page is listed with the reason.
 ## Every action and its keys
 
 Each action's id is what `[keys]` and site keys use. A key written as two
-keys with a space (`g g`) is a sequence: press one, then the other.
+keys with a space (`g g`) is a sequence: press one, then the other. The
+key row and the F1 list show a sequence as one word (`gg`, `gt`).
 
 | Id | Action | `vim` (the default) | `plain` |
 |---|---|---|---|

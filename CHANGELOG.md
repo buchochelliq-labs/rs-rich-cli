@@ -9,6 +9,28 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca: three look faults (0.1.1)
+
+- **A key sequence reads as one key.** The key row showed `g t next tab`,
+  which reads as two hints, and the F1 list showed `g/t`, which reads as
+  two keys that do the same. Both now show `gt`. rs-rich-interact's hint
+  writes a sequence as one word (`gg`; a named key in angle brackets,
+  `<ctrl+x>s`) in the help, the palette and the status bar's hints of
+  every app; rs-rich-intuituive's `Action` gains `sequence` (and
+  `Action::sequence()`), so an action overlay lists one as a sequence.
+- **The status row names media once it has played.** A video on the page
+  nobody started no longer shows as `media PAUSED 0:00 / 0:05`: media is
+  named once it plays or has played, or the user worked or focused it,
+  and stays named when the user pauses it. Its keys stay in the key row.
+- **A list's markers and small marks in block cells.** In the pixel
+  view's block cells a list's bullets and numbers were grey smudges. The
+  text layer writes them as text before their items, as it writes the
+  items' words. The frame is asked for at half the page's size (it was a
+  quarter, which averaged a mark of a few pixels into the ground before
+  the cells saw it), and rs-rich-art's new `cells::color_cells_with` with
+  `Pooling::Marks` keeps a thin mark on a flat ground in its ink; the text
+  layer still reads averaged cells.
+
 ### Four tests that failed under load, fixed at their cause (0.1.1)
 
 Each failed on a loaded machine (12 to 16 busy loops on 4 cores) and
@@ -64,8 +86,12 @@ passed alone. Failure rates before and after under the same load:
   and letters now only show an option (`● Enter applies · Esc puts it
   back`); Enter applies it and Esc puts the page's back, the rule of
   Chrome's open option list. The list (Enter or Space with nothing to
-  apply, or a click) applies what is picked in it, as before. A select's
-  or a slider's box closes when the page is replaced under it.
+  apply, or a click) applies what is picked in it, the option the arrows
+  showed included. A select's or a slider's box closes when the page is
+  replaced under it, with the select's list if that is open.
+- **rs-rich-intuituive:** a pick in a `select_field`'s or
+  `select_field_keyed`'s menu writes its signal even when it is the
+  option already chosen, so an `on_write` watcher hears every pick.
 - **Hint keys no longer fall through after a reload.** Hints end when
   the page is replaced, and the rest of a label being typed is now
   swallowed (it turned the adaptations off with `a`); the status line

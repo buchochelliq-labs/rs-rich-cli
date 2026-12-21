@@ -7,7 +7,7 @@ use rich_interact::{Key, KeyCode, ModifierKey};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum KeyFormat {
-    /// As the framework names them: `ctrl+u`, `↑/k`, `g g`.
+    /// As the framework names them: `ctrl+u`, `↑/k`, `gg`.
     #[default]
     Default,
     /// Vim's key notation, as Yazi's and Helix's helps say keys: `<C-u>`,
