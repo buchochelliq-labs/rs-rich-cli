@@ -9,6 +9,35 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## 0.1.1 — to be published (planned about 2027-01-06)
+
+To be published from `main` by one `release.yml` run on rab v2.4.5 (tag
+`release-0.1.1`): every crate at 0.1.1 (core / macros / plugin API / art /
+diagram / mermaid / lumis / ext / micro / record / interact / ratatui /
+intuituive / embed / web / data / marketplace / acp / noctiluca / cornacai /
+CLI), and `rs-rich` 0.1.1 on PyPI (`python-v0.1.1`, same commit). The
+overhaul of Noctiluca and Cornacai that the maintainer put before 1.0 on
+2026-12-20 ([the plan to 1.0.0](docs/plans/1.0.0.md#the-flagship-apps-overhaul-011),
+decision 16): intuiTUIve's design language and default theme, Tide (#1019);
+both apps on the theme system (#1024); Noctiluca's render faults fixed
+against real sites (#1018, #1020, #1021, #1022, #1025, #1026, #1027,
+#1029); Cornacai's audit (#1017). The core still tracks upstream `rich`
+15.0.0 and the CLI `rich-cli` 1.8.1 (`UPSTREAM.toml`); no golden fixture
+changed. Every package moved to 0.1.1 after 0.1.0's publication: the
+internal requirements are written `"0.1.1"` (Cargo's caret holds them to
+`>=0.1.1, <0.2.0`), with rs-rich-macros's and rs-rich-marketplace's exact
+(`=0.1.1`). 0.1.1 is compatible with 0.1.0 under Cargo's rules: CI's
+`public API and SemVer` job checks each crate against 0.1.0 on crates.io,
+and `api/semver-breaks.toml` is empty. An intuiTUIve app that sets no
+theme now draws in Tide. See [the release notes](docs/releases/0.1.1.md).
+
+### Python: what changed since `rs-rich` 0.1.0
+
+`scripts/python_api_diff.py` against `python-v0.1.0`: no name added or
+removed, and no deprecation. An `rs_rich.tui` app that sets no theme
+draws in Tide, as a Rust app does; the Python docs pictures were recorded
+again in it.
+
 ### Noctiluca: three look faults (0.1.1)
 
 - **A key sequence reads as one key.** The key row showed `g t next tab`,
@@ -267,17 +296,6 @@ Kitty's shared-memory transmission for cheaper video frames.
     2026-12-21): a box whose top is far past the page (`79.8999e75`) made
     the projection's room for a button's label overflow (a panic with
     overflow checks). The room saturates.
-
-### Versions: 0.1.1 opened
-
-- Every package moves to 0.1.1 after 0.1.0's publication, for the
-  overhaul of Noctiluca and Cornacai (below): the internal requirements are written
-  `"0.1.1"` (Cargo's caret holds them to `>=0.1.1, <0.2.0`), with
-  rs-rich-macros's and rs-rich-marketplace's exact (`=0.1.1`), and
-  `rs-rich` on PyPI is 0.1.1. `rab.yml` names the release 0.1.1. A 0.1.1
-  is compatible with 0.1.0 under Cargo's rules, so nothing breaking may
-  merge for it: CI's `public API and SemVer` job checks each crate
-  against 0.1.0 on crates.io, and `api/semver-breaks.toml` is empty.
 
 ### Cornacai and Noctiluca on the theme system
 
