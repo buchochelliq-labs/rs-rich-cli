@@ -4530,6 +4530,7 @@ pub fn app_with_presentation(
                     adapt.get()
                 },
                 logs: logs.get(),
+                pictures: images != Images::None,
                 ..Marks::default()
             };
             let view = view.get();
