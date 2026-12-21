@@ -4752,6 +4752,18 @@ fn project_part(
             continue;
         };
         let media = &page.media[m];
+        // A picture of Chrome's pixels shows the text already (a
+        // duration over a thumbnail): drawn again in its cells, it stood
+        // over its own picture a few pixels off. Not a control's.
+        if media.captured
+            && media.picture.is_some()
+            && spans
+                .iter()
+                .chain(first.iter())
+                .all(|s| s.control.is_none())
+        {
+            continue;
+        }
         let line = cut_line(first, spans, region.cols);
         let width = line.width();
         let row = region.row

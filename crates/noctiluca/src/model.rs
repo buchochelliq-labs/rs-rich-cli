@@ -521,6 +521,10 @@ pub struct Media {
     pub credit: String,
     /// Its figure has a caption the page shows.
     pub figure_caption: bool,
+    /// Its picture is Chrome's pixels of its box (no file of it was
+    /// read): they hold what the page draws over it too (a video's
+    /// duration over a thumbnail). The tab sets it.
+    pub captured: bool,
     /// A video's or an audio's playback, read from the element.
     pub playback: Option<crate::engine::Playback>,
     /// A video's poster picture's address, cleaned; empty when it has
@@ -3394,6 +3398,7 @@ impl Walker<'_> {
             picture: None,
             captioned: captioned(dom, i, &alt),
             figure_caption: figure_caption(dom, i),
+            captured: false,
             credit: truncate(&credit, 200),
             playback: None,
             poster: truncate(&poster, 2000),

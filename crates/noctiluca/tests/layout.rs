@@ -4558,3 +4558,34 @@ fn a_two_row_thumbnail_starts_on_the_row_of_the_line_beside_it() {
         assert_eq!(at, first, "{offset}: {text}");
     }
 }
+
+#[test]
+fn a_duration_over_a_captured_thumbnail_is_drawn_once() {
+    // A thumbnail whose picture is Chrome's pixels of its box already
+    // shows the duration the page draws over it: the duration drawn in
+    // its cells too stood over its own picture a few pixels off ("0:00"
+    // twice). Over a picture read from its file, the text is drawn.
+    use noctiluca::__private::layout::project;
+    for captured in [false, true] {
+        let mut page = page("overlays");
+        let m = page
+            .media
+            .iter()
+            .position(|m| m.alt.starts_with("Harbour at dusk"))
+            .unwrap();
+        page.media[m].picture = Some(rich_intuituive::Picture::new(rich_art::Raster::from(
+            image::DynamicImage::new_rgba8(40, 20),
+        )));
+        page.media[m].captured = captured;
+        let projection = project(&page, 100, (8.0, 18.0), &captions());
+        let text: String = projection
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(text.contains("1:02:33"), !captured, "{text}");
+        // The other overlays stay.
+        assert!(text.contains("LIVE"), "{text}");
+    }
+}
