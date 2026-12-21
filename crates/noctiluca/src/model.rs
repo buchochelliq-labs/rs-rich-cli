@@ -2123,6 +2123,104 @@ fn shows_content(dom: &Dom, i: usize) -> bool {
         }
 }
 
+/// The tallest a chip's box is, in CSS pixels: a line of text and its
+/// padding (a tag, a pill, a nav's link, a fact in a facts row).
+pub(crate) const CHIP_HEIGHT: f64 = 54.0;
+
+/// Whether flex box `parent` is a row of chips: two or more boxes, each
+/// no taller than [`CHIP_HEIGHT`], side by side (or wrapped onto rows),
+/// packed close (not a title and its actions pushed to the two ends).
+fn chip_row(dom: &Dom, parent: usize) -> bool {
+    if !matches!(dom.style(parent, 0), "flex" | "inline-flex") {
+        return false;
+    }
+    let kids: Vec<usize> = dom.children[parent]
+        .iter()
+        .copied()
+        .filter(|&c| dom.kind[c] == 1 && dom.rect(c).is_some())
+        .collect();
+    // Each holds words only (a link's words, or a fact's): no control,
+    // picture or box of its own inside.
+    let words_only = |c: usize| {
+        dom.descendants(c).into_iter().filter(|&d| d != c).all(|d| {
+            !dom.is_element(d)
+                || (dom.style(d, 0) == "inline"
+                    && !matches!(
+                        dom.name[d].as_str(),
+                        "IMG"
+                            | "SVG"
+                            | "svg"
+                            | "BUTTON"
+                            | "INPUT"
+                            | "SELECT"
+                            | "TEXTAREA"
+                            | "VIDEO"
+                            | "CANVAS"
+                            | "PICTURE"
+                            | "IFRAME"
+                    ))
+        })
+    };
+    // And its words are one line, as tall as the row's shortest line (a
+    // list's number and a title of two lines beside it keep the title's
+    // indent).
+    let lines = |c: usize| -> Vec<Rect> {
+        dom.descendants(c)
+            .into_iter()
+            .filter(|&d| dom.kind[d] == 3)
+            .filter_map(|d| dom.rect(d))
+            .filter(|r| r.width > 0.0 && r.height > 0.0)
+            .collect()
+    };
+    let Some(low) = kids
+        .iter()
+        .flat_map(|&c| lines(c))
+        .map(|r| r.height)
+        .reduce(f64::min)
+    else {
+        return false;
+    };
+    let one_line = |c: usize| {
+        let lines = lines(c);
+        let top = lines.iter().map(|r| r.y).fold(f64::INFINITY, f64::min);
+        let bottom = lines.iter().map(|r| r.bottom()).fold(0.0, f64::max);
+        !lines.is_empty() && bottom - top <= 1.5 * low
+    };
+    if !kids.iter().all(|&c| {
+        words_only(c)
+            && one_line(c)
+            && !matches!(
+                dom.name[c].as_str(),
+                "BUTTON" | "INPUT" | "SELECT" | "TEXTAREA"
+            )
+    }) {
+        return false;
+    }
+    let mut boxes: Vec<Rect> = kids
+        .iter()
+        .filter_map(|&c| dom.rect(c))
+        .filter(|r| r.width > 0.0 && r.height > 0.0)
+        .collect();
+    if boxes.len() < 2 || boxes.iter().any(|r| r.height > CHIP_HEIGHT) {
+        return false;
+    }
+    boxes.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    boxes.windows(2).all(|w| {
+        let (a, b) = (w[0], w[1]);
+        let same_row = b.y < a.bottom() - 2.0 && a.y < b.bottom() - 2.0;
+        // Side by side and close, or the first of a new row.
+        (same_row && b.x >= a.right() - 1.0 && b.x - a.right() <= CHIP_GAP)
+            || (!same_row && b.y >= a.bottom() - 2.0)
+    }) && boxes.iter().any(|a| {
+        boxes
+            .iter()
+            .any(|b| b != a && b.y < a.bottom() - 2.0 && a.y < b.bottom() - 2.0)
+    })
+}
+
+/// The widest gap between two chips of a row, in CSS pixels.
+const CHIP_GAP: f64 = 32.0;
+
 /// A boxless link's footprint comes from its visible content, never an
 /// empty wrapper's box or the hidden words of its accessible name.
 /// Whether flex or grid box `parent` stacks child `i` with another of its
@@ -3215,6 +3313,12 @@ impl Walker<'_> {
             (node["role"]["value"] == "heading")
                 .then(|| property(node, "level").and_then(Value::as_u64).unwrap_or(2) as u8)
         });
+        // A chip in a row of chips (a facts row's spans, a pill) is a box in
+        // the line, as Chrome shows it: one line of words, not a block each.
+        let chip = is_block
+            && heading.is_none()
+            && usize::try_from(dom.parent[i]).is_ok_and(|p| chip_row(dom, p));
+        let is_block = is_block && !chip;
         if !is_block && heading.is_none() && !matches!(name, "LI" | "PRE" | "BLOCKQUOTE") {
             // A box in the line (`inline-block`: a headline's kicker, a
             // tag, a badge) stands apart from the words around it by its
@@ -3223,10 +3327,11 @@ impl Walker<'_> {
             // headline after it. Not a letter or two (letters set one a
             // box, to animate them).
             let atomic = laid_out
-                && matches!(
-                    dom.style(i, 0),
-                    "inline-block" | "inline-flex" | "inline-grid"
-                );
+                && (chip
+                    || matches!(
+                        dom.style(i, 0),
+                        "inline-block" | "inline-flex" | "inline-grid"
+                    ));
             let before = atomic.then(|| self.mark());
             // (A main part with no box of its own, `display: contents`,
             // still holds the page's content.)

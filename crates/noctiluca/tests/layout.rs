@@ -4648,3 +4648,58 @@ fn a_links_duration_inside_a_captured_thumbnail_is_drawn_once() {
         assert_eq!(text.contains("2:29"), !(captured && pictures), "{text}");
     }
 }
+
+/// The plain lines of a saved fixture's projection as the app lays it out
+/// (with the source's relationships), pinned strips first.
+fn source_lines(name: &str, columns: u16) -> Vec<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("tests/snapshots/{name}.json"));
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let projected = noctiluca::__private::layout::project_source(
+        &source,
+        columns,
+        (8.0, 18.0),
+        &Marks::default(),
+    );
+    projected
+        .pinned
+        .iter()
+        .flat_map(|p| p.lines.iter())
+        .chain(&projected.lines)
+        .map(Line::plain)
+        .collect()
+}
+
+#[test]
+fn a_wrapping_flex_row_of_links_stays_one_line() {
+    // tests/fixtures/flex-chips.html: a header's nav of padded links, each
+    // a flex box, in a wrapping flex row; a card's facts row of block
+    // spans and a block link, and its row of block links. Chrome draws
+    // each row as one line; the projection put each piece on a row of its
+    // own, one under another, the nav running into the card.
+    let lines = source_lines("flex-chips", 100);
+    let joined = lines.join("\n");
+    let nav = lines
+        .iter()
+        .find(|l| l.contains("Notices"))
+        .unwrap_or_else(|| panic!("{joined}"));
+    for name in ["Tides", "Log", "Charts", "Crew"] {
+        assert!(
+            nav.contains(name),
+            "{name} is not on the nav's row:\n{joined}"
+        );
+    }
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("Source") && l.contains("Listing")),
+        "{joined}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("214 downloads") && l.contains("2 reviews written")),
+        "{joined}"
+    );
+}

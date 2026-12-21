@@ -218,7 +218,17 @@ fn groups_at(
     let mixed_owner = pieces
         .iter()
         .any(|p| source.boundaries[p.node] != own_boundary);
-    if !mixed_alias && !mixed_owner {
+    // Pieces of a row of chips (tags, a nav's links, a facts row: items
+    // no taller than a padded line) stay one text, wrapped in the block as
+    // a line of words: in their own boxes, narrower in Chrome's font than
+    // in cells, they ran into each other and stacked.
+    let chips = pieces.iter().all(|p| {
+        source.boundaries[p.node] == own_boundary
+            || source.boundaries[p.node]
+                .and_then(|b| rel.nodes[b].rect)
+                .is_none_or(|r| r.height <= crate::model::CHIP_HEIGHT)
+    });
+    if !mixed_alias && (!mixed_owner || chips) {
         return vec![TextGroup {
             runs: runs.to_vec(),
             owner,
@@ -263,9 +273,29 @@ fn groups_at(
             let mut fragment = run.clone();
             fragment.text = run.text[piece.bytes.clone()].to_string();
             let key = source.boundaries[at].unwrap_or(at);
+            // Text split between a grid's items (links in a wrapping flex
+            // row) stands where its own item's text is, not at the whole
+            // block's place: there each piece started at the block's left,
+            // and the pieces stacked one under another.
+            let placed = !mixed_alias && rect.is_none() && source.boundaries[at].is_some();
+            // It is as wide as its item, whose box holds it (a proportional
+            // word can be wider in cells than in Chrome's pixels).
+            let rect = if placed {
+                let item = source.boundaries[at].and_then(|b| rel.nodes[b].rect);
+                rel.nodes[piece.node].rect.map(|r| match item {
+                    Some(b) => Rect::new(b.x, r.y, b.width, r.height),
+                    None => r,
+                })
+            } else {
+                rect
+            };
             if let Some(last) = groups.last_mut().filter(|g| {
-                g.rect == rect && g.owner.map(|n| source.boundaries[n].unwrap_or(n)) == Some(key)
+                (g.rect == rect || (placed && g.rect.is_some() && rect.is_some()))
+                    && g.owner.map(|n| source.boundaries[n].unwrap_or(n)) == Some(key)
             }) {
+                if placed && let (Some(a), Some(b)) = (last.rect, rect) {
+                    last.rect = Some(union_rect(a, b));
+                }
                 last.runs.push(fragment);
             } else {
                 groups.push(TextGroup {
@@ -492,9 +522,25 @@ pub(super) fn allocate(
             // A row of short one-line pieces (a result's `23M` and
             // `11y ago`, chips) is not cards: snapped to card columns,
             // each would take a row of its own.
+            // (A padded chip or pill is taller than its line, up to three
+            // rows: what it holds is one line of text.)
+            let one_line = |root: usize| {
+                let held: Vec<_> = items
+                    .iter()
+                    .filter(|it| it.source.is_some_and(|n| rel.contains(root, n)))
+                    .collect();
+                held.first().is_some_and(|first| {
+                    held.iter().all(|it| {
+                        it.bottom - it.top <= 1.5 * ch && (it.top - first.top).abs() < ch / 2.0
+                    })
+                })
+            };
+            let one_line = |r: &Rect, root: usize| r.height <= 3.0 * ch && one_line(root);
+            let label = |r: &Rect, root: usize| r.height <= 1.5 * ch || one_line(r, root);
             if boxes
                 .iter()
-                .all(|r| r.height <= 1.5 * ch && r.width / cw < minimum as f64 / 2.0)
+                .zip(&grid.items)
+                .all(|(r, &root)| label(r, root) && r.width / cw < minimum as f64 / 2.0)
             {
                 continue;
             }
@@ -512,7 +558,12 @@ pub(super) fn allocate(
             let scale = (target.width / rect.width.max(1.0)).min(1.0);
             let narrow = |r: &Rect| r.width * scale / cw < fits as f64;
             let fit = if widths_differ {
-                if in_room && !boxes.iter().any(|r| narrow(r) && r.height > 2.0 * ch) {
+                if in_room
+                    && !boxes
+                        .iter()
+                        .zip(&grid.items)
+                        .any(|(r, &root)| narrow(r) && r.height > 2.0 * ch && !one_line(r, root))
+                {
                     continue;
                 }
                 1
@@ -991,4 +1042,15 @@ fn measure_grid(
         placed.push((i, y));
     }
     (placed, skyline.into_iter().max().unwrap_or(0))
+}
+
+/// The box holding both `a` and `b`.
+fn union_rect(a: Rect, b: Rect) -> Rect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    Rect::new(
+        x,
+        y,
+        a.right().max(b.right()) - x,
+        a.bottom().max(b.bottom()) - y,
+    )
 }

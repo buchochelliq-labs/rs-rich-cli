@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Harbour notices - Fixture Hub</title>
+<!-- Written for Noctiluca's corpus: a site header's nav of padded links in a
+     wrapping flex row (each link a flex box of its own), and a listing card whose
+     facts row and links row are wrapping flex paragraphs of block spans and block
+     links, as hubs and package listings mark them up. In Chrome each row is one
+     line; the projection stacked their pieces one under another. -->
+<style>
+  body { font: 15px/1.5 sans-serif; margin: 0; background: #f6f7fb; color: #161a23; }
+  .header-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 18px 20px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 19px; text-decoration: none; color: inherit; }
+  .main-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; border: 1px solid #ddd; border-radius: 999px; }
+  .main-nav a { display: flex; align-items: center; padding: 8px 14px; border-radius: 999px; color: #444; text-decoration: none; }
+  .card { margin: 16px 20px; padding: 18px 24px; background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; }
+  .card h3 { margin: 0; font-size: 19px; }
+  .stats, .links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; font-size: 13px; }
+  .stats span { display: block; }
+  .stats a, .links a { display: block; color: #7a5a00; }
+</style>
+<header>
+  <div class="header-row">
+    <a class="brand" href="#home">Harbour Hub</a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="#notices">Notices</a>
+      <a href="#tides">Tides</a>
+      <a href="#log">Log</a>
+      <a href="#charts">Charts</a>
+      <a href="#crew">Crew</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <article class="card">
+    <h3>Lantern pack</h3>
+    <p>Placeholder text about a pack of lanterns, one line.</p>
+    <p class="stats">
+      <span><b>214</b> downloads this month</span>
+      <span aria-label="3 up">+ 3</span>
+      <span aria-label="1 down">- 1</span>
+      <span>2 reviews written</span>
+      <a href="#reviews">Read the reviews</a>
+    </p>
+    <p class="links">
+      <a href="#source">Source</a>
+      <a href="#listing">Listing</a>
+    </p>
+  </article>
+</main>
+</html>
