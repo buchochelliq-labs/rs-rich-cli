@@ -480,3 +480,32 @@ fn a_replayed_video_shows_the_frame_at_its_clock() {
     assert_eq!(colour, 3, "at {time}");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn a_site_without_pictures_reads_its_badges_as_text_in_a_graphics_terminal() {
+    // In Kitty a badge in front of its author is drawn as its picture,
+    // so the layout leaves its alt text out. A site set to no pictures
+    // draws none: the layout follows the site's setting, so the badge
+    // reads as its alt text instead of an empty place.
+    let config = Config::parse(
+        "[site.\"file:///noctiluca/fixtures/stream-with-log.html\"]\nimages = false\n",
+    )
+    .unwrap();
+    let engine = FakeEngine::from_dir(&snapshots()).unwrap();
+    let options = options_with("stream-with-log.html", Images::Kitty, config);
+    let mut driver = noctiluca::app::app_with_presentation(
+        Box::new(engine),
+        options,
+        rich_intuituive::ImagePresentation::new(
+            rich_intuituive::Pixels::Kitty,
+            rich_intuituive::KittyFeatures::default().unicode_placeholders(true),
+            rich_intuituive::PixelFormats::cells().with(rich_intuituive::Pixels::Kitty),
+        ),
+    )
+    .driver(120, 40);
+    let (_, read) = run_until(&mut driver, Duration::from_secs(20), |_, screen| {
+        screen.lines().any(|l| l.contains("moderator ada"))
+    });
+    let text = screen(&driver);
+    assert!(read, "the badge not read as text:\n{text}");
+}

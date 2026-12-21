@@ -4517,8 +4517,12 @@ pub fn app_with_presentation(
         let logs: Signal<HashMap<NodeId, LogScroll>> = signal(HashMap::new());
         let port = viewport();
         let presentation = RefCell::new(crate::presentation::Presentation::default());
+        // The images in effect: the launch setting, or a site's own once
+        // `apply_site` sets it, so the layout marks what is painted.
+        let images_signal = signal(images);
         let layout = memo(move || {
             let width = page_columns(port.get().0);
+            let images = images_signal.get();
             let marks = Marks {
                 hints: hints
                     .with(|h| {
@@ -4552,7 +4556,6 @@ pub fn app_with_presentation(
                 None => Rc::new(Projection::default()),
             })
         });
-        let images_signal = signal(images);
         let found = memo(move || {
             let query = find.get().filter(|q| !q.is_empty());
             Rc::new(match query {
