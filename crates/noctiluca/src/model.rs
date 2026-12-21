@@ -2652,7 +2652,7 @@ impl Walker<'_> {
 
     fn walk(&mut self, i: usize, context: &Context) {
         let dom = self.dom;
-        if dom.overflow_clipped[i] {
+        if dom.overflow_clipped[i] && editor_box(dom, i).is_none() {
             // A clipped ancestor is not a subtree veil. Keep looking for
             // escaping descendants, including their original source links.
             let link_with_content = dom.is_element(i)
@@ -2812,14 +2812,37 @@ impl Walker<'_> {
                 right: side == "right",
             });
         }
-        // Controls: an interactive role in the AX tree, or a form element.
+        // Controls: an interactive role in the AX tree, or a form element,
+        // or the box a rich text editor is typed in (its AX role is
+        // `generic`).
         let role = self
             .ax
             .role(backend)
             .or_else(|| dom_role(dom, i))
+            .or_else(|| editable_root(dom, i).then_some(Role::TextBox))
             .and_then(|role| settle_role(dom, i, role));
+        // A text box an editor keeps out of sight, typed in through it:
+        // offered where the editor is ([`editor_box`]).
+        let editor = role
+            .as_ref()
+            .filter(|r| r.is_text())
+            .and_then(|_| editor_box(dom, i));
         // Past the controls' limit, an element is read as what it holds.
         if let Some(role) = role.filter(|_| self.room_for_control(backend)) {
+            if let Some(rect) = editor {
+                let index = self.control(i, role);
+                self.page.controls[index].rect = rect;
+                if context.silent && context.control.is_some() {
+                    return;
+                }
+                self.flush(context);
+                self.block(BlockKind::Control(index), i, context);
+                if let Some(block) = self.page.blocks.last_mut() {
+                    block.rect = rect;
+                    block.frame = rect;
+                }
+                return;
+            }
             // Transparent until hovered: on the page's lists, not drawn.
             if laid_out
                 && dom.faded[i]
@@ -3729,7 +3752,11 @@ impl Walker<'_> {
                     .filter(|t| !t.is_empty())
             })
             .or_else(|| {
-                // Its text, an inner drawing's `<title>` among it.
+                // Its text, an inner drawing's `<title>` among it. An
+                // editable box's text is what was typed in it: not a name.
+                if editable(dom, i) {
+                    return None;
+                }
                 let text = clean(&dom.raw_text(i));
                 (!text.trim().is_empty()).then(|| text.trim().to_string())
             })
@@ -3806,6 +3833,11 @@ impl Walker<'_> {
                     Some(truncate(&clean_pre(&lines), MAX_TEXT))
                 })
                 .or_else(|| ax.and_then(|n| ax_string(n, "value")))
+                // A rich text editor's box (its AX role `generic`, with no
+                // value): its text as it is laid out.
+                .or_else(|| {
+                    editable(dom, i).then(|| truncate(&clean_pre(&editable_text(dom, i)), MAX_TEXT))
+                })
         };
         let checked = ax
             .and_then(|n| property(n, "checked"))
@@ -4236,12 +4268,16 @@ pub fn live_runs(value: &Value, base: &str) -> Vec<Run> {
 /// break at each block-level element's edges and at each `<br>`. `None`
 /// unless it is editable and has more than one line.
 fn editable_lines(dom: &Dom, i: usize) -> Option<String> {
-    if dom
-        .attr(i, "contenteditable")
-        .is_none_or(|v| v.eq_ignore_ascii_case("false"))
-    {
+    if !editable(dom, i) {
         return None;
     }
+    let text = editable_text(dom, i);
+    text.contains('\n').then_some(text)
+}
+
+/// The text of editable element `i`, its lines as [`editable_lines`]
+/// reads them: empty for an empty editor (a paragraph holding a `<br>`).
+fn editable_text(dom: &Dom, i: usize) -> String {
     fn walk(dom: &Dom, n: usize, out: &mut String) {
         let end_line = |out: &mut String| {
             if !out.is_empty() && !out.ends_with('\n') {
@@ -4277,8 +4313,90 @@ fn editable_lines(dom: &Dom, i: usize) -> Option<String> {
     }
     let mut out = String::new();
     walk(dom, i, &mut out);
-    let text = out.trim_end_matches('\n');
-    text.contains('\n').then(|| text.to_string())
+    out.trim_end_matches('\n').to_string()
+}
+
+/// Whether element `i` is the box of a rich text editor: editable
+/// (`contenteditable`, not `false`), laid out and shown, inside no
+/// editable box (whose own text it is). A ProseMirror or Lexical editor
+/// has no role but `generic`: without this it is read as its text, and
+/// there is no field to type in.
+fn editable_root(dom: &Dom, i: usize) -> bool {
+    if !dom.is_element(i) || !editable(dom, i) || !dom.shows(i) || dom.concealed[i] {
+        return false;
+    }
+    let mut at = dom.parent[i];
+    while let Ok(p) = usize::try_from(at) {
+        if editable(dom, p) {
+            return false;
+        }
+        at = dom.parent[p];
+    }
+    true
+}
+
+/// The box a text box out of sight is typed in through, when it is one
+/// an editor keeps so: a `<textarea>` (or an editable box) laid out but
+/// not seen (in a box with no height, overflow hidden, as CodeMirror
+/// keeps its input; transparent; covered to a sliver), that the keyboard
+/// reaches (no `tabindex="-1"`, not `aria-hidden`), inside a box that
+/// shows, at least a line tall, within a few levels: the editor, on
+/// whose last line the text box is offered. A field hidden out of the page's way (off
+/// the screen, `display: none`, a spam trap) is not inside its box: not
+/// one.
+fn editor_box(dom: &Dom, i: usize) -> Option<Rect> {
+    /// How far up the editor's box may be.
+    const LEVELS: usize = 4;
+    /// The least the editor's box measures, in CSS pixels.
+    const LEAST: (f64, f64) = (40.0, 16.0);
+    /// A line of the editor's, in CSS pixels.
+    const LINE: f64 = 20.0;
+    if !dom.is_element(i) || !(dom.name[i] == "TEXTAREA" || editable(dom, i)) {
+        return None;
+    }
+    let rect = dom.rect(i)?;
+    let hidden = dom.overflow_clipped[i]
+        || dom.concealed[i]
+        || !dom.shows(i)
+        || rect.width <= 4.0
+        || rect.height <= 4.0;
+    if !hidden
+        || dom.style(i, 0) == "none"
+        || dom.attr(i, "tabindex").is_some_and(|t| t.trim() == "-1")
+        || dom.attr(i, "aria-hidden").is_some_and(|v| v == "true")
+        || dom.attr(i, "disabled").is_some()
+    {
+        return None;
+    }
+    let mut at = dom.parent[i];
+    for _ in 0..LEVELS {
+        let p = usize::try_from(at).ok()?;
+        if let Some(outer) = dom.rect(p)
+            && dom.shows(p)
+            && !dom.concealed[p]
+            && !dom.overflow_clipped[p]
+            && outer.width >= LEAST.0
+            && outer.height >= LEAST.1
+        {
+            // Across the editor (scrolled sideways to its caret, it may
+            // start left of it), its top inside it (a line's slack above:
+            // an input kept a line under a box with no height).
+            let inside = rect.x < outer.right()
+                && rect.right() > outer.x
+                && rect.y >= outer.y - LEAST.1
+                && rect.y < outer.bottom();
+            // On the editor's last line: under its toolbar and what it
+            // draws of the text.
+            let line = outer.height.min(LINE);
+            return inside.then_some(Rect {
+                y: outer.bottom() - line,
+                height: line,
+                ..outer
+            });
+        }
+        at = dom.parent[p];
+    }
+    None
 }
 
 fn shows_text(dom: &Dom, i: usize) -> bool {
