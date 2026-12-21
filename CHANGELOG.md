@@ -21,7 +21,7 @@ overhaul of Noctiluca and Cornacai that the maintainer put before 1.0 on
 decision 16): intuiTUIve's design language and default theme, Tide (#1019);
 both apps on the theme system (#1024); Noctiluca's render faults fixed
 against real sites (#1018, #1020, #1021, #1022, #1025, #1026, #1027,
-#1029); Cornacai's audit (#1017). The core still tracks upstream `rich`
+#1029, #1033); Cornacai's audit (#1017). The core still tracks upstream `rich`
 15.0.0 and the CLI `rich-cli` 1.8.1 (`UPSTREAM.toml`); no golden fixture
 changed. Every package moved to 0.1.1 after 0.1.0's publication: the
 internal requirements are written `"0.1.1"` (Cargo's caret holds them to
@@ -38,7 +38,7 @@ removed, and no deprecation. An `rs_rich.tui` app that sets no theme
 draws in Tide, as a Rust app does; the Python docs pictures were recorded
 again in it.
 
-### Noctiluca: render faults from the site walk (0.1.1)
+### Noctiluca: render faults from the site walk (0.1.1, #1033)
 
 - **Reader mode names a picture only by words it has, once.** A picture
   with no alt text no longer gets a bare `image` line; a picture that is
