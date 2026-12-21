@@ -9,6 +9,38 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Four tests that failed under load, fixed at their cause (0.1.1)
+
+Each failed on a loaded machine (12 to 16 busy loops on 4 cores) and
+passed alone. Failure rates before and after under the same load:
+
+- **Noctiluca's video replays** (`a_video_plays_chromes_recorded_frames_in_its_region`
+  9/10 to 0/10, `both_fixture_videos_have_recorded_frames_and_the_generated_one_autoplays`
+  4/10 to 0/10): the scripted engine decoded a video's forty recorded
+  JPEGs at the first screencast frame, on the tab's thread (1.5 s in a
+  debug build, over five seconds loaded). `FakeEngine::replaying` decodes
+  them up front.
+- **Noctiluca, a video beside a chat's new pictures** (6/10 to 0/10): a
+  fix in the tab, and a test that checks work, not gaps. While a video is
+  cast, a turn's captures for stills now count the time its file read
+  spent: one read and one capture (300 to 800 ms on a busy browser) held
+  the frames together. The live test runs the tab with no time for
+  stills and checks the engine's calls: one still a turn, no capture
+  after a file read, no still while a reading is out.
+- **Noctiluca's live log budget** (2/9 to 0/15): the test counts the
+  tab's turns between a live ping and the read that brings the entry (at
+  most one), with no full reading, instead of timing 600 ms. It waits for
+  the tab to have no reading due before each post, and pauses the page's
+  video, whose loop and stall events folded a post's ping into a plain
+  change.
+- **rs-rich-py's `test_tokenize_is_linear`** (16/30 to 0/30; once on a
+  Windows runner): it compares the CPU time for 16x the input with
+  building a list of as many tuples, with the collector off, instead of
+  wall time for 4x against 8x.
+- **The `share` tape** (1/18 to 0/18): a run of a second or more has a
+  digit more in `exit 0 · 1234ms`, and the footer's rules a dash less;
+  the tape's mask covers the rules, as the tour tape's does.
+
 ### Tapes: two `Wait`s in a row are a sequence (0.1.1)
 
 - **rs-rich-record:** a `Wait` right after another `Wait` starts from the

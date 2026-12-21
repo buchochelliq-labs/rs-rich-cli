@@ -3772,24 +3772,24 @@ size 96x30
 title Some("rich capture · preview, then share")
 shell Bash
 env []
-mask Mask { pattern: "· \\d+ms", replacement: "· Nms", line: 10 }
+mask Mask { pattern: "─+ exit (\\d+) · \\d+ms ─+", replacement: "── exit $1 · Nms ──", line: 12 }
 look window=None caption=None keys=None font=None
 outputs []
 video fps=None kitty=false repeat=None audio=false
 9: TypingDelay(40ms)
-11: Write { path: "deploy.sh", content: "echo 'deploying build 42'\necho 'GITHUB_TOKEN=ghp_0123456789abcdefghijklmnopqrstuvwxyzAB'\necho 'db: postgres://app:s3cret@db/app'\necho 'done'\n" }
-12: Type("rich capture --redact --redact-preview --export-png deploy.png -- sh deploy.sh")
-13: Key { key: Enter, count: 1 }
-14: Wait { pattern: Pattern::regex("dry run, nothing was written"), timeout: None }
-15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
-16: Sleep(800ms)
-17: Screenshot("preview")
-18: Type("clear; rich capture --redact --export-png deploy.png -- sh deploy.sh && file deploy.png")
-19: Key { key: Enter, count: 1 }
-20: Wait { pattern: Pattern::regex("PNG image data"), timeout: None }
-21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
-22: Sleep(800ms)
-23: Screenshot("shared")
+13: Write { path: "deploy.sh", content: "echo 'deploying build 42'\necho 'GITHUB_TOKEN=ghp_0123456789abcdefghijklmnopqrstuvwxyzAB'\necho 'db: postgres://app:s3cret@db/app'\necho 'done'\n" }
+14: Type("rich capture --redact --redact-preview --export-png deploy.png -- sh deploy.sh")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("dry run, nothing was written"), timeout: None }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Sleep(800ms)
+19: Screenshot("preview")
+20: Type("clear; rich capture --redact --export-png deploy.png -- sh deploy.sh && file deploy.png")
+21: Key { key: Enter, count: 1 }
+22: Wait { pattern: Pattern::regex("PNG image data"), timeout: None }
+23: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+24: Sleep(800ms)
+25: Screenshot("shared")
 == show-more.tape
 size 64x16
 title Some("rich choose · show more")

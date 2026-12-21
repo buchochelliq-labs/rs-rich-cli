@@ -7,7 +7,9 @@
 Set Title "rich capture · preview, then share"
 Set Size 96x30
 Set TypingDelay 40ms
-Mask /· \d+ms/ "· Nms"
+# The run's time, and the rule around it: a run of 1000 ms or more (a
+# loaded machine) has a digit more, and its footer's rules a dash less.
+Mask /─+ exit (\d+) · \d+ms ─+/ "── exit $1 · Nms ──"
 Write deploy.sh "echo 'deploying build 42'\necho 'GITHUB_TOKEN=ghp_0123456789abcdefghijklmnopqrstuvwxyzAB'\necho 'db: postgres://app:s3cret@db/app'\necho 'done'\n"
 Type "rich capture --redact --redact-preview --export-png deploy.png -- sh deploy.sh"
 Enter
