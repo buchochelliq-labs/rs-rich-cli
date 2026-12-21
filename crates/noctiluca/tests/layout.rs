@@ -4289,34 +4289,49 @@ fn unicode_width(s: &str) -> usize {
 #[test]
 fn reader_mode_names_a_picture_only_by_words_it_has_once() {
     // tests/fixtures/figures.html: a picture with no alt text, one whose
-    // alt text starts with the credit drawn over it, and one whose caption
-    // says what its alt text says. Reader mode used to write "image" under
-    // the first, "image: Agency Photo Women on…" under the second, and the
-    // third's words twice.
-    let text = text_of(&reader(&page("figures"), 100, &Marks::default()));
-    let joined = text.join("\n");
-    assert!(
-        !text.iter().any(|l| l.trim() == "image"),
-        "a bare name: {joined}"
-    );
-    assert!(!joined.contains("Agency Photo Women"), "{joined}");
-    assert!(
-        joined.contains("Women on the pier hold lanterns"),
-        "{joined}"
-    );
-    assert_eq!(
-        text.iter().filter(|l| l.trim() == "Agency Photo").count(),
-        1,
-        "the credit, once and apart: {joined}"
-    );
-    assert!(joined.contains("Crowds gathered on the pier"), "{joined}");
-    assert_eq!(
-        joined.matches("A wave breaking blue on the sand").count(),
-        1,
-        "{joined}"
-    );
-    // Every picture keeps its place.
-    assert_eq!(joined.matches("<media").count(), 3, "{joined}");
+    // alt text starts with the credit drawn over it, one whose caption
+    // says what its alt text says, and a small badge icon with a long alt
+    // text. Reader mode used to write "image" under the first, "image:
+    // Agency Photo Women on…" under the second, the credit as a paragraph
+    // of its own, the third's words twice, and the badge's alt as a line.
+    for pictures in [false, true] {
+        let marks = Marks {
+            pictures,
+            ..Marks::default()
+        };
+        let text = text_of(&reader(&page("figures"), 100, &marks));
+        let joined = text.join("\n");
+        assert!(
+            !text.iter().any(|l| l.trim() == "image"),
+            "a bare name: {joined}"
+        );
+        assert!(!joined.contains("Agency Photo Women"), "{joined}");
+        assert!(
+            !joined.contains("featured story"),
+            "an icon's alt: {joined}"
+        );
+        // Alt text is for a picture that cannot be drawn.
+        assert_eq!(
+            joined.contains("image: Women on the pier hold lanterns"),
+            !pictures,
+            "{joined}"
+        );
+        assert_eq!(joined.contains("image:"), !pictures, "{joined}");
+        // The credit, once, right under the caption.
+        let caption = text
+            .iter()
+            .position(|l| l.contains("Crowds gathered on the pier"))
+            .unwrap_or_else(|| panic!("no caption: {joined}"));
+        assert_eq!(text[caption + 1].trim(), "Agency Photo", "{joined}");
+        assert_eq!(joined.matches("Agency Photo").count(), 1, "{joined}");
+        assert_eq!(
+            joined.matches("A wave breaking blue on the sand").count(),
+            1,
+            "{joined}"
+        );
+        // Every picture keeps its place.
+        assert_eq!(joined.matches("<media").count(), 4, "{joined}");
+    }
 }
 
 #[test]

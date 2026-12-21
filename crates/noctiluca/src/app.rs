@@ -430,6 +430,7 @@ impl Browser {
             hints,
             adapt: self.effective_adapt(),
             logs: self.logs.get(),
+            pictures: self.images.get() != Images::None,
             ..Marks::default()
         }
     }
@@ -450,6 +451,7 @@ impl Browser {
             adapt: self.effective_adapt(),
             logs: self.logs.get(),
             hover: None,
+            pictures: self.images.get() != Images::None,
         }
     }
 

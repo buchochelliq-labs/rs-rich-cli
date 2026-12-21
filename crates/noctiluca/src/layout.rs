@@ -109,6 +109,9 @@ pub struct Marks {
     /// The control under the pointer: drawn as a link, so a link the
     /// page gave the look of plain text (a headline) shows as one.
     pub hover: Option<usize>,
+    /// Pictures are drawn (in an image protocol or in cells): reader mode
+    /// then names a picture only when it could not be drawn.
+    pub pictures: bool,
 }
 
 /// Where a live log is scrolled.
@@ -776,6 +779,11 @@ pub fn reads_article(page: &Page, marks: &Marks) -> bool {
     page.article.is_some() && !marks.adapt.is_none()
 }
 
+/// Words compared as a reader sees them: runs of white space as one.
+fn clean_words(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// The page in reader mode at `width` cells: pieces of text, media and
 /// controls, in reading order.
 pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
@@ -810,11 +818,39 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
         .filter(|&i| article && i > b);
     let mut order: Vec<usize> = headline.into_iter().collect();
     order.extend((b..end).filter(|i| Some(*i) != headline));
+    // A picture's credit (an agency's name), read once: dimmed after its
+    // figure's caption, or under the picture when it has none. The
+    // credit's own paragraph is skipped. (Its text, whether it is still
+    // to come after the caption, and how many blocks it may still be
+    // looked for in.)
+    let mut credit: Option<(String, bool, usize)> = None;
+    let credit_line = |credit: &str| {
+        wrap(
+            &[Span::new(credit.to_string(), "italic bright_black")],
+            width,
+            &[],
+            &[],
+        )
+    };
     let mut at = 0;
     while at < order.len() {
         let b = order[at];
         at += 1;
         let block = &page.blocks[b];
+        if let Some((words, after_caption, left)) = &mut credit {
+            if *left == 0 {
+                credit = None;
+            } else if matches!(block.kind, BlockKind::Paragraph) {
+                *left -= 1;
+                let plain: String = block.runs.iter().map(|r| r.text.as_str()).collect();
+                if clean_words(&plain) == clean_words(words) {
+                    if !*after_caption {
+                        credit = None;
+                    }
+                    continue;
+                }
+            }
+        }
         // A drawing with no name (an icon, a rule, a quote mark) says
         // nothing in a column of text.
         if let BlockKind::Media(m) = block.kind
@@ -869,6 +905,11 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                     &quote,
                     &quote,
                 ));
+                // The caption a credit waited for: the credit under it.
+                if let Some((words, true, _)) = &credit {
+                    text.extend(credit_line(words));
+                    credit = None;
+                }
             }
             BlockKind::ListItem { depth, marker } => {
                 let indent = "  ".repeat(depth.saturating_sub(1) as usize);
@@ -947,7 +988,13 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                     media.kind,
                     MediaKind::Image | MediaKind::Svg | MediaKind::Canvas
                 );
-                let alt = if picture && (media.alt.is_empty() || media.captioned) {
+                // Alt text is for a picture that cannot be drawn: none
+                // under one that is (pictures on, its load not ended
+                // empty), and none for an icon (a few cells) either way.
+                let drawn = marks.pictures && !media.empty;
+                let icon = media.rect.width <= crate::adapt::WORD_ICON_PX
+                    && media.rect.height <= crate::adapt::WORD_ICON_PX;
+                let alt = if picture && (media.alt.is_empty() || media.captioned || drawn || icon) {
                     String::new()
                 } else if media.alt.is_empty() {
                     kind.to_string()
@@ -974,6 +1021,14 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                         &quote,
                         &quote,
                     ));
+                }
+                if !media.credit.is_empty() {
+                    if media.figure_caption {
+                        credit = Some((media.credit.clone(), true, 3));
+                    } else {
+                        text.extend(credit_line(&media.credit));
+                        credit = Some((media.credit.clone(), false, 3));
+                    }
                 }
                 // A drawing's own words (a dial's number), as it reads now.
                 if !media.text.is_empty() && media.text != media.alt {

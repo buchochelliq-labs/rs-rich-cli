@@ -136,19 +136,20 @@ fn a_click_on_a_canvas_reaches_the_page_where_the_pointer_was() {
         let mut driver = app(Box::new(engine), options(view)).driver(80, 30);
         // The projection draws the canvas where Chrome lays it out (its
         // still of Chrome's pixels, in half blocks at `--images ansi`);
-        // reader mode draws a picture, then names it in the row under
-        // it.
-        let (column, top) = if view == View::Reader {
+        // reader mode draws the picture, in half blocks too, and no
+        // name under it (the picture is drawn).
+        let (column, top) = {
+            // The picture in block characters: quadrants, or half blocks.
             wait(&mut driver, "the picture", |d| {
-                screen(d).contains("image: Field")
-            });
-            let (column, name) = find(&driver, "image: Field");
-            (column, name - 6)
-        } else {
-            // The canvas in block characters: quadrants, or half blocks.
-            wait(&mut driver, "the canvas", |d| {
                 screen(d).contains(['█', '▀'])
             });
+            if view == View::Reader {
+                assert!(
+                    !screen(&driver).contains("image: Field"),
+                    "{}",
+                    screen(&driver)
+                );
+            }
             if screen(&driver).contains('█') {
                 find(&driver, "█")
             } else {

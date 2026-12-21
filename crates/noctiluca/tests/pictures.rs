@@ -273,6 +273,8 @@ fn tall_picture() -> noctiluca::model::Page {
         still: None,
         picture: None,
         captioned: false,
+        credit: String::new(),
+        figure_caption: false,
         playback: None,
         poster: String::new(),
         controls: false,

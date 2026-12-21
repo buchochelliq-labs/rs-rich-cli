@@ -722,6 +722,8 @@ mod tests {
             still: None,
             picture: Some(picture),
             captioned: false,
+            credit: String::new(),
+            figure_caption: false,
             playback: None,
             poster: String::new(),
             controls: false,

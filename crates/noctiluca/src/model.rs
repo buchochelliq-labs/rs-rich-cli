@@ -510,6 +510,13 @@ pub struct Media {
     /// Whether a source figure caption supplies the complete normalized alt.
     /// Reader view then reads the caption only, once.
     pub captioned: bool,
+    /// A credit its figure draws apart from it (an agency's name over the
+    /// picture's corner) that its alt text repeated, taken off the alt
+    /// text; empty when none. Reader mode reads it dimmed after the
+    /// caption, not as a paragraph of its own.
+    pub credit: String,
+    /// Its figure has a caption the page shows.
+    pub figure_caption: bool,
     /// A video's or an audio's playback, read from the element.
     pub playback: Option<crate::engine::Playback>,
     /// A video's poster picture's address, cleaned; empty when it has
@@ -2287,14 +2294,14 @@ fn svg_content(dom: &Dom, svg: usize) -> (u64, String, String) {
 /// crowd…", and the credit is read once, where the page puts it. Only text
 /// of the same figure (up to three ancestors) that is not its caption, and
 /// only whole words at either end.
-fn without_credit(dom: &Dom, i: usize, alt: String) -> String {
+fn without_credit(dom: &Dom, i: usize, alt: String) -> (String, String) {
     let mut at = i;
     for _ in 0..3 {
         let Some(parent) = usize::try_from(dom.parent[at])
             .ok()
             .filter(|&p| p < dom.name.len())
         else {
-            return alt;
+            return (alt, String::new());
         };
         if dom.name[parent] == "FIGURE" {
             let captions: Vec<usize> = dom
@@ -2316,19 +2323,49 @@ fn without_credit(dom: &Dom, i: usize, alt: String) -> String {
                 if let Some(rest) = alt.strip_prefix(credit.as_str())
                     && rest.starts_with(' ')
                 {
-                    return rest.trim_start().to_string();
+                    return (rest.trim_start().to_string(), credit);
                 }
                 if let Some(rest) = alt.strip_suffix(credit.as_str())
                     && rest.ends_with(' ')
                 {
-                    return rest.trim_end().to_string();
+                    return (rest.trim_end().to_string(), credit);
                 }
             }
-            return alt;
+            return (alt, String::new());
         }
         at = parent;
     }
-    alt
+    (alt, String::new())
+}
+
+/// Whether the figure a picture is in (up to three ancestors) has a
+/// caption the page shows, with words in it.
+fn figure_caption(dom: &Dom, i: usize) -> bool {
+    let mut at = i;
+    for _ in 0..3 {
+        let Some(parent) = usize::try_from(dom.parent[at])
+            .ok()
+            .filter(|&p| p < dom.name.len())
+        else {
+            return false;
+        };
+        if dom.name[parent] == "FIGURE" {
+            return dom
+                .descendants(parent)
+                .into_iter()
+                .filter(|&d| dom.name[d] == "FIGCAPTION" && dom.shows(d) && !dom.concealed[d])
+                .any(|d| {
+                    dom.descendants(d).into_iter().any(|t| {
+                        dom.kind[t] == 3
+                            && dom.shows(t)
+                            && !dom.concealed[t]
+                            && dom.text[t].as_deref().is_some_and(|x| !x.trim().is_empty())
+                    })
+                });
+        }
+        at = parent;
+    }
+    false
 }
 
 /// Whether a source figure caption (up to three ancestors) supplies all
@@ -3274,7 +3311,7 @@ impl Walker<'_> {
         } else {
             alt
         };
-        let alt = without_credit(dom, i, alt);
+        let (alt, credit) = without_credit(dom, i, alt);
         let src = dom
             .source
             .get(&i)
@@ -3324,6 +3361,8 @@ impl Walker<'_> {
             still: None,
             picture: None,
             captioned: captioned(dom, i, &alt),
+            figure_caption: figure_caption(dom, i),
+            credit: truncate(&credit, 200),
             playback: None,
             poster: truncate(&poster, 2000),
             controls,
