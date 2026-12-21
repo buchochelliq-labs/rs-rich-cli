@@ -4234,19 +4234,21 @@ impl Walker<'_> {
                 .source
                 .as_ref()
                 .and_then(|_| self.dom.backend.iter().position(|&n| n == block.node));
+            // A button that only holds a small picture (a chat's badge, an
+            // emote card) is that picture in the line, as a link's picture
+            // is: drawn where pictures are, its alt text standing in where
+            // not. Not its long alt text in brackets mid-line.
+            let mut button_pic = match block.kind {
+                BlockKind::Control(index) => self.page.controls[index]
+                    .icon_only
+                    .then(|| self.dom.backend.iter().position(|&n| n == block.node))
+                    .flatten()
+                    .and_then(|i| button_picture(self.dom, i)),
+                _ => None,
+            };
             match block.kind {
-                // A button that only holds a small picture (a chat's
-                // badge, an emote card) is that picture in the line, as
-                // a link's picture is: drawn where pictures are, its alt
-                // text standing in where not. Not its long alt text in
-                // brackets mid-line.
-                BlockKind::Control(index)
-                    if let Some(picture) = self.page.controls[index]
-                        .icon_only
-                        .then(|| self.dom.backend.iter().position(|&n| n == block.node))
-                        .flatten()
-                        .and_then(|i| button_picture(self.dom, i)) =>
-                {
+                BlockKind::Control(index) if button_pic.is_some() => {
+                    let picture = button_pic.take().expect("matched as some");
                     runs.push(Run {
                         text: picture.alt.clone(),
                         picture: Some(picture),
