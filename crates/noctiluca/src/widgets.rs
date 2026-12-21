@@ -506,6 +506,9 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                 // near its value.
                 mark(&web, stock_select(options, web.key))
                     .disabled_when(disabled)
+                    // Its list takes the focus while open, and gives it back.
+                    .on_blur(|_| CHOICE_MENU.with(|open| open.set(true)))
+                    .on_focus(|_| CHOICE_MENU.with(|open| open.set(false)))
                     .flex(1)
                     .max_size(SELECT_CELLS),
                 text(move || status.get()).flex(1),
@@ -712,6 +715,9 @@ thread_local! {
     /// it (a select that sorts reloads the page), its control is gone, and
     /// it closes rather than show an empty value.
     pub(crate) static CHOICE_POPUP: Cell<bool> = const { Cell::new(false) };
+    /// Whether a select's own list is open (the select gave its focus to
+    /// it): over a select's box, a layer more to close with the box.
+    pub(crate) static CHOICE_MENU: Cell<bool> = const { Cell::new(false) };
 }
 
 /// How a hint or a reason names a control.
