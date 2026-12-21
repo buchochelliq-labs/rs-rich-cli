@@ -23,6 +23,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   drawn picture in reader mode and the projection (the `captions`
   adaptation). The status row says so, and the choice is saved in the
   config file's `[adapt]` table.
+- **Chat badges and emotes are pictures, not bracketed names.** A button
+  that holds only a small picture (a chat's badge, an emote) is that
+  picture in its line, still working as its button, where its long alt
+  text stood in brackets mid-line (`[13-Month Subscriber (1-Year Badge)
+  badge]`). With pictures drawn, a badge before the author is drawn;
+  with none, a badge with a long name says nothing and a short one reads
+  dimmed (`moderator`). A placeholder a page draws over a rich text box
+  (`Send a message`) is no longer read a second time beside the box.
 - **A heading's inline link stays on the heading's row.** A short link
   Chrome sets on a heading's line after its words (a wiki's section
   `edit`), in a section that holds a floated figure, stood on a row of

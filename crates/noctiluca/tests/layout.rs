@@ -4395,3 +4395,49 @@ fn a_link_set_on_a_headings_line_stays_at_its_row_end_beside_a_figure() {
         "a link alone on a row: {lines:#?}"
     );
 }
+
+#[test]
+fn a_button_that_holds_only_a_small_picture_is_that_picture_in_its_line() {
+    // tests/fixtures/chat-badges.html: a chat whose badges and emotes are
+    // buttons holding only their picture, with long alt texts. They read
+    // as their alt text in brackets mid-line ("[Harbour Master Founder
+    // badge]", "[WaveLaugh]").
+    for pictures in [true, false] {
+        let marks = Marks {
+            pictures,
+            ..Marks::default()
+        };
+        let projected =
+            noctiluca::__private::layout::project(&page("chat-badges"), 100, (8.0, 18.0), &marks);
+        let text: Vec<String> = projected.lines.iter().map(Line::plain).collect();
+        let joined = text.join("\n");
+        assert!(!joined.contains("badge]"), "{joined}");
+        assert!(!joined.contains("[WaveLaugh]"), "{joined}");
+        assert!(
+            !joined.contains("Twelve-Month Subscriber (One-Year"),
+            "{joined}"
+        );
+        assert!(joined.contains("ada"), "{joined}");
+        assert!(joined.contains("look at that"), "{joined}");
+        // The message box's placeholder, drawn by the page over the box,
+        // is not read a second time beside the box's face.
+        assert_eq!(joined.matches("Say something").count(), 1, "{joined}");
+        // Each is a picture in its line (drawn over its cells where
+        // pictures are), that still works as its button. Where pictures
+        // are not drawn, a badge before the author with a long name says
+        // nothing (the `badge-text` rule); the emote keeps its cells.
+        assert!(!joined.contains("Harbour Master"), "{joined}");
+        assert_eq!(
+            projected.inline.len(),
+            if pictures { 3 } else { 1 },
+            "{joined}"
+        );
+        for (region, _) in &projected.inline {
+            let line = &projected.lines[region.row];
+            assert!(
+                noctiluca::__private::layout::control_at(line, region.column).is_some(),
+                "{joined}"
+            );
+        }
+    }
+}

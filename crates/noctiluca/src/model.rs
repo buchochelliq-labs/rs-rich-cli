@@ -2844,6 +2844,11 @@ impl Walker<'_> {
             }
             return;
         }
+        // A text box's placeholder the page draws itself, over the box
+        // (a rich editor's "Send a message"): the box's face says it.
+        if placeholder_of_sibling_box(dom, i) {
+            return;
+        }
         let backend = dom.backend[i];
         let laid_out = dom.layout[i].is_some();
         // Media regions.
@@ -4188,6 +4193,26 @@ impl Walker<'_> {
                 .as_ref()
                 .and_then(|_| self.dom.backend.iter().position(|&n| n == block.node));
             match block.kind {
+                // A button that only holds a small picture (a chat's
+                // badge, an emote card) is that picture in the line, as
+                // a link's picture is: drawn where pictures are, its alt
+                // text standing in where not. Not its long alt text in
+                // brackets mid-line.
+                BlockKind::Control(index)
+                    if let Some(picture) = self.page.controls[index]
+                        .icon_only
+                        .then(|| self.dom.backend.iter().position(|&n| n == block.node))
+                        .flatten()
+                        .and_then(|i| button_picture(self.dom, i)) =>
+                {
+                    runs.push(Run {
+                        text: picture.alt.clone(),
+                        picture: Some(picture),
+                        control: Some(index),
+                        ..Run::default()
+                    });
+                    runs.push(Run::plain(" "));
+                }
                 BlockKind::Control(index) => runs.push(Run {
                     text: format!("[{}] ", self.page.controls[index].name),
                     control: Some(index),
@@ -4506,6 +4531,91 @@ fn editor_box(dom: &Dom, i: usize) -> Option<Rect> {
     }
     None
 }
+
+/// Whether element `i` is a placeholder a page draws over a text box
+/// beside it: its words are the box's name (its `aria-label` or
+/// `placeholder`), and its box lies over the text box's (a sibling).
+fn placeholder_of_sibling_box(dom: &Dom, i: usize) -> bool {
+    let Some(parent) = usize::try_from(dom.parent[i])
+        .ok()
+        .filter(|&p| p < dom.name.len())
+    else {
+        return false;
+    };
+    let Some(rect) = dom.rect(i) else {
+        return false;
+    };
+    let words = clean(&dom.raw_text(i));
+    if words.is_empty() || words.chars().count() > 80 {
+        return false;
+    }
+    dom.children[parent].iter().any(|&s| {
+        if s == i || dom.kind[s] != 1 {
+            return false;
+        }
+        let text_box = matches!(dom.name[s].as_str(), "INPUT" | "TEXTAREA")
+            || dom
+                .attr(s, "role")
+                .is_some_and(|r| r.eq_ignore_ascii_case("textbox"))
+            || dom
+                .attr(s, "contenteditable")
+                .is_some_and(|v| v.is_empty() || v.eq_ignore_ascii_case("true"));
+        if !text_box {
+            return false;
+        }
+        let named = ["aria-label", "placeholder"]
+            .iter()
+            .filter_map(|a| dom.attr(s, a))
+            .any(|name| clean(name) == words);
+        let over = dom.rect(s).is_some_and(|b| {
+            rect.x < b.right() && b.x < rect.right() && rect.y < b.bottom() && b.y < rect.bottom()
+        });
+        named && over
+    })
+}
+
+/// The one small picture an icon-only button `i` holds and shows (at
+/// most [`BUTTON_PICTURE_PX`] each way, with a source), if that is all it
+/// shows.
+fn button_picture(dom: &Dom, i: usize) -> Option<Picture> {
+    let mut found = None;
+    for d in dom.descendants(i) {
+        if !matches!(dom.name[d].as_str(), "IMG" | "SVG" | "CANVAS" | "VIDEO") {
+            continue;
+        }
+        if !dom.shows(d) || dom.concealed[d] {
+            continue;
+        }
+        if found.is_some() || dom.name[d] != "IMG" {
+            return None;
+        }
+        found = Some(d);
+    }
+    let d = found?;
+    let rect = dom.rect(d)?;
+    if rect.width > BUTTON_PICTURE_PX || rect.height > BUTTON_PICTURE_PX || rect.width < 1.0 {
+        return None;
+    }
+    let src = dom
+        .source
+        .get(&d)
+        .map(String::as_str)
+        .or_else(|| dom.attr(d, "src"))
+        .filter(|s| !s.trim().is_empty())?;
+    let alt = clean_inline(dom.attr(d, "alt").unwrap_or_default());
+    let alt = truncate(alt.trim(), 200);
+    Some(Picture {
+        src: truncate(&clean(&crate::url::resolve(&dom.url, src)), 2000),
+        decorative: crate::adapt::is_decorative(rect.width, rect.height, alt.is_empty()),
+        alt,
+        width: rect.width,
+        height: rect.height,
+    })
+}
+
+/// The largest picture, in CSS pixels each way, an icon-only button can
+/// hold and still be read as that picture in a line ([`button_picture`]).
+const BUTTON_PICTURE_PX: f64 = 40.0;
 
 fn shows_text(dom: &Dom, i: usize) -> bool {
     dom.descendants(i).into_iter().any(|d| {
