@@ -3895,6 +3895,9 @@ impl Walker<'_> {
         } else {
             (name, None)
         };
+        let glyph = glyph
+            .map(str::to_string)
+            .or_else(|| button_face(dom, i, &name, icon_only));
         let options = if dom.name[i] == "SELECT" {
             dom.descendants(i)
                 .into_iter()
@@ -4030,7 +4033,7 @@ impl Walker<'_> {
             rect: dom.rect(i).unwrap_or_default(),
             from_ax: ax.is_some(),
             icon_only,
-            glyph: glyph.map(str::to_string),
+            glyph,
             hover_only: false,
             revision: 0,
             state_revision: 0,
@@ -4579,6 +4582,51 @@ fn editor_box(dom: &Dom, i: usize) -> Option<Rect> {
     None
 }
 
+/// The most cells a button's face takes from a name it does not show
+/// (its `aria-label`): longer, it is cut with `…`.
+const FACE_NAME_CELLS: usize = 16;
+
+/// A button's face when it is not its name: the words it shows, where
+/// its name is an `aria-label` that says more ("Sections" for "Open
+/// Sections menu dropdown", "Sign In" for "Sign in dialog..."); for an
+/// icon-only button, the words it keeps for screen readers when they
+/// are shorter ("Theme"), else its name cut to [`FACE_NAME_CELLS`]. Its
+/// name stays its name, in hints and lists.
+fn button_face(dom: &Dom, i: usize, name: &str, icon_only: bool) -> Option<String> {
+    if dom.attr(i, "aria-label").is_none_or(|a| clean(a) != name) || name.is_empty() {
+        return None;
+    }
+    let shown = || {
+        let words: Vec<String> = dom
+            .descendants(i)
+            .into_iter()
+            .filter(|&t| {
+                dom.kind[t] == 3 && dom.layout[t].is_some() && dom.shows(t) && !dom.concealed[t]
+            })
+            .filter_map(|t| dom.text[t].as_deref().map(clean_inline))
+            .filter(|t| !t.trim().is_empty())
+            .collect();
+        clean(&words.join(" "))
+    };
+    // Words, not a letter or a symbol standing for an icon (`P`, `☰`).
+    let words = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() >= 3;
+    if !icon_only {
+        let shown = shown();
+        return (words(&shown) && shown != name && shown.chars().count() < name.chars().count())
+            .then_some(shown);
+    }
+    let kept = clean(&dom.raw_text(i));
+    if words(&kept) && kept.chars().count() < name.chars().count() {
+        return Some(truncate(&kept, FACE_NAME_CELLS));
+    }
+    (name.chars().count() > FACE_NAME_CELLS).then(|| {
+        let mut cut: String = name.chars().take(FACE_NAME_CELLS - 1).collect();
+        cut = cut.trim_end().to_string();
+        cut.push('…');
+        cut
+    })
+}
+
 /// Whether `i` is a form's button (an `<input>` button, or a `<button>`
 /// in a form): drawn as a button, never as words among words.
 fn form_button(dom: &Dom, i: usize) -> bool {
@@ -4756,6 +4804,23 @@ const GLYPHS: &[(&[&str], &str)] = &[
     (&["copy"], "⧉"),
     (&["link"], "🔗"),
     (&["bookmark", "save"], "🔖"),
+    // A text editor's toolbar.
+    (&["bold", "strong"], "B"),
+    (&["italic", "emphasis"], "I"),
+    (&["strikethrough", "strike"], "S"),
+    (&["header", "heading", "title"], "H"),
+    (&["quote", "blockquote"], "❝"),
+    (&["code"], "`"),
+    (&["codeblock", "snippet"], "▤"),
+    (&["horizontalrule", "rule", "divider"], "—"),
+    (&["image", "picture", "photo"], "▣"),
+    (
+        &["list", "bullet", "bullets", "orderedlist", "unorderedlist"],
+        "☰",
+    ),
+    (&["table"], "▦"),
+    (&["undo"], "↶"),
+    (&["redo"], "↷"),
 ];
 
 /// The glyph of an icon word, if it is one.

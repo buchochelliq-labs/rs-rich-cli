@@ -4450,3 +4450,54 @@ fn a_button_that_holds_only_a_small_picture_is_that_picture_in_its_line() {
         }
     }
 }
+
+#[test]
+fn a_buttons_face_says_what_it_shows_and_a_long_name_is_cut() {
+    // tests/fixtures/icon-buttons.html: buttons named by long aria-labels
+    // drew those names as faces ("[Open Sections menu dropdown]"), and an
+    // editor's toolbar of icon buttons with no names drew empty "[]".
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/icon-buttons.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let projected =
+        noctiluca::__private::layout::project_source(&source, 100, (8.0, 18.0), &Marks::default());
+    // The masthead is pinned: its lines, then the page's.
+    let joined = projected
+        .pinned
+        .iter()
+        .flat_map(|p| p.lines.iter())
+        .chain(&projected.lines)
+        .map(Line::plain)
+        .collect::<Vec<_>>()
+        .join("\n");
+    for long in [
+        "Open Sections menu",
+        "Open Theme selection",
+        "Sign in dialog",
+        "with your friends",
+    ] {
+        assert!(!joined.contains(long), "{long}: {joined}");
+    }
+    for face in ["[Sections]", "[Theme]", "[Sign In]"] {
+        assert!(joined.contains(face), "{face}: {joined}");
+    }
+    assert!(!joined.contains("[]"), "{joined}");
+    for glyph in ["H", "B", "I", "❝", "☰"] {
+        assert!(
+            joined.lines().any(|l| l
+                .split_whitespace()
+                .any(|w| w.trim_matches(['[', ']']) == glyph)),
+            "{glyph}: {joined}"
+        );
+    }
+    // The names stay the names, for hints and lists.
+    let names: Vec<&str> = source
+        .page()
+        .controls
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"Open Sections menu dropdown"), "{names:?}");
+    assert!(names.contains(&"Bold"), "{names:?}");
+}

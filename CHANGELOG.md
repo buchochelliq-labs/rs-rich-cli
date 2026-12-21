@@ -33,6 +33,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   name) reads as its words in the page's colour for them (else the link
   colour), not as a bracketed face; it still takes a hint. A placeholder a page draws over a rich text box
   (`Send a message`) is no longer read a second time beside the box.
+- **A button's face says what it shows.** A button named by a long
+  `aria-label` but showing words of its own draws those words
+  (`[Sections]`, not `[Open Sections menu dropdown]`); an icon button
+  draws the short words it keeps for screen readers (`[Theme]`), else,
+  in a bar, its name cut to 16 cells. An editor's toolbar of nameless
+  icon buttons draws each icon's glyph (`B`, `I`, `❝`, `☰`) where it drew
+  `[]`, and a short face too wide for its cells loses its brackets, not
+  its glyph. The name stays the name, in hints and lists.
 - **A heading's inline link stays on the heading's row.** A short link
   Chrome sets on a heading's line after its words (a wiki's section
   `edit`), in a section that holds a floated figure, stood on a row of

@@ -1183,7 +1183,25 @@ pub fn face_in(control: &Control, adapt: Adapt, cells: usize) -> String {
     if adapt.on(Rule::WrapActionLabels)
         && matches!(control.role, Role::Button | Role::Tab | Role::MenuItem)
     {
-        return format!("[ {} ]", control.name);
+        // (A face that is not its name: the words a button shows; an
+        // icon's glyph only where it has no name to wrap.)
+        let face = control
+            .glyph
+            .as_deref()
+            .filter(|glyph| {
+                !control.icon_only
+                    || control.name.is_empty()
+                    // The words it keeps for screen readers ("Theme").
+                    || (glyph.chars().filter(|c| c.is_alphabetic()).count() >= 3
+                        && !glyph.ends_with('…'))
+                    // An icon's one word too wide for its box (an
+                    // editor's toolbar): its glyph.
+                    || (!control.name.contains(' ')
+                        && cells <= 3
+                        && cells < cell_len(&control.name) + 2)
+            })
+            .unwrap_or(&control.name);
+        return format!("[ {face} ]");
     }
     if control.icon_only && control.role == Role::Button && !adapt.on(Rule::IconButtons) {
         return "░".repeat(cells.max(1));
@@ -1198,6 +1216,21 @@ fn cut_line(first: &[Span], spans: &[Span], width: usize) -> Line {
     let mut used = 0;
     let all: Vec<&Span> = first.iter().chain(spans).collect();
     let total: usize = all.iter().map(|s| cell_len(&s.text)).sum();
+    // A button's short face (`[B]`) too wide for its cells loses its
+    // brackets, not what it says ([`cut_face`]).
+    if total > width
+        && let [span] = all.as_slice()
+        && span.control.is_some()
+    {
+        let bare = cut_face(&span.text, width);
+        if !bare.contains('…') {
+            line.spans.push(Span {
+                text: bare,
+                ..(*span).clone()
+            });
+            return line;
+        }
+    }
     for span in all {
         let mut text = String::new();
         for c in span.text.chars() {
@@ -1787,6 +1820,16 @@ const MIN_FACE: usize = 4;
 fn cut_face(face: &str, width: usize) -> String {
     if cell_len(face) <= width {
         return face.to_string();
+    }
+    // A short face (an icon's glyph, `[B]`) keeps what it says and loses
+    // its brackets: its ground still marks it as a button.
+    if let Some(bare) = face
+        .strip_prefix('[')
+        .and_then(|f| f.strip_suffix(']'))
+        .map(str::trim)
+        .filter(|b| !b.is_empty() && cell_len(b) <= width.min(2))
+    {
+        return bare.to_string();
     }
     let (inner, close) = match face.strip_suffix(']') {
         Some(inner) if width >= 3 => (inner, "]"),
