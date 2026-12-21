@@ -14,9 +14,13 @@ rules are in [the demo gaps](intuituive-demo-gaps.md).
   `claude/release-0.1.1`, changes no version (all 21 crates and `rs-rich`
   on PyPI were at 0.1.1 already) and adds
   [the release notes](../releases/0.1.1.md), the CHANGELOG's heading, the
-  plan's items marked, and the fix for the nightly fuzz finding of
-  2026-12-21 (`noctiluca_model`, an overflow in the projection's room for
-  a label).
+  plan's items marked, and 0.1.2's new item (Noctiluca checked against
+  real sites in CI).
+- **`main` is red** since 2026-12-21: macOS (Cornacai's
+  `a_long_conversation_shows_its_end` timed out) and the nightly fuzz
+  (`noctiluca_model`, an overflow at `noctiluca/src/layout.rs`). Both are
+  fixed on `claude/main-ci-red`, which should merge before the tag; the
+  release PR's CI may show the same macOS failure until it does.
 - **Before the tag**, for the maintainer: walk Noctiluca's real-site
   checklist on their own machine (the cloud walk of 2026-12-20 could not
   reach a video watch page) and make the Cornacai run with a real agent;
