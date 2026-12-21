@@ -132,6 +132,13 @@ pub const ACTIONS: &[Action] = &[
         "alt+a",
     ),
     action(
+        "descriptions",
+        "Picture descriptions on or off: alt text under pictures that are drawn",
+        "view",
+        "D",
+        "alt+d",
+    ),
+    action(
         "view.pixels",
         "Pixel view or projection: the page as pixels, or as terminal text",
         "view",

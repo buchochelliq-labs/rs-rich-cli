@@ -9,7 +9,6 @@
          By A. Writer, 25 October 2026
          ▀▀▀▀▀
 
-         image: Blue waves at night
 
          The bloom at midnight.
 
@@ -20,6 +19,7 @@
          Related
 
          • Why plankton glow
+
 
 
 

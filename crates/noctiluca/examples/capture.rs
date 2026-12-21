@@ -4,7 +4,8 @@
 //! found; run as a normal user). Each page is saved as `OUT_DIR/NAME.json`,
 //! `{"dom": …, "ax": …}`. With `--cost`, prints instead what each reading
 //! costs: the median of five snapshots and five AX trees, and their sizes.
-//! `--columns N` lays the pages out N cells wide (100 by default).
+//! `--columns N` lays the pages out N cells wide (100 by default);
+//! `CAPTURE_SCROLL=PX` in the environment saves them scrolled that far.
 //! A page may be an `http(s)://` address too (a real site's snapshot, to
 //! work on its layout offline): `--wait SECS` then gives its scripts time,
 //! and the file is named after `NAME=` before the address
@@ -210,6 +211,18 @@ fn main() -> std::io::Result<()> {
         };
         // Let the page's own script finish.
         std::thread::sleep(wait);
+        // `CAPTURE_SCROLL=PX` saves the page scrolled that far, as a reading
+        // taken while the user is down the page sees it (stuck sticky boxes).
+        if let Some(px) = std::env::var("CAPTURE_SCROLL")
+            .ok()
+            .and_then(|v| v.parse::<f64>().ok())
+        {
+            engine.act(
+                TabId(0),
+                &noctiluca::__private::engine::PageAction::ScrollTo(px),
+            )?;
+            std::thread::sleep(Duration::from_millis(1500));
+        }
         let name = named.unwrap_or_else(|| {
             if remote {
                 noctiluca::__private::url::host(&url).unwrap_or_else(|| "page".into())

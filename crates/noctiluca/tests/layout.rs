@@ -4285,3 +4285,366 @@ fn a_pictures_alt_text_is_one_cut_row_in_its_box_not_a_paragraph() {
 fn unicode_width(s: &str) -> usize {
     s.chars().count()
 }
+
+#[test]
+fn reader_mode_names_a_picture_only_by_words_it_has_once() {
+    // tests/fixtures/figures.html: a picture with no alt text, one whose
+    // alt text starts with the credit drawn over it, one whose caption
+    // says what its alt text says, and a small badge icon with a long alt
+    // text. Reader mode used to write "image" under the first, "image:
+    // Agency Photo Women on…" under the second, the credit as a paragraph
+    // of its own, the third's words twice, and the badge's alt as a line.
+    for pictures in [false, true] {
+        let marks = Marks {
+            pictures,
+            ..Marks::default()
+        };
+        let text = text_of(&reader(&page("figures"), 100, &marks));
+        let joined = text.join("\n");
+        assert!(
+            !text.iter().any(|l| l.trim() == "image"),
+            "a bare name: {joined}"
+        );
+        assert!(!joined.contains("Agency Photo Women"), "{joined}");
+        assert!(
+            !joined.contains("featured story"),
+            "an icon's alt: {joined}"
+        );
+        // Alt text is for a picture that cannot be drawn.
+        assert_eq!(
+            joined.contains("image: Women on the pier hold lanterns"),
+            !pictures,
+            "{joined}"
+        );
+        assert_eq!(joined.contains("image:"), !pictures, "{joined}");
+        // The credit, once, right under the caption.
+        let caption = text
+            .iter()
+            .position(|l| l.contains("Crowds gathered on the pier"))
+            .unwrap_or_else(|| panic!("no caption: {joined}"));
+        assert_eq!(text[caption + 1].trim(), "Agency Photo", "{joined}");
+        assert_eq!(joined.matches("Agency Photo").count(), 1, "{joined}");
+        assert_eq!(
+            joined.matches("A wave breaking blue on the sand").count(),
+            1,
+            "{joined}"
+        );
+        // Every picture keeps its place.
+        assert_eq!(joined.matches("<media").count(), 4, "{joined}");
+    }
+    // Picture descriptions on (the `captions` adaptation): a drawn
+    // picture's alt text is read under it too; not an icon's, and not
+    // one its caption already says.
+    let marks = Marks {
+        pictures: true,
+        ..captions()
+    };
+    let joined = text_of(&reader(&page("figures"), 100, &marks)).join("\n");
+    assert!(
+        joined.contains("image: Women on the pier hold lanterns"),
+        "{joined}"
+    );
+    assert!(!joined.contains("featured story"), "{joined}");
+    assert_eq!(
+        joined.matches("A wave breaking blue on the sand").count(),
+        1,
+        "{joined}"
+    );
+}
+
+#[test]
+fn a_link_set_on_a_headings_line_stays_at_its_row_end_beside_a_figure() {
+    // tests/fixtures/heading-links.html: section headings each with a
+    // small "edit" link after their words, on the heading's line, in a
+    // section that holds a floated figure (so the section's boxes are
+    // stacked by figure-flow). The link stood on a row of its own, above
+    // or under its heading.
+    // As the app lays a page out: with the source's relationships.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/heading-links.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let lines: Vec<String> =
+        noctiluca::__private::layout::project_source(&source, 100, (8.0, 18.0), &Marks::default())
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect();
+    for name in [
+        "Life",
+        "Light at night",
+        "Shells",
+        "Weed",
+        "Crabs",
+        "Birds",
+        "Storms",
+        "Rock",
+    ] {
+        let row = lines
+            .iter()
+            .find(|l| l.trim_start().starts_with(name))
+            .unwrap_or_else(|| panic!("no {name}: {lines:#?}"));
+        let after = &row[row.find(name).unwrap() + name.len()..];
+        assert!(
+            after.trim_start().starts_with("edit"),
+            "{name}'s edit link is not on its row: {lines:#?}"
+        );
+    }
+    assert!(
+        !lines.iter().any(|l| l.trim() == "edit"),
+        "a link alone on a row: {lines:#?}"
+    );
+}
+
+#[test]
+fn a_button_that_holds_only_a_small_picture_is_that_picture_in_its_line() {
+    // tests/fixtures/chat-badges.html: a chat whose badges and emotes are
+    // buttons holding only their picture, with long alt texts. They read
+    // as their alt text in brackets mid-line ("[Harbour Master Founder
+    // badge]", "[WaveLaugh]").
+    // (Pictures drawn in a graphics protocol, in cells, and not at all.)
+    for (pictures, graphics) in [(true, true), (true, false), (false, false)] {
+        let marks = Marks {
+            pictures,
+            graphics,
+            ..Marks::default()
+        };
+        let projected =
+            noctiluca::__private::layout::project(&page("chat-badges"), 100, (8.0, 18.0), &marks);
+        let text: Vec<String> = projected.lines.iter().map(Line::plain).collect();
+        let joined = text.join("\n");
+        assert!(!joined.contains("badge]"), "{joined}");
+        assert!(!joined.contains("[WaveLaugh]"), "{joined}");
+        assert!(
+            !joined.contains("Twelve-Month Subscriber (One-Year"),
+            "{joined}"
+        );
+        // The author's name, a button among the line's words, reads as
+        // its words, not as a bracketed face, and still works.
+        assert!(
+            joined.contains("ada : the tide") || joined.contains("ada: the tide"),
+            "{joined}"
+        );
+        assert!(!joined.contains("[ada]"), "{joined}");
+        assert!(joined.contains("look at that"), "{joined}");
+        // The message box's placeholder, drawn by the page over the box,
+        // is not read a second time beside the box's face.
+        assert_eq!(joined.matches("Say something").count(), 1, "{joined}");
+        // Each is a picture in its line (drawn over its cells where
+        // pictures are), that still works as its button. Where pictures
+        // are not drawn in a graphics protocol, a badge before the author
+        // with a long name says nothing (the `badge-text` rule: two cells
+        // of half blocks do not show it); the emote keeps its cells.
+        assert!(!joined.contains("Harbour Master"), "{joined}");
+        assert_eq!(
+            projected.inline.len(),
+            if graphics { 3 } else { 1 },
+            "{joined}"
+        );
+        for (region, _) in &projected.inline {
+            let line = &projected.lines[region.row];
+            assert!(
+                noctiluca::__private::layout::control_at(line, region.column).is_some(),
+                "{joined}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_buttons_face_says_what_it_shows_and_a_long_name_is_cut() {
+    // tests/fixtures/icon-buttons.html: buttons named by long aria-labels
+    // drew those names as faces ("[Open Sections menu dropdown]"), and an
+    // editor's toolbar of icon buttons with no names drew empty "[]".
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/icon-buttons.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let projected =
+        noctiluca::__private::layout::project_source(&source, 100, (8.0, 18.0), &Marks::default());
+    // The masthead is pinned: its lines, then the page's.
+    let joined = projected
+        .pinned
+        .iter()
+        .flat_map(|p| p.lines.iter())
+        .chain(&projected.lines)
+        .map(Line::plain)
+        .collect::<Vec<_>>()
+        .join("\n");
+    for long in [
+        "Open Sections menu",
+        "Open Theme selection",
+        "Sign in dialog",
+        "with your friends",
+    ] {
+        assert!(!joined.contains(long), "{long}: {joined}");
+    }
+    for face in ["[Sections]", "[Theme]", "[Sign In]"] {
+        assert!(joined.contains(face), "{face}: {joined}");
+    }
+    assert!(!joined.contains("[]"), "{joined}");
+    for glyph in ["H", "B", "I", "❝", "☰"] {
+        assert!(
+            joined.lines().any(|l| l
+                .split_whitespace()
+                .any(|w| w.trim_matches(['[', ']']) == glyph)),
+            "{glyph}: {joined}"
+        );
+    }
+    // The names stay the names, for hints and lists.
+    let names: Vec<&str> = source
+        .page()
+        .controls
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"Open Sections menu dropdown"), "{names:?}");
+    assert!(names.contains(&"Bold"), "{names:?}");
+}
+
+#[test]
+fn a_two_row_thumbnail_starts_on_the_row_of_the_line_beside_it() {
+    // A chapter's 52 by 28 thumbnail with its line centred beside it: the
+    // thumbnail's top (274 px, row 15.2) and the line's (281 px, row
+    // 15.6) round to two rows, and the thumbnail drew a row under its
+    // text. Whatever the offset, the line is on the thumbnail's first row.
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    for offset in [0.0, 221.0, 3.0, 9.0] {
+        let mut p = PageBuilder::new(
+            "file:///noctiluca/fixtures/chapter-row.html",
+            "Chapters",
+            960.0,
+            900.0,
+        );
+        let body = p.body();
+        let above = p.element(
+            body,
+            "P",
+            &[],
+            &[],
+            Some(Rect::new(528.0, 234.0 + offset, 30.0, 14.0)),
+        );
+        p.text(above, "4K", Rect::new(528.0, 234.0 + offset, 14.0, 14.0));
+        p.image(
+            body,
+            "thumb.png",
+            "",
+            Rect::new(532.0, 274.0 + offset, 52.0, 28.0),
+        );
+        let line = p.element(
+            body,
+            "P",
+            &[],
+            &[],
+            Some(Rect::new(596.0, 281.0 + offset, 94.0, 14.0)),
+        );
+        p.text(
+            line,
+            "Matching chapter",
+            Rect::new(596.0, 281.0 + offset, 94.0, 14.0),
+        );
+        let page = build(&p.snapshot(), &mut Revisions::new());
+        let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+            .iter()
+            .map(Line::plain)
+            .collect();
+        let text = lines.join("\n");
+        let at = lines
+            .iter()
+            .position(|l| l.contains("Matching chapter"))
+            .unwrap();
+        let first = lines.iter().position(|l| l.contains('░')).unwrap();
+        assert_eq!(at, first, "{offset}: {text}");
+    }
+}
+
+#[test]
+fn a_duration_over_a_captured_thumbnail_is_drawn_once() {
+    // A thumbnail whose picture is Chrome's pixels of its box already
+    // shows the duration the page draws over it: the duration drawn in
+    // its cells too stood over its own picture a few pixels off ("0:00"
+    // twice). Over a picture read from its file, the text is drawn.
+    use noctiluca::__private::layout::project;
+    for (captured, pictures) in [(false, true), (true, true), (true, false)] {
+        let mut page = page("overlays");
+        let m = page
+            .media
+            .iter()
+            .position(|m| m.alt.starts_with("Harbour at dusk"))
+            .unwrap();
+        page.media[m].picture = Some(rich_intuituive::Picture::new(rich_art::Raster::from(
+            image::DynamicImage::new_rgba8(40, 20),
+        )));
+        page.media[m].captured = captured;
+        let marks = Marks {
+            pictures,
+            ..captions()
+        };
+        let projection = project(&page, 100, (8.0, 18.0), &marks);
+        let text: String = projection
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect::<Vec<_>>()
+            .join("\n");
+        // Without pictures the duration is all there is of it: it stays.
+        assert_eq!(text.contains("1:02:33"), !(captured && pictures), "{text}");
+        // The other overlays stay.
+        assert!(text.contains("LIVE"), "{text}");
+    }
+}
+
+#[test]
+fn a_links_duration_inside_a_captured_thumbnail_is_drawn_once() {
+    // The thumbnail's link holds the picture and its duration badge,
+    // which the snapshot does not set over the picture: the duration was
+    // drawn as text on the picture's rows, over a still of Chrome's
+    // pixels that shows it already.
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    for (captured, pictures) in [(false, true), (true, true), (true, false)] {
+        let mut p = PageBuilder::new(
+            "file:///noctiluca/fixtures/thumbs.html",
+            "Thumbs",
+            960.0,
+            900.0,
+        );
+        let body = p.body();
+        let link = p.element(
+            body,
+            "A",
+            &[("href", "/watch")],
+            &[],
+            Some(Rect::new(96.0, 112.0, 412.0, 231.0)),
+        );
+        p.image(link, "thumb.jpg", "", Rect::new(96.0, 112.0, 412.0, 231.0));
+        let badge = p.element(
+            link,
+            "DIV",
+            &[],
+            &[],
+            Some(Rect::new(472.0, 318.0, 32.0, 18.0)),
+        );
+        p.text(badge, "2:29", Rect::new(476.0, 320.0, 24.0, 14.0));
+        let mut page = build(&p.snapshot(), &mut Revisions::new());
+        let mut img = image::RgbaImage::new(40, 20);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            *px = image::Rgba([(x * 6) as u8, (y * 12) as u8, 90, 255]);
+        }
+        page.media[0].picture = Some(rich_intuituive::Picture::new(rich_art::Raster::from(
+            image::DynamicImage::ImageRgba8(img),
+        )));
+        page.media[0].captured = captured;
+        let marks = Marks {
+            pictures,
+            ..Marks::default()
+        };
+        let text = projection(&page, 120, (8.0, 18.0), &marks)
+            .iter()
+            .map(Line::plain)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(text.contains("2:29"), !(captured && pictures), "{text}");
+    }
+}

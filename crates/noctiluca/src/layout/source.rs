@@ -782,6 +782,75 @@ pub(super) fn stack_figures(
                 units.push((key, vec![i]));
             }
         }
+        // A short text Chrome set on the line of the box before it, just
+        // after its words (a section heading's small "edit" link, a
+        // smaller font, so its top is a few pixels lower), is on that
+        // box's row, at its end: stacked as a unit of its own it stood
+        // on a row of its own, above or under the heading.
+        let (cw, ch) = cell;
+        // (One line of a heading's larger font is up to two rows of
+        // pixels tall.)
+        let one_line = |items: &[Item], i: usize| {
+            items[i].lines.len() == 1 && items[i].bottom - items[i].top <= 2.0 * ch
+        };
+        let words_of = |items: &[Item], i: usize| -> usize {
+            items[i].lines[0]
+                .spans
+                .iter()
+                .map(|s| super::cell_len(&s.text))
+                .sum()
+        };
+        let mut k = 1;
+        while k < units.len() {
+            let (Unit::Single(b), Unit::Single(a)) = (units[k].0, units[k - 1].0) else {
+                k += 1;
+                continue;
+            };
+            // (In source order the short text can come first: the box at
+            // the left is the line's start either way.)
+            let (j, i) = if items[a].left <= items[b].left {
+                (a, b)
+            } else {
+                (b, a)
+            };
+            let j_right = items[j].source_x.1 as f64 * cw;
+            let level = one_line(items, i)
+                && one_line(items, j)
+                && items[i].run
+                && items[i].media.is_none()
+                && items[i].editor.is_none()
+                && items[i].top < items[j].bottom
+                && items[j].top < items[i].bottom
+                && items[i].left >= j_right - cw
+                && items[i].left - j_right <= super::LINE_GAP_CELLS as f64 * cw;
+            if !level {
+                k += 1;
+                continue;
+            }
+            // The first keeps the cells its words need (at least its
+            // box's), the second follows a cell after, as wide as before.
+            let own = items[j].source_x.1.saturating_sub(items[j].source_x.0);
+            let words = items[j].x1.min(items[j].x0 + words_of(items, j).max(own));
+            let width = items[i]
+                .x1
+                .saturating_sub(items[i].x0)
+                .min(words_of(items, i).max(1));
+            let offset = items[i].source_x.0.saturating_sub(items[j].source_x.0);
+            let x0 = (items[j].x0 + offset).max(words + 1);
+            if x0 + width > items[j].x1.max(items[i].x1) {
+                k += 1;
+                continue;
+            }
+            items[j].x1 = words;
+            items[i].x0 = x0;
+            items[i].x1 = x0 + width;
+            items[i].top = items[j].top;
+            items[i].bottom = items[j].bottom;
+            let (_, unit) = units.remove(k);
+            units[k - 1].1.extend(unit);
+            units[k - 1].1.sort_by_key(|&n| items[n].x0);
+            units[k - 1].0 = Unit::Row(items[j].node, usize::MAX - j);
+        }
         let measured: Vec<_> = units
             .iter()
             .map(|(key, unit)| {

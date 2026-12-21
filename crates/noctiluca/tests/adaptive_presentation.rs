@@ -325,7 +325,7 @@ fn heading_cells_keep_theme_foreground_and_reader_original_alt_route() {
 }
 
 #[test]
-fn equivalent_caption_keeps_reader_alt_with_loaded_and_missing_pixels() {
+fn equivalent_caption_is_read_once_with_loaded_and_missing_pixels() {
     use noctiluca::__private::layout::Piece;
     let alt = "海の光 blue boat";
     let original = figure(alt, alt);
@@ -352,7 +352,10 @@ fn equivalent_caption_keeps_reader_alt_with_loaded_and_missing_pixels() {
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
-            assert!(text.contains(&format!("image: {alt}")), "{text}");
+            // The caption says it: reader mode reads it once, as the
+            // caption, not again under the picture.
+            assert!(!text.contains(&format!("image: {alt}")), "{text}");
+            assert_eq!(text.matches(alt).count(), 1, "{text}");
             assert_eq!(p.media[0].alt, alt);
         }
     }
@@ -578,8 +581,9 @@ fn caption_equivalence_uses_visible_rendered_descendant_text() {
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
-            assert!(
+            assert_eq!(
                 reader_text.contains("image: Blue boat"),
+                !equivalent,
                 "{case}, loaded={loaded}: {reader_text}"
             );
             assert_eq!(page.media[0].alt, "Blue boat");

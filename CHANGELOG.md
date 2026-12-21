@@ -21,7 +21,7 @@ overhaul of Noctiluca and Cornacai that the maintainer put before 1.0 on
 decision 16): intuiTUIve's design language and default theme, Tide (#1019);
 both apps on the theme system (#1024); Noctiluca's render faults fixed
 against real sites (#1018, #1020, #1021, #1022, #1025, #1026, #1027,
-#1029); Cornacai's audit (#1017). The core still tracks upstream `rich`
+#1029, #1033); Cornacai's audit (#1017). The core still tracks upstream `rich`
 15.0.0 and the CLI `rich-cli` 1.8.1 (`UPSTREAM.toml`); no golden fixture
 changed. Every package moved to 0.1.1 after 0.1.0's publication: the
 internal requirements are written `"0.1.1"` (Cargo's caret holds them to
@@ -54,6 +54,54 @@ again in it.
   9.9 s for the last). Calls are now found by id in a map. The test of a
   long conversation's end waits for its turn to end, with a ten-minute
   ceiling, rather than for 30 seconds.
+
+### Noctiluca: render faults from the site walk (0.1.1, #1033)
+
+- **Reader mode names a picture only by words it has, once.** A picture
+  with no alt text no longer gets a bare `image` line; a picture that is
+  drawn has no alt text line under it (alt text is read when pictures are
+  off or a load fails); an icon of a few cells gets none either way; a
+  caption that says what the alt text says is read once. A credit that a
+  picture's alt text repeats (an agency's name drawn over the picture) is
+  taken off the alt text and read once, dimmed, under the caption.
+- **Picture descriptions can be switched on.** `D` (`Alt+D` in the plain
+  keys, *Picture descriptions* in F1) reads the alt text under every
+  drawn picture in reader mode and the projection (the `captions`
+  adaptation). The status row says so, and the choice is saved in the
+  config file's `[adapt]` table.
+- **Chat badges and emotes are pictures, not bracketed names.** A button
+  that holds only a small picture (a chat's badge, an emote) is that
+  picture in its line, still working as its button, where its long alt
+  text stood in brackets mid-line (`[13-Month Subscriber (1-Year Badge)
+  badge]`). In Kitty, Sixel or iTerm2 graphics, a badge before the author is
+  drawn; in half blocks or with no pictures, a badge with a long name says nothing and a short one reads
+  dimmed (`moderator`). A button among a line's words (a chat author's
+  name) reads as its words in the page's colour for them (else the link
+  colour), not as a bracketed face; it still takes a hint. A placeholder a page draws over a rich text box
+  (`Send a message`) is no longer read a second time beside the box.
+- **A button's face says what it shows.** A button named by a long
+  `aria-label` but showing words of its own draws those words
+  (`[Sections]`, not `[Open Sections menu dropdown]`); an icon button
+  draws the short words it keeps for screen readers (`[Theme]`), else,
+  in a bar, its name cut to 16 cells. An editor's toolbar of nameless
+  icon buttons draws each icon's glyph (`B`, `I`, `❝`, `☰`) where it drew
+  `[]`, and a short face too wide for its cells loses its brackets, not
+  its glyph. The name stays the name, in hints and lists.
+- **A sprite sheet's region, not the whole sheet.** A box whose
+  background picture is placed at an offset (`background-position`, a
+  logo cut from a sheet of icons) is drawn from Chrome's pixels of the
+  box, not the whole file shrunk to a strip. The snapshot reads
+  `background-position` and `background-size` for it.
+- **A chapter's thumbnail on its text's row.** A two-row picture whose
+  line Chrome centred beside it no longer starts a row above the line.
+- **A thumbnail's duration once.** A short text inside a picture whose
+  pixels are Chrome's own of its box (a duration badge over a video's
+  thumbnail) is in those pixels already; it is no longer drawn again
+  over them a few pixels off.
+- **A heading's inline link stays on the heading's row.** A short link
+  Chrome sets on a heading's line after its words (a wiki's section
+  `edit`), in a section that holds a floated figure, stood on a row of
+  its own above or under the heading; it is now at the heading's row end.
 
 ### Noctiluca: three look faults (0.1.1)
 

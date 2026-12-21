@@ -51,7 +51,8 @@ alt text.
   but the last, which is the scroll bar's.
 - A picture's alt text stands in its box until the picture is drawn over
   it. There is no `Image:` line under a picture unless you switch
-  [`captions`](adaptations.md) on.
+  picture descriptions on (`D`, or `Alt+D` in the plain keys: the
+  [`captions`](adaptations.md) adaptation).
 - Pages are asked for your terminal's colour scheme
   (`prefers-color-scheme`): dark unless `COLORFGBG` says the terminal is
   light.
@@ -118,7 +119,24 @@ The column is at most 80 cells wide, centred in a wider window. A table
 with no header whose rows leave cells empty (a list laid out as a table,
 as Hacker News is) reads as lines, a short first cell in front.
 
-![The article in reader mode, its picture under its alt text](../../media/tapes/noctiluca-reading/article-reader.png)
+![The article in reader mode, its picture drawn with its caption under it](../../media/tapes/noctiluca-reading/article-reader.png)
+
+### Pictures and their descriptions
+
+A picture's alt text is for when the picture cannot be drawn. In reader
+mode a picture that is drawn has no line under it; with `--images none`,
+or when its load fails, its alt text is read in its place
+(`image: Women in the crowd…`). A picture with no alt text says nothing,
+an icon (a few cells, a badge) never gets a line, and a caption that says
+what the alt text says is read once, as the caption. A credit an alt text
+repeats (an agency's name laid over the picture) is read once, dimmed,
+under the caption.
+
+Press `D` (`Alt+D` in the plain keys, or *Picture descriptions* in F1)
+to read the alt text under every drawn picture too, in reader mode and
+the projection; the status row says `picture descriptions: on`. The
+choice is saved in the config file's `[adapt]` table as
+`captions = true`, so it lasts; press `D` again to switch it off.
 
 In reader mode, a page's controls are live intuiTUIve widgets in the
 column (see [Forms and controls](forms.md)), still images are drawn as
