@@ -56,6 +56,29 @@ passed alone. Failure rates before and after under the same load:
   `stream-with-log` waits for the chat's emotes before its first
   screenshot.
 
+### Noctiluca: interaction faults from a walk of real sites (0.1.1)
+
+- **A select applies only on Enter.** On Stack Overflow, Down in the
+  "Sorted by" select applied the next option at once, the sort reloaded
+  the page, and the select's box then showed an empty value. The arrows
+  and letters now only show an option (`● Enter applies · Esc puts it
+  back`); Enter applies it and Esc puts the page's back, the rule of
+  Chrome's open option list. The list (Enter or Space with nothing to
+  apply, or a click) applies what is picked in it, as before. A select's
+  or a slider's box closes when the page is replaced under it.
+- **Hint keys no longer fall through after a reload.** Hints end when
+  the page is replaced, and the rest of a label being typed is now
+  swallowed (it turned the adaptations off with `a`); the status line
+  says the hints ended.
+- **Find and the address box select their text.** `/` opened with the
+  last query and typing added to it; `Ctrl+L` typed after the address.
+  Both now start with the text selected, so typing replaces it, an
+  arrow keeps it, Enter alone repeats it, and Esc still closes at once.
+- **A rich text editor is a field.** An editable box with no role
+  (ProseMirror's, as Stack Overflow's answer box) and the textarea an
+  editor types into out of sight (CodeMirror 5's, behind its toolbar)
+  are text fields: a draft, set in the editor on Enter, never posted.
+
 ### Noctiluca leads with pixels (0.1.1)
 
 The audit of 20 December found that the one view which looks like the
