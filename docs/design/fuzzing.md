@@ -156,13 +156,16 @@ happens:
   and cargo-fuzz, CI's options): `interact_dates`, `noctiluca_model`,
   `cli_files` and `vt` each ran 12 minutes from their seeds, the inputs
   above among them, clean; `noctiluca_model` 15 minutes more.
+- **Stopped again:** 2026-12-21, the first night after those fixes
+  merged (`main` at `64222134`), by a new `noctiluca_model` finding below
+  (an overflow in the projection's layout); the other 43 targets were
+  clean. Fixed on 2026-12-21 on the 0.1.1 release branch.
 - **Starts again:** with the first clean scheduled run of `fuzz.yml` on
-  `main` after that fix merges. Write the date here when it happens. If
-  the fix merges on 2026-12-20 and the next night is clean, that is
-  2026-12-21.
+  `main` after that fix merges. Write the date here when it happens.
 - **Earliest the criterion can be met:** four weeks (28 nights) after that
-  date, with no open finding below: 2027-01-18 if the clock starts on
-  2026-12-21. A new finding restarts the clock once it is fixed.
+  date, with no open finding below: about 2027-01-20 if the fix merges on
+  2026-12-22 and the clock starts on 2026-12-23. A new finding restarts
+  the clock once it is fixed.
 
 A red night is read the same day (the job's log has the panic and the
 input, and the input is an artifact for 30 days) and recorded below, even
@@ -187,6 +190,14 @@ Fixed after the targets landed, with a regression test in its crate:
   `a_duration_too_long_is_not_a_date` and
   `a_duration_stays_within_the_years_a_date_holds`. The 13 inputs are
   seeds, `fuzz/seeds/interact_dates/crash-<date>-<hash>`.
+- `noctiluca_model` (2026-12-21, one night; fixed 2026-12-21): a panic,
+  `attempt to add with overflow` (`layout.rs`), on a snapshot whose box
+  starts far past the page (a top of `79.8999e75`). The projection gives
+  a button's label at most three rows more than the rows of its box, and
+  counted that room as the box's height in rows, which a float that large
+  turns into `usize::MAX`, plus three. The room now saturates. Test:
+  `a_box_far_past_the_page_lays_out`. Seed:
+  `fuzz/seeds/noctiluca_model/crash-2026-12-21-04e254ca`.
 - `noctiluca_model` (2026-12-07 to 2026-12-19, every night; fixed
   2026-12-20): a panic, `index out of bounds: the len is 0 but the index
   is 0`, on a snapshot with no nodes: JSON that is not a snapshot (`0`),
