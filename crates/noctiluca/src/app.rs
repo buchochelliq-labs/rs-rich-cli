@@ -1728,7 +1728,10 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
                     crate::widgets::FIELD_POPUP.with(|open| open.set(false));
                     cx.pop()
                 })
-                .on_unmount(|| crate::widgets::CHOICE_POPUP.with(|open| open.set(false)))
+                .on_unmount(|| {
+                    crate::widgets::CHOICE_POPUP.with(|open| open.set(false));
+                    crate::widgets::CHOICE_MENU.with(|open| open.set(false));
+                })
                 .panel(&title),
         )
     });
@@ -2946,9 +2949,13 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 b.scroll.set(0);
                 end_hints_for_new_page(b);
                 // A select's or a slider's box was for a control of the
-                // page that went: it closes. (A field's box stays, with
-                // what was typed in it.)
+                // page that went: it closes, with the select's list when
+                // that is open over it. (A field's box stays, with what
+                // was typed in it.)
                 if crate::widgets::CHOICE_POPUP.with(|open| open.replace(false)) {
+                    if crate::widgets::CHOICE_MENU.with(|open| open.replace(false)) {
+                        cx.pop();
+                    }
                     cx.pop();
                 }
                 b.find_at.set(usize::MAX);
