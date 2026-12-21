@@ -9,6 +9,23 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Main's CI: a fuzz crash and a slow test, fixed at their cause (0.1.1)
+
+- **Noctiluca: a box of absurd height no longer panics.** A page can give
+  a box a height past what a `usize` of rows holds (or an infinite one):
+  its row count saturated to `usize::MAX` on the cast, and the rows a
+  button's label may add overflowed (the nightly fuzz target
+  `noctiluca_model`). That sum, a text box's level beside its gutter and
+  a grid item's rescaled columns now saturate. A seed and a unit test
+  keep it so.
+- **Cornacai: a tool call costs the same however long the
+  conversation.** Each new tool call looked for an earlier call with its
+  id by walking every entry before it, so a long conversation slowed with
+  its length (5,000 calls in a debug build: 5.8 s for the first quarter,
+  9.9 s for the last). Calls are now found by id in a map. The test of a
+  long conversation's end waits for its turn to end, with a ten-minute
+  ceiling, rather than for 30 seconds.
+
 ### Noctiluca: three look faults (0.1.1)
 
 - **A key sequence reads as one key.** The key row showed `g t next tab`,

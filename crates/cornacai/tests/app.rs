@@ -1268,9 +1268,29 @@ fn a_long_conversation_shows_its_end() {
     let (mut driver, handle) = start_with(options);
     wait_for(&mut driver, "Prompt", WAIT);
     send(&mut driver, "Read everything");
-    wait_for(&mut driver, "Call 2500", Duration::from_secs(30));
-    assert!(screen(&driver).contains("1 line ✓"));
+    // The turn's end comes after every one of its updates: once it has
+    // ended, the last call has arrived, however slow the machine. The
+    // ceiling is only for a turn that never ends.
+    turn_ended(&mut driver, Duration::from_secs(600));
+    let text = screen(&driver);
+    assert!(text.contains("Call 2500"), "{text}");
+    assert!(text.contains("1 line ✓"), "{text}");
     finish(&mut driver, &handle);
+}
+
+/// Waits for the running turn to end: the prompt box's title is the
+/// prompt's again, not that the agent is working.
+fn turn_ended(driver: &mut Driver, ceiling: Duration) {
+    let start = std::time::Instant::now();
+    loop {
+        driver.settle();
+        let text = screen(driver);
+        if !text.contains("the agent is working") && text.contains("Prompt") {
+            return;
+        }
+        assert!(start.elapsed() < ceiling, "the turn never ended:\n{text}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 // Queued follow-ups (#870).
