@@ -2,7 +2,8 @@
 //! and no terminal: `cargo run -p noctiluca --example project --
 //! SNAPSHOT.json [COLUMNS] [projection|faithful|reader|plain|blocks]` (100 columns and
 //! the projection by default; `ADAPT=-snap-grids` in the environment
-//! switches rules as `--adapt` does). The snapshot is one `capture` saved, laid
+//! switches rules as `--adapt` does; `STYLES=1` prints each span with its
+//! style, `[text|style]`). The snapshot is one `capture` saved, laid
 //! out by Chrome at the same width. For work on the layout: a change is
 //! read as a diff of this output, page by page.
 
@@ -98,7 +99,17 @@ fn main() -> std::io::Result<()> {
         project_source(&source, columns, (8.0, 18.0), &marks).lines
     };
     for line in lines {
-        println!("{}", line.plain().trim_end());
+        if std::env::var("STYLES").is_ok() {
+            println!(
+                "{}",
+                line.spans
+                    .iter()
+                    .map(|s| format!("[{}|{}]", s.text, s.style))
+                    .collect::<String>()
+            );
+        } else {
+            println!("{}", line.plain().trim_end());
+        }
     }
     Ok(())
 }

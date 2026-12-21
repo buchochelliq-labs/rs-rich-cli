@@ -4756,3 +4756,101 @@ fn padded_inline_code_keeps_its_punctuation_close() {
         assert!(joined.contains("run glow then dim to see"), "{joined}");
     }
 }
+
+#[test]
+fn a_code_views_transparent_textarea_leaves_the_coloured_lines() {
+    // tests/fixtures/code-view.html: a code host's file view, its lines
+    // coloured spans beside their numbers, under a read-only textarea of
+    // the same text in transparent ink. The projection drew the
+    // textarea's plain text, and the coloured lines under it, pushed down.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/code-view.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let projected =
+        noctiluca::__private::layout::project_source(&source, 100, (8.0, 18.0), &Marks::default());
+    let text: Vec<String> = projected.lines.iter().map(Line::plain).collect();
+    let joined = text.join("\n");
+    assert_eq!(joined.matches("pub fn glow").count(), 1, "{joined}");
+    let row = text.iter().position(|l| l.contains("pub fn glow")).unwrap();
+    // Beside its number, in the page's colours, each line a row under
+    // the one before, with its indent.
+    assert!(text[row].trim_start().starts_with('2'), "{joined}");
+    assert!(
+        text[row - 1].trim_start().starts_with("1   // A lamp"),
+        "{joined}"
+    );
+    assert!(
+        text[row + 1].trim_start().starts_with("3       level."),
+        "{joined}"
+    );
+    assert!(text[row + 2].trim_start().starts_with("4   }"), "{joined}");
+    let glow = projected.lines[row]
+        .spans
+        .iter()
+        .find(|s| s.text.contains("glow"))
+        .unwrap();
+    assert!(!glow.style.is_empty(), "{:?}", projected.lines[row]);
+    // The textarea is still a control (a click on the code selects).
+    assert!(
+        source
+            .page()
+            .controls
+            .iter()
+            .any(|c| c.name == "file content")
+    );
+}
+
+#[test]
+fn a_tabs_count_for_screen_readers_stays_beside_its_label() {
+    // tests/fixtures/tab-counters.html: a tab bar, each tab a block link
+    // in a flex row: its label, a counter pill, and the count again in a
+    // visually hidden span. Each count drew a row under its label, and the
+    // tabs fell down the screen as a staircase.
+    let lines = source_lines("tab-counters", 100);
+    let joined = lines.join("\n");
+    let row = lines
+        .iter()
+        .find(|l| l.contains("Conversation"))
+        .unwrap_or_else(|| panic!("{joined}"));
+    for tab in [
+        "Conversation (9)",
+        "Commits (21)",
+        "Checks (37)",
+        "Files changed (101)",
+    ] {
+        assert!(row.contains(tab), "{tab}: {joined}");
+    }
+}
+
+#[test]
+fn a_players_terminal_text_over_its_canvas_is_drawn_once() {
+    // tests/fixtures/tape-player.html: a terminal recording's player, a
+    // canvas and, positioned over it, a `pre` of the terminal's lines in a
+    // small font. With pictures drawn the player is its picture, Chrome's
+    // pixels, lines and all; its lines were drawn again under it, out of
+    // their columns. Without pictures they are read as text.
+    for pictures in [true, false] {
+        let mut page = page("tape-player");
+        let mut img = image::RgbaImage::new(40, 20);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            *px = image::Rgba([(x * 6) as u8, (y * 12) as u8, 90, 255]);
+        }
+        page.media[0].picture = Some(rich_intuituive::Picture::new(rich_art::Raster::from(
+            image::DynamicImage::ImageRgba8(img),
+        )));
+        page.media[0].captured = true;
+        let marks = Marks {
+            pictures,
+            graphics: pictures,
+            ..Marks::default()
+        };
+        let text = projection(&page, 100, (8.0, 18.0), &marks)
+            .iter()
+            .map(Line::plain)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(text.contains("Tiny drifters of the"), !pictures, "{text}");
+        assert!(text.contains("After the recording"), "{text}");
+    }
+}

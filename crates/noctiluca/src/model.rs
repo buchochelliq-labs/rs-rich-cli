@@ -2151,6 +2151,19 @@ fn shows_content(dom: &Dom, i: usize) -> bool {
         }
 }
 
+/// Whether a computed `color` is fully transparent: text in it is not
+/// seen.
+fn clear_ink(color: &str) -> bool {
+    color.trim() == "transparent"
+        || color
+            .trim()
+            .strip_prefix("rgba(")
+            .and_then(|c| c.strip_suffix(')'))
+            .and_then(|c| c.rsplit([',', '/']).next())
+            .and_then(|a| a.trim().parse::<f64>().ok())
+            .is_some_and(|alpha| alpha <= 0.0)
+}
+
 /// Whether text `after` goes right after `before` with no space, though
 /// a gap in Chrome's pixels is between them (the padding of an inline
 /// code, a box's margin): it closes on punctuation (`)`, `,`, `.`, `'s`)
@@ -2793,7 +2806,12 @@ impl Walker<'_> {
 
     fn push(&mut self, run: Run, rect: Option<Rect>, node: usize) {
         // After a box in the line, a space (see [`Walker::apart`]).
+        // Text that keeps its spaces has all it needs: none is added for
+        // a gap in Chrome's pixels (a code view's coloured spans, each a
+        // box of its own).
+        let pre = self.dom.style(node, 7).starts_with("pre");
         if std::mem::take(&mut self.gap)
+            && !pre
             && !run.text.starts_with(char::is_whitespace)
             && !run.text.is_empty()
             && self.runs.last().is_some_and(|r| {
@@ -2821,6 +2839,7 @@ impl Walker<'_> {
                     r.text.ends_with(char::is_whitespace) || tight(&r.text, &run.text)
                 });
                 if one_line
+                    && !pre
                     && rect.x - last.right() >= GAP
                     && !ends
                     && !run.text.starts_with(char::is_whitespace)
@@ -2982,7 +3001,20 @@ impl Walker<'_> {
                     picture: None,
                     twin: context.twin,
                 };
-                self.push(run, dom.rect(i), i);
+                // Words for screen readers only are not always where
+                // their box is (clipped to a pixel, often off at the
+                // page's edge): a box outside the block's says nothing of
+                // where the line is.
+                let frame = context.frame;
+                let rect = dom.rect(i).filter(|r| {
+                    !dom.concealed[i]
+                        || (frame.width > 0.0
+                            && r.x >= frame.x - 1.0
+                            && r.right() <= frame.right() + 1.0
+                            && r.y >= frame.y - 1.0
+                            && r.bottom() <= frame.bottom() + 1.0)
+                });
+                self.push(run, rect, i);
             }
             1 => self.element(i, context),
             // The document, shadow roots, and anything else with children.
@@ -3194,6 +3226,17 @@ impl Walker<'_> {
             if context.silent && context.control.is_some() {
                 return;
             }
+            // A read-only text box in transparent ink over the page's own
+            // text (a code view's textarea, for the caret and the
+            // selection, over its coloured lines) shows nothing of its
+            // own: the text under it is what is read. It stays a control.
+            if role.is_text()
+                && clear_ink(dom.style(i, 2))
+                && (dom.attr(i, "readonly").is_some()
+                    || dom.attr(i, "aria-readonly").is_some_and(|v| v == "true"))
+            {
+                return;
+            }
             // A control inside a block's text ends that text, and stands
             // as a block of its own.
             self.flush(context);
@@ -3369,7 +3412,38 @@ impl Walker<'_> {
         let chip = is_block
             && heading.is_none()
             && usize::try_from(dom.parent[i]).is_ok_and(|p| chip_row(dom, p));
-        let is_block = is_block && !chip;
+        // Words for screen readers only, hidden in a box of a pixel (a
+        // tab's count, " (9)"), are read in the line they are in, as a
+        // screen reader reads them: not a block of their own, placed apart.
+        // (Beside words of its parent's that show, inside its parent's
+        // box: a box for screen readers elsewhere, a skip link or a
+        // menu's hidden label, stays apart.)
+        let whisper = is_block
+            && dom.veiled[i]
+            && !dom.faded[i]
+            && heading.is_none()
+            && usize::try_from(dom.parent[i]).is_ok_and(|p| {
+                let inside = match (dom.rect(i), dom.rect(p)) {
+                    (Some(r), Some(outer)) => {
+                        r.x >= outer.x - 1.0
+                            && r.right() <= outer.right() + 1.0
+                            && r.y >= outer.y - 1.0
+                            && r.bottom() <= outer.bottom() + 1.0
+                    }
+                    _ => false,
+                };
+                inside
+                    && dom.children[p].iter().any(|&c| {
+                        c != i
+                            && dom.descendants(c).into_iter().chain([c]).any(|d| {
+                                dom.kind[d] == 3
+                                    && dom.shows(d)
+                                    && !dom.concealed[d]
+                                    && dom.text[d].as_deref().is_some_and(|t| !t.trim().is_empty())
+                            })
+                    })
+            });
+        let is_block = is_block && !chip && !whisper;
         if !is_block && heading.is_none() && !matches!(name, "LI" | "PRE" | "BLOCKQUOTE") {
             // A box in the line (`inline-block`: a headline's kicker, a
             // tag, a badge) stands apart from the words around it by its
@@ -3402,6 +3476,8 @@ impl Walker<'_> {
                 }
             }
             if let Some(before) = before
+                && !inner.pre
+                && !dom.style(i, 7).starts_with("pre")
                 && self.apart(before)
             {
                 self.gap = true;
@@ -3426,6 +3502,13 @@ impl Walker<'_> {
                 inner.code = true;
                 BlockKind::Code
             }
+            // A box that keeps its text's spaces and lines, in a page that
+            // does not (a code view's line, a `div` set `white-space:
+            // pre`), is code too: its indent is kept, nothing added.
+            _ if !context.pre && dom.style(i, 7) == "pre" && !matches!(name, "TEXTAREA") => {
+                inner.pre = true;
+                BlockKind::Code
+            }
             (None, "UL" | "OL" | "MENU" | "DL") => {
                 inner.depth = context.depth + 1;
                 context.kind.clone()
@@ -3440,6 +3523,13 @@ impl Walker<'_> {
         };
         if matches!(name, "UL" | "OL" | "MENU" | "DL") {
             inner.kind = BlockKind::Paragraph;
+        }
+        // A box inside code (a code view's line inside its row) spans the
+        // code's width: its lines are cut there, not at its words' end.
+        if context.pre && inner.kind == BlockKind::Code {
+            let (outer, own) = (context.frame, inner.frame);
+            let x = outer.x.min(own.x);
+            inner.frame = Rect::new(x, own.y, outer.right().max(own.right()) - x, own.height);
         }
         // The page's main content, for the reader: what it says is its
         // article or its main part, by the blocks it holds.

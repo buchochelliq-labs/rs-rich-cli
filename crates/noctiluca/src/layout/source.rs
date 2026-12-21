@@ -183,6 +183,10 @@ pub(super) fn cell_groups(
     })
 }
 
+/// How far after a text, in CSS pixels, its twin may start and still go
+/// on in its line.
+const ALONG: f64 = 16.0;
+
 fn groups_at(
     source: &Context<'_>,
     block: usize,
@@ -289,11 +293,48 @@ fn groups_at(
             } else {
                 rect
             };
+            // A screen reader's twin that goes on the line of the text
+            // before it, in the same control (a tab's count after its
+            // label), goes on in that text: placed apart, each a little
+            // wider in cells than in pixels, they fell a row each.
+            let continues = |g: &TextGroup| {
+                mixed_alias
+                    && g.runs
+                        .iter()
+                        .rev()
+                        .find(|r| !r.text.trim().is_empty())
+                        .is_some_and(|r| r.control == fragment.control)
+                    && match (g.rect, rect) {
+                        (Some(a), Some(b)) => {
+                            b.y < a.bottom()
+                                && a.y < b.bottom()
+                                && b.x >= a.x
+                                && b.x <= a.right() + ALONG
+                        }
+                        _ => false,
+                    }
+            };
+            let joins = groups.last().is_some_and(&continues);
+            if joins
+                && groups
+                    .last()
+                    .and_then(|g| {
+                        // (The words it twins are not drawn beside it.)
+                        g.runs
+                            .iter()
+                            .rev()
+                            .find(|r| r.twin != Some(crate::model::Twin::Shown))
+                    })
+                    .is_some_and(|r| r.text.ends_with(char::is_whitespace))
+            {
+                fragment.text = fragment.text.trim_start().to_string();
+            }
             if let Some(last) = groups.last_mut().filter(|g| {
-                (g.rect == rect || (placed && g.rect.is_some() && rect.is_some()))
-                    && g.owner.map(|n| source.boundaries[n].unwrap_or(n)) == Some(key)
+                joins
+                    || ((g.rect == rect || (placed && g.rect.is_some() && rect.is_some()))
+                        && g.owner.map(|n| source.boundaries[n].unwrap_or(n)) == Some(key))
             }) {
-                if placed && let (Some(a), Some(b)) = (last.rect, rect) {
+                if let (true, Some(a), Some(b)) = (placed || mixed_alias, last.rect, rect) {
                     last.rect = Some(union_rect(a, b));
                 }
                 last.runs.push(fragment);
@@ -1017,26 +1058,36 @@ fn measure_grid(
     let mut skyline = vec![0usize; columns];
     let mut rows = HashMap::new();
     let mut placed = Vec::new();
+    // An item's columns, within the screen (a box widened for its longest
+    // word may end past it).
+    let span = |item: &Item| {
+        let x1 = item.x1.min(columns);
+        (item.x0.min(x1), x1)
+    };
     for i in order {
         let item = &items[i];
+        let (x0, x1) = span(item);
         let desired = ((item.top - top) / ch).round().max(0.0) as usize;
         let y = match item.row {
             Some(key) => *rows.entry(key).or_insert_with(|| {
                 unit.iter()
                     .filter(|&&j| items[j].row == Some(key))
-                    .flat_map(|&j| skyline[items[j].x0..items[j].x1].iter().copied())
+                    .flat_map(|&j| {
+                        let (x0, x1) = span(&items[j]);
+                        skyline[x0..x1].iter().copied()
+                    })
                     .max()
                     .unwrap_or(0)
                     .max(desired)
             }),
-            None => skyline[item.x0..item.x1]
+            None => skyline[x0..x1]
                 .iter()
                 .copied()
                 .max()
                 .unwrap_or(0)
                 .max(desired),
         };
-        for slot in &mut skyline[item.x0..item.x1] {
+        for slot in &mut skyline[x0..x1] {
             *slot = y + item.lines.len();
         }
         placed.push((i, y));

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lamp keys - Fixture Docs</title>
+<!-- Written for Noctiluca's corpus: a terminal recording's player in a docs
+     page, as web players for terminal casts build one: a canvas for the cells'
+     backgrounds and, positioned over it, a `pre` of the terminal's lines in a
+     small font. Chrome draws both in the player's box; the projection drew the
+     player as its picture and then its lines again under it, out of their
+     columns. -->
+<style>
+  body { font: 16px/1.6 sans-serif; margin: 24px; max-width: 760px; }
+  .term { position: relative; width: 640px; height: 200px; background: #222; }
+  .term canvas { position: absolute; left: 8px; top: 8px; }
+  .term pre { position: absolute; left: 8px; top: 8px; margin: 0; width: 624px; height: 184px;
+              font: 10px/16px monospace; color: #ddd; white-space: pre; overflow: hidden; }
+</style>
+<h1>Lamp keys</h1>
+<p>A recording of the keys at work.</p>
+<div class="term">
+  <canvas width="624" height="184"></canvas>
+<pre><span>LAMP   READER + CELLS   </span><span>Lamp fixture</span>
+<span>https://fixture.example/lamp.html</span>
+<span>Plankton</span>
+
+<span>Tiny drifters of the </span><span style="color:#59f">open sea</span><span>, with light of their own.</span></pre>
+</div>
+<p>After the recording, the keys in words.</p>
+<script>
+  const c = document.querySelector('canvas').getContext('2d');
+  c.fillStyle = '#334'; c.fillRect(0, 0, 624, 16); c.fillStyle = '#272'; c.fillRect(0, 64, 120, 16);
+</script>
+</html>
