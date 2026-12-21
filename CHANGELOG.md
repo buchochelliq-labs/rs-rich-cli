@@ -430,6 +430,10 @@ from 0.1.0: that is the point. Nothing in the API was removed.
   loaded` in the list. With more than one tab, the header shows the tabs
   in place of the title, the one in front always in view and the hidden
   ones counted at each end.
+- **A tab's page is its own.** A page coming in front is always a new
+  document (two tabs at one address no longer share one); readings are
+  dropped until every change of tab asked for is answered; a tab with
+  no page read yet shows an empty page, not the page of the tab left.
 - **History with search.** Every page opened is a visit, kept in
   `history.tsv`; `g h` searches it as you type, by every word, in the
   address or the title.
@@ -508,8 +512,110 @@ fields, and the new rules are additions.
 - **A small picture's name.** Where pictures are cells, a picture under
   three rows with a name (a masthead's logo) shows its name, when the
   name reads in its box. In Kitty, Sixel and iTerm2 it is drawn.
+- **Icons beside their words.** `decorative-images` also drops a drawing
+  with no name, of icon size, inside a link or a button that has words
+  of its own (a side menu's icons above their labels).
+- **An emptied box takes no row; a long label is cut.** A box with
+  nothing to show holds no row. A button's label takes at most three
+  rows more than the page gave its box, then ends with `…`.
+- **A long label moves no row.** On a line of boxes, one whose words are
+  longer than half the screen (a button whose label the page clips)
+  goes under the text before it instead of moving the whole line to the
+  left edge; a one-line text that long wraps in its box.
+- **What a clip hides is not drawn.** A box that hides its overflow
+  clips what is placed in it: a relative or sticky box too, and an
+  absolute one from its containing block upwards. Inside a box that
+  scrolls, a further box's edge proves nothing on that axis. A side
+  column a page collapses past the window's edge (a chat beside a
+  player, in a narrow window) is no longer squeezed into the last
+  column a letter a row: it is not shown, as in Chrome.
+- **A column past the window drops under the page.** What a page lays
+  out wholly to the right of the window, with no clip, is stacked under
+  what fits, at the left edge, as wide as Chrome made it.
+- **A table cell's paragraphs stay paragraphs.** Texts one under the
+  other in a cell are lines, with an empty line where the page left a
+  paragraph's margin; a thread laid out as a table has each comment's
+  header on its own line over its text. A table's row pushed down by a
+  longer row above it keeps the blank row over it.
+- **A picture with nothing to show takes no cells.** A picture's box
+  is kept while its load is pending. When the load ends empty (the
+  element says it failed, or the picture is one flat colour or all
+  transparent), a picture with no name gives its rows back and one with
+  a name reads as its name.
+- **A code sample's line numbers stay on their lines.** An editor's
+  lines are consecutive rows, and the numbers Chrome set beside them at
+  the page's own pitch are part of their lines.
+- **Stacked pictures keep a blank row between them.** A picture of
+  three rows or more right under another starts a row further down.
+- **A button's label is not split over rows.** A bracketed label of at
+  most half a row stays whole: it takes cells from the text that runs up
+  to it (the title wraps before it), and is cut with `…` inside its
+  brackets where it cannot. A button in a box taller than a row is on
+  the row of the text beside it, not a row above. A run of icon buttons
+  named in words that is too long for its row goes on, each whole, over
+  the next row. A longer label still wraps whole (`wrap-action-labels`).
+- **A small picture sits on the row of the text beside it.** An avatar
+  or icon of three rows or fewer is on its name's row, not alone on the
+  row above it; a badge after the name comes with it.
+- **An icon's name beside a heading's words is not drawn.** A small
+  drawing in a heading with words of its own is decoration, as in a link
+  or a button: its title (`double quotation mark`) is not a line of the
+  card.
+- **A picture's name is not broken inside a word.** A name standing in a
+  narrow picture box (an avatar) with a word wider than the box is one
+  row, cut with `…`.
+- **Links a flex column stacks keep to rows of their own.** A channel's
+  name and its category, block links one under another, no longer run
+  together as one word.
+- **A picture's alt text is one row in its box, not a paragraph.** While
+  a picture of three rows or more loads, or after its load ended with
+  nothing to show, its alt text is one dim row in the box, cut with `…`
+  to the box's columns, no longer wrapped into lines that read as the
+  page's prose. A small picture's name, which is the picture, still
+  takes the rows it has.
+- **Chrome's pixels of a picture are cut from the right place.** Chrome
+  captures nothing left of or above the page's origin, so a row of
+  pictures that included a carousel's card scrolled out to the left was
+  cut from the wrong place (a near-white box where a portrait was). A
+  box wholly off the page is taken later; one partly off it is taken as
+  far as it is on the page. A box under a fixed layer (a bar fixed to
+  the top of the screen), as Chrome is scrolled now, is not taken from
+  Chrome's pixels, which would be the layer's, and is asked again later.
+- **Paragraphs keep a blank row between them, and a quote its indent.**
+  An article whose section holds a figure is stacked by the terminal's
+  rows (`figure-flow`); its paragraphs ran together and a block quote or
+  a list started at the section's left edge. Each keeps the blank row
+  `collapse-gaps` keeps where the page set a box apart (most of a row of
+  margin or more), and a text the page indents in its section by a
+  quarter of its width or less (a quote, a list, a note) keeps the
+  indent; not a text beside a float, which goes on at the whole width
+  under it. A floated figure in such a section keeps its place in the
+  stack (it was sorted by Chrome's pixels, and came out above the
+  paragraph before it once the rows above had grown).
+- **A short run of text keeps its words on one row.** A text Chrome set
+  on one line, of a quarter of the screen or less (32 cells at most: a
+  tab's `View history`, a date, a category's `Grand Theft Auto VI`),
+  takes the cells its whole text needs where they are free at its right,
+  and a short text after it with free cells past it moves along a cell;
+  it no longer wraps its last word onto a row of its own. It takes no
+  cells from a text or a picture beside it, never starts left of its
+  box, and where there is no room it wraps as before: it is never cut.
+- **A picture in a column past the window is captured where Chrome
+  paints it.** A side column stacked under the page keeps the browser's
+  own box for its canvases, drawings and other pictures taken from
+  Chrome's pixels (`Media::painted`); only the projection draws it at
+  its new place. It was captured at the new place: someone else's
+  pixels, or nothing.
+- **A logo's name is one row.** A small picture's name that its rows
+  cannot hold whole is one row cut with `…` (`British Broadcast…`), not
+  its first words over its rows (`British` over `Broadcasting…`).
+- **A picture's stand-in label reads on the page's backdrop.** Text
+  with no colour of its own (an avatar's name standing in its box) takes
+  black or white, whichever reads on the backdrop the page owns, not the
+  terminal's foreground: on a dark terminal under a light backdrop it
+  was light on light.
 - **`captions` is off by default.** A picture's alt text stands in its
-  box, wrapped, until the picture is drawn over it. The rule still adds
+  box until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.
 - **Links.** Only a link in running text is underlined; a link that is
   its whole block keeps its block's weight and the page's colour. A box

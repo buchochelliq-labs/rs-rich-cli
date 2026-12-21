@@ -468,7 +468,20 @@ fn a_narrowed_grid_items_picture_caption_shows_in_full() {
     let Some(binary) = chrome() else { return };
     let mut live = Live::start(binary);
     let page = live.open("caption-grid.html");
-    let lines = projected(&page);
+    // The `Image:` caption is the `captions` rule's, off by default; with
+    // it off, the picture's alt text is one row in its box.
+    let lines: Vec<String> = {
+        use noctiluca::__private::adapt::{Adapt, Rule};
+        use noctiluca::__private::layout::{Line, Marks, projection};
+        let marks = Marks {
+            adapt: Adapt::default().with(Rule::Captions, true),
+            ..Marks::default()
+        };
+        projection(&page, 100, (8.0, 18.0), &marks)
+            .iter()
+            .map(Line::plain)
+            .collect()
+    };
     let text = lines
         .join(" ")
         .split_whitespace()

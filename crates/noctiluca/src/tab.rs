@@ -1342,6 +1342,7 @@ impl Worker<'_> {
             let (still, picture) = self.shown(media);
             media.still = still;
             media.picture = picture;
+            media.empty = self.ended_empty(media);
         }
         if !aside {
             self.probe(&mut page);
@@ -1491,6 +1492,15 @@ impl Worker<'_> {
             return (Some(accepted.bytes.clone()), Some(accepted.picture.clone()));
         }
         (self.stills.get(&key).cloned(), None)
+    }
+
+    /// Whether `media`'s load ended with nothing to show
+    /// ([`Media::empty`]): the element said its picture failed, or the
+    /// picture had is one flat colour.
+    fn ended_empty(&self, media: &Media) -> bool {
+        self.recovery
+            .get(&key_of(media))
+            .is_some_and(|state| state.empty)
     }
 
     /// Read the live logs' new and changed entries into `page`. An engine
@@ -1776,11 +1786,23 @@ impl Worker<'_> {
                     .image_ready(TabId(0), media.node)
                     .unwrap_or(true)
             {
-                // One near the view that the browser put off (it is not
-                // near the browser's own viewport) is fetched now: the
-                // view reaches further down the page than that viewport
-                // where pictures are capped. Its load says when it came.
-                if (media.rect.y - view).abs() <= WAKE_WITHIN && self.woken.insert(media.node) {
+                // Not loading any more, and no picture: its load failed.
+                // It is not asked again (a new source is a new key).
+                if self
+                    .engine
+                    .image_failed(TabId(0), media.node)
+                    .unwrap_or(false)
+                {
+                    let mut state = StillRecovery::new(media.kind);
+                    state.empty = true;
+                    self.recovery.insert(key_of(media), state);
+                } else if (media.painted_rect().y - view).abs() <= WAKE_WITHIN
+                    && self.woken.insert(media.node)
+                {
+                    // One near the view that the browser put off (it is not
+                    // near the browser's own viewport) is fetched now: the
+                    // view reaches further down the page than that viewport
+                    // where pictures are capped. Its load says when it came.
                     let _ = self.engine.wake_image(TabId(0), media.node);
                 }
                 continue;
@@ -1841,7 +1863,9 @@ impl Worker<'_> {
                 None
             };
             if shot {
-                shots.push((key, state, media.rect));
+                // Where Chrome paints it, not where the projection
+                // draws it (a side column stacked under the page).
+                shots.push((key, state, media.painted_rect()));
                 continue;
             }
             if let Some((bytes, origin)) = bytes {
@@ -1875,6 +1899,7 @@ impl Worker<'_> {
             let (still, picture) = self.shown(media);
             media.still = still;
             media.picture = picture;
+            media.empty = self.ended_empty(media);
         }
         self.publish(Arc::new(next), None);
     }
@@ -1929,8 +1954,40 @@ impl Worker<'_> {
         started: bool,
     ) -> Vec<(StillKey, StillRecovery, Option<Vec<u8>>)> {
         let over = || until.is_some_and(|until| Instant::now() >= until);
-        shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
         let mut out = Vec::new();
+        // Chrome captures nothing left of or above the page's origin: a
+        // box wholly there (a carousel's card scrolled out of its box)
+        // has no pixels to take now, and is asked again later; one partly
+        // there is taken as far as it is on the page ([`on_page`]).
+        shots.retain_mut(|(key, state, rect)| {
+            if on_page(rect).is_some() {
+                return true;
+            }
+            let mut state = std::mem::replace(state, StillRecovery::new(state.kind));
+            state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+            out.push((key.clone(), state, None));
+            false
+        });
+        for (_, _, rect) in &mut shots {
+            *rect = on_page(rect).unwrap_or(*rect);
+        }
+        // A fixed or sticky layer is painted where it is on screen: a box
+        // under it, as Chrome is scrolled now, would be taken as the
+        // layer's pixels (an advert's empty slot for a portrait). It is
+        // asked again later, when the layer may have moved off it.
+        if let Some(page) = self.page.clone() {
+            let scroll = self.metrics.map_or(page.scroll_y, |m| m.scroll_y);
+            shots.retain_mut(|(key, state, rect)| {
+                if !under_a_layer(&page, scroll, key.0, rect) {
+                    return true;
+                }
+                let mut state = std::mem::replace(state, StillRecovery::new(state.kind));
+                state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+                out.push((key.clone(), state, None));
+                false
+            });
+        }
+        shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
         let mut shots = shots.into_iter().peekable();
         // Whether a still was started this turn: then a capture waits for
         // another turn once the turn's time is over. A band's capture
@@ -2067,6 +2124,7 @@ impl Worker<'_> {
                         },
                     );
                 }
+                state.empty = flat(&picture);
                 self.stills.insert(key.clone(), bytes);
                 state.screenshot_due = None;
                 if origin == StillOrigin::Original {
@@ -2128,6 +2186,7 @@ impl Worker<'_> {
             let (still, picture) = self.shown(media);
             media.still = still;
             media.picture = picture;
+            media.empty = self.ended_empty(media);
         }
         self.dress_inline(&mut next);
         if next != *page {
@@ -2217,7 +2276,7 @@ impl Worker<'_> {
             })
             .map(|m| Region {
                 node: m.node,
-                rect: m.rect,
+                rect: m.painted_rect(),
                 playing: if m.kind == MediaKind::Video {
                     m.playback.is_some_and(|p| p.playing())
                 } else {
@@ -2238,7 +2297,7 @@ impl Worker<'_> {
             .iter()
             .filter(|m| m.kind == MediaKind::Canvas && self.on_screen.contains(&m.node))
             .filter(|m| m.rect.width >= 4.0 && m.rect.height >= 4.0)
-            .map(|m| (m.node, m.rect))
+            .map(|m| (m.node, m.painted_rect()))
             .collect();
         live.sort_by(|a, b| (a.1.y - view).abs().total_cmp(&(b.1.y - view).abs()));
         live.truncate(MAX_LIVE_CANVASES);
@@ -2352,7 +2411,7 @@ impl Worker<'_> {
             p.media
                 .iter()
                 .find(|m| m.node == video.node && m.kind == MediaKind::Canvas)
-                .map(|m| m.rect)
+                .map(|m| m.painted_rect())
         });
         if let Some(rect) = canvas
             && !self.observe(video.node, rect, &video.pixels, now)
@@ -3053,6 +3112,22 @@ struct StillRecovery {
     screenshot_due: Option<Instant>,
     original_failures: u8,
     screenshot_failures: u8,
+    /// Its load ended with nothing to show ([`Media::empty`]).
+    empty: bool,
+}
+
+/// Whether `picture` shows nothing: every pixel transparent, or every
+/// pixel the same colour. An animation is taken to show something.
+fn flat(picture: &Picture) -> bool {
+    if picture.frames().is_some_and(|frames| frames.len() > 1) {
+        return false;
+    }
+    let rgba = picture.image().rgba();
+    let pixels = rgba.as_chunks::<4>().0;
+    let Some(first) = pixels.first() else {
+        return true;
+    };
+    pixels.iter().all(|p| p[3] == 0) || pixels.iter().all(|p| p == first)
 }
 
 impl StillRecovery {
@@ -3065,6 +3140,7 @@ impl StillRecovery {
             screenshot_due: None,
             original_failures: 0,
             screenshot_failures: 0,
+            empty: false,
         }
     }
 
@@ -3082,6 +3158,60 @@ const WAKE_WITHIN: f64 = 2400.0;
 /// The tallest band of the page captured at once for the stills in it,
 /// in CSS pixels: about two views.
 const SHOT_BAND: f64 = 1600.0;
+
+/// Whether the box `rect` of the picture `node` lies under a fixed or
+/// sticky layer of `page` that it is not in, as the layer is painted with
+/// Chrome scrolled to `scroll`: a fixed layer keeps its place on screen;
+/// a sticky one keeps to the top of the screen once scrolled past (its
+/// containing block, which may end it sooner, is not known here).
+fn under_a_layer(page: &Page, scroll: f64, node: NodeId, rect: &Rect) -> bool {
+    use crate::model::Place;
+    let read = page
+        .media
+        .iter()
+        .find(|m| m.node == node)
+        .map(|m| m.painted_rect());
+    let layered = page.blocks.iter().any(|b| {
+        b.node == node || matches!(b.kind, BlockKind::Media(i) if page.media[i].node == node)
+    } && b.stack.layer.is_some());
+    page.layers.iter().any(|layer| {
+        // (A layer as tall as the screen is the page's own shell or a
+        // dialog's backdrop, often transparent: not taken to hide all.)
+        let tall = page.view_height > 0.0 && layer.rect.height >= 0.9 * page.view_height;
+        if layer.place == Place::Off || tall || layer.rect.width <= 0.0 || layer.rect.height <= 0.0
+        {
+            return false;
+        }
+        // A picture in the layer is part of what it paints.
+        let within = |r: &Rect| {
+            r.x >= layer.rect.x - 1.0
+                && r.y >= layer.rect.y - 1.0
+                && r.right() <= layer.rect.right() + 1.0
+                && r.bottom() <= layer.rect.bottom() + 1.0
+        };
+        if layered && read.is_some_and(|r| within(&r)) {
+            return false;
+        }
+        let top = if layer.fixed {
+            layer.rect.y - page.scroll_y + scroll
+        } else {
+            layer.rect.y.max(scroll)
+        };
+        let painted = Rect::new(layer.rect.x, top, layer.rect.width, layer.rect.height);
+        painted.x < rect.right()
+            && rect.x < painted.right()
+            && painted.y < rect.bottom()
+            && rect.y < painted.bottom()
+    })
+}
+
+/// The part of `rect` on the page, right of and below its origin, where
+/// Chrome can capture it; `None` when none of it is.
+fn on_page(rect: &Rect) -> Option<Rect> {
+    let (x, y) = (rect.x.max(0.0), rect.y.max(0.0));
+    let (width, height) = (rect.right() - x, rect.bottom() - y);
+    (width > 0.0 && height > 0.0).then(|| Rect::new(x, y, width, height))
+}
 
 /// The smallest box that holds both.
 fn union_of(a: &Rect, b: &Rect) -> Rect {
@@ -3729,6 +3859,8 @@ mod tests {
             for media in &mut page.media {
                 media.still = None;
                 media.picture = None;
+                // (What the pixels were may close a box: a blank still.)
+                media.empty = false;
             }
             page
         };
@@ -3924,6 +4056,77 @@ mod tests {
     }
 
     #[test]
+    fn a_load_that_ended_with_nothing_to_show_is_said_on_the_page() {
+        let png = |pixel: &dyn Fn(u32) -> [u8; 4]| {
+            let mut bytes = Vec::new();
+            image::RgbaImage::from_fn(4, 4, |x, _| image::Rgba(pixel(x)))
+                .write_to(
+                    &mut std::io::Cursor::new(&mut bytes),
+                    image::ImageFormat::Png,
+                )
+                .unwrap();
+            bytes
+        };
+        let engine = recovery_engine(4);
+        let state = engine.state.clone();
+        {
+            let mut state = state.lock().unwrap();
+            let mut put = |n: u32, bytes: Vec<u8>| {
+                state
+                    .resources
+                    .insert(format!("https://example.test/{n}.png"), bytes);
+            };
+            // One flat colour; all transparent; a picture.
+            put(1, png(&|_| [40, 40, 40, 255]));
+            put(2, png(&|x| [x as u8, 0, 0, 0]));
+            put(3, png(&|x| [x as u8 * 60, 0, 0, 255]));
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let now = Instant::now();
+        let nodes: Vec<_> = worker
+            .page
+            .as_ref()
+            .unwrap()
+            .media
+            .iter()
+            .map(|m| m.node)
+            .collect();
+        // The first is broken: no longer loading, no picture.
+        {
+            let mut state = state.lock().unwrap();
+            state.not_loaded.insert(nodes[0]);
+            state.failed.insert(nodes[0]);
+        }
+        let empty = |worker: &Worker| -> Vec<bool> {
+            worker
+                .page
+                .as_ref()
+                .unwrap()
+                .media
+                .iter()
+                .map(|m| m.empty)
+                .collect()
+        };
+        assert_eq!(empty(&worker), [false; 4], "pending: nothing is known yet");
+        worker.capture_stills_at(now);
+        assert_eq!(empty(&worker), [true, false, false, false]);
+        for _ in 0..3 {
+            complete_recovery(&jobs, &done);
+        }
+        worker.take_decoded_at(now);
+        assert_eq!(empty(&worker), [true, true, true, false]);
+        // The broken one is not asked about again, and stays said after
+        // the page is read again.
+        let asked = state.lock().unwrap().resource_reads.len();
+        worker.capture_stills_at(now + Duration::from_secs(1000));
+        assert_eq!(state.lock().unwrap().resource_reads.len(), asked);
+        worker.read().unwrap();
+        assert_eq!(empty(&worker), [true, true, true, false]);
+    }
+
+    #[test]
     fn recovery_batch_failure_and_not_ready_sources_do_not_starve_later_media() {
         let engine = recovery_engine(20);
         let state = engine.state.clone();
@@ -4036,6 +4239,129 @@ mod tests {
                 .all(|m| m.picture.is_some())
         );
         assert!(!worker.stills_pending);
+    }
+
+    #[test]
+    fn a_picture_under_a_fixed_layer_is_not_taken_from_its_pixels() {
+        // A bar fixed at the top of the viewport (an advert's slot) is
+        // painted where it is on screen: Chrome's pixels of a picture
+        // under it, as the page is scrolled now, are the bar's. They are
+        // not the picture's, and are not taken; a picture clear of it is.
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/bar", "bar", 400.0, 800.0);
+        let body = builder.body();
+        let bar = builder.element(
+            body,
+            "DIV",
+            &[],
+            &[
+                ("position", "fixed"),
+                ("background-color", "rgb(237, 237, 237)"),
+            ],
+            Some(Rect::new(0.0, 0.0, 400.0, 100.0)),
+        );
+        builder.text(bar, "Advertisement", Rect::new(10.0, 4.0, 90.0, 14.0));
+        for (n, y) in [(0, 40.0), (1, 2400.0)] {
+            builder.image(
+                body,
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(40.0, y, 98.0, 98.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("bar".into(), builder.snapshot());
+            state.current = Some("bar".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        assert_eq!(worker.page.as_ref().unwrap().layers.len(), 1);
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        let captures = state.lock().unwrap().captures.clone();
+        assert!(!captures.is_empty());
+        assert!(
+            captures.iter().all(|r| r.y >= 100.0),
+            "nothing under the bar is captured: {captures:?}"
+        );
+        while jobs
+            .try_recv()
+            .map(|(id, bytes)| {
+                done.send((id, Picture::decode_animated(&bytes).ok()))
+                    .unwrap();
+            })
+            .is_ok()
+        {}
+        worker.take_decoded_at(now);
+        let shown: Vec<bool> = worker
+            .page
+            .as_ref()
+            .unwrap()
+            .media
+            .iter()
+            .map(|m| m.picture.is_some())
+            .collect();
+        assert_eq!(shown, [false, true]);
+    }
+
+    #[test]
+    fn no_capture_reaches_left_of_or_above_the_page() {
+        // A carousel's cards to the left of the page (scrolled out of its
+        // box) are in the same row as the ones shown. Chrome captures
+        // nothing left of or above the page's origin: asked for a band
+        // starting there, it starts its picture at the origin instead,
+        // and every box cut from it would be cut from the wrong place.
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/row", "row", 400.0, 800.0);
+        for (n, x) in [(0, -300.0), (1, 40.0), (2, 140.0)] {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(x, 10.0, 16.0, 16.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("row".into(), builder.snapshot());
+            state.current = Some("row".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        assert_eq!(worker.page.as_ref().unwrap().media.len(), 3);
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        let captures = state.lock().unwrap().captures.clone();
+        assert!(!captures.is_empty());
+        assert!(
+            captures.iter().all(|r| r.x >= 0.0 && r.y >= 0.0),
+            "{captures:?}"
+        );
+        while jobs
+            .try_recv()
+            .map(|(id, bytes)| {
+                done.send((id, Picture::decode_animated(&bytes).ok()))
+                    .unwrap();
+            })
+            .is_ok()
+        {}
+        worker.take_decoded_at(now);
+        let shown: Vec<bool> = worker
+            .page
+            .as_ref()
+            .unwrap()
+            .media
+            .iter()
+            .map(|m| m.picture.is_some())
+            .collect();
+        assert_eq!(shown, [false, true, true]);
     }
 
     #[test]
@@ -5118,7 +5444,9 @@ mod tests {
                         .as_chunks::<3>()
                         .0
                         .iter()
-                        .all(|p| *p == expected),
+                        // (The fake's capture has one pixel a shade off.)
+                        .all(|p| [p[0], p[1], p[2] | 1]
+                            == [expected[0], expected[1], expected[2] | 1]),
                     "{name}"
                 );
             }
