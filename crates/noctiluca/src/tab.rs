@@ -4121,21 +4121,28 @@ mod tests {
             idle: None,
         };
         worker.frames.on = true;
+        // A still's work a turn: its file's read (which fails: none is
+        // served) or its capture, not eight captures in a row. The tab's
+        // turn ends, and its commands and the video's frames are looked
+        // at.
+        let work = || {
+            let state = state.lock().unwrap();
+            state.captures.len() + state.resource_reads.len()
+        };
         worker.capture_stills_at(Instant::now());
-        // One capture, not eight in a row: the tab's turn ends, and its
-        // commands and the video's frames are looked at.
-        assert_eq!(state.lock().unwrap().captures.len(), 1);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), 1);
+        assert!(state.lock().unwrap().captures.is_empty());
         assert!(worker.stills_pending, "the rest are still wanted");
-        // The turns after it take the rest, one each.
+        // The turns after it take the rest, one call each.
         let mut turns = 1;
-        while state.lock().unwrap().captures.len() < 8 && turns < 20 {
-            let before = state.lock().unwrap().captures.len();
+        while state.lock().unwrap().captures.len() < 8 && turns < 40 {
+            let before = work();
             worker.capture_stills_at(Instant::now());
-            assert!(state.lock().unwrap().captures.len() <= before + 1);
+            assert_eq!(work(), before + 1);
             turns += 1;
         }
         assert_eq!(state.lock().unwrap().captures.len(), 8);
-        assert_eq!(turns, 8);
+        assert_eq!(turns, 16);
         for _ in 0..8 {
             assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
         }
