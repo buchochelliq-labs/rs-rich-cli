@@ -50,25 +50,27 @@ topic and a widget index.
 
 </div>
 
-## New in 0.1.0
+## New in 0.1.1
 
 ![Memo, intuiTUIve's elephant, in the cartoon look](assets/intuituive/mascot/memo-cartoon.svg){ .tui-mascot width="128" }
-0.1.0, published on 2026-12-09 ([release notes](releases/0.1.0.md)), is the API
-review of the sixteen packages of the stable set: the release that makes
-1.0 possible.
+0.1.1 ([release notes](releases/0.1.1.md)), to be published about
+6 January 2027, is the overhaul of Noctiluca and Cornacai, the flagship
+apps built on intuiTUIve. It is compatible with 0.1.0.
 
-- **Cargo's rules hold from here:** 0.1.x releases are compatible with
-  0.1.0, and a breaking change needs 0.2.0.
-- **Reviewed item by item:** enums and options that can grow, sealed and
-  open traits, errors with their causes, `Send` and `Sync` stated, every
-  public item documented, and the file formats written down.
-- **[The command-line contract](cli-contract.md)**, and Python 3.11 or
-  later with free-threaded 3.14t wheels.
-- **[Migration](releases/0.1.0.md#migration)** lists what changes for your
-  code.
+- **[Tide](guide/intuituive/design.md)**, intuiTUIve's design language and
+  default theme: roles in place of colours, a selection bar, levels with
+  shadows, and forms for fewer colours.
+- **Noctiluca:** a projection that holds up on real sites, the pixel view
+  first where the terminal can show it, tabs, history and the session.
+- **Cornacai:** one prompt for every question, a review of each hunk,
+  help and a status bar.
+- **[Migration](releases/0.1.1.md#migration):** none needed; how to keep
+  0.1.0's look.
 
-Earlier releases are under [Releases](releases/0.1.0.md) in the
-navigation; the [roadmap](ROADMAP.md) says what comes next.
+0.1.0 ([release notes](releases/0.1.0.md)), published on 2026-12-09, was
+the API review of the stable set. Earlier releases are under
+[Releases](releases/0.1.1.md) in the navigation; the
+[roadmap](ROADMAP.md) says what comes next.
 
 ### Which version are these docs for?
 
@@ -284,6 +286,6 @@ published or not. Each crate versions independently; see
 | ![](assets/rs-rich/troubleshooting.svg){ .rs-icon width="20" } [Troubleshooting](troubleshooting.md) | When the output is not what you expected |
 | ![](assets/rs-rich/known-issues.svg){ .rs-icon width="20" } [Known issues](known-issues.md) | What is known not to work yet |
 | ![](assets/rs-rich/plans.svg){ .rs-icon width="20" } [Development plans](plans/1.0.0.md) | What each release sets out to do |
-| ![](assets/rs-rich/releases.svg){ .rs-icon width="20" } [Releases](releases/0.1.0.md) | What each release shipped |
+| ![](assets/rs-rich/releases.svg){ .rs-icon width="20" } [Releases](releases/0.1.1.md) | What each release shipped |
 | ![](assets/rs-rich/parity.svg){ .rs-icon width="20" } [Parity with Python rich](parity.md) | What matches upstream, and how it is proven |
 | ![](assets/rs-rich/contributing.svg){ .rs-icon width="20" } [Contributing](BRANCHING.md) | Branches, architecture and design notes |

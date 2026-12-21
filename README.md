@@ -53,25 +53,28 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 [Getting started](docs/getting-started.md) has a complete program; the
 [tutorial](docs/tutorial/index.md) builds up from there.
 
-## New in 0.1.0
+## New in 0.1.1
 
-Published on 2026-12-09 ([release notes](docs/releases/0.1.0.md)): the API review
-of the sixteen packages of the stable set, the release that makes 1.0
-possible.
+To be published, planned about 6 January 2027
+([release notes](docs/releases/0.1.1.md)): the overhaul of Noctiluca and
+Cornacai, the flagship apps built on intuiTUIve. Compatible with 0.1.0.
 
-- **Cargo's rules hold from here:** 0.1.x releases are compatible with
-  0.1.0, and a breaking change needs 0.2.0. Every package is at 0.1.0.
-- **Reviewed item by item** (#949 to #967): enums and options that can
-  grow, sealed and open traits, errors with their causes, `Send` and
-  `Sync` stated, one path per type, every public item documented, and the
-  file formats written down as promises.
-- **`Renderable` and `Highlighter` are `Send + Sync`**, with output
-  unchanged.
-- **[The command-line contract](docs/cli-contract.md):** stable and
-  experimental commands, frozen exit codes and a versioned JSON report.
-- **Python:** CPython 3.11 or later, free-threaded 3.14t wheels, and
-  provisional modules marked. [Migration](docs/releases/0.1.0.md#migration)
-  lists what changes for your code.
+- **Tide, intuiTUIve's design language and default theme:** roles in
+  place of colours, a selection bar in place of reverse video, levels with
+  shadows, forms for 256 and 16 colours, and the page painted under every
+  cell. [Migration](docs/releases/0.1.1.md#migration) says how to keep
+  0.1.0's look.
+- **Noctiluca:** a projection that holds up on real sites, a pixel view
+  first where the terminal can show it (Kitty, Sixel, iTerm2 or block
+  characters, asked of the terminal), tabs, history and the session.
+- **Cornacai:** one prompt for every question with the safe choice
+  focused, a review of each hunk, help, a status bar and one-line tool
+  calls.
+- **Both apps on the theme**, with `--theme` and `--stylesheet`.
+
+0.1.0, published on 2026-12-09 ([release notes](docs/releases/0.1.0.md)),
+was the API review of the stable set: 0.1.x releases are compatible with
+it, and a breaking change needs 0.2.0.
 
 The [changelog](CHANGELOG.md) lists every change.
 
