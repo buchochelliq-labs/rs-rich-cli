@@ -132,6 +132,7 @@ items = [
     "events",
     "find_text",
     "history",
+    "image_failed",
     "image_ready",
     "metrics",
     "new_tab",
@@ -245,6 +246,7 @@ items = [
     "step",
     "view_height",
     "width",
+    "word_icons",
 ]
 reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
 
