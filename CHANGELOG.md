@@ -49,6 +49,15 @@ fixture.
   in the picture already; they were drawn again under it.
 - An icon button whose name is too wide for its few cells draws its glyph.
 
+### Infrastructure: the release's SemVer job installs ALSA and libdav1d
+
+- `release.yml`'s `semver` job runs cargo-semver-checks, which builds each
+  crate's docs with its features: rs-rich-art's `avif` links libdav1d and
+  intuiTUIve's `audio` needs ALSA, which CI's `api` job installs and the
+  release job did not. A 0.0.x or 0.1.0 bump is a breaking one and skipped
+  the build, so 0.1.1's run was the first to need them: it stopped before
+  publishing anything. The job now installs both.
+
 ## 0.1.1 — to be published (planned about 2027-01-06)
 
 To be published from `main` by one `release.yml` run on rab v2.4.5 (tag
