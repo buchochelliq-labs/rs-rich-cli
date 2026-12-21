@@ -1453,6 +1453,7 @@ impl Dom {
             view_height: 0.0,
         };
         dom.view_height = dom.rect(0).map_or(0.0, |r| r.height);
+        fold_closed_details(&mut dom);
         // Parents come before their children in a snapshot's order; a
         // parent after its child is read as not concealing.
         let (mut faded, mut veiled) = (vec![false; n], vec![false; n]);
@@ -1596,6 +1597,29 @@ fn script_value(text: &str) -> bool {
         text.trim(),
         "true" | "false" | "null" | "undefined" | "NaN" | "[object Object]"
     )
+}
+
+/// What a closed `<details>` holds past its summary is not drawn, though
+/// Chrome's snapshot still gives it boxes (where it was last laid out, over
+/// what follows): it has no layout here, as if it were `display: none`.
+fn fold_closed_details(dom: &mut Dom) {
+    let n = dom.parent.len();
+    let mut folded = vec![false; n];
+    for i in 0..n {
+        let Some(parent) = usize::try_from(dom.parent[i]).ok().filter(|&p| p < i) else {
+            continue;
+        };
+        folded[i] = folded[parent]
+            || (dom.name[parent] == "DETAILS"
+                && dom.attr(parent, "open").is_none()
+                && dom.children[parent]
+                    .iter()
+                    .find(|&&c| dom.name[c] == "SUMMARY")
+                    .is_none_or(|&summary| summary != i));
+        if folded[i] {
+            dom.layout[i] = None;
+        }
+    }
 }
 
 /// Whether element `i` conceals what is in it from sight, though it is

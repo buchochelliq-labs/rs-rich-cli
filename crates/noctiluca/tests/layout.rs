@@ -4703,3 +4703,31 @@ fn a_wrapping_flex_row_of_links_stays_one_line() {
         "{joined}"
     );
 }
+
+#[test]
+fn a_closed_details_shows_its_summary_only() {
+    // tests/fixtures/details.html: listing cards ending in a closed
+    // <details> (a definition list and a table under its summary), and an
+    // open one. Chrome's snapshot gives a closed details' content boxes
+    // where it was last laid out, and the projection drew it over the next
+    // card; reader mode read it as text.
+    let projected = source_lines("details", 100).join("\n");
+    let read = text_of(&reader(&page("details"), 100, &Marks::default())).join("\n");
+    for joined in [&projected, &read] {
+        assert!(joined.contains("Details and every version"), "{joined}");
+        for hidden in [
+            "Hidden licence",
+            "Hidden source",
+            "Hidden version",
+            "Status",
+        ] {
+            assert!(!joined.contains(hidden), "{hidden}: {joined}");
+        }
+        assert!(joined.contains("Shown words about tides."), "{joined}");
+    }
+    // The cards stay in order, each title on a row of its own.
+    let lines = source_lines("details", 100);
+    let row = |text: &str| lines.iter().position(|l| l.trim() == text);
+    assert!(row("Lantern pack") < row("Buoy theme"), "{projected}");
+    assert!(row("Buoy theme") < row("Tide charts"), "{projected}");
+}
