@@ -5,7 +5,8 @@
 <!-- Written for Noctiluca's corpus: a site header's nav of padded links in a
      wrapping flex row (each link a flex box of its own), and a listing card whose
      facts row and links row are wrapping flex paragraphs of block spans and block
-     links, as hubs and package listings mark them up. In Chrome each row is one
+     links, and a row of padded pill buttons after a label, as hubs and package
+     listings mark them up. In Chrome each row is one
      line; the projection stacked their pieces one under another. -->
 <style>
   body { font: 15px/1.5 sans-serif; margin: 0; background: #f6f7fb; color: #161a23; }
@@ -18,6 +19,9 @@
   .stats, .links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; font-size: 13px; }
   .stats span { display: block; }
   .stats a, .links a { display: block; color: #7a5a00; }
+  .follow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+  .follow span { display: block; font-weight: 600; }
+  .follow button { display: flex; align-items: center; padding: 10px 14px; border: 1px solid #ccc; border-radius: 999px; background: #fff; font: inherit; }
 </style>
 <header>
   <div class="header-row">
@@ -42,6 +46,12 @@
       <span>2 reviews written</span>
       <a href="#reviews">Read the reviews</a>
     </p>
+    <div class="follow">
+      <span>Follow along</span>
+      <button type="button">+ Tides</button>
+      <button type="button">+ Log</button>
+      <button type="button">+ Crew</button>
+    </div>
     <p class="links">
       <a href="#source">Source</a>
       <a href="#listing">Listing</a>

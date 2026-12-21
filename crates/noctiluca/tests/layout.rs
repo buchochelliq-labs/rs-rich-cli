@@ -4709,6 +4709,15 @@ fn a_wrapping_flex_row_of_links_stays_one_line() {
             .any(|l| l.contains("214 downloads") && l.contains("2 reviews written")),
         "{joined}"
     );
+    // Pill buttons taller than their line are faces on one row, not
+    // narrow cards one under another.
+    assert!(
+        lines.iter().any(|l| l.contains("Follow along")
+            && l.contains("+ Tides")
+            && l.contains("+ Log")
+            && l.contains("+ Crew")),
+        "{joined}"
+    );
 }
 
 #[test]

@@ -570,9 +570,16 @@ pub(super) fn allocate(
                     .iter()
                     .filter(|it| it.source.is_some_and(|n| rel.contains(root, n)))
                     .collect();
+                // (A control's face is one row, however tall its box.)
+                let face = |it: &Item| {
+                    it.wrap
+                        .as_ref()
+                        .is_some_and(|(spans, _)| spans.iter().all(|s| s.control.is_some()))
+                };
                 held.first().is_some_and(|first| {
                     held.iter().all(|it| {
-                        it.bottom - it.top <= 1.5 * ch && (it.top - first.top).abs() < ch / 2.0
+                        (it.bottom - it.top <= 1.5 * ch || face(it))
+                            && (it.top - first.top).abs() < ch / 2.0
                     })
                 })
             };
