@@ -186,6 +186,10 @@ pub(crate) struct Session {
     /// When each tool call was first seen and when it ended, for its
     /// duration.
     pub(crate) timing: Signal<HashMap<String, (Instant, Option<Instant>)>>,
+    /// Each tool call's entry, by tool call id (the last, if an id comes
+    /// twice): found without walking a long conversation, so a call costs
+    /// the same however many came before it.
+    tools: Signal<HashMap<String, Signal<ToolCall>>>,
 }
 
 /// What the user was asked in a session, and what they chose.
@@ -239,6 +243,7 @@ impl Session {
             plan_pin: signal(None),
             stopped: signal(HashMap::new()),
             timing: signal(HashMap::new()),
+            tools: signal(HashMap::new()),
         }
         .watched()
     }
@@ -314,10 +319,7 @@ impl Session {
                 if let Some(slot) = self.tool(&id) {
                     slot.set(call);
                 } else {
-                    self.push(Entry::Tool {
-                        call: signal(call),
-                        open: signal(false),
-                    });
+                    self.push_tool(call);
                 }
                 self.note_unasked(&id);
             }
@@ -439,13 +441,7 @@ impl Session {
     pub fn update_tool(&self, update: &ToolCallUpdate) {
         match self.tool(&update.tool_call_id.0) {
             Some(call) => call.update(|call| call.apply(update)),
-            None => {
-                let call = ToolCall::from_update(update);
-                self.push(Entry::Tool {
-                    call: signal(call),
-                    open: signal(false),
-                });
-            }
+            None => self.push_tool(ToolCall::from_update(update)),
         }
     }
 
@@ -552,14 +548,20 @@ impl Session {
 
     /// The tool call with id `id`.
     pub fn tool(&self, id: &str) -> Option<Signal<ToolCall>> {
-        self.entries.with_untracked(|entries| {
-            entries.iter().rev().find_map(|entry| match entry {
-                Entry::Tool { call, .. } if call.with_untracked(|c| c.tool_call_id.0 == id) => {
-                    Some(*call)
-                }
-                _ => None,
-            })
-        })
+        self.tools.with_untracked(|tools| tools.get(id).copied())
+    }
+
+    /// Add tool call `call` at the end.
+    fn push_tool(&self, call: ToolCall) {
+        let id = call.tool_call_id.0.clone();
+        let call = signal(call);
+        self.tools.update(|tools| {
+            tools.insert(id, call);
+        });
+        self.push(Entry::Tool {
+            call,
+            open: signal(false),
+        });
     }
 
     fn chunk(&self, chunk: ContentChunk, thought: bool) {

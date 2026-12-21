@@ -4467,7 +4467,10 @@ fn project_part(
                         .iter()
                         .all(|s| s.text.trim().is_empty() || of_button(s.control))
                 });
-            let room = ((bottom - top) / ch).round().max(1.0) as usize + LABEL_EXTRA_ROWS;
+            // Saturating: a box taller than a `usize` of rows (absurd
+            // geometry from a page) casts to `usize::MAX`.
+            let room =
+                (((bottom - top) / ch).round().max(1.0) as usize).saturating_add(LABEL_EXTRA_ROWS);
             if button && lines.len() > room {
                 lines.truncate(room);
                 if let Some(span) = lines.last_mut().and_then(|l| l.spans.last_mut()) {
@@ -5218,11 +5221,15 @@ fn snap_grid<T>(
             // item that narrows keeps what is at its right inside it
             // (Wikipedia's account links, MDN's "Learn more"), rather than
             // each box clamped to the item's last column, one letter wide.
-            let (old, new) = ((o1 - o0).max(1), n1.saturating_sub(n0).max(1));
-            let scale = |x: usize| n0 + (x.saturating_sub(o0) * new).div_ceil(old).min(new);
+            let (old, new) = (o1.saturating_sub(o0).max(1), n1.saturating_sub(n0).max(1));
+            let scale = |x: usize| {
+                n0 + (x.saturating_sub(o0).saturating_mul(new))
+                    .div_ceil(old)
+                    .min(new)
+            };
             let scale = |x: usize| {
                 if new >= old {
-                    n0 + x.saturating_sub(o0)
+                    n0.saturating_add(x.saturating_sub(o0))
                 } else {
                     scale(x)
                 }
@@ -5293,7 +5300,11 @@ fn gutter_rows(items: &mut [Item], page: &Page, ch: f64) {
             .value
             .as_deref()
             .map_or(0, |v| v.split('\n').count());
-        if !even || pitch <= 0.5 * ch || pitch >= 2.5 * ch || level + beside.len() > rows + 1 {
+        if !even
+            || pitch <= 0.5 * ch
+            || pitch >= 2.5 * ch
+            || level.saturating_add(beside.len()) > rows + 1
+        {
             continue;
         }
         let start = beside.iter().map(|&g| items[g].x0).min().unwrap_or(x0);
@@ -5701,6 +5712,37 @@ mod tests {
             lines.iter().any(|l| l.contains("The article")),
             "{lines:#?}"
         );
+    }
+
+    #[test]
+    fn a_box_of_absurd_height_does_not_overflow() {
+        // The nightly fuzzer (run 50754669061): a box whose height is
+        // past what a `usize` holds saturated its row count to
+        // `usize::MAX`, and the rows a button's label may add to it
+        // overflowed.
+        use crate::engine::Rect;
+        use crate::model::{Block, Page, Run};
+        for height in [1e300, f64::MAX, f64::INFINITY] {
+            let rect = Rect::new(8.0, 40.0, 200.0, height);
+            let page = Page {
+                blocks: vec![Block {
+                    kind: BlockKind::Paragraph,
+                    runs: vec![Run::plain("A tall box")],
+                    quote: 0,
+                    rect,
+                    frame: rect,
+                    node: 1,
+                    region: None,
+                    stack: Default::default(),
+                }],
+                ..Page::default()
+            };
+            let lines = projection(&page, 80, (8.0, 18.0), &Marks::default());
+            assert!(
+                lines.iter().any(|l| l.plain().contains("A tall box")),
+                "{height}"
+            );
+        }
     }
 
     #[test]
