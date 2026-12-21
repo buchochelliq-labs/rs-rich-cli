@@ -143,6 +143,13 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: ${{ steps.tools.outputs.semver_checks_toolchain }}
+      # cargo-semver-checks builds each crate's docs with its features,
+      # which take in intuiTUIve's `audio` (cpal: ALSA on Linux) and
+      # rs-rich-art's `avif` (libdav1d), as CI's `api` job installs them.
+      # A 0.0.x or 0.1.0 bump skipped the build; 0.1.1 is the first that
+      # runs it.
+      - name: Install ALSA and libdav1d headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdav1d-dev
       # Installed every run, not cached: this job runs the tagged commit's
       # code, and a cache it saved would reach later runs on main.
       - name: Install cargo-semver-checks
