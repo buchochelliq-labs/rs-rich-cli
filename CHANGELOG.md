@@ -48,6 +48,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `background-position` and `background-size` for it.
 - **A chapter's thumbnail on its text's row.** A two-row picture whose
   line Chrome centred beside it no longer starts a row above the line.
+- **A thumbnail's duration once.** A short text inside a picture whose
+  pixels are Chrome's own of its box (a duration badge over a video's
+  thumbnail) is in those pixels already; it is no longer drawn again
+  over them a few pixels off.
 - **A heading's inline link stays on the heading's row.** A short link
   Chrome sets on a heading's line after its words (a wiki's section
   `edit`), in a section that holds a floated figure, stood on a row of

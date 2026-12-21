@@ -4589,3 +4589,53 @@ fn a_duration_over_a_captured_thumbnail_is_drawn_once() {
         assert!(text.contains("LIVE"), "{text}");
     }
 }
+
+#[test]
+fn a_links_duration_inside_a_captured_thumbnail_is_drawn_once() {
+    // The thumbnail's link holds the picture and its duration badge,
+    // which the snapshot does not set over the picture: the duration was
+    // drawn as text on the picture's rows, over a still of Chrome's
+    // pixels that shows it already.
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    for captured in [false, true] {
+        let mut p = PageBuilder::new(
+            "file:///noctiluca/fixtures/thumbs.html",
+            "Thumbs",
+            960.0,
+            900.0,
+        );
+        let body = p.body();
+        let link = p.element(
+            body,
+            "A",
+            &[("href", "/watch")],
+            &[],
+            Some(Rect::new(96.0, 112.0, 412.0, 231.0)),
+        );
+        p.image(link, "thumb.jpg", "", Rect::new(96.0, 112.0, 412.0, 231.0));
+        let badge = p.element(
+            link,
+            "DIV",
+            &[],
+            &[],
+            Some(Rect::new(472.0, 318.0, 32.0, 18.0)),
+        );
+        p.text(badge, "2:29", Rect::new(476.0, 320.0, 24.0, 14.0));
+        let mut page = build(&p.snapshot(), &mut Revisions::new());
+        let mut img = image::RgbaImage::new(40, 20);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            *px = image::Rgba([(x * 6) as u8, (y * 12) as u8, 90, 255]);
+        }
+        page.media[0].picture = Some(rich_intuituive::Picture::new(rich_art::Raster::from(
+            image::DynamicImage::ImageRgba8(img),
+        )));
+        page.media[0].captured = captured;
+        let text = projection(&page, 120, (8.0, 18.0), &Marks::default())
+            .iter()
+            .map(Line::plain)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(text.contains("2:29"), !captured, "{text}");
+    }
+}

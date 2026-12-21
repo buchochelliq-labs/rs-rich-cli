@@ -2202,6 +2202,28 @@ fn project_part(
         {
             continue;
         }
+        // A short text inside a picture whose pixels are Chrome's own of
+        // its box is in those pixels already (a duration badge over a
+        // thumbnail): drawn again, it stood over its own picture a few
+        // pixels off. (A link's words too: the thumbnail's link holds
+        // them, and the picture and the title still take its hint.)
+        if matches!(block.kind, BlockKind::Paragraph)
+            && block.rect.height <= 1.5 * ch
+            && block.runs.iter().all(|r| r.picture.is_none())
+            && pictured.iter().any(|&m| {
+                let media = &page.media[m];
+                let r = media.rect;
+                media.captured
+                    && media.picture.is_some()
+                    && block.rect.width <= r.width / 3.0
+                    && block.rect.x >= r.x - 0.5
+                    && block.rect.right() <= r.right() + 0.5
+                    && block.rect.y >= r.y - 0.5
+                    && block.rect.bottom() <= r.bottom() + 0.5
+            })
+        {
+            continue;
+        }
         // Art over a picture is in the picture's pixels: it takes no rows.
         let over = block.stack.over.filter(|m| pictured.contains(m));
         if over.is_some() && matches!(block.kind, BlockKind::Media(_)) {
@@ -4754,14 +4776,8 @@ fn project_part(
         let media = &page.media[m];
         // A picture of Chrome's pixels shows the text already (a
         // duration over a thumbnail): drawn again in its cells, it stood
-        // over its own picture a few pixels off. Not a control's.
-        if media.captured
-            && media.picture.is_some()
-            && spans
-                .iter()
-                .chain(first.iter())
-                .all(|s| s.control.is_none())
-        {
+        // over its own picture a few pixels off.
+        if media.captured && media.picture.is_some() {
             continue;
         }
         let line = cut_line(first, spans, region.cols);
