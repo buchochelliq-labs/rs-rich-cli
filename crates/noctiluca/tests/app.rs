@@ -1694,3 +1694,267 @@ fn a_key_sequence_reads_as_one_key_in_the_key_row_and_the_actions() {
         row("Close this tab")
     );
 }
+
+/// The hint label drawn right before `face` on the screen.
+fn hint_before(driver: &Driver, face: &str) -> String {
+    let text = screen(driver);
+    let before = text
+        .split(face)
+        .next()
+        .unwrap_or_else(|| panic!("no {face:?} in\n{text}"));
+    before
+        .rsplit('[')
+        .next()
+        .and_then(|l| l.split(']').next())
+        .unwrap()
+        .to_string()
+}
+
+/// The first hint label on the screen.
+fn first_label(driver: &Driver) -> String {
+    let text = screen(driver);
+    text.split('[')
+        .skip(1)
+        .filter_map(|l| l.split(']').next())
+        .find(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_lowercase()))
+        .unwrap_or_else(|| panic!("no hint label in\n{text}"))
+        .to_string()
+}
+
+/// Settle the driver for a while: what a key set off has had its time.
+fn settle_for(driver: &mut Driver, time: Duration) {
+    let start = Instant::now();
+    while start.elapsed() < time {
+        driver.settle();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Wait until the engine has an action `which` accepts.
+fn wait_action(
+    state: &std::sync::Arc<std::sync::Mutex<FakeState>>,
+    what: &str,
+    driver: &mut Driver,
+    which: impl Fn(&PageAction) -> bool,
+) -> PageAction {
+    let start = Instant::now();
+    loop {
+        driver.settle();
+        if let Some(found) = state.lock().unwrap().actions.iter().find(|a| which(a)) {
+            return found.clone();
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "no {what}: {:?}\n{}",
+            state.lock().unwrap().actions,
+            screen(driver)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_select_shows_the_option_the_arrows_reach_and_applies_it_only_on_enter() {
+    // A page's select can do anything when its value changes (a sort
+    // control reloads the page), so moving through its options sends
+    // nothing: Down shows the next one, Esc puts the page's back, and
+    // only Enter applies what is shown.
+    let engine = engine().on_act(|action, state| {
+        // The select sorts the page: choosing reloads it.
+        if matches!(action, PageAction::SelectOption { .. }) {
+            state.go("second.html");
+        }
+    });
+    let state = engine.state.clone();
+    let mut driver =
+        app(Box::new(engine), projection(Config::default(), "form.html")).driver(100, 40);
+    wait_for(&mut driver, "First mirror");
+    driver.press("f");
+    wait_for(&mut driver, "hints");
+    let label = hint_before(&driver, "Mirror");
+    for key in label.chars() {
+        driver.press(&key.to_string());
+    }
+    wait_for(&mut driver, "The \"Mirror\" select");
+    driver.press("down");
+    wait_for(&mut driver, "Second mirror");
+    settle_for(&mut driver, Duration::from_millis(300));
+    let sent = |state: &std::sync::Arc<std::sync::Mutex<FakeState>>| {
+        state
+            .lock()
+            .unwrap()
+            .actions
+            .iter()
+            .any(|a| matches!(a, PageAction::SelectOption { .. }))
+    };
+    assert!(!sent(&state), "Down applied the option");
+    assert!(
+        screen(&driver).contains("Enter applies"),
+        "{}",
+        screen(&driver)
+    );
+    // Esc puts back the page's own value; the box stays.
+    driver.press("esc");
+    settle_for(&mut driver, Duration::from_millis(100));
+    let text = screen(&driver);
+    assert!(text.contains("First mirror"), "{text}");
+    assert!(!text.contains("Second mirror"), "{text}");
+    assert!(text.contains("The \"Mirror\" select"), "{text}");
+    assert!(!sent(&state), "Esc applied the option");
+    // Down, then Enter: the option shown is applied.
+    driver.press("down");
+    wait_for(&mut driver, "Second mirror");
+    driver.press("enter");
+    let chosen = wait_action(&state, "choice", &mut driver, |a| {
+        matches!(a, PageAction::SelectOption { .. })
+    });
+    assert!(
+        matches!(chosen, PageAction::SelectOption { option: 199, .. }),
+        "{chosen:?}"
+    );
+    // The page reloaded under the box: the box for a select that is gone
+    // closes, rather than showing an empty value.
+    wait_for(&mut driver, "Second page");
+    let start = Instant::now();
+    while screen(&driver).contains("The \"Mirror\" select") {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "{}",
+            screen(&driver)
+        );
+        driver.settle();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_hint_label_typed_as_the_page_changes_does_not_fall_through() {
+    // Hints are up when the page is replaced (a reload, a script's
+    // navigation): their labels were for the page that went. The label
+    // being typed is swallowed, not run as the app's own keys (`a` turns
+    // the adaptations off).
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(
+        Box::new(engine),
+        projection(Config::default(), "rank-table.html"),
+    )
+    .driver(100, 40);
+    wait_for(&mut driver, "rank-table.html");
+    wait_for(&mut driver, "row 1/");
+    driver.press("f");
+    wait_for(&mut driver, "hints");
+    let label = first_label(&driver);
+    assert!(label.len() >= 2, "a two-letter label: {label:?}");
+    // The first letter, then the page changes, then the rest.
+    let mut keys = label.chars();
+    driver.press(&keys.next().unwrap().to_string());
+    state.lock().unwrap().go("second.html");
+    wait_for(&mut driver, "The second page");
+    settle_for(&mut driver, Duration::from_millis(100));
+    let before = screen(&driver);
+    for key in keys {
+        driver.press(&key.to_string());
+    }
+    settle_for(&mut driver, Duration::from_millis(100));
+    // Nothing the rest of the label could mean ran: no view, no
+    // adaptations, no scroll, no prompt, no control.
+    assert_eq!(screen(&driver), before, "a key of the label fell through");
+    assert!(
+        !state
+            .lock()
+            .unwrap()
+            .actions
+            .iter()
+            .any(|a| matches!(a, PageAction::Click(_))),
+        "a control was used"
+    );
+    // The label is done: the next key is the app's again.
+    driver.press("a");
+    wait_for(&mut driver, "faithful");
+}
+
+#[test]
+fn find_and_the_address_box_show_the_last_text_selected_so_typing_replaces_it() {
+    let mut driver = app(
+        Box::new(engine()),
+        options(Config::default(), "reader.html"),
+    )
+    .driver(80, 30);
+    wait_for(&mut driver, "Tiny drifters");
+    driver.press("/");
+    driver.type_text("glow");
+    driver.press("enter");
+    wait_for(&mut driver, "match 1 of");
+    // Find again: the last query is there, selected; typing replaces it.
+    driver.press("/");
+    wait_for(&mut driver, "│glow");
+    driver.type_text("sea");
+    wait_for(&mut driver, "│sea");
+    assert!(!screen(&driver).contains("glowsea"), "{}", screen(&driver));
+    driver.press("esc");
+    driver.settle();
+    // Esc closes the box at once, its text selected.
+    driver.press("/");
+    wait_for(&mut driver, "│glow");
+    driver.press("esc");
+    settle_for(&mut driver, Duration::from_millis(50));
+    assert!(
+        !screen(&driver).contains("─ Find in page"),
+        "{}",
+        screen(&driver)
+    );
+    // Enter alone finds the last query again.
+    driver.press("/");
+    wait_for(&mut driver, "│glow");
+    driver.press("enter");
+    wait_for(&mut driver, "match 1 of");
+    // The address box: the address, selected; typing replaces it.
+    driver.press("ctrl+l");
+    wait_for(&mut driver, "Open: an address");
+    driver.type_text("second.html");
+    wait_for(&mut driver, "│second.html");
+    assert!(
+        !screen(&driver).contains("reader.htmlsecond"),
+        "{}",
+        screen(&driver)
+    );
+}
+
+#[test]
+fn a_rich_text_editor_is_a_field_to_type_a_draft_in_that_never_posts() {
+    // rich-editor.html: an answer form whose editor is a contenteditable
+    // box with no role (ProseMirror), its own textarea hidden. Its hint
+    // opens a field; Enter puts the draft in the editor, and nothing
+    // posts the form.
+    for page in ["rich-editor.html", "hidden-textarea.html"] {
+        let engine = engine();
+        let state = engine.state.clone();
+        let mut driver = app(Box::new(engine), projection(Config::default(), page)).driver(100, 40);
+        wait_for(&mut driver, "After the form");
+        driver.press("f");
+        wait_for(&mut driver, "hints");
+        let label = hint_before(&driver, "[_]");
+        for key in label.chars() {
+            driver.press(&key.to_string());
+        }
+        wait_for(&mut driver, "This field");
+        driver.type_text("Use --nocapture");
+        wait_for(&mut driver, "Use --nocapture");
+        driver.press("enter");
+        let set = wait_action(
+            &state,
+            "draft",
+            &mut driver,
+            |a| matches!(a, PageAction::SetValue { value, .. } if value == "Use --nocapture"),
+        );
+        settle_for(&mut driver, Duration::from_millis(200));
+        let actions = state.lock().unwrap().actions.clone();
+        assert!(
+            actions
+                .iter()
+                .all(|a| !matches!(a, PageAction::Click(_) | PageAction::Key(_))),
+            "{page}: {set:?} then {actions:?}"
+        );
+    }
+}

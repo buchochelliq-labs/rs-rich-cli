@@ -1302,3 +1302,36 @@ fn sound_in_a_background_tab_plays_on() {
         seen.held
     );
 }
+
+#[test]
+fn a_rich_text_editor_and_an_editors_hidden_textarea_take_a_draft_and_post_nothing() {
+    // rich-editor.html's box (contenteditable, no role) and
+    // hidden-textarea.html's input (CodeMirror's, out of sight): each is
+    // a field, and a value set in it is what the page then holds, with
+    // the page where it was: nothing posted.
+    let Some(binary) = chrome() else { return };
+    let mut live = Live::start(binary);
+    for name in ["rich-editor.html", "hidden-textarea.html"] {
+        let page = live.open_form(name);
+        let url = page.url.clone();
+        let field = page
+            .controls
+            .iter()
+            .find(|c| c.role.is_text() && c.name.is_empty() && !c.hover_only)
+            .unwrap_or_else(|| panic!("{name}: no field in {:?}", page.controls))
+            .clone();
+        let id = live.tab.send(Command::Act {
+            binding: field.binding(&page),
+            intent: Intent::SetValue {
+                value: "Use --nocapture".into(),
+                base: field.value.clone(),
+            },
+        });
+        assert_eq!(live.result(id), Ok(()), "{name}");
+        let page = live.wait("the draft", |p| {
+            p.control(field.node)
+                .is_some_and(|c| c.value.as_deref() == Some("Use --nocapture"))
+        });
+        assert_eq!(page.url, url, "{name}: the page moved");
+    }
+}

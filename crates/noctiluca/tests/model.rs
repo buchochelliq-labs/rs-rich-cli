@@ -1155,3 +1155,65 @@ fn an_editors_value_leaves_out_its_invisible_text() {
         Some("const items = [1, 4, 9];\n\nconst total = items.reduce((a, b) => a + b);")
     );
 }
+
+#[test]
+fn a_rich_text_editors_box_is_a_text_field() {
+    // rich-editor.html: a ProseMirror answer box, contenteditable with
+    // no role (Chrome's tree says `generic`) and no label, its form's
+    // textarea hidden. The box is the field, empty; nothing names it by
+    // what is typed in it.
+    let page = page("rich-editor");
+    let fields: Vec<_> = page
+        .controls
+        .iter()
+        .filter(|c| c.role == Role::TextBox)
+        .map(|c| (c.name.as_str(), c.value.as_deref()))
+        .collect();
+    assert_eq!(fields, [("", Some("")), ("Name", Some(""))], "{fields:?}");
+    let editor = page
+        .controls
+        .iter()
+        .position(|c| c.name.is_empty())
+        .unwrap();
+    assert!(
+        page.blocks
+            .iter()
+            .any(|b| b.kind == BlockKind::Control(editor)),
+        "the editor is not drawn"
+    );
+    // Its paragraph's text is the field's, not the page's.
+    assert!(!page.controls[editor].hover_only);
+}
+
+#[test]
+fn an_editors_hidden_textarea_is_the_field_on_its_last_line() {
+    // hidden-textarea.html: CodeMirror's way, the textarea typed in kept
+    // in a box with no height behind the toolbar. It is the field, drawn
+    // on the editor's last line; the form's own (display: none) and a
+    // spam trap's (off the page) are not fields.
+    let page = page("hidden-textarea");
+    let fields: Vec<_> = page
+        .controls
+        .iter()
+        .enumerate()
+        // The spam trap is read, as any transparent control, but never
+        // drawn or hinted.
+        .filter(|(_, c)| c.role.is_text() && !c.hover_only)
+        .collect();
+    assert_eq!(fields.len(), 1, "{fields:?}");
+    let (index, field) = fields[0];
+    assert!(!field.hover_only);
+    let block = page
+        .blocks
+        .iter()
+        .find(|b| b.kind == BlockKind::Control(index))
+        .expect("the field is drawn");
+    // Under the toolbar, not over it.
+    let toolbar = page
+        .controls
+        .iter()
+        .find(|c| c.name == "B")
+        .expect("the toolbar's button");
+    assert!(block.rect.y > toolbar.rect.bottom(), "{:?}", block.rect);
+    assert!(block.rect.width > 300.0, "{:?}", block.rect);
+}

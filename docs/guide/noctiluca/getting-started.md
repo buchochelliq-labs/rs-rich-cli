@@ -114,7 +114,9 @@ read the way the address bar reads it, below.
 ## The address bar
 
 Press `o` to open something new, or `Ctrl+L` to edit this page's address.
-A box opens. Type, then press Enter to go, or Esc to close it.
+A box opens. Type, then press Enter to go, or Esc to close it. With
+`Ctrl+L` the address is there selected, as in a browser: typing replaces
+it, and an arrow key keeps it to edit.
 
 ![A keyword typed in the address bar](../../media/tapes/noctiluca-keys/keyword.png)
 

@@ -24,6 +24,7 @@ columns, and on a fixture for Wikipedia's layout.
 | Floats | Text runs beside an infobox or a thumbnail and goes on under it; every section heading keeps its text; the infobox's picture is a picture. Done, on a fixture: Wikipedia itself was not reachable |
 | Links and colours | Only links in running text are underlined; a bar or a button keeps the page's own saturated ground (Hacker News's orange bar); pages are asked for the terminal's colour scheme. Done |
 | Reader mode | Shows the article alone, headline first, in an 80-cell column; the status row says when a page has one. Hacker News reads as lines, not a ruled grid. Done |
+| Interaction, from a walk of real sites | A select applies only on Enter (the arrows show an option; Esc puts the page's back); a hint label typed as the page is replaced is swallowed, not run as other keys; find and the address box start with their text selected, so typing replaces it; a rich text editor (ProseMirror's box, CodeMirror's hidden textarea) is a field to type a draft in. Done, on fixtures: Stack Overflow's answer form was not posted to |
 
 ### Known limits in 0.1.1
 

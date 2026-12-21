@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Rich editor</title>
+<!-- An answer form for Noctiluca's tests, built as a question site's rich
+     text editor builds one (ProseMirror): the form's own textarea is hidden
+     (display: none) and the editor in its place is a contenteditable box
+     with no role and no label, empty but for a paragraph holding a <br>,
+     under a toolbar of icon buttons. A name field and the button that
+     posts follow. -->
+<style>
+  body { margin: 0; font: 16px sans-serif }
+  main { margin-left: 16px; width: 640px }
+  .menu { display: flex; gap: 4px; border: 1px solid #ccc; border-bottom: 0; padding: 4px }
+  .menu button { width: 28px; height: 28px }
+  .ProseMirror { min-height: 160px; border: 1px solid #ccc; padding: 8px; outline: none }
+  .ProseMirror p { margin: 0 }
+  label { display: block; margin-top: 16px }
+</style>
+<main>
+  <h1>Why does my test print nothing?</h1>
+  <p>The question's text.</p>
+  <h2 id="your-answer">Your Answer</h2>
+  <form action="/answer" method="post">
+    <div class="menu" role="toolbar">
+      <button type="button" aria-label="Bold"><svg width="16" height="16"></svg></button>
+      <button type="button" aria-label="Italic"><svg width="16" height="16"></svg></button>
+      <button type="button" aria-label="Link"><svg width="16" height="16"></svg></button>
+    </div>
+    <textarea id="post-text" name="post-text" style="display: none"></textarea>
+    <div class="ProseMirror" contenteditable="true" translate="no"><p><br></p></div>
+    <label>Name <input name="display-name"></label>
+    <button type="submit">Post Your Answer</button>
+  </form>
+  <p>After the form.</p>
+</main>
+</html>
