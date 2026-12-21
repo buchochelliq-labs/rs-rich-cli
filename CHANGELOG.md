@@ -27,8 +27,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   that holds only a small picture (a chat's badge, an emote) is that
   picture in its line, still working as its button, where its long alt
   text stood in brackets mid-line (`[13-Month Subscriber (1-Year Badge)
-  badge]`). With pictures drawn, a badge before the author is drawn;
-  with none, a badge with a long name says nothing and a short one reads
+  badge]`). In Kitty, Sixel or iTerm2 graphics, a badge before the author is
+  drawn; in half blocks or with no pictures, a badge with a long name says nothing and a short one reads
   dimmed (`moderator`). A placeholder a page draws over a rich text box
   (`Send a message`) is no longer read a second time beside the box.
 - **A heading's inline link stays on the heading's row.** A short link

@@ -431,6 +431,7 @@ impl Browser {
             adapt: self.effective_adapt(),
             logs: self.logs.get(),
             pictures: self.images.get() != Images::None,
+            graphics: self.images.get() != Images::None && self.pixels.get() != Pixels::Cells,
             ..Marks::default()
         }
     }
@@ -452,6 +453,7 @@ impl Browser {
             logs: self.logs.get(),
             hover: None,
             pictures: self.images.get() != Images::None,
+            graphics: self.images.get() != Images::None && self.pixels.get() != Pixels::Cells,
         }
     }
 
@@ -4531,6 +4533,12 @@ pub fn app_with_presentation(
                 },
                 logs: logs.get(),
                 pictures: images != Images::None,
+                graphics: images != Images::None
+                    && if images == Images::Auto {
+                        media_presentation.pixels()
+                    } else {
+                        pictures::pixels(images)
+                    } != Pixels::Cells,
                 ..Marks::default()
             };
             let view = view.get();

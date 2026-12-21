@@ -112,6 +112,9 @@ pub struct Marks {
     /// Pictures are drawn (in an image protocol or in cells): reader mode
     /// then names a picture only when it could not be drawn.
     pub pictures: bool,
+    /// Pictures are drawn in a terminal graphics protocol (Kitty, Sixel,
+    /// iTerm2), not in cells: a picture of two cells shows what it is.
+    pub graphics: bool,
 }
 
 /// Where a live log is scrolled.
@@ -436,10 +439,11 @@ fn spans(runs: &[Run], base: &str, page: &Page, marks: &Marks) -> Vec<Span> {
         let leading = out
             .iter()
             .all(|s: &Span| s.picture.is_some() || s.text.trim().is_empty());
-        // (Where pictures are drawn, a badge is drawn too: its picture
-        // says what it is, and its alt text is long.)
+        // (Where pictures are drawn in a graphics protocol, a badge is
+        // drawn too: its picture says what it is. Two cells of half
+        // blocks do not.)
         if let Some(alt) = picture
-            .filter(|_| leading && marks.adapt.on(Rule::BadgeText) && !marks.pictures)
+            .filter(|_| leading && marks.adapt.on(Rule::BadgeText) && !marks.graphics)
             .and_then(tiny_alt)
         {
             // A long name ("Twelve-Month Subscriber (One-Year Badge)

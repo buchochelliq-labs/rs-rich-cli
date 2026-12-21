@@ -4402,9 +4402,11 @@ fn a_button_that_holds_only_a_small_picture_is_that_picture_in_its_line() {
     // buttons holding only their picture, with long alt texts. They read
     // as their alt text in brackets mid-line ("[Harbour Master Founder
     // badge]", "[WaveLaugh]").
-    for pictures in [true, false] {
+    // (Pictures drawn in a graphics protocol, in cells, and not at all.)
+    for (pictures, graphics) in [(true, true), (true, false), (false, false)] {
         let marks = Marks {
             pictures,
+            graphics,
             ..Marks::default()
         };
         let projected =
@@ -4424,12 +4426,13 @@ fn a_button_that_holds_only_a_small_picture_is_that_picture_in_its_line() {
         assert_eq!(joined.matches("Say something").count(), 1, "{joined}");
         // Each is a picture in its line (drawn over its cells where
         // pictures are), that still works as its button. Where pictures
-        // are not drawn, a badge before the author with a long name says
-        // nothing (the `badge-text` rule); the emote keeps its cells.
+        // are not drawn in a graphics protocol, a badge before the author
+        // with a long name says nothing (the `badge-text` rule: two cells
+        // of half blocks do not show it); the emote keeps its cells.
         assert!(!joined.contains("Harbour Master"), "{joined}");
         assert_eq!(
             projected.inline.len(),
-            if pictures { 3 } else { 1 },
+            if graphics { 3 } else { 1 },
             "{joined}"
         );
         for (region, _) in &projected.inline {
