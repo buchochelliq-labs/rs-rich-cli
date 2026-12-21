@@ -24,7 +24,7 @@ use rich_intuituive::{
 };
 
 use crate::actions::{self, ACTIONS, keys_label};
-use crate::adapt::{Adapt, RULES};
+use crate::adapt::{Adapt, RULES, Rule};
 use crate::bookmarks::{Bookmark, Bookmarks};
 use crate::cdp::CELL;
 use crate::clean::{markup, truncate};
@@ -976,6 +976,28 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
             } else {
                 let on = b.adapt.get_untracked().active().count();
                 b.say(format!("adapted projection: {on} adaptations on"));
+            }
+        }
+        "descriptions" => {
+            // Picture descriptions: the `captions` adaptation, which puts
+            // a picture's alt text under it in the projection and in
+            // reader mode. Saved to the config file, so it persists.
+            let on = !b.adapt.get_untracked().on(Rule::Captions);
+            b.adapt.update(|a| a.set(Rule::Captions, on));
+            let saved = b
+                .config
+                .with_untracked(|c| c.path.clone())
+                .map(|path| crate::config::save_adapt(&path, Rule::Captions.name(), on));
+            let state = if on { "on" } else { "off" };
+            match saved {
+                Some(Err(e)) => b.say(format!(
+                    "picture descriptions: {state} (not saved: {})",
+                    markup(&e.to_string())
+                )),
+                _ if b.faithful.get_untracked() => b.say(format!(
+                    "picture descriptions: {state} (shown with the adaptations on)"
+                )),
+                _ => b.say(format!("picture descriptions: {state}")),
             }
         }
         "log.older" | "log.newer" => {
@@ -5403,7 +5425,7 @@ mod tests {
 
     #[test]
     fn popup_fill_uses_the_same_foreground_background_policy() {
-        use crate::adapt::{Background, Rule};
+        use crate::adapt::Background;
         for terminal in [Background::Dark, Background::Light] {
             for source in ["rgb(255, 255, 255)", "rgb(17, 17, 17)"] {
                 let faithful = popup_fill(Adapt::none(), source, terminal);

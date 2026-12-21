@@ -4332,6 +4332,24 @@ fn reader_mode_names_a_picture_only_by_words_it_has_once() {
         // Every picture keeps its place.
         assert_eq!(joined.matches("<media").count(), 4, "{joined}");
     }
+    // Picture descriptions on (the `captions` adaptation): a drawn
+    // picture's alt text is read under it too; not an icon's, and not
+    // one its caption already says.
+    let marks = Marks {
+        pictures: true,
+        ..captions()
+    };
+    let joined = text_of(&reader(&page("figures"), 100, &marks)).join("\n");
+    assert!(
+        joined.contains("image: Women on the pier hold lanterns"),
+        "{joined}"
+    );
+    assert!(!joined.contains("featured story"), "{joined}");
+    assert_eq!(
+        joined.matches("A wave breaking blue on the sand").count(),
+        1,
+        "{joined}"
+    );
 }
 
 #[test]

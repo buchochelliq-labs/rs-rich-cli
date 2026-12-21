@@ -9,6 +9,25 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca: render faults (faults 5)
+
+- **Reader mode names a picture only by words it has, once.** A picture
+  with no alt text no longer gets a bare `image` line; a picture that is
+  drawn has no alt text line under it (alt text is read when pictures are
+  off or a load fails); an icon of a few cells gets none either way; a
+  caption that says what the alt text says is read once. A credit that a
+  picture's alt text repeats (an agency's name drawn over the picture) is
+  taken off the alt text and read once, dimmed, under the caption.
+- **Picture descriptions can be switched on.** `D` (`Alt+D` in the plain
+  keys, *Picture descriptions* in F1) reads the alt text under every
+  drawn picture in reader mode and the projection (the `captions`
+  adaptation). The status row says so, and the choice is saved in the
+  config file's `[adapt]` table.
+- **A heading's inline link stays on the heading's row.** A short link
+  Chrome sets on a heading's line after its words (a wiki's section
+  `edit`), in a section that holds a floated figure, stood on a row of
+  its own above or under the heading; it is now at the heading's row end.
+
 ### Noctiluca: three look faults (0.1.1)
 
 - **A key sequence reads as one key.** The key row showed `g t next tab`,

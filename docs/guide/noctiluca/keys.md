@@ -255,6 +255,7 @@ key row and the F1 list show a sequence as one word (`gg`, `gt`).
 | `bottom` | To the bottom | `G` | `end` |
 | `reader` | Reader mode on or off | `r` | `alt+r` |
 | `adapt` | Adapted or faithful projection (terminal adaptations on or off) | `a` | `alt+a` |
+| `descriptions` | Picture descriptions on or off: alt text under pictures that are drawn | `D` | `alt+d` |
 | `view.pixels` | Pixel view or projection: the page as pixels, or as terminal text | `alt+x` | `alt+x` |
 | `log.older` | Scroll the live log up (it holds still) | `{` | `alt+pageup` |
 | `log.newer` | Scroll the live log down (at its end it follows again) | `}` | `alt+pagedown` |

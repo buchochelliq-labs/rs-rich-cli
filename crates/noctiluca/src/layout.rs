@@ -991,7 +991,9 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                 // Alt text is for a picture that cannot be drawn: none
                 // under one that is (pictures on, its load not ended
                 // empty), and none for an icon (a few cells) either way.
-                let drawn = marks.pictures && !media.empty;
+                // (With picture descriptions on, the `captions`
+                // adaptation, a drawn picture's alt text is read too.)
+                let drawn = marks.pictures && !media.empty && !marks.adapt.on(Rule::Captions);
                 let icon = media.rect.width <= crate::adapt::WORD_ICON_PX
                     && media.rect.height <= crate::adapt::WORD_ICON_PX;
                 let alt = if picture && (media.alt.is_empty() || media.captioned || drawn || icon) {

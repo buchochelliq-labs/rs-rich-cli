@@ -2018,3 +2018,46 @@ fn a_selects_box_and_its_open_list_both_close_when_the_page_is_replaced() {
         "the box stayed:\n{text}"
     );
 }
+
+#[test]
+fn picture_descriptions_switch_on_and_off_with_a_key_and_persist() {
+    // Off by default: the picture is drawn, so its alt text is not read
+    // under it. `D` switches descriptions on (the `captions` adaptation),
+    // says so, and saves the choice to the config file.
+    let dir = std::env::temp_dir().join(format!("noctiluca-descriptions-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("config.toml");
+    std::fs::write(&path, "# Mine.\n[startup]\nview = \"reader\"\n").unwrap();
+    let config = Config::load(Some(&path)).unwrap();
+    let mut driver = app(Box::new(engine()), options(config, "reader.html")).driver(100, 40);
+    wait_for(&mut driver, "Tiny drifters");
+    assert!(
+        !screen(&driver).contains("A glowing wave"),
+        "{}",
+        screen(&driver)
+    );
+    driver.press("D");
+    wait_for(&mut driver, "picture descriptions: on");
+    wait_for(&mut driver, "image: A glowing wave");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with("# Mine.\n"), "{text}");
+    assert!(text.contains("[adapt]\ncaptions = true"), "{text}");
+    // A new start reads it back.
+    assert!(
+        Config::load(Some(&path))
+            .unwrap()
+            .adapt()
+            .on(noctiluca::__private::adapt::Rule::Captions)
+    );
+    driver.press("D");
+    wait_for(&mut driver, "picture descriptions: off");
+    driver.settle();
+    assert!(
+        !screen(&driver).contains("A glowing wave"),
+        "{}",
+        screen(&driver)
+    );
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("captions = false"), "{text}");
+    std::fs::remove_dir_all(&dir).ok();
+}
