@@ -1253,6 +1253,30 @@ pub fn save_site_key(
     })
 }
 
+/// Set the adaptation `rule` (its name) on or off in the `[adapt]` table
+/// of the config file at `path`, keeping everything else in it as it is:
+/// a choice made with a key persists.
+pub(crate) fn save_adapt(path: &Path, rule: &str, on: bool) -> io::Result<()> {
+    edit(path, |doc| {
+        let table = doc
+            .entry("adapt")
+            .or_insert_with(|| toml_edit::Item::Table(toml_edit::Table::new()))
+            .as_table_mut()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "[adapt] is not a table"))?;
+        match table.get_mut(rule).and_then(toml_edit::Item::as_value_mut) {
+            Some(value) => {
+                let decor = value.decor().clone();
+                *value = toml_edit::Value::from(on);
+                *value.decor_mut() = decor;
+            }
+            None => {
+                table.insert(rule, toml_edit::value(on));
+            }
+        }
+        Ok(())
+    })?
+}
+
 /// Remove `keys` from the site `pattern` in the file at `path`.
 #[doc(hidden)]
 pub fn remove_site_key(path: &Path, pattern: &str, keys: &str) -> io::Result<bool> {

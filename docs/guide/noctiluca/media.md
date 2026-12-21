@@ -132,7 +132,9 @@ freezes every moving picture.
 In **reader mode**, still images are drawn as pictures. Noctiluca takes
 each picture from Chrome's own pixels, after the page's text is shown, so
 text never waits for pictures. A picture keeps about its size on the page
-(8 by 18 CSS pixels a cell), under its alt text.
+(8 by 18 CSS pixels a cell). Its alt text is read where the picture is
+not drawn (`--images none`, a failed load), or under it with picture
+descriptions on (`D`; see [reading](reading.md#pictures-and-their-descriptions)).
 
 In **the projection**, an image is drawn over the box Chrome gave it (see
 [Pictures and video](#pictures-and-video)). Images that load lazily load

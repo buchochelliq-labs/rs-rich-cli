@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Badge chat</title>
+<!-- Written for Noctiluca's corpus: a stream's chat as some sites build it. Each
+     badge before the author is a button that holds only its small picture (the
+     button opens a card about the badge), with a long alt text; an emote among
+     the words is a button holding its picture too. The author's name is a button. Under the chat, the message box is a rich
+     editor with its placeholder drawn by the page over it, aria-hidden. -->
+<style>
+  body { margin: 0; font: 14px sans-serif }
+  #chat { width: 340px; margin: 8px }
+  .line { padding: 4px 0 }
+  .line button { border: 0; padding: 0; margin: 0 2px 0 0; background: none; vertical-align: middle }
+  .badge { width: 18px; height: 18px; display: block }
+  .emote { width: 28px; height: 28px; display: block }
+  .composer { position: relative; width: 300px; height: 36px; border: 1px solid #888 }
+  .placeholder { position: absolute; left: 6px; top: 8px; margin: 0; color: #888; pointer-events: none }
+  .editor { position: absolute; inset: 0; padding: 8px 6px }
+  .author { font-weight: bold; color: #8a2be2; cursor: pointer }
+</style>
+<h1>Harbour stream</h1>
+<section id="chat" aria-label="Stream chat">
+  <div role="log" aria-label="Chat messages">
+    <div class="line"><span><button><img class="badge" alt="Twelve-Month Subscriber (One-Year Badge) badge" src="media/badge.png"></button></span><span class="author" role="button" tabindex="0">ada</span><span>: the tide is in</span></div>
+    <div class="line"><span><button><img class="badge" alt="Harbour Master Founder badge" src="glow.png"></button></span><span class="author" role="button" tabindex="0">bea</span><span>: look at that </span><button><img class="emote" alt="WaveLaugh" src="media/emote.png"></button><span> again</span></div>
+  </div>
+  <div class="composer"><p class="placeholder" aria-hidden="true">Say something</p><div class="editor" role="textbox" contenteditable="true" aria-label="Say something"><br></div></div>
+</section>
+<p>Under the chat.</p>
+</html>

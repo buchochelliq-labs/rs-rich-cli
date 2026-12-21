@@ -1343,6 +1343,7 @@ impl Worker<'_> {
             media.still = still;
             media.picture = picture;
             media.empty = self.ended_empty(media);
+            media.captured = media.picture.is_some() && self.captured(media);
         }
         if !aside {
             self.probe(&mut page);
@@ -1497,6 +1498,12 @@ impl Worker<'_> {
     /// Whether `media`'s load ended with nothing to show
     /// ([`Media::empty`]): the element said its picture failed, or the
     /// picture had is one flat colour.
+    fn captured(&self, media: &Media) -> bool {
+        self.recovery
+            .get(&key_of(media))
+            .is_some_and(|state| state.shown == Some(StillOrigin::Screenshot))
+    }
+
     fn ended_empty(&self, media: &Media) -> bool {
         self.recovery
             .get(&key_of(media))
@@ -1900,6 +1907,7 @@ impl Worker<'_> {
             media.still = still;
             media.picture = picture;
             media.empty = self.ended_empty(media);
+            media.captured = media.picture.is_some() && self.captured(media);
         }
         self.publish(Arc::new(next), None);
     }
@@ -2125,6 +2133,7 @@ impl Worker<'_> {
                     );
                 }
                 state.empty = flat(&picture);
+                state.shown = Some(origin);
                 self.stills.insert(key.clone(), bytes);
                 state.screenshot_due = None;
                 if origin == StillOrigin::Original {
@@ -2187,6 +2196,7 @@ impl Worker<'_> {
             media.still = still;
             media.picture = picture;
             media.empty = self.ended_empty(media);
+            media.captured = media.picture.is_some() && self.captured(media);
         }
         self.dress_inline(&mut next);
         if next != *page {
@@ -3114,6 +3124,8 @@ struct StillRecovery {
     screenshot_failures: u8,
     /// Its load ended with nothing to show ([`Media::empty`]).
     empty: bool,
+    /// Where the picture shown came from ([`Media::captured`]).
+    shown: Option<StillOrigin>,
 }
 
 /// Whether `picture` shows nothing: every pixel transparent, or every
@@ -3141,6 +3153,7 @@ impl StillRecovery {
             original_failures: 0,
             screenshot_failures: 0,
             empty: false,
+            shown: None,
         }
     }
 
@@ -3861,6 +3874,8 @@ mod tests {
                 media.picture = None;
                 // (What the pixels were may close a box: a blank still.)
                 media.empty = false;
+                // (And whether they are Chrome's own.)
+                media.captured = false;
             }
             page
         };

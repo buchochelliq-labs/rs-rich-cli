@@ -109,6 +109,12 @@ pub struct Marks {
     /// The control under the pointer: drawn as a link, so a link the
     /// page gave the look of plain text (a headline) shows as one.
     pub hover: Option<usize>,
+    /// Pictures are drawn (in an image protocol or in cells): reader mode
+    /// then names a picture only when it could not be drawn.
+    pub pictures: bool,
+    /// Pictures are drawn in a terminal graphics protocol (Kitty, Sixel,
+    /// iTerm2), not in cells: a picture of two cells shows what it is.
+    pub graphics: bool,
 }
 
 /// Where a live log is scrolled.
@@ -358,6 +364,15 @@ fn run_style(run: &Run, base: &str, page: &Page, adapt: Adapt, inline: bool) -> 
     if let Some(color) = &color {
         parts.push(color);
     }
+    // A button among words (a chat author's name, no brackets) with no
+    // colour of the page's: the link colour says it can be used.
+    let button = run
+        .control
+        .and_then(|i| page.controls.get(i))
+        .is_some_and(|control| control.role == Role::Button);
+    if button && color.is_none() && run.picture.is_none() {
+        parts.push("bright_blue");
+    }
     if run.picture.is_some() {
         parts.push("italic bright_black");
     }
@@ -433,10 +448,19 @@ fn spans(runs: &[Run], base: &str, page: &Page, marks: &Marks) -> Vec<Span> {
         let leading = out
             .iter()
             .all(|s: &Span| s.picture.is_some() || s.text.trim().is_empty());
+        // (Where pictures are drawn in a graphics protocol, a badge is
+        // drawn too: its picture says what it is. Two cells of half
+        // blocks do not.)
         if let Some(alt) = picture
-            .filter(|_| leading && marks.adapt.on(Rule::BadgeText))
+            .filter(|_| leading && marks.adapt.on(Rule::BadgeText) && !marks.graphics)
             .and_then(tiny_alt)
         {
+            // A long name ("Twelve-Month Subscriber (One-Year Badge)
+            // badge") is not read before every message: the badge says
+            // nothing then.
+            let Some(alt) = alt else {
+                continue;
+            };
             out.push(Span {
                 text: alt,
                 style: format!("{} dim", run_style(run, base, page, marks.adapt, inline))
@@ -776,6 +800,11 @@ pub fn reads_article(page: &Page, marks: &Marks) -> bool {
     page.article.is_some() && !marks.adapt.is_none()
 }
 
+/// Words compared as a reader sees them: runs of white space as one.
+fn clean_words(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// The page in reader mode at `width` cells: pieces of text, media and
 /// controls, in reading order.
 pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
@@ -810,11 +839,39 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
         .filter(|&i| article && i > b);
     let mut order: Vec<usize> = headline.into_iter().collect();
     order.extend((b..end).filter(|i| Some(*i) != headline));
+    // A picture's credit (an agency's name), read once: dimmed after its
+    // figure's caption, or under the picture when it has none. The
+    // credit's own paragraph is skipped. (Its text, whether it is still
+    // to come after the caption, and how many blocks it may still be
+    // looked for in.)
+    let mut credit: Option<(String, bool, usize)> = None;
+    let credit_line = |credit: &str| {
+        wrap(
+            &[Span::new(credit.to_string(), "italic bright_black")],
+            width,
+            &[],
+            &[],
+        )
+    };
     let mut at = 0;
     while at < order.len() {
         let b = order[at];
         at += 1;
         let block = &page.blocks[b];
+        if let Some((words, after_caption, left)) = &mut credit {
+            if *left == 0 {
+                credit = None;
+            } else if matches!(block.kind, BlockKind::Paragraph) {
+                *left -= 1;
+                let plain: String = block.runs.iter().map(|r| r.text.as_str()).collect();
+                if clean_words(&plain) == clean_words(words) {
+                    if !*after_caption {
+                        credit = None;
+                    }
+                    continue;
+                }
+            }
+        }
         // A drawing with no name (an icon, a rule, a quote mark) says
         // nothing in a column of text.
         if let BlockKind::Media(m) = block.kind
@@ -869,6 +926,11 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                     &quote,
                     &quote,
                 ));
+                // The caption a credit waited for: the credit under it.
+                if let Some((words, true, _)) = &credit {
+                    text.extend(credit_line(words));
+                    credit = None;
+                }
             }
             BlockKind::ListItem { depth, marker } => {
                 let indent = "  ".repeat(depth.saturating_sub(1) as usize);
@@ -938,7 +1000,26 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                     MediaKind::Svg => "drawing",
                     MediaKind::Frame => "frame",
                 };
-                let alt = if media.alt.is_empty() {
+                // A picture is named only by words it has: none for one
+                // with no alt text (a bare "image" says nothing the
+                // picture's place does not), and none when its figure's
+                // caption already says the same, so it is read once. A
+                // player keeps its kind, which names what its keys work.
+                let picture = matches!(
+                    media.kind,
+                    MediaKind::Image | MediaKind::Svg | MediaKind::Canvas
+                );
+                // Alt text is for a picture that cannot be drawn: none
+                // under one that is (pictures on, its load not ended
+                // empty), and none for an icon (a few cells) either way.
+                // (With picture descriptions on, the `captions`
+                // adaptation, a drawn picture's alt text is read too.)
+                let drawn = marks.pictures && !media.empty && !marks.adapt.on(Rule::Captions);
+                let icon = media.rect.width <= crate::adapt::WORD_ICON_PX
+                    && media.rect.height <= crate::adapt::WORD_ICON_PX;
+                let alt = if picture && (media.alt.is_empty() || media.captioned || drawn || icon) {
+                    String::new()
+                } else if media.alt.is_empty() {
                     kind.to_string()
                 } else {
                     format!("{kind}: {}", media.alt)
@@ -956,12 +1037,22 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                         rows: media_rows(media.rect.height),
                     });
                 }
-                text.extend(wrap(
-                    &[Span::new(alt, "italic bright_black")],
-                    width,
-                    &quote,
-                    &quote,
-                ));
+                if !alt.is_empty() {
+                    text.extend(wrap(
+                        &[Span::new(alt, "italic bright_black")],
+                        width,
+                        &quote,
+                        &quote,
+                    ));
+                }
+                if !media.credit.is_empty() {
+                    if media.figure_caption {
+                        credit = Some((media.credit.clone(), true, 3));
+                    } else {
+                        text.extend(credit_line(&media.credit));
+                        credit = Some((media.credit.clone(), false, 3));
+                    }
+                }
                 // A drawing's own words (a dial's number), as it reads now.
                 if !media.text.is_empty() && media.text != media.alt {
                     text.extend(wrap(
@@ -1092,7 +1183,25 @@ pub fn face_in(control: &Control, adapt: Adapt, cells: usize) -> String {
     if adapt.on(Rule::WrapActionLabels)
         && matches!(control.role, Role::Button | Role::Tab | Role::MenuItem)
     {
-        return format!("[ {} ]", control.name);
+        // (A face that is not its name: the words a button shows; an
+        // icon's glyph only where it has no name to wrap.)
+        let face = control
+            .glyph
+            .as_deref()
+            .filter(|glyph| {
+                !control.icon_only
+                    || control.name.is_empty()
+                    // The words it keeps for screen readers ("Theme").
+                    || (glyph.chars().filter(|c| c.is_alphabetic()).count() >= 3
+                        && !glyph.ends_with('…'))
+                    // An icon's one word too wide for its box (an
+                    // editor's toolbar): its glyph.
+                    || (!control.name.contains(' ')
+                        && cells <= 3
+                        && cells < cell_len(&control.name) + 2)
+            })
+            .unwrap_or(&control.name);
+        return format!("[ {face} ]");
     }
     if control.icon_only && control.role == Role::Button && !adapt.on(Rule::IconButtons) {
         return "░".repeat(cells.max(1));
@@ -1107,6 +1216,21 @@ fn cut_line(first: &[Span], spans: &[Span], width: usize) -> Line {
     let mut used = 0;
     let all: Vec<&Span> = first.iter().chain(spans).collect();
     let total: usize = all.iter().map(|s| cell_len(&s.text)).sum();
+    // A button's short face (`[B]`) too wide for its cells loses its
+    // brackets, not what it says ([`cut_face`]).
+    if total > width
+        && let [span] = all.as_slice()
+        && span.control.is_some()
+    {
+        let bare = cut_face(&span.text, width);
+        if !bare.contains('…') {
+            line.spans.push(Span {
+                text: bare,
+                ..(*span).clone()
+            });
+            return line;
+        }
+    }
     for span in all {
         let mut text = String::new();
         for c in span.text.chars() {
@@ -1135,30 +1259,33 @@ fn cut_line(first: &[Span], spans: &[Span], width: usize) -> Line {
 /// At most this many cells wide, a picture in a line whose alt text needs
 /// more reads as its alt text ([`tiny_alt`]).
 const TINY_PICTURE_CELLS: usize = 3;
-/// A tiny picture's alt text is cut to this many cells.
-const TINY_ALT_CELLS: usize = 16;
+/// A tiny picture's alt text is read when it is at most this many cells
+/// (a trailing "badge" word left out): a role's name, `moderator`.
+const TINY_ALT_CELLS: usize = 14;
 
-/// The text a tiny picture in a line reads as: its alt text, in one piece
-/// (no-break spaces), cut with `…` to [`TINY_ALT_CELLS`]; `None` when the
-/// picture has room for what it shows, or no alt text.
-fn tiny_alt(picture: &crate::model::Picture) -> Option<String> {
+/// What a tiny picture in a line reads as, where it is not drawn: `None`
+/// when the picture has room for what it shows, or no alt text; else
+/// its alt text in one piece (no-break spaces), without a trailing
+/// "badge", when that is short ([`TINY_ALT_CELLS`]), and nothing
+/// (`Some(None)`) when it is long.
+fn tiny_alt(picture: &crate::model::Picture) -> Option<Option<String>> {
     let cells = ((picture.width / 8.0).round() as usize).clamp(1, 12);
     let alt = picture.alt.trim();
     if cells > TINY_PICTURE_CELLS || alt.is_empty() || cell_len(alt) <= cells {
         return None;
     }
-    let mut out = String::new();
-    let mut used = 0;
-    for c in alt.chars() {
-        let w = cell_len(&c.to_string());
-        if used + w + 1 > TINY_ALT_CELLS && cell_len(alt) > TINY_ALT_CELLS {
-            out.push('…');
-            break;
-        }
-        out.push(if c.is_whitespace() { '\u{a0}' } else { c });
-        used += w;
+    let name = match alt.rsplit_once(char::is_whitespace) {
+        Some((name, last)) if last.eq_ignore_ascii_case("badge") => name.trim_end(),
+        _ => alt,
+    };
+    if cell_len(name) > TINY_ALT_CELLS {
+        return Some(None);
     }
-    Some(out)
+    Some(Some(
+        name.chars()
+            .map(|c| if c.is_whitespace() { '\u{a0}' } else { c })
+            .collect(),
+    ))
 }
 
 /// The cells a small picture in a line takes, as text: its alt text (or
@@ -1694,6 +1821,16 @@ fn cut_face(face: &str, width: usize) -> String {
     if cell_len(face) <= width {
         return face.to_string();
     }
+    // A short face (an icon's glyph, `[B]`) keeps what it says and loses
+    // its brackets: its ground still marks it as a button.
+    if let Some(bare) = face
+        .strip_prefix('[')
+        .and_then(|f| f.strip_suffix(']'))
+        .map(str::trim)
+        .filter(|b| !b.is_empty() && cell_len(b) <= width.min(2))
+    {
+        return bare.to_string();
+    }
     let (inner, close) = match face.strip_suffix(']') {
         Some(inner) if width >= 3 => (inner, "]"),
         _ => (face, ""),
@@ -2062,6 +2199,30 @@ fn project_part(
             && adapt.on(Rule::Shelves)
             && let BlockKind::Control(c) = block.kind
             && crate::shelf::pages_a_shelf(&page.shelves, &page.controls[c], (cw, ch))
+        {
+            continue;
+        }
+        // A short text inside a picture whose pixels are Chrome's own of
+        // its box is in those pixels already (a duration badge over a
+        // thumbnail): drawn again, it stood over its own picture a few
+        // pixels off. Without pictures the text is all there is, so it
+        // stays. (A link's words too: the thumbnail's link holds
+        // them, and the picture and the title still take its hint.)
+        if matches!(block.kind, BlockKind::Paragraph)
+            && block.rect.height <= 1.5 * ch
+            && block.runs.iter().all(|r| r.picture.is_none())
+            && pictured.iter().any(|&m| {
+                let media = &page.media[m];
+                let r = media.rect;
+                marks.pictures
+                    && media.captured
+                    && media.picture.is_some()
+                    && block.rect.width <= r.width / 3.0
+                    && block.rect.x >= r.x - 0.5
+                    && block.rect.right() <= r.right() + 0.5
+                    && block.rect.y >= r.y - 0.5
+                    && block.rect.bottom() <= r.bottom() + 0.5
+            })
         {
             continue;
         }
@@ -2998,6 +3159,14 @@ fn project_part(
         let (text, first) = ((items[m].top / ch).round(), (top / ch).round());
         let last = first + rows as f64 - 1.0;
         let (moved, to) = if text < first {
+            (n, text * ch)
+        } else if text == last && rows == 2 && first < last {
+            // A two-row picture with the line Chrome centred beside it
+            // rounded to its second row: the picture starts on the
+            // line's row, as one whose line rounded to its first does.
+            // (Its first row alone, above the line, read as a picture
+            // over nothing: a chapter's thumbnail a row under its text
+            // once the rows were packed.)
             (n, text * ch)
         } else if text > last && rows == 1 {
             (m, last * ch)
@@ -4607,6 +4776,12 @@ fn project_part(
             continue;
         };
         let media = &page.media[m];
+        // A picture of Chrome's pixels shows the text already (a
+        // duration over a thumbnail): drawn again in its cells, it stood
+        // over its own picture a few pixels off.
+        if marks.pictures && media.captured && media.picture.is_some() {
+            continue;
+        }
         let line = cut_line(first, spans, region.cols);
         let width = line.width();
         let row = region.row

@@ -266,7 +266,8 @@ fn an_image_is_a_media_region_in_kittys_graphics() {
         ],
         "xterm-kitty",
     );
-    run.wait_for("image: A glowing wave");
+    // The page read (the picture is drawn: no alt text under it).
+    run.wait_for("Tiny drifters of the open sea");
     let start = Instant::now();
     // Kitty's graphics: an image sent with `ESC _ G`, and its cells as
     // Unicode placeholders (U+10EEEE).

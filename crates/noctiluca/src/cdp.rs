@@ -74,6 +74,8 @@ pub const SNAPSHOT_STYLES: &[&str] = &[
     "overflow-x",
     "overflow-clip-margin",
     "float",
+    "background-position",
+    "background-size",
 ];
 
 /// The `prefers-color-scheme` a page is asked for on a terminal with this

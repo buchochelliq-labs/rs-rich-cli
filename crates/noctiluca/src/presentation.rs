@@ -69,6 +69,9 @@ fn media_key(media: &Media) -> impl PartialEq + '_ {
         still: _,
         picture: _,
         captioned,
+        credit,
+        figure_caption,
+        captured,
         playback: _,
         poster,
         controls,
@@ -85,6 +88,7 @@ fn media_key(media: &Media) -> impl PartialEq + '_ {
     } = media;
     (
         (node, kind, rect, alt, src, captioned, poster),
+        (credit, figure_caption, captured),
         (
             controls,
             autoplay,

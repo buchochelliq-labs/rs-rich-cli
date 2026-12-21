@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Buttons and their faces</title>
+<!-- Written for Noctiluca's corpus: buttons whose names say more than they show, in a
+     sticky masthead. A
+     menu button shows a word but is named by a long aria-label; an icon button keeps
+     a short word for screen readers; an icon button has only a long aria-label; and
+     an editor's toolbar of 24-pixel buttons with no names, their icons as classes. -->
+<style>
+  body { font: 16px sans-serif; margin: 16px }
+  header { position: sticky; top: 0; background: #fff; display: flex; gap: 24px; align-items: center }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+  .icon { display: inline-block; width: 18px; height: 18px; background: #888 }
+  .bar { display: flex; gap: 2px; margin-top: 24px }
+  .bar button { width: 24px; height: 24px; padding: 3px; border: 0; background: #ddd }
+  .bar button span { display: block; width: 18px; height: 18px; background: #444 }
+</style>
+<header>
+  <strong>Harbour Times</strong>
+  <button aria-label="Open Sections menu dropdown">Sections <span class="icon"></span></button>
+  <button aria-label="Open Theme selection dropdown"><span class="sr-only">Theme</span><span class="icon"></span></button>
+  <button aria-label="Share this story with your friends and family"><span class="icon"></span></button>
+  <button aria-label="Sign in dialog...">Sign In</button>
+</header>
+<p>The tide tables for the week.</p>
+<div class="bar" role="toolbar">
+  <button type="button"><span class="icon-bg iconHeader"></span></button>
+  <button type="button"><span class="icon-bg iconBold"></span></button>
+  <button type="button"><span class="icon-bg iconItalic"></span></button>
+  <button type="button"><span class="icon-bg iconQuote"></span></button>
+  <button type="button"><span class="icon-bg iconUnorderedList"></span></button>
+</div>
+<textarea aria-label="Your answer" rows="3" cols="40"></textarea>
+</html>

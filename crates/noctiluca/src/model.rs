@@ -64,6 +64,10 @@ const SNAPSHOT_OVERFLOW_CLIP_MARGIN: usize = 16;
 /// `float`'s place in [`SNAPSHOT_STYLES`](crate::cdp::SNAPSHOT_STYLES).
 /// A snapshot saved before it was read has no such style: no float.
 const SNAPSHOT_FLOAT: usize = 17;
+/// `background-position`'s and `background-size`'s places: a snapshot
+/// saved before they were read has neither, and no sprite.
+const SNAPSHOT_BACKGROUND_POSITION: usize = 18;
+const SNAPSHOT_BACKGROUND_SIZE: usize = 19;
 /// The most floats a page's text is run beside.
 const MAX_FLOATS: usize = 200;
 
@@ -508,8 +512,19 @@ pub struct Media {
     /// carries its frames.
     pub picture: Option<rich_intuituive::Picture>,
     /// Whether a source figure caption supplies the complete normalized alt.
-    /// Reader view always retains the original alternative text.
+    /// Reader view then reads the caption only, once.
     pub captioned: bool,
+    /// A credit its figure draws apart from it (an agency's name over the
+    /// picture's corner) that its alt text repeated, taken off the alt
+    /// text; empty when none. Reader mode reads it dimmed after the
+    /// caption, not as a paragraph of its own.
+    pub credit: String,
+    /// Its figure has a caption the page shows.
+    pub figure_caption: bool,
+    /// Its picture is Chrome's pixels of its box (no file of it was
+    /// read): they hold what the page draws over it too (a video's
+    /// duration over a thumbnail). The tab sets it.
+    pub captured: bool,
     /// A video's or an audio's playback, read from the element.
     pub playback: Option<crate::engine::Playback>,
     /// A video's poster picture's address, cleaned; empty when it has
@@ -2236,7 +2251,29 @@ fn background_picture(dom: &Dom, i: usize) -> Option<String> {
         .descendants(i)
         .into_iter()
         .any(|d| dom.kind[d] == 3 && dom.layout[d].is_some() && !dom.value[d].trim().is_empty());
-    (!has_text).then_some(url)
+    if has_text {
+        return None;
+    }
+    // A sprite sheet (a site's logo and icons in one file, the box shows
+    // a region of it): the file drawn whole is a strip of every icon.
+    // No source then: Chrome's own pixels of the box are taken.
+    Some(if sprite(dom, i) { String::new() } else { url })
+}
+
+/// Whether box `i`'s background picture is a region of a larger one: it
+/// is placed at an offset (`background-position` with a length or a
+/// percentage other than zero), and not scaled to the box (`cover`,
+/// `contain`).
+fn sprite(dom: &Dom, i: usize) -> bool {
+    let position = dom.style(i, SNAPSHOT_BACKGROUND_POSITION);
+    let size = dom.style(i, SNAPSHOT_BACKGROUND_SIZE);
+    if matches!(size.trim(), "cover" | "contain") {
+        return false;
+    }
+    position.split([' ', ',']).any(|part| {
+        let number = part.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%');
+        number.parse::<f64>().is_ok_and(|n| n != 0.0)
+    })
 }
 
 /// An inline `<svg>`'s content: a hash of its subtree (element names,
@@ -2279,6 +2316,86 @@ fn svg_content(dom: &Dom, svg: usize) -> (u64, String, String) {
         }
     }
     (hasher.finish(), clean(&words.join(" ")), title)
+}
+
+/// A picture's alt text without a credit its figure draws apart from it
+/// (an agency's name laid over the picture's corner) and the alt text
+/// repeats first or last: "Agency Women in the crowd…" reads "Women in the
+/// crowd…", and the credit is read once, where the page puts it. Only text
+/// of the same figure (up to three ancestors) that is not its caption, and
+/// only whole words at either end.
+fn without_credit(dom: &Dom, i: usize, alt: String) -> (String, String) {
+    let mut at = i;
+    for _ in 0..3 {
+        let Some(parent) = usize::try_from(dom.parent[at])
+            .ok()
+            .filter(|&p| p < dom.name.len())
+        else {
+            return (alt, String::new());
+        };
+        if dom.name[parent] == "FIGURE" {
+            let captions: Vec<usize> = dom
+                .descendants(parent)
+                .into_iter()
+                .filter(|&d| dom.name[d] == "FIGCAPTION")
+                .flat_map(|d| dom.descendants(d))
+                .collect();
+            for t in dom.descendants(parent) {
+                if dom.kind[t] != 3 || !dom.shows(t) || dom.concealed[t] || captions.contains(&t) {
+                    continue;
+                }
+                let Some(credit) = dom.text[t].as_deref().map(clean) else {
+                    continue;
+                };
+                if credit.is_empty() || credit.chars().count() * 2 > alt.chars().count() {
+                    continue;
+                }
+                if let Some(rest) = alt.strip_prefix(credit.as_str())
+                    && rest.starts_with(' ')
+                {
+                    return (rest.trim_start().to_string(), credit);
+                }
+                if let Some(rest) = alt.strip_suffix(credit.as_str())
+                    && rest.ends_with(' ')
+                {
+                    return (rest.trim_end().to_string(), credit);
+                }
+            }
+            return (alt, String::new());
+        }
+        at = parent;
+    }
+    (alt, String::new())
+}
+
+/// Whether the figure a picture is in (up to three ancestors) has a
+/// caption the page shows, with words in it.
+fn figure_caption(dom: &Dom, i: usize) -> bool {
+    let mut at = i;
+    for _ in 0..3 {
+        let Some(parent) = usize::try_from(dom.parent[at])
+            .ok()
+            .filter(|&p| p < dom.name.len())
+        else {
+            return false;
+        };
+        if dom.name[parent] == "FIGURE" {
+            return dom
+                .descendants(parent)
+                .into_iter()
+                .filter(|&d| dom.name[d] == "FIGCAPTION" && dom.shows(d) && !dom.concealed[d])
+                .any(|d| {
+                    dom.descendants(d).into_iter().any(|t| {
+                        dom.kind[t] == 3
+                            && dom.shows(t)
+                            && !dom.concealed[t]
+                            && dom.text[t].as_deref().is_some_and(|x| !x.trim().is_empty())
+                    })
+                });
+        }
+        at = parent;
+    }
+    false
 }
 
 /// Whether a source figure caption (up to three ancestors) supplies all
@@ -2757,6 +2874,11 @@ impl Walker<'_> {
             }
             return;
         }
+        // A text box's placeholder the page draws itself, over the box
+        // (a rich editor's "Send a message"): the box's face says it.
+        if placeholder_of_sibling_box(dom, i) {
+            return;
+        }
         let backend = dom.backend[i];
         let laid_out = dom.layout[i].is_some();
         // Media regions.
@@ -3224,6 +3346,7 @@ impl Walker<'_> {
         } else {
             alt
         };
+        let (alt, credit) = without_credit(dom, i, alt);
         let src = dom
             .source
             .get(&i)
@@ -3232,6 +3355,7 @@ impl Walker<'_> {
             .or_else(|| dom.attr(i, "src").filter(|s| !s.trim().is_empty()))
             .map(str::to_string)
             .or_else(|| background_picture(dom, i))
+            .filter(|s| !s.is_empty())
             .map(|s| clean(&crate::url::resolve(&dom.url, &s)))
             .unwrap_or_default();
         let poster = dom
@@ -3273,6 +3397,9 @@ impl Walker<'_> {
             still: None,
             picture: None,
             captioned: captioned(dom, i, &alt),
+            figure_caption: figure_caption(dom, i),
+            captured: false,
+            credit: truncate(&credit, 200),
             playback: None,
             poster: truncate(&poster, 2000),
             controls,
@@ -3800,6 +3927,9 @@ impl Walker<'_> {
         } else {
             (name, None)
         };
+        let glyph = glyph
+            .map(str::to_string)
+            .or_else(|| button_face(dom, i, &name, icon_only));
         let options = if dom.name[i] == "SELECT" {
             dom.descendants(i)
                 .into_iter()
@@ -3935,7 +4065,7 @@ impl Walker<'_> {
             rect: dom.rect(i).unwrap_or_default(),
             from_ax: ax.is_some(),
             icon_only,
-            glyph: glyph.map(str::to_string),
+            glyph,
             hover_only: false,
             revision: 0,
             state_revision: 0,
@@ -4087,6 +4217,13 @@ impl Walker<'_> {
                 }
             })
             .collect();
+        // Whether the cell has words of its own beside its controls: a
+        // button among them flows with them.
+        let in_text = self.runs.iter().any(|r| !r.text.trim().is_empty())
+            || made.iter().any(|b| {
+                matches!(b.kind, BlockKind::Paragraph)
+                    && b.runs.iter().any(|r| !r.text.trim().is_empty())
+            });
         for (index, block) in made.into_iter().enumerate() {
             let original = self
                 .source
@@ -4097,7 +4234,69 @@ impl Walker<'_> {
                 .source
                 .as_ref()
                 .and_then(|_| self.dom.backend.iter().position(|&n| n == block.node));
+            // A button that only holds a small picture (a chat's badge, an
+            // emote card) is that picture in the line, as a link's picture
+            // is: drawn where pictures are, its alt text standing in where
+            // not. Not its long alt text in brackets mid-line.
+            let mut button_pic = match block.kind {
+                BlockKind::Control(index) => self.page.controls[index]
+                    .icon_only
+                    .then(|| self.dom.backend.iter().position(|&n| n == block.node))
+                    .flatten()
+                    .and_then(|i| button_picture(self.dom, i)),
+                _ => None,
+            };
             match block.kind {
+                BlockKind::Control(index) if button_pic.is_some() => {
+                    let picture = button_pic.take().expect("matched as some");
+                    runs.push(Run {
+                        text: picture.alt.clone(),
+                        picture: Some(picture),
+                        control: Some(index),
+                        ..Run::default()
+                    });
+                    runs.push(Run::plain(" "));
+                }
+                // A button among words of the same line (a chat author's
+                // name) reads as its words, in the page's colour for
+                // them, still a control for hints: not a bracketed face.
+                BlockKind::Control(index)
+                    if in_text
+                        && self.page.controls[index].role == Role::Button
+                        && !self
+                            .dom
+                            .backend
+                            .iter()
+                            .position(|&n| n == block.node)
+                            .is_some_and(|i| form_button(self.dom, i))
+                        && !self.page.controls[index].icon_only
+                        && !self.page.controls[index].name.is_empty() =>
+                {
+                    let style = self
+                        .dom
+                        .backend
+                        .iter()
+                        .position(|&n| n == block.node)
+                        .and_then(|i| first_text(self.dom, i));
+                    let (bold, color) = style
+                        .map(|t| {
+                            let weight = self.dom.style(t, 4).parse::<u32>().unwrap_or(400);
+                            let color = self.dom.style(t, 2);
+                            (
+                                weight >= 600,
+                                (!color.is_empty()).then(|| truncate(&clean(color), 64)),
+                            )
+                        })
+                        .unwrap_or((false, None));
+                    runs.push(Run {
+                        text: self.page.controls[index].name.clone(),
+                        control: Some(index),
+                        bold,
+                        color,
+                        ..Run::default()
+                    });
+                    runs.push(Run::plain(" "));
+                }
                 BlockKind::Control(index) => runs.push(Run {
                     text: format!("[{}] ", self.page.controls[index].name),
                     control: Some(index),
@@ -4417,6 +4616,178 @@ fn editor_box(dom: &Dom, i: usize) -> Option<Rect> {
     None
 }
 
+/// The most cells a button's face takes from a name it does not show
+/// (its `aria-label`): longer, it is cut with `…`.
+const FACE_NAME_CELLS: usize = 16;
+
+/// A button's face when it is not its name: the words it shows, where
+/// its name is an `aria-label` that says more ("Sections" for "Open
+/// Sections menu dropdown", "Sign In" for "Sign in dialog..."); for an
+/// icon-only button, the words it keeps for screen readers when they
+/// are shorter ("Theme"), else its name cut to [`FACE_NAME_CELLS`]. Its
+/// name stays its name, in hints and lists.
+fn button_face(dom: &Dom, i: usize, name: &str, icon_only: bool) -> Option<String> {
+    if dom.attr(i, "aria-label").is_none_or(|a| clean(a) != name) || name.is_empty() {
+        return None;
+    }
+    let shown = || {
+        let words: Vec<String> = dom
+            .descendants(i)
+            .into_iter()
+            .filter(|&t| {
+                dom.kind[t] == 3 && dom.layout[t].is_some() && dom.shows(t) && !dom.concealed[t]
+            })
+            .filter_map(|t| dom.text[t].as_deref().map(clean_inline))
+            .filter(|t| !t.trim().is_empty())
+            .collect();
+        clean(&words.join(" "))
+    };
+    // Words, not a letter or a symbol standing for an icon (`P`, `☰`).
+    let words = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() >= 3;
+    if !icon_only {
+        let shown = shown();
+        return (words(&shown) && shown != name && shown.chars().count() < name.chars().count())
+            .then_some(shown);
+    }
+    let kept = clean(&dom.raw_text(i));
+    if words(&kept) && kept.chars().count() < name.chars().count() {
+        return Some(truncate(&kept, FACE_NAME_CELLS));
+    }
+    (name.chars().count() > FACE_NAME_CELLS).then(|| {
+        let mut cut: String = name.chars().take(FACE_NAME_CELLS - 1).collect();
+        cut = cut.trim_end().to_string();
+        cut.push('…');
+        cut
+    })
+}
+
+/// Whether `i` is a form's button (an `<input>` button, or a `<button>`
+/// in a form): drawn as a button, never as words among words.
+fn form_button(dom: &Dom, i: usize) -> bool {
+    if dom.name[i] == "INPUT" {
+        return true;
+    }
+    if dom.name[i] != "BUTTON" {
+        return false;
+    }
+    let mut at = dom.parent[i];
+    while let Ok(p) = usize::try_from(at) {
+        if p >= dom.name.len() {
+            break;
+        }
+        if dom.name[p] == "FORM" {
+            return true;
+        }
+        at = dom.parent[p];
+    }
+    false
+}
+
+/// The first text node under `i` the page shows: whose colour and weight
+/// its words are drawn in.
+fn first_text(dom: &Dom, i: usize) -> Option<usize> {
+    dom.descendants(i).into_iter().find(|&t| {
+        dom.kind[t] == 3
+            && dom.shows(t)
+            && !dom.concealed[t]
+            && dom.text[t].as_deref().is_some_and(|x| !x.trim().is_empty())
+    })
+}
+
+/// Whether element `i` is a placeholder a page draws over a text box
+/// beside it: its words are the box's name (its `aria-label` or
+/// `placeholder`), and its box lies over the text box's (a sibling).
+fn placeholder_of_sibling_box(dom: &Dom, i: usize) -> bool {
+    let Some(parent) = usize::try_from(dom.parent[i])
+        .ok()
+        .filter(|&p| p < dom.name.len())
+    else {
+        return false;
+    };
+    let Some(rect) = dom.rect(i) else {
+        return false;
+    };
+    let words = clean(&dom.raw_text(i));
+    if words.is_empty() || words.chars().count() > 80 {
+        return false;
+    }
+    dom.children[parent].iter().any(|&s| {
+        if s == i || dom.kind[s] != 1 {
+            return false;
+        }
+        let typed = dom.name[s] == "INPUT"
+            && matches!(
+                dom.attr(s, "type")
+                    .unwrap_or("text")
+                    .to_ascii_lowercase()
+                    .as_str(),
+                "text" | "search" | "email" | "url" | "tel" | "password" | "number" | ""
+            );
+        let text_box = typed
+            || dom.name[s] == "TEXTAREA"
+            || dom
+                .attr(s, "role")
+                .is_some_and(|r| r.eq_ignore_ascii_case("textbox"))
+            || dom
+                .attr(s, "contenteditable")
+                .is_some_and(|v| v.is_empty() || v.eq_ignore_ascii_case("true"));
+        if !text_box {
+            return false;
+        }
+        let named = ["aria-label", "placeholder"]
+            .iter()
+            .filter_map(|a| dom.attr(s, a))
+            .any(|name| clean(name) == words);
+        let over = dom.rect(s).is_some_and(|b| {
+            rect.x < b.right() && b.x < rect.right() && rect.y < b.bottom() && b.y < rect.bottom()
+        });
+        named && over
+    })
+}
+
+/// The one small picture an icon-only button `i` holds and shows (at
+/// most [`BUTTON_PICTURE_PX`] each way, with a source), if that is all it
+/// shows.
+fn button_picture(dom: &Dom, i: usize) -> Option<Picture> {
+    let mut found = None;
+    for d in dom.descendants(i) {
+        if !matches!(dom.name[d].as_str(), "IMG" | "SVG" | "CANVAS" | "VIDEO") {
+            continue;
+        }
+        if !dom.shows(d) || dom.concealed[d] {
+            continue;
+        }
+        if found.is_some() || dom.name[d] != "IMG" {
+            return None;
+        }
+        found = Some(d);
+    }
+    let d = found?;
+    let rect = dom.rect(d)?;
+    if rect.width > BUTTON_PICTURE_PX || rect.height > BUTTON_PICTURE_PX || rect.width < 1.0 {
+        return None;
+    }
+    let src = dom
+        .source
+        .get(&d)
+        .map(String::as_str)
+        .or_else(|| dom.attr(d, "src"))
+        .filter(|s| !s.trim().is_empty())?;
+    let alt = clean_inline(dom.attr(d, "alt").unwrap_or_default());
+    let alt = truncate(alt.trim(), 200);
+    Some(Picture {
+        src: truncate(&clean(&crate::url::resolve(&dom.url, src)), 2000),
+        decorative: crate::adapt::is_decorative(rect.width, rect.height, alt.is_empty()),
+        alt,
+        width: rect.width,
+        height: rect.height,
+    })
+}
+
+/// The largest picture, in CSS pixels each way, an icon-only button can
+/// hold and still be read as that picture in a line ([`button_picture`]).
+const BUTTON_PICTURE_PX: f64 = 40.0;
+
 fn shows_text(dom: &Dom, i: usize) -> bool {
     dom.descendants(i).into_iter().any(|d| {
         dom.kind[d] == 3
@@ -4467,6 +4838,23 @@ const GLYPHS: &[(&[&str], &str)] = &[
     (&["copy"], "⧉"),
     (&["link"], "🔗"),
     (&["bookmark", "save"], "🔖"),
+    // A text editor's toolbar.
+    (&["bold", "strong"], "B"),
+    (&["italic", "emphasis"], "I"),
+    (&["strikethrough", "strike"], "S"),
+    (&["header", "heading", "title"], "H"),
+    (&["quote", "blockquote"], "❝"),
+    (&["code"], "`"),
+    (&["codeblock", "snippet"], "▤"),
+    (&["horizontalrule", "rule", "divider"], "—"),
+    (&["image", "picture", "photo"], "▣"),
+    (
+        &["list", "bullet", "bullets", "orderedlist", "unorderedlist"],
+        "☰",
+    ),
+    (&["table"], "▦"),
+    (&["undo"], "↶"),
+    (&["redo"], "↷"),
 ];
 
 /// The glyph of an icon word, if it is one.
