@@ -3136,6 +3136,14 @@ fn project_part(
         let last = first + rows as f64 - 1.0;
         let (moved, to) = if text < first {
             (n, text * ch)
+        } else if text == last && rows == 2 && first < last {
+            // A two-row picture with the line Chrome centred beside it
+            // rounded to its second row: the picture starts on the
+            // line's row, as one whose line rounded to its first does.
+            // (Its first row alone, above the line, read as a picture
+            // over nothing: a chapter's thumbnail a row under its text
+            // once the rows were packed.)
+            (n, text * ch)
         } else if text > last && rows == 1 {
             (m, last * ch)
         } else {

@@ -4501,3 +4501,60 @@ fn a_buttons_face_says_what_it_shows_and_a_long_name_is_cut() {
     assert!(names.contains(&"Open Sections menu dropdown"), "{names:?}");
     assert!(names.contains(&"Bold"), "{names:?}");
 }
+
+#[test]
+fn a_two_row_thumbnail_starts_on_the_row_of_the_line_beside_it() {
+    // A chapter's 52 by 28 thumbnail with its line centred beside it: the
+    // thumbnail's top (274 px, row 15.2) and the line's (281 px, row
+    // 15.6) round to two rows, and the thumbnail drew a row under its
+    // text. Whatever the offset, the line is on the thumbnail's first row.
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    for offset in [0.0, 221.0, 3.0, 9.0] {
+        let mut p = PageBuilder::new(
+            "file:///noctiluca/fixtures/chapter-row.html",
+            "Chapters",
+            960.0,
+            900.0,
+        );
+        let body = p.body();
+        let above = p.element(
+            body,
+            "P",
+            &[],
+            &[],
+            Some(Rect::new(528.0, 234.0 + offset, 30.0, 14.0)),
+        );
+        p.text(above, "4K", Rect::new(528.0, 234.0 + offset, 14.0, 14.0));
+        p.image(
+            body,
+            "thumb.png",
+            "",
+            Rect::new(532.0, 274.0 + offset, 52.0, 28.0),
+        );
+        let line = p.element(
+            body,
+            "P",
+            &[],
+            &[],
+            Some(Rect::new(596.0, 281.0 + offset, 94.0, 14.0)),
+        );
+        p.text(
+            line,
+            "Matching chapter",
+            Rect::new(596.0, 281.0 + offset, 94.0, 14.0),
+        );
+        let page = build(&p.snapshot(), &mut Revisions::new());
+        let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+            .iter()
+            .map(Line::plain)
+            .collect();
+        let text = lines.join("\n");
+        let at = lines
+            .iter()
+            .position(|l| l.contains("Matching chapter"))
+            .unwrap();
+        let first = lines.iter().position(|l| l.contains('░')).unwrap();
+        assert_eq!(at, first, "{offset}: {text}");
+    }
+}
