@@ -55,6 +55,15 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   float, and text and lists wrap beside it. Fixture `float-list.html` and
   a test.
 
+### Noctiluca: bars' pictures, small icons, diffs, cards and lists (0.1.2)
+
+- **A sticky or fixed bar keeps its pictures.** A picture's pixels were
+  taken where the page was read, but Chrome paints a sticky header or a
+  fixed bar where the screen is now: scrolled, what was under the icon's
+  old place was the page's ground, one flat colour, so the header's logo
+  and icons were lost. A picture in a fixed or sticky layer is now taken
+  where its layer is painted at Chrome's scroll. A test in the tab.
+
 ## 0.1.1 — published 2026-12-22
 
 Published from `main` at `0865a1fd` (#1038's merge) by one `release.yml`
