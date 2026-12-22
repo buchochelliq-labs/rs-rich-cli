@@ -1,16 +1,12 @@
 # Roadmap
 
 What each release delivered, and where this goes next: the
-[plan to 1.0.0](plans/1.0.0.md), after 0.1.0 (published 2026-12-09), the
-API review of
-[stage 3](plans/1.0.0.md#stage-3-api-review-and-stability-tooling-010)
-(tracked in
-[#968](https://github.com/buchochelliq-labs/rs-rich-cli/issues/968)). Next:
-0.1.1, [the overhaul of Noctiluca and Cornacai](plans/1.0.0.md#the-flagship-apps-overhaul-011)
-(about 6 January 2027); 0.1.2,
+[plan to 1.0.0](plans/1.0.0.md), after 0.1.1 (published 2026-12-22),
+[the overhaul of Noctiluca and Cornacai](plans/1.0.0.md#the-flagship-apps-overhaul-011),
+which followed 0.1.0's API review. Next: 0.1.2,
 [stage 4](plans/1.0.0.md#stage-4-hardening-01x)'s hardening (about 13
-January); `1.0.0-rc.1` (about 20 January); and 1.0.0 (about 3 February
-2027). The maintainer moved these dates on 2026-12-20, from an rc about
+January 2027); `1.0.0-rc.1` (about 20 January); and 1.0.0 (about 3
+February 2027). The maintainer moved these dates on 2026-12-20, from an rc about
 23 December and 1.0.0 about 6 January, to overhaul the two flagship apps
 built on intuiTUIve before 1.0.
 Ordered by what unblocks people, not by what is most interesting to build.
@@ -225,6 +221,19 @@ and #499). Delivered:
   and `capture` commands;
 - Atkinson dithering, OKLab distance, Sixel/GIF colour modes, alpha backgrounds
   (#498) and `--theme-file` (#499).
+
+## 0.1.1 — the overhaul of Noctiluca and Cornacai (published 2026-12-22)
+
+[The flagship apps' overhaul](plans/1.0.0.md#the-flagship-apps-overhaul-011),
+which the maintainer put before 1.0 on 2026-12-20: Tide, intuiTUIve's
+design language and default theme (#1019); both apps on the theme system
+(#1024); Noctiluca's render faults fixed against real sites (#1018,
+#1020 to #1022, #1025 to #1027, #1029, #1033, #1037, #1038); Cornacai's
+audit (#1017). Compatible with 0.1.0; rendered output of the core is
+unchanged (see the [release notes](releases/0.1.1.md)). Noctiluca's
+real-site checklist was walked, from a cloud machine and on the
+maintainer's own; the Cornacai run with a real agent was not recorded and
+is carried to 0.1.2, with the faults still seen on real sites.
 
 ## 0.1.0 — the API review (published 2026-12-09)
 

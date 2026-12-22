@@ -3,7 +3,35 @@
 Status: handoff note, updated when a session ends mid-round. The loop and its
 rules are in [the demo gaps](intuituive-demo-gaps.md).
 
-## Where things stand (2026-12-21)
+## Where things stand (2026-12-22)
+
+- **0.1.1 is published** (21 crates and `rs-rich` 0.1.1 on PyPI from
+  `main` at `0865a1fd`, #1038's merge, `release-0.1.1`, by run 116 on
+  rab v2.4.5, 23:52 on 2026-12-21 to 02:43 on 2026-12-22; see the
+  [0.1.1 release notes](../releases/0.1.1.md#publication)). Two earlier
+  runs published nothing: the first tag's (on `ca1e1f7e`) stopped in its
+  `semver` job, which did not install libdav1d and ALSA (#1036), and a
+  re-run was cancelled during the builds to take #1038 (a slowdown on very
+  long pages from #1033). The tags were then moved to `0865a1fd`.
+  `api/semver-breaks.toml` has no entries to remove.
+- **Checks:** Noctiluca's real-site checklist was walked, from a cloud
+  machine and on the maintainer's own; the own-machine walk found
+  YouTube's video very pixelated. The Cornacai run with a real agent was
+  not recorded. On Windows, a clone inside OneDrive (Files On-Demand)
+  failed to build with "the cloud operation timed out" errors; the
+  [Cornacai guide](../guide/cornacai.md#install-and-start) says to clone
+  outside it.
+- **Carried to 0.1.2:** the Cornacai run with a real agent, and 0.1.1's
+  [known limits](../releases/0.1.1.md#known-limits) (YouTube's pixelated
+  video among them).
+- **Next:** 0.1.1's line in `docs-versions.toml` (added with these notes,
+  filled in by the commit that opens the next versions), the date of the
+  fuzz clock in [the fuzzing design](fuzzing.md#the-four-week-clock) once
+  a night is clean, and the commit that opens 0.1.2 (stage 4's
+  hardening, about 13 January 2027). Then `1.0.0-rc.1` about 20 January
+  and 1.0.0 about 3 February 2027.
+
+## Where things stood (2026-12-21)
 
 - **0.1.1 is in release.** Every item of
   [the overhaul](../plans/1.0.0.md#the-flagship-apps-overhaul-011) is

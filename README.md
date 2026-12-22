@@ -55,7 +55,7 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 
 ## New in 0.1.1
 
-To be published, planned about 6 January 2027
+Published on 2026-12-22
 ([release notes](docs/releases/0.1.1.md)): the overhaul of Noctiluca and
 Cornacai, the flagship apps built on intuiTUIve. Compatible with 0.1.0.
 
@@ -189,11 +189,10 @@ why, is in [docs/ROADMAP.md](docs/ROADMAP.md); the tracking epic is
 ## Releases
 
 Each release has notes in [`docs/releases/`](docs/releases/) (the newest
-published one is [0.1.0](docs/releases/0.1.0.md)), and
+published one is [0.1.1](docs/releases/0.1.1.md)), and
 [`CHANGELOG.md`](CHANGELOG.md) lists every change. What comes next is in the
 [roadmap](docs/ROADMAP.md) and the [plan to 1.0.0](docs/plans/1.0.0.md):
-0.1.1, an overhaul of Noctiluca and Cornacai, then 0.1.2's hardening and
-the release candidate. The
+0.1.2, stage 4's hardening, then the release candidate. The
 manifest table above describes this checkout; crates.io is the source for
 published versions.
 
@@ -204,8 +203,8 @@ published versions.
 syntect, its bincode 1.x and a second `fancy-regex` from your build:
 
 ```toml
-rs-rich = { version = "0.1.0", default-features = false }
-rs-rich-ext = { version = "0.1.0", default-features = false }  # if you use it
+rs-rich = { version = "0.1.1", default-features = false }
+rs-rich-ext = { version = "0.1.1", default-features = false }  # if you use it
 ```
 
 ## The `rich` command

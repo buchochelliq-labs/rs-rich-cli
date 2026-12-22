@@ -53,9 +53,9 @@ topic and a widget index.
 ## New in 0.1.1
 
 ![Memo, intuiTUIve's elephant, in the cartoon look](assets/intuituive/mascot/memo-cartoon.svg){ .tui-mascot width="128" }
-0.1.1 ([release notes](releases/0.1.1.md)), to be published about
-6 January 2027, is the overhaul of Noctiluca and Cornacai, the flagship
-apps built on intuiTUIve. It is compatible with 0.1.0.
+0.1.1, published on 2026-12-22 ([release notes](releases/0.1.1.md)), is
+the overhaul of Noctiluca and Cornacai, the flagship apps built on
+intuiTUIve. It is compatible with 0.1.0.
 
 - **[Tide](guide/intuituive/design.md)**, intuiTUIve's design language and
   default theme: roles in place of colours, a selection bar, levels with
