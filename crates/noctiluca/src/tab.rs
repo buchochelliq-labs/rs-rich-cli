@@ -1872,7 +1872,8 @@ impl Worker<'_> {
             if shot {
                 // Where Chrome paints it, not where the projection
                 // draws it (a side column stacked under the page).
-                shots.push((key, state, media.painted_rect()));
+                let scroll = self.metrics.map_or(page.scroll_y, |m| m.scroll_y);
+                shots.push((key, state, painted_now(&page, media, scroll)));
                 continue;
             }
             if let Some((bytes, origin)) = bytes {
@@ -3205,17 +3206,49 @@ fn under_a_layer(page: &Page, scroll: f64, node: NodeId, rect: &Rect) -> bool {
         if layered && read.is_some_and(|r| within(&r)) {
             return false;
         }
-        let top = if layer.fixed {
-            layer.rect.y - page.scroll_y + scroll
-        } else {
-            layer.rect.y.max(scroll)
-        };
+        let top = layer_top(page, layer, scroll);
         let painted = Rect::new(layer.rect.x, top, layer.rect.width, layer.rect.height);
         painted.x < rect.right()
             && rect.x < painted.right()
             && painted.y < rect.bottom()
             && rect.y < painted.bottom()
     })
+}
+
+/// Where `layer`'s top is painted, in the document's pixels, with Chrome
+/// scrolled to `scroll`: a fixed layer keeps its place on screen; a
+/// sticky one keeps to the top of the screen once scrolled past (its
+/// containing block, which may end it sooner, is not known here).
+fn layer_top(page: &Page, layer: &crate::model::Layer, scroll: f64) -> f64 {
+    if layer.fixed {
+        layer.rect.y - page.scroll_y + scroll
+    } else {
+        layer.rect.y.max(scroll)
+    }
+}
+
+/// Where Chrome paints `media` with the page scrolled to `scroll`: a
+/// picture in a fixed or sticky layer (a top bar's logo and icons) moves
+/// with its layer, so its pixels are taken where the layer is painted
+/// now, not where the page was read. (Taken where it was read, scrolled,
+/// a sticky header's icons were the page's ground under them: one flat
+/// colour, so nothing, and the bar's pictures were lost.)
+fn painted_now(page: &Page, media: &Media, scroll: f64) -> Rect {
+    let rect = media.painted_rect();
+    let layer = page
+        .blocks
+        .iter()
+        .find(|b| matches!(b.kind, BlockKind::Media(i) if page.media[i].node == media.node))
+        .and_then(|b| b.stack.layer)
+        .and_then(|l| page.layers.get(l))
+        .filter(|l| l.place != crate::model::Place::Off);
+    match layer {
+        Some(layer) => {
+            let dy = layer_top(page, layer, scroll) - layer.rect.y;
+            Rect::new(rect.x, rect.y + dy, rect.width, rect.height)
+        }
+        None => rect,
+    }
 }
 
 /// The part of `rect` on the page, right of and below its origin, where
@@ -4321,6 +4354,57 @@ mod tests {
             .map(|m| m.picture.is_some())
             .collect();
         assert_eq!(shown, [false, true]);
+    }
+
+    #[test]
+    fn a_picture_in_a_sticky_or_fixed_bar_is_taken_where_the_bar_is_painted() {
+        // A sticky header's icon read at the top of the page, with Chrome
+        // scrolled 1500 px down since: the header is painted at 1500 now,
+        // and what is at the icon's old place is the page's ground (one
+        // flat colour, so no picture). Its pixels are taken at 1500 and
+        // its place in the bar; a fixed bar's likewise; a picture in the
+        // flow where it is.
+        use crate::testing::PageBuilder;
+        let mut builder = PageBuilder::new("https://example.test/bars", "bars", 400.0, 800.0);
+        let body = builder.body();
+        let mut pictures = Vec::new();
+        for (position, y) in [("sticky", 0.0), ("fixed", 700.0)] {
+            let bar = builder.element(
+                body,
+                "DIV",
+                &[],
+                &[("position", position)],
+                Some(Rect::new(0.0, y, 400.0, 48.0)),
+            );
+            builder.text(bar, "Bar", Rect::new(60.0, y + 14.0, 30.0, 17.0));
+            pictures.push(builder.image(
+                bar,
+                "https://example.test/icon.png",
+                "",
+                Rect::new(12.0, y + 12.0, 20.0, 20.0),
+            ));
+        }
+        builder.image(
+            body,
+            "https://example.test/photo.png",
+            "",
+            Rect::new(12.0, 200.0, 200.0, 100.0),
+        );
+        let page = crate::model::build(&builder.snapshot(), &mut Revisions::new());
+        assert_eq!(page.layers.len(), 2);
+        let tops: Vec<f64> = page
+            .media
+            .iter()
+            .map(|m| painted_now(&page, m, 1500.0).y)
+            .collect();
+        assert_eq!(tops, [1512.0, 2212.0, 200.0]);
+        // Not scrolled: each where it was read.
+        let tops: Vec<f64> = page
+            .media
+            .iter()
+            .map(|m| painted_now(&page, m, 0.0).y)
+            .collect();
+        assert_eq!(tops, [12.0, 712.0, 200.0]);
     }
 
     #[test]
