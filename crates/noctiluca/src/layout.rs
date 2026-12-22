@@ -1923,6 +1923,10 @@ fn cut_face(face: &str, width: usize) -> String {
 /// one row.
 const MIN_WHOLE_FACE: usize = 8;
 
+/// A tinted table cell's ground: its left and right in Chrome, and the
+/// tint as a rich style (`on rgb(…)`).
+type RowFill = (f64, f64, String);
+
 /// A box to place: where Chrome put it, and what it holds.
 struct Item {
     source: Option<usize>,
@@ -2016,8 +2020,7 @@ fn project_part(
     // The tinted cells of each table row (a diff's added and removed
     // lines): their columns in Chrome and the tint, filled in under the
     // row's text once it is placed.
-    let mut row_fills: HashMap<(crate::engine::NodeId, usize), Vec<(f64, f64, String)>> =
-        HashMap::new();
+    let mut row_fills: HashMap<(crate::engine::NodeId, usize), Vec<RowFill>> = HashMap::new();
     // The tops of the highest pinned and docked layers: each strip starts
     // at its first.
     let top_of = |place: Place| {
