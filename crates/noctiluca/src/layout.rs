@@ -2399,6 +2399,31 @@ fn project_part(
                                     }
                                 }
                             }
+                            // A cell the page tints (a diff's added or
+                            // removed line): its text on the tint.
+                            else if let Some(ground) = cell.ground {
+                                let ground = if adapt.on(Rule::PageColors) {
+                                    Some(crate::adapt::tint(ground, crate::adapt::background()))
+                                } else {
+                                    crate::adapt::raw_color(
+                                        &format!("rgb({},{},{})", ground[0], ground[1], ground[2]),
+                                        crate::adapt::background(),
+                                    )
+                                    .and_then(|c| crate::adapt::rgb_of(&c))
+                                    .map(|(r, g, b)| [r as u8, g as u8, b as u8])
+                                };
+                                for span in spans.iter_mut().filter(|s| {
+                                    s.picture.is_none()
+                                        && !s.style.contains(" on ")
+                                        && !s.style.starts_with("on ")
+                                }) {
+                                    if let Some([r, g, b]) = ground {
+                                        span.style = format!("{} on rgb({r},{g},{b})", span.style)
+                                            .trim()
+                                            .to_string();
+                                    }
+                                }
+                            }
                             if spans.iter().all(|s| s.text.trim().is_empty()) {
                                 continue;
                             }

@@ -16,6 +16,7 @@ on live pages and on hand-written fixtures.
 | Question-and-answer threads | The next answer and its vote column start under the last answer's comments, never on the same rows, whether the avatars drew or failed to load; each comment's avatar is beside its own comment; a code block's toolbar stays on its code. Done (`qa-thread.html`) |
 | Floated pictures | A picture floated left or right (a docs page's mascot) is a float: the text and lists after it run beside it, with no blank rows held open under it. Done (`float-list.html`) |
 | Bars' pictures | A sticky header's logo and icons are taken where the header is painted, so they are not lost once the page is scrolled; a small icon is its ink on the bar's colour, not a grey box, on the bar's row. Done (`small-icons.html`) |
+| Code hosts' diffs | Added and removed lines are on their green and red tints, translucent ones laid over the table's ground, darkened on a dark terminal. Done (`diff-table.html`) |
 
 ### Known limits in 0.1.2 so far
 
@@ -29,8 +30,6 @@ on live pages and on hand-written fixtures.
   link and heading underlines and table captions in block cells; an
   article's video with no poster; a video drawn pixelated on its watch
   page.
-- **Code hosts' diffs:** added and removed lines are not tinted (their
-  tints are translucent cell grounds, which table cells do not carry).
 - **Card titles:** a card whose title row puts its badges at the right can
   draw the badges a row above the title.
 - **Lists:** items Chrome sets 24 px apart can have a blank row between

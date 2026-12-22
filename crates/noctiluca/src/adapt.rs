@@ -668,6 +668,33 @@ pub fn raw_color(css: &str, background: Background) -> Option<String> {
     ))
 }
 
+/// The least chroma (OKLab) a [tint] is drawn with.
+const TINT_CHROMA: f64 = 0.06;
+
+/// A tint the page paints under a cell (a diff's added or removed line)
+/// for the terminal's `background`, by the [page colours](Rule::PageColors)
+/// rule: its hue and chroma kept, its lightness (OKLab) put on the
+/// terminal's side, a dark tint on a dark terminal, a pale one on a light
+/// one, so the terminal's own text reads on it. A pale green on a white
+/// page is a dark green on black; a dark page's dark red stays dark.
+pub fn tint(rgb: [u8; 3], background: Background) -> [u8; 3] {
+    let (l, a, b) = oklab(f64::from(rgb[0]), f64::from(rgb[1]), f64::from(rgb[2]));
+    let l = match background {
+        Background::Dark => l.min(1.0 - l).clamp(0.28, 0.34),
+        Background::Light => l.max(1.0 - l).clamp(0.88, 0.94),
+    };
+    // A pale tint's little colour, at the other lightness, would be grey:
+    // its hue is given chroma enough to show.
+    let chroma = a.hypot(b);
+    let (a, b) = if chroma > 0.005 && chroma < TINT_CHROMA {
+        (a * TINT_CHROMA / chroma, b * TINT_CHROMA / chroma)
+    } else {
+        (a, b)
+    };
+    let (r, g, bb) = from_oklab(l, a, b);
+    [r, g, bb].map(|c| c.round().clamp(0.0, 255.0) as u8)
+}
+
 /// The background drawn behind the projected page with the page colours
 /// rule off: white on a light terminal, so the page reads as designed;
 /// black on a dark one, under its inverted colours. A rich style.
@@ -911,5 +938,17 @@ mod tests {
             (MAX_PICTURE_ROWS, 25)
         );
         assert_eq!(picture_cells(rect, 50, 18.0, Adapt::none(), 200), (28, 50));
+    }
+
+    #[test]
+    fn a_tint_is_put_on_the_terminals_side_with_its_hue() {
+        // A light page's pale green, and a dark page's dark red.
+        let green = tint([221, 255, 221], Background::Dark);
+        assert!(
+            green[1] > green[0] && green[1] > green[2] && green[1] < 90,
+            "{green:?}"
+        );
+        let red = tint([40, 18, 20], Background::Light);
+        assert!(red[0] > red[1] && red[1] > 180, "{red:?}");
     }
 }

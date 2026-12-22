@@ -315,6 +315,7 @@ fn a_tables_rows_keep_their_order_among_blocks_on_the_same_terminal_row() {
                 runs: vec![Run::plain(format!("row{i:02}"))],
                 header: false,
                 rect: Rect::new(x, 4.0 * i as f64, 60.0, 4.0),
+                ground: None,
             }]
         })
         .collect();
@@ -4976,4 +4977,47 @@ fn a_bars_small_pictures_are_on_its_row_and_a_wrapped_icon_has_its_name() {
     let page = noctiluca::model::build(&snapshot_file(&path).unwrap(), &mut Revisions::new());
     let names: Vec<&str> = page.media.iter().map(|m| m.alt.as_str()).collect();
     assert_eq!(names, ["Lumen", "Account", "", "Pin"]);
+}
+
+#[test]
+fn a_diffs_added_and_removed_lines_keep_their_tints() {
+    // tests/fixtures/diff-table.html: the removed line's cells are pale
+    // red, the added line's pale green. Their text is drawn on the tint,
+    // put on the terminal's side (dark on a dark terminal), its hue kept;
+    // a context line has none.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/diff-table.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let projected =
+        noctiluca::__private::layout::project_source(&source, 80, (8.0, 18.0), &Marks::default());
+    let style_of = |text: &str| {
+        projected
+            .lines
+            .iter()
+            .flat_map(|l| &l.spans)
+            .find(|s| s.text.contains(text))
+            .map(|s| s.style.clone())
+            .unwrap_or_else(|| panic!("{text}"))
+    };
+    let ground = |style: String| -> Option<[u8; 3]> {
+        let rgb = style
+            .split("on rgb(")
+            .nth(1)?
+            .strip_suffix(')')?
+            .to_string();
+        let parts: Vec<u8> = rgb
+            .split(',')
+            .filter_map(|p| p.trim().parse().ok())
+            .collect();
+        Some([parts[0], parts[1], parts[2]])
+    };
+    let added = ground(style_of("shine")).expect("the added line's tint");
+    let removed = ground(style_of("dim")).expect("the removed line's tint");
+    assert!(added[1] > added[0] && added[1] > added[2], "{added:?}");
+    assert!(
+        removed[0] > removed[1] && removed[0] > removed[2],
+        "{removed:?}"
+    );
+    assert_eq!(ground(style_of("glow")), None);
 }

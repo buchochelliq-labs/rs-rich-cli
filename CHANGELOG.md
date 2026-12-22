@@ -106,6 +106,15 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   top bar sits on the bar's row and moves along after an icon button's
   face, not onto a row of its own under the bar. Fixture
   `small-icons.html` and tests.
+- **A diff's added and removed lines keep their tints.** Code hosts tint
+  a diff's lines with backgrounds on its table cells (translucent ones on
+  dark pages), and table cells carried no background: the lines were
+  plain. A cell now has a ground where its own background or its row's
+  differs from the table's, translucent ones laid over what is under the
+  table, and its text is drawn on that tint, its hue kept and its
+  lightness put on the terminal's side (a pale green on a white page is a
+  dark green on a dark terminal). Tests on `diff-table.html` and a dark
+  page's translucent tints.
 
 ## 0.1.1 — published 2026-12-22
 
