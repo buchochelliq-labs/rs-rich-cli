@@ -15,13 +15,14 @@ on live pages and on hand-written fixtures.
 |---|---|
 | Question-and-answer threads | The next answer and its vote column start under the last answer's comments, never on the same rows, whether the avatars drew or failed to load; each comment's avatar is beside its own comment; a code block's toolbar stays on its code. Done (`qa-thread.html`) |
 | Floated pictures | A picture floated left or right (a docs page's mascot) is a float: the text and lists after it run beside it, with no blank rows held open under it. Done (`float-list.html`) |
+| Bars' pictures | A sticky header's logo and icons are taken where the header is painted, so they are not lost once the page is scrolled; a small icon is its ink on the bar's colour, not a grey box, on the bar's row. Done (`small-icons.html`) |
 
 ### Known limits in 0.1.2 so far
 
-- **Small pictures in cells:** an icon or logo a few cells wide is the
-  average of its pixels in half blocks, a grey box on a dark bar; a
-  drawing in a sticky header can be lost. Kitty, iTerm2 and Sixel draw
-  them.
+- **Small pictures in cells:** an icon of a thin stroke two cells wide
+  is a partial block in its ink, not its shape: too few pixels to draw
+  it. A small picture named only by text beside it reads as nothing more
+  than its mark. Kitty, iTerm2 and Sixel draw them.
 - **Still as in 0.1.1:** a guide label at column 0 while its siblings are
   indented, and a "4K" badge on a row of its own, on a video site (not
   reached here: a bot check); a sticky ad slot over a picture's capture;

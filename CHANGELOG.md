@@ -63,6 +63,19 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   old place was the page's ground, one flat colour, so the header's logo
   and icons were lost. A picture in a fixed or sticky layer is now taken
   where its layer is painted at Chrome's scroll. A test in the tab.
+- **A small icon is drawn in its own colours, not as a grey box.** In
+  cells, an icon or logo of a few cells (at most six across and two
+  down) was the mean of its pixels: thin white strokes on a dark bar came
+  out a grey or pale box. Such a picture is now split into its ground
+  (the colour round its edge, the bar it sits on) and its ink, each of
+  its cells' pixels ink where half of it is (or as much as any is), so a
+  menu icon is a white mark on the bar's colour; a picture with no one
+  ground (a photograph, an emote) is drawn as before. An icon with no
+  name of its own takes the `aria-label` or `title` of the element that
+  wraps it alone (`<label aria-label="Menu">`). A one-row picture in a
+  top bar sits on the bar's row and moves along after an icon button's
+  face, not onto a row of its own under the bar. Fixture
+  `small-icons.html` and tests.
 
 ## 0.1.1 — published 2026-12-22
 

@@ -1610,6 +1610,50 @@ impl Dom {
     }
 }
 
+/// The name an icon with none of its own takes from the element that
+/// wraps it (`<label aria-label="Menu">` round a menu's three bars, a
+/// `<span title="Verified">` round a badge): the nearest of its three
+/// closest ancestors with an `aria-label` or a `title`, when nothing up to
+/// it has words of its own and it wraps no other picture, so the name is
+/// the icon's alone. A small picture is drawn as its name where pictures
+/// are cells and it would be a smear.
+fn wrapper_name(dom: &Dom, i: usize) -> Option<String> {
+    let rect = dom.rect(i)?;
+    if rect.width > crate::adapt::WORD_ICON_PX || rect.height > crate::adapt::WORD_ICON_PX {
+        return None;
+    }
+    let picture = |n: usize| {
+        dom.is_element(n)
+            && matches!(
+                dom.name[n].to_ascii_lowercase().as_str(),
+                "img" | "svg" | "canvas"
+            )
+    };
+    let inside: HashSet<usize> = dom.descendants(i).into_iter().collect();
+    let mut at = i;
+    for _ in 0..3 {
+        let parent = usize::try_from(*dom.parent.get(at)?).ok()?;
+        if !dom.raw_text(parent).trim().is_empty()
+            || dom
+                .descendants(parent)
+                .into_iter()
+                .any(|n| n != i && picture(n) && !inside.contains(&n))
+        {
+            return None;
+        }
+        let name = dom
+            .attr(parent, "aria-label")
+            .or_else(|| dom.attr(parent, "title"))
+            .map(clean)
+            .filter(|n| !n.is_empty() && !script_value(n));
+        if name.is_some() {
+            return name;
+        }
+        at = parent;
+    }
+    None
+}
+
 /// Whether a text alternative is a script's value rendered as text, not
 /// words: `alt="true"` from a boolean bound to the attribute (a video
 /// site's thumbnails), `undefined`, `null`, `NaN`, `[object Object]`. It
@@ -3655,6 +3699,11 @@ impl Walker<'_> {
             } else {
                 title
             }
+        } else {
+            alt
+        };
+        let alt = if alt.is_empty() && context.control.is_none() {
+            wrapper_name(dom, i).unwrap_or_default()
         } else {
             alt
         };

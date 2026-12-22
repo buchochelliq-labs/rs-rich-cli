@@ -3138,8 +3138,8 @@ fn project_part(
             }
         }
     }
-    // A bar's one-line items (a menu button, a logo's text, a search box,
-    // sign-in), each centred in the bar's height and as tall as it is,
+    // A bar's one-line items (a menu button, a logo's text or picture, a
+    // search box, sign-in), each centred in the bar's height and as tall as it is,
     // round to different rows by their tops. Those that cross the bar's
     // middle go on the row of the highest of them, so the bar keeps to
     // one row as Chrome draws it.
@@ -3156,10 +3156,15 @@ fn project_part(
             .filter(|&&(n, l, dy)| {
                 let item = &items[n];
                 let middle = bar.rect.y + bar.rect.height / 2.0 + dy;
+                // (A picture one row tall, an icon or a logo, is one of
+                // them: on a row of its own under the bar's text, it
+                // stood apart from the bar.)
                 l == layer
-                    && item.media.is_none()
+                    && item.media.is_none_or(|(_, rows, _)| rows == 1)
                     && item.log.is_none()
-                    && (item.one_line || item.wrap.is_some() && item.bottom - item.top <= 1.5 * ch)
+                    && (item.one_line
+                        || item.media.is_some()
+                        || item.wrap.is_some() && item.bottom - item.top <= 1.5 * ch)
                     && item.top <= middle
                     && middle <= item.bottom
             })
@@ -3548,11 +3553,13 @@ fn project_part(
     let on_a_line = |n: usize, item: &Item| {
         // A button's box is taller than its face's line.
         let tall = if one_row.contains(&n) { 2.0 } else { 1.5 };
+        // (A picture one row tall moves along too: an icon after a
+        // search button's face.)
         item.row.is_none()
-            && item.media.is_none()
+            && item.media.is_none_or(|(_, rows, _)| rows == 1)
             && item.log.is_none()
             && item.bottom - item.top <= tall * ch
-            && (item.one_line || item.wrap.is_some())
+            && (item.one_line || item.wrap.is_some() || item.media.is_some())
     };
     let drawn_len = |item: &Item| {
         item.lines

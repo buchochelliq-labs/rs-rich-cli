@@ -4948,3 +4948,32 @@ fn a_float_hanging_out_of_its_wrapper_keeps_what_follows_in_reading_order() {
         assert!(at("A glass chimney") < at("Read on for how"), "{joined}");
     }
 }
+
+#[test]
+fn a_bars_small_pictures_are_on_its_row_and_a_wrapped_icon_has_its_name() {
+    // tests/fixtures/small-icons.html: a sticky header of icon buttons,
+    // a logo, links, and two small pictures after the search button. The
+    // pictures (one row each) sit on the bar's row, moved along after the
+    // search button's face; before, the face pushed them onto a row of
+    // their own under the bar. The toolbar's pin icon, named only by the
+    // label wrapping it, takes the label's name.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("small-icons", columns);
+        let joined = lines.join("\n");
+        let bar = lines
+            .iter()
+            .position(|l| l.contains("Docs"))
+            .unwrap_or_else(|| panic!("{joined}"));
+        assert!(lines[bar].contains('░'), "{joined}");
+        assert!(lines[bar].find('░') > lines[bar].find("[🔍]"), "{joined}");
+        assert!(
+            !lines[..bar].iter().any(|l| l.contains('░')) && !lines[bar + 1].contains('░'),
+            "{joined}"
+        );
+    }
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/small-icons.json");
+    let page = noctiluca::model::build(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let names: Vec<&str> = page.media.iter().map(|m| m.alt.as_str()).collect();
+    assert_eq!(names, ["Lumen", "Account", "", "Pin"]);
+}
