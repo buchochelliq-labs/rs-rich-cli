@@ -242,7 +242,10 @@ appended for candidates.
 The full procedure lives in the **`release` skill** (`.claude/skills/release/`).
 In outline:
 
-1. `main` is green and `CHANGELOG.md` has content under `## [Unreleased]`.
+1. `main` is green and there is something to release: content under
+   `CHANGELOG.md`'s `## [Unreleased]`, or fragments under `changelog.d/`
+   (`python3 scripts/changelog.py collect` moves them there, in the
+   release's version commit).
 2. Cut `rc/X.Y.Z-rc.1`, make the single version+changelog commit, PR it, merge.
 3. Tag `vX.Y.Z-rc.N` on the merge commit **on `main`**; the release workflow
    publishes it.
