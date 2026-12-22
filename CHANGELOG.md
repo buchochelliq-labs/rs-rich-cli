@@ -55,6 +55,36 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   float, and text and lists wrap beside it. Fixture `float-list.html` and
   a test.
 
+### Noctiluca: video on Windows, in Windows Terminal and VS Code (0.1.2)
+
+- **Pictures were made for the wrong cell size on Windows.** The window's
+  size in pixels cannot be read there, so pictures were made for an 8 by
+  16 pixel guess; Windows Terminal scales Sixel to a 10 by 20 cell, so a
+  playing video covered only four fifths of its cells across and down,
+  and the strip on its right and bottom showed cells left from earlier
+  frames, refreshed now and again: the corner that flickered.
+  rs-rich-interact's session now asks the console at start-up for the
+  cell size (`CSI 16 t`) and for synchronized output (`DECRQM 2026`),
+  where crossterm cannot read a reply, so pictures cover their cells and,
+  where the terminal has it, each frame reaches it as one synchronized
+  update. A test reads a console's answers.
+- **The terminal is asked on Windows too.** rs-rich-ext's new
+  `graphics::ask_terminal` asks through `/dev/tty` on Unix and through the
+  console on Windows (virtual-terminal input on for the exchange, the modes
+  put back after, nothing asked over typeahead); `query_graphics` and
+  `query_cell_pixels`, which answered nothing on Windows, use it, so
+  Noctiluca's start-up probe now hears from Windows Terminal and VS Code's
+  terminal instead of guessing. A test reads replies from a fake stream.
+- **An inherited `WT_SESSION` is no longer taken for Windows Terminal**
+  where `TERM_PROGRAM` names another terminal: VS Code started from
+  Windows Terminal inherits it, and Sixel was inferred there. rs-rich-ext's
+  detector and rs-rich-art's fallback follow the same rule (three new rows
+  in the shared table). `RICH_GRAPHICS` and `RICH_SIXEL` still come first.
+- Noctiluca's guide tells VS Code users to turn on
+  `terminal.integrated.enableImages` (and, on Windows,
+  `terminal.integrated.windowsUseConptyDll` if images still do not come):
+  pictures were half blocks there because nothing turned them on.
+
 ## 0.1.1 — published 2026-12-22
 
 Published from `main` at `0865a1fd` (#1038's merge) by one `release.yml`

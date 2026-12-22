@@ -78,8 +78,15 @@
 //! | `TERM` | naming `sixel`, `mlterm` or `foot`: Sixel; `xterm-kitty`: Kitty; naming `ghostty`: Kitty |
 //! | `TERM_PROGRAM` | `ghostty`: Kitty; `iTerm.app`: iTerm2's; `WezTerm`: iTerm2's and Sixel; `mintty`: Sixel |
 //! | `KITTY_WINDOW_ID` | Kitty |
-//! | `WT_SESSION` | Windows Terminal: Sixel |
+//! | `WT_SESSION` | Windows Terminal: Sixel, unless `TERM_PROGRAM` names another terminal (VS Code inherits it from a Windows Terminal it was started in) |
 //! | `SSH_CONNECTION`, `SSH_TTY` | with `frames`: [`picture::ByteBudget::guess`] assumes a slower link |
+//!
+//! These are hints. A program that can ask the terminal
+//! (rs-rich-ext's `graphics::query_graphics`, on Unix and on Windows, as
+//! rs-rich-intuituive's `ImagePresentation::probe` does) trusts its answer
+//! over them; the two overrides still come first. VS Code's terminal shows
+//! Sixel and iTerm2's images only with its `terminal.integrated.enableImages`
+//! setting on, which no variable says.
 //!
 //! The names and accepted values hold for 1.x; new values may be added in a
 //! minor release, and unrecognised values are ignored.
