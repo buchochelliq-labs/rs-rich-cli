@@ -514,6 +514,46 @@ impl MeasureCx<'_> {
         areas
     }
 
+    /// The size along `axis` that [`stack_flow`](Self::stack_flow) gives
+    /// each child of an unwrapped stack in `rect` (0 for a hidden one),
+    /// without placing them across it: a row's height is measured from
+    /// these, and placing across would measure each child's height again,
+    /// once more at every level of nested rows.
+    pub(crate) fn stack_main_sizes(
+        &self,
+        axis: Axis,
+        flow: StackLayout,
+        children: &[Node],
+        rect: Rect,
+    ) -> Vec<u16> {
+        use crate::sheet::Dock;
+        let rank = |child: &Node| match (child.docked(), axis) {
+            (Some(Dock::Top), Axis::Vertical) | (Some(Dock::Left), Axis::Horizontal) => 0,
+            (Some(Dock::Bottom), Axis::Vertical) | (Some(Dock::Right), Axis::Horizontal) => 2,
+            _ => 1,
+        };
+        let mut order: Vec<usize> = (0..children.len())
+            .filter(|&i| !children[i].hidden())
+            .collect();
+        order.sort_by_key(|&i| rank(&children[i]));
+        let tracks: Vec<_> = order
+            .iter()
+            .map(|&i| self.main_track(&children[i], axis, rect))
+            .collect();
+        let (start, total) = main_span(axis, rect);
+        let sizes: Vec<u16> =
+            match crate::solver::placed(start, total, flow.gap, &tracks, flow.solver, flow.justify)
+            {
+                Some(placed) => placed.into_iter().map(|(_, n)| n).collect(),
+                None => solve(total, flow.gap, &tracks),
+            };
+        let mut out = vec![0; children.len()];
+        for (n, &i) in sizes.into_iter().zip(&order) {
+            out[i] = n;
+        }
+        out
+    }
+
     /// A child's track along `axis` in `rect`, its content measured for
     /// [`Size::Auto`]: in the whole rectangle across the axis, and
     /// unbounded along it.

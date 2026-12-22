@@ -2296,3 +2296,83 @@ fn nothing_of_a_conversation_is_written_unless_asked() {
     assert!(!state.join("conversations").exists());
     assert!(!state.join("history").exists());
 }
+
+// The end of an answer (#1040): once the turn ends, the view following
+// the end shows the answer's last words, at any width.
+
+/// A turn whose answer is `answer`, streamed in chunks of about 40
+/// characters, its last words in the last one; then a second, empty
+/// turn, so the agent stays connected while the first's end is checked.
+fn answered(answer: &str) -> Transcript {
+    let chars: Vec<char> = answer.chars().collect();
+    let mut lines = vec![
+        r#"{"client": {"method": "initialize"}}"#.to_string(),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#.into(),
+        r#"{"client": {"method": "session/new"}}"#.into(),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}}}"#.into(),
+        r#"{"client": {"method": "session/prompt"}}"#.into(),
+    ];
+    lines.extend(chars.chunks(40).map(|piece| {
+        update(serde_json::json!({"sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": piece.iter().collect::<String>()}}))
+    }));
+    lines.extend([
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}"#.into(),
+        r#"{"client": {"method": "session/prompt"}}"#.into(),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 3, "result": {"stopReason": "end_turn"}}}"#.into(),
+    ]);
+    Transcript::parse(&lines.join("\n")).unwrap()
+}
+
+#[test]
+fn an_answers_last_words_are_on_screen_when_its_turn_ends() {
+    // Prose longer than the screen is tall, its paragraphs wrapping at
+    // the measure (100 columns) or the screen's width.
+    let filler = "A paragraph long enough to wrap: it says the same thing twice so that it \
+                  takes more than one row on a screen of any width, which it does, and then it \
+                  says it once more for good measure.\n\n"
+        .repeat(8);
+    let endings = [
+        // A last paragraph without a newline after it, its last line
+        // wrapping (the reported answer).
+        "You're welcome! Good luck with the real cleaning. If you want help with the digital \
+         kind later, just ask. Zebrafinch."
+            .to_string(),
+        // The same, ending in a newline.
+        "You're welcome! Good luck with the real cleaning. If you want help with the digital \
+         kind later, just ask. Zebrafinch.\n"
+            .to_string(),
+        // A list whose last item wraps.
+        "Next:\n\n- Sweep the floor and then the stairs.\n- Wipe every shelf in the kitchen, \
+         then the ones in the hall, and the windowsills while you are at it. Zebrafinch.\n"
+            .to_string(),
+        // A code block.
+        "Run this:\n\n```sh\nmake clean\necho Zebrafinch\n```\n".to_string(),
+    ];
+    for (n, ending) in endings.iter().enumerate() {
+        for (width, height) in [
+            (80, 24),
+            (100, 24),
+            (120, 24),
+            (160, 24),
+            (120, 40),
+            (160, 40),
+        ] {
+            let dir = workspace(&format!("answer-end-{n}-{width}x{height}"));
+            let transcript = answered(&format!("{filler}{ending}"));
+            let (app, handle) = app(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+            let mut driver = app.driver(width, height);
+            wait_for(&mut driver, "Prompt", WAIT);
+            send(&mut driver, "Thanks anyway");
+            // The turn's end comes after its last chunk.
+            turn_ended(&mut driver, Duration::from_secs(600));
+            let text = screen(&driver);
+            assert!(
+                text.contains("Zebrafinch"),
+                "ending {n} at {width}x{height}: the answer's last words are not shown:\n{text}"
+            );
+            send(&mut driver, "Bye");
+            finish(&mut driver, &handle);
+        }
+    }
+}

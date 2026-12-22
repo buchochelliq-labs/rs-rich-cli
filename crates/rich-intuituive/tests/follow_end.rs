@@ -4,7 +4,9 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use intuituive::Axis;
 use intuituive::prelude::*;
+use intuituive::widget::{Canvas, DrawCx, MeasureCx};
 
 /// The text of each row, without the bar's column.
 fn rows(driver: &intuituive::Driver) -> Vec<String> {
@@ -221,4 +223,89 @@ fn revealing_an_item_stops_following_until_asked_back() {
     follow.set(true);
     driver.settle();
     assert!(rows(&driver)[4].starts_with("item 209"));
+}
+
+/// Item `i` of a conversation: a row holding a paragraph narrower than
+/// the view, and room beside it.
+fn narrow_paragraph(i: usize) -> Node {
+    row([
+        label(format!(
+            "item {i} says one two three four five six seven eight end{i}"
+        ))
+        .fixed(20),
+        label("").flex(1),
+    ])
+    .auto()
+}
+
+/// A row is as tall as its children at the widths it gives them: text in
+/// a child narrower than the row wraps to more rows, and the next node
+/// starts below them (#1040).
+#[test]
+fn a_row_is_as_tall_as_its_narrower_childs_wrapped_text() {
+    let app = App::new(|| column([narrow_paragraph(0), label("below").fixed(1)]));
+    let mut driver = app.driver(60, 10);
+    driver.settle();
+    let rows: Vec<String> = driver
+        .screen()
+        .plain()
+        .iter()
+        .map(|line| line.trim_end().to_string())
+        .collect();
+    let end = rows
+        .iter()
+        .position(|r| r.contains("end0"))
+        .unwrap_or_else(|| panic!("the paragraph's last row is cut: {rows:#?}"));
+    assert_eq!(rows[end + 1], "below", "{rows:#?}");
+}
+
+/// Following its end, a virtual scroll shows the last row of its last
+/// item when that item is a row whose text wraps in a narrower child.
+#[test]
+fn a_virtual_scroll_follows_to_the_last_wrapped_row_of_a_row() {
+    let app = App::new(|| {
+        scroll_virtual(|| 12, |_| 1, narrow_paragraph)
+            .follow_end_with(signal(true))
+            .flex(1)
+    });
+    let mut driver = app.driver(60, 8);
+    driver.settle();
+    let shown = rows(&driver);
+    assert!(shown.iter().any(|r| r.contains("end11")), "{shown:#?}");
+}
+
+/// A leaf that counts how often it is measured.
+struct Counted(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+impl Widget for Counted {
+    fn measure(&mut self, _cx: &MeasureCx, axis: Axis, _width: u16, _height: u16) -> u16 {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        match axis {
+            Axis::Horizontal => 4,
+            Axis::Vertical => 1,
+        }
+    }
+
+    fn draw(&mut self, _cx: &mut DrawCx, _canvas: &mut Canvas) {}
+}
+
+#[test]
+fn nested_centred_rows_measure_their_leaf_a_bounded_number_of_times() {
+    // A row's height is measured from its children's widths. Placing them
+    // across the row to find those widths measured each child's height as
+    // well, then the height was measured again: twice per level, so 16
+    // nested rows measured their one leaf 131,072 times.
+    let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = count.clone();
+    let app = App::new(move || {
+        let mut node = widget(Counted(seen.clone()));
+        for _ in 0..16 {
+            node = row([node]).align_items(Align::Center);
+        }
+        column([node, text!("end")])
+    });
+    let mut driver = app.driver(80, 24);
+    driver.settle();
+    let measured = count.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(measured < 5_000, "the leaf was measured {measured} times");
 }

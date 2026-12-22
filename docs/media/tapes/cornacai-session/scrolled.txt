@@ -10,7 +10,7 @@ I'll look around the workspace first.                                           
 ▸ Fetch https://doc.rust-lang.org/std/env/fn.args.html                                                  1 line ✗ failed┃
 ▸ Run cargo build --release                                                                          61 lines · 0.0 s ✓┃
 ▸ Delete build/tmp                                                                            stopped: the turn ended ■┃
-▸ Move notes.md to docs/notes.md                                                                                      ✓┃
+▸ Move notes.md to docs/notes.md                                                                                      ✓│
 ▸ Think Consider the options                                                                                          ✓│
 ▸ Tool mcp__github__create_pull_request                                                       stopped: the turn ended ■│
 ▸ Edit A tool with a very long title that goes on and on describing every argu…                                       ✓│
