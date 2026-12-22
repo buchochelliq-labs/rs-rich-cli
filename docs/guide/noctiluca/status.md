@@ -19,6 +19,7 @@ on live pages and on hand-written fixtures.
 | Code hosts' diffs | Added and removed lines are on their green and red tints across the whole row, translucent ones laid over the table's ground, darkened on a dark terminal. Done (`diff-table.html`) |
 | Card titles | Badges at the right of a card's title are on the title's row, not a row above or under it. Done (`card-badges.html`) |
 | Lists | Items Chrome sets 24 px apart are on consecutive rows, with no blank row every third item; product grids unchanged. Done (`list-24.html`) |
+| Code toolbars | A code block's toolbar stays on the row over its code when the page's sidebar folds away and the article moves. Done (`code-toolbar.html`) |
 
 ### Known limits in 0.1.2 so far
 

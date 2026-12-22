@@ -5095,3 +5095,31 @@ fn list_items_a_line_apart_have_no_blank_rows_between_them() {
         assert!(at("Packing list") + 1 < at("A wick trimmer"), "{joined}");
     }
 }
+
+#[test]
+fn a_code_blocks_toolbar_stays_over_its_code_when_the_page_moves_it() {
+    // tests/fixtures/code-toolbar.html, read 100 columns wide and drawn
+    // at 80: the sidebar folds into one line and the article moves left
+    // and up. The code block's toolbar, positioned at its top right,
+    // stood at the screen's edge, its order turned, and was packed up to
+    // the heading's row. It moves with its code, on the row over it, in
+    // its order.
+    let lines = source_lines("code-toolbar", 80);
+    let joined = lines.join("\n");
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}:\n{joined}"))
+    };
+    let toolbar = at("shell [Copy]");
+    assert!(toolbar > at("Fill the lamp"), "{joined}");
+    assert!(toolbar < at("lantern light"), "{joined}");
+    for columns in [100, 120] {
+        let lines = source_lines("code-toolbar", columns);
+        let joined = lines.join("\n");
+        let at = |text: &str| lines.iter().position(|l| l.contains(text)).unwrap();
+        assert!(at("shell [Copy]") < at("lantern light"), "{joined}");
+        assert!(at("shell [Copy]") > at("Fill the lamp"), "{joined}");
+    }
+}

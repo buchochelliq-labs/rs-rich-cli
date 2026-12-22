@@ -131,6 +131,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   keep their rows (every fixture checked at 80 and 120 columns; the
   float fixtures' list beside its picture loses its blank rows too).
   Fixture `list-24.html` and a test.
+- **A code block's toolbar stays over its code when the page moves it.**
+  Where a sidebar folds away and the article moves left and up, a toolbar
+  positioned at the code's top right moved down with its block but not
+  across: it stood at the screen's edge, and packing lifted it up its
+  free columns to the heading's row. It now moves across with its block,
+  keeping its width and its distance from the block's edge, and a box
+  taken out of the flow is not lifted over the box Chrome put right above
+  it at its left. Fixture `code-toolbar.html` and a test.
 
 ## 0.1.1 — published 2026-12-22
 

@@ -386,6 +386,21 @@ fn inherited(rel: &SourceRelations, allocations: &[Allocation], node: usize, rec
         .find(|a| rel.contains(a.root, node))
         .map_or(rect, |&a| mapped(rect, a))
 }
+/// Whether `node` is in a box taken out of the flow (`position:
+/// absolute`, a code block's toolbar), itself or an ancestor.
+pub(super) fn positioned(source: &Context<'_>, mut node: usize) -> bool {
+    let rel = source.relations;
+    loop {
+        let n = &rel.nodes[node];
+        if n.position == SourcePosition::Positioned && n.rect.is_some() {
+            return true;
+        }
+        let Some(parent) = n.parent else {
+            return false;
+        };
+        node = parent;
+    }
+}
 fn ordinary_path(rel: &SourceRelations, root: usize, mut node: usize) -> bool {
     loop {
         let n = &rel.nodes[node];
@@ -660,6 +675,11 @@ pub(super) fn allocate(
                 // A positioned box in an item (a code block's sticky
                 // toolbar) goes down with the item, where Chrome put it
                 // in it: left behind, it stood among the next item's rows.
+                // It moves across with it too, keeping its width (a
+                // toolbar at the code's right edge stays at it): left at
+                // its old columns when the item moved left (a sidebar
+                // folded away), it stood at the screen's edge, away from
+                // its code, and packed up beside the rows above.
                 if let Some(a) = allocations
                     .iter()
                     .rev()
@@ -668,6 +688,25 @@ pub(super) fn allocate(
                     let dy = a.target.y - a.original.y;
                     item.top += dy;
                     item.bottom += dy;
+                    if a.target.x != a.original.x || a.target.width < a.original.width {
+                        let start = ((a.target.x / cw).round() as usize).min(columns - 1);
+                        let end =
+                            ((a.target.right() / cw).round() as usize).clamp(start + 1, columns);
+                        let width = (item.source_x.1 - item.source_x.0).clamp(1, end - start);
+                        // Its right edge's distance from the item's right
+                        // edge, or its left edge's from the left, kept.
+                        let from_right = a.original.right() - (item.source_x.1 as f64 * cw);
+                        let from_left = item.source_x.0 as f64 * cw - a.original.x;
+                        let x0 = if from_right < from_left {
+                            ((a.target.right() - from_right.max(0.0)) / cw).round() as usize
+                        } else {
+                            ((a.target.x + from_left.max(0.0)) / cw).round() as usize + width
+                        }
+                        .saturating_sub(width)
+                        .clamp(start, end - width);
+                        item.x0 = x0;
+                        item.x1 = x0 + width;
+                    }
                 }
                 continue;
             };

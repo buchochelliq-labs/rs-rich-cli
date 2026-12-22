@@ -4473,6 +4473,8 @@ fn project_part(
     // Chrome's extent of each box placed: its top and bottom, in pixels,
     // and its columns.
     let mut extents: Vec<(f64, f64, usize, usize)> = Vec::new();
+    // And the row after its last, as placed.
+    let mut placed_above: Vec<(f64, f64, usize, usize, usize)> = Vec::new();
     // The highest row a box of each of Chrome's rows got.
     let mut level_tops: HashMap<i64, usize> = HashMap::new();
     // No box ends past the screen (one moved along by a widened word
@@ -4481,6 +4483,14 @@ fn project_part(
         item.x1 = item.x1.min(columns);
         item.x0 = item.x0.min(item.x1.saturating_sub(1));
     }
+    // The nodes of boxes taken out of the flow (a code block's toolbar).
+    let positioned: std::collections::HashSet<crate::engine::NodeId> = items
+        .iter()
+        .filter(|it| {
+            matches!((source, it.source), (Some(source), Some(n)) if source::positioned(source, n))
+        })
+        .map(|it| it.node)
+        .collect();
     let mut boxes: std::collections::VecDeque<Placed> = items
         .into_iter()
         .map(|i| {
@@ -4868,6 +4878,28 @@ fn project_part(
             y = y.max(*row_y);
             *row_y = y;
         }
+        // A box taken out of the flow is not lifted over the box Chrome
+        // put right above it that ends at its left (a paragraph, then a
+        // code block's toolbar at the block's top right): packed up its
+        // free columns, the toolbar stood rows above its code, beside the
+        // heading.
+        if collapse && float.is_none() && table_row.is_none() && positioned.contains(&node) {
+            let floor = placed_above
+                .iter()
+                .filter(|&&(b_top, b_bottom, b0, b1, _)| {
+                    b_bottom <= top + 1.0
+                        && top - b_bottom < SET_APART * ch * 2.0
+                        && b_top < top
+                        && b0 < x0
+                        && b1 <= x0 + 2
+                        && b1 + LINE_GAP_CELLS >= x0
+                })
+                .map(|&(_, _, _, _, end)| end)
+                .max();
+            if let Some(floor) = floor {
+                y = y.max(floor);
+            }
+        }
         // Packing never lifts a box over its row: where Chrome put two
         // boxes on one row (a sidebar's first entry and the paragraph
         // beside it), the second starts no higher than the first did,
@@ -4988,6 +5020,7 @@ fn project_part(
         // neighbour leaves that neighbour's rows as they are.)
         if float.is_none() && !lines.is_empty() {
             extents.push((top, bottom, x0, x1));
+            placed_above.push((top, bottom, x0, x1, y + lines.len()));
         }
         for c in x0..x1 {
             if y + lines.len() >= skyline[c] {
