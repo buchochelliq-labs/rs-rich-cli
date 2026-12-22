@@ -4933,6 +4933,52 @@ fn a_diffs_lines_are_on_consecutive_rows() {
 }
 
 #[test]
+fn a_diffs_lines_keep_their_indent() {
+    // tests/fixtures/diff-rows.html and diff-table.html: a diff's code
+    // cells keep their spaces (`white-space: pre-wrap`); an added or
+    // removed line's sign is set in the cell's padding, as a box of its
+    // own or as generated content. Each line's code starts as far right
+    // of the first line's as its indent says, signed or not: collapsed
+    // like a paragraph's spaces, every line started at the left edge.
+    for (name, lines) in [
+        (
+            "diff-rows",
+            vec![
+                ("fn tide", 0),
+                ("let moon", 4),
+                ("if moon.full() {", 4),
+                ("rise(2);", 8),
+                ("if moon.full() ||", 4),
+                ("glow();", 8),
+                ("} else {", 4),
+                ("fall(1);", 8),
+            ],
+        ),
+        (
+            "diff-table",
+            vec![("fn glow", 0), ("dim();", 4), ("shine();", 4)],
+        ),
+    ] {
+        for columns in [80, 120] {
+            let rows = source_lines(name, columns);
+            let column = |words: &str| {
+                rows.iter()
+                    .find_map(|l| l.find(words).map(|at| l[..at].chars().count()))
+                    .unwrap_or_else(|| panic!("{words}: {rows:#?}"))
+            };
+            let left = column(lines[0].0);
+            for (words, indent) in &lines {
+                assert_eq!(
+                    column(words),
+                    left + indent,
+                    "{name} at {columns} columns, {words}: {rows:#?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float

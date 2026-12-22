@@ -8,3 +8,13 @@
   their rows; a table row's cells stay on one row when its first cell is
   moved down to stay level with a box beside the table. Fixture
   `diff-rows.html` and a test.
+- **A diff's lines keep their indent.** A code cell's text keeps its
+  spaces (`white-space: pre-wrap`), but a table cell's runs were
+  collapsed like a paragraph's: every line of a diff started at the left
+  edge. Text that keeps its spaces holds its indent (and, in code, runs
+  of two or more spaces) as no-break spaces; a table cell with such text
+  is a line of code, its first text as far from the cell's edge as Chrome
+  put it, so a line whose `+` or `-` is set in the cell's padding (a box
+  of its own, or generated content) and a line with none stay level.
+  Checked on both of a code host's diff layouts. Fixtures `diff-rows.html`
+  and `diff-table.html` and a test.

@@ -2874,6 +2874,12 @@ struct Walker<'a> {
     rect: Option<Rect>,
     /// The box of the last text in [`runs`](Self::runs).
     last: Option<Rect>,
+    /// Whether that box is a text's own (not a pseudo-element's, which
+    /// may be wider than its text), and the cells its text takes.
+    last_text: (bool, usize),
+    /// Inside a table cell whose text keeps its spaces: the cell's left
+    /// edge, which its texts' places on their line are counted from.
+    kept_origin: Option<f64>,
     /// A box in the line just ended: the next text keeps a space from it.
     gap: bool,
     /// The boxes that say they hold the page's content: their blocks
@@ -3005,8 +3011,31 @@ impl Walker<'_> {
                         source.runs.push(vec![None]);
                     }
                 }
+                // In a cell whose text keeps its spaces, a text is where
+                // Chrome put it on its line: after a `+` set in the
+                // cell's padding (a box of its own, or one wider than its
+                // sign), the code starts in the column it has on a line
+                // with no sign.
+                if let Some(origin) = self.kept_origin
+                    && one_line
+                    && keeps_spaces(self.dom.style(node, 7))
+                    && (!self.last_text.0 || rect.x - last.right() >= GAP)
+                    && !run.text.is_empty()
+                    && self.runs.last().is_some_and(|r| !r.text.ends_with('\n'))
+                {
+                    let column = |x: f64| ((x - origin) / SPACE_PX).round();
+                    let room = column(rect.x) - column(last.x) - self.last_text.1 as f64;
+                    if room >= 1.0 {
+                        let room = (room as usize).min(MAX_OFFSET_SPACES);
+                        self.runs.push(Run::plain("\u{a0}".repeat(room)));
+                        if let Some(source) = &mut self.source {
+                            source.runs.push(vec![None; room]);
+                        }
+                    }
+                }
             }
             self.last = Some(rect);
+            self.last_text = (self.dom.kind[node] == 3, run.text.chars().count());
             self.rect = Some(union(self.rect, rect));
         }
         match self.runs.last_mut() {
@@ -3139,6 +3168,20 @@ impl Walker<'_> {
                     clean_pre(&text)
                 } else {
                     clean_inline(&text)
+                };
+                // Outside a block of code, text that keeps its spaces (a
+                // diff's line in a table cell) holds the ones that place
+                // its words: they are not collapsed with a paragraph's.
+                let text = if !context.pre && keeps_spaces(dom.style(i, 7)) {
+                    let line_start = self
+                        .runs
+                        .iter()
+                        .rev()
+                        .find(|r| !r.text.is_empty())
+                        .is_none_or(|r| r.text.ends_with('\n'));
+                    hold_spaces(&text, line_start, context.code)
+                } else {
+                    text
                 };
                 if text.is_empty() {
                     return;
@@ -4554,6 +4597,8 @@ impl Walker<'_> {
         let mut table = Table::default();
         let block = self.page.blocks.len();
         let mut cells = Vec::new();
+        // The columns whose cells keep their text's spaces (a diff's code).
+        let mut kept_columns = std::collections::HashSet::new();
         let mut stack: Vec<usize> = dom.children[i].iter().rev().copied().collect();
         while let Some(n) = stack.pop() {
             match dom.name[n].as_str() {
@@ -4584,8 +4629,41 @@ impl Walker<'_> {
                         if !(header || dom.name[cell] == "TD") || dom.layout[cell].is_none() {
                             continue;
                         }
-                        let (mut runs, mut origins) = self.inline(cell, context);
+                        // A cell whose text keeps its spaces is a line of
+                        // code (a diff's): its spaces are held, and its
+                        // first text is as far from the cell's edge as
+                        // Chrome put it, so a line with a `+` in the
+                        // cell's padding and one without stay level.
+                        let rect = dom.rect(cell).unwrap_or_default();
+                        let column = row.len();
+                        let kept = kept_text_left(dom, cell, kept_columns.contains(&column));
+                        if kept.is_some() {
+                            kept_columns.insert(column);
+                        }
+                        let outer = std::mem::replace(&mut self.kept_origin, kept.map(|_| rect.x));
+                        let (mut runs, mut origins) = if kept.is_some() {
+                            let code = Context {
+                                code: true,
+                                ..context.clone()
+                            };
+                            self.inline(cell, &code)
+                        } else {
+                            self.inline(cell, context)
+                        };
+                        self.kept_origin = outer;
                         tidy_origins(&mut runs, origins.as_mut());
+                        if let Some(x) = kept
+                            && !runs.is_empty()
+                        {
+                            let offset = (((x - rect.x) / SPACE_PX).round().max(0.0) as usize)
+                                .min(MAX_OFFSET_SPACES);
+                            if offset > 0 {
+                                runs.insert(0, Run::plain("\u{a0}".repeat(offset)));
+                                if let Some(origins) = &mut origins {
+                                    origins.insert(0, vec![None; offset]);
+                                }
+                            }
+                        }
                         if let Some(origins) = origins {
                             for (run, origins) in origins.into_iter().enumerate() {
                                 cells.push((
@@ -4602,7 +4680,7 @@ impl Walker<'_> {
                         row.push(Cell {
                             runs,
                             header,
-                            rect: dom.rect(cell).unwrap_or_default(),
+                            rect,
                             ground: cell_ground(dom, cell, i),
                         });
                     }
@@ -5526,6 +5604,90 @@ fn dom_role(dom: &Dom, i: usize) -> Option<Role> {
     }
 }
 
+/// Where the first text shown in `cell` starts, when some text of the
+/// cell keeps its spaces, or `column` is set: the cells above it in its
+/// column did (a diff's empty added line has a `+` and no code). `None`
+/// for a cell of ordinary text.
+fn kept_text_left(dom: &Dom, cell: usize, column: bool) -> Option<f64> {
+    let (mut first, mut kept, mut seen) = (None, column, 0);
+    let mut stack = vec![cell];
+    while let Some(n) = stack.pop() {
+        let pseudo = matches!(dom.name[n].as_str(), "::BEFORE" | "::AFTER");
+        if dom.kind[n] != 3 && !pseudo {
+            stack.extend(dom.children[n].iter().rev());
+            continue;
+        }
+        let Some(text) = dom.text[n].as_deref() else {
+            continue;
+        };
+        let keeps = keeps_spaces(dom.style(n, 7));
+        // (Blank text shows only where spaces are kept, on a line.)
+        let blank = text.trim().is_empty();
+        if !dom.shows(n)
+            || dom.concealed[n]
+            || text.is_empty()
+            || (blank && (pseudo || !keeps || text.contains('\n')))
+        {
+            continue;
+        }
+        let Some(rect) = dom.rect(n).filter(|r| r.width > 0.0) else {
+            continue;
+        };
+        first.get_or_insert(rect.x);
+        kept |= keeps;
+        seen += 1;
+        if kept || seen >= 64 {
+            break;
+        }
+    }
+    first.filter(|_| kept)
+}
+
+/// Whether text of this `white-space` keeps its spaces as written.
+fn keeps_spaces(white_space: &str) -> bool {
+    matches!(white_space, "pre" | "pre-wrap" | "break-spaces")
+}
+
+/// A cell of the terminal, in CSS pixels, for an offset kept as spaces.
+const SPACE_PX: f64 = 8.0;
+/// The most spaces an offset is kept as.
+const MAX_OFFSET_SPACES: usize = 16;
+
+/// `text`, which keeps its spaces, with the spaces that place its words
+/// held as no-break spaces, so nothing collapses them or wraps at them: a
+/// line's indent (`line_start`: the text starts a line) and, in `code`,
+/// a run of two or more inside a line. A single space between words stays
+/// a space, and so do the spaces a line ends with.
+fn hold_spaces(text: &str, mut line_start: bool, code: bool) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let blank = chars.iter().all(|&c| c == ' ');
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while at < chars.len() {
+        if chars[at] != ' ' {
+            line_start = chars[at] == '\n';
+            out.push(chars[at]);
+            at += 1;
+            continue;
+        }
+        let end = (at..chars.len())
+            .find(|&k| chars[k] != ' ')
+            .unwrap_or(chars.len());
+        let held = (line_start || (code && end - at >= 2))
+            && match chars.get(end) {
+                Some(&next) => next != '\n',
+                None => blank,
+            };
+        out.extend(std::iter::repeat_n(
+            if held { '\u{a0}' } else { ' ' },
+            end - at,
+        ));
+        line_start = false;
+        at = end;
+    }
+    out
+}
+
 /// Collapse whitespace across runs as a browser does: one space between
 /// words, none at the ends; line breaks of the page stay.
 fn tidy(runs: &mut Vec<Run>) {
@@ -6123,6 +6285,8 @@ fn build_parts(
         runs: Vec::new(),
         rect: None,
         last: None,
+        last_text: (false, 0),
+        kept_origin: None,
         gap: false,
         contents: Vec::new(),
         marker: None,
