@@ -628,6 +628,19 @@ mod console {
             .collect()
     }
 
+    /// Whether a key is down among `records`, whatever it types: an
+    /// arrow, function or navigation key has no character but is the
+    /// user's all the same. A key's release (the Enter that started the
+    /// program) is not a press.
+    fn pressed(records: &[INPUT_RECORD]) -> bool {
+        records.iter().any(|record| {
+            u32::from(record.EventType) == KEY_EVENT
+                // SAFETY: the record is a key event, so `KeyEvent` is the
+                // union's member in use.
+                && unsafe { record.Event.KeyEvent }.bKeyDown != 0
+        })
+    }
+
     /// Puts the console's modes back when dropped.
     struct Restore<'a> {
         input: (&'a Handle, u32),
@@ -651,8 +664,7 @@ mod console {
         let (input_mode, output_mode) = (mode(&input)?, mode(&output)?);
         // A key already pressed is the user's: do not ask (its reply would
         // be read among their keys) and do not read it.
-        let waiting = records(&input, false)?;
-        if !typed(&waiting).is_empty() {
+        if pressed(&records(&input, false)?) {
             return None;
         }
         let raw = (input_mode & !(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT))
@@ -697,6 +709,32 @@ mod console {
             },
             done,
         ))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn key(down: bool, unit: u16, virtual_key: u16) -> INPUT_RECORD {
+            // SAFETY: INPUT_RECORD is plain data, valid all zeroes.
+            let mut record = unsafe { std::mem::zeroed::<INPUT_RECORD>() };
+            record.EventType = KEY_EVENT as u16;
+            record.Event.KeyEvent.bKeyDown = i32::from(down);
+            record.Event.KeyEvent.wVirtualKeyCode = virtual_key;
+            record.Event.KeyEvent.uChar.UnicodeChar = unit;
+            record
+        }
+
+        #[test]
+        fn a_key_with_no_character_is_a_press_and_a_release_is_not() {
+            // An arrow key (VK_UP, 0x26) types nothing but is pressed.
+            assert!(pressed(&[key(true, 0, 0x26)]));
+            assert!(typed(&[key(true, 0, 0x26)]).is_empty());
+            assert!(pressed(&[key(true, u16::from(b'a'), 0x41)]));
+            // The release of the Enter that started the program.
+            assert!(!pressed(&[key(false, 13, 0x0D)]));
+            assert!(!pressed(&[]));
+        }
     }
 }
 
