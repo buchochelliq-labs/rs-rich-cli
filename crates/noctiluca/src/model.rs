@@ -3132,6 +3132,9 @@ impl Walker<'_> {
             _ => None,
         };
         if let Some(kind) = media {
+            // A floated picture (a mascot at a page's right) is a float
+            // as a floated box is: the text after it runs beside it.
+            self.float(dom, i, laid_out);
             if kind == MediaKind::Image
                 && let Some(rect) = pending_box(dom, i)
             {
@@ -3171,26 +3174,7 @@ impl Walker<'_> {
         if laid_out && dom.shows(i) && background_picture(dom, i).is_some() {
             self.media(i, MediaKind::Image, context);
         }
-        // A float text runs beside: in the page's flow (not in a fixed or
-        // sticky box, where the bar's own layout holds), narrower than the
-        // box it floats in, and tall enough to have lines beside it.
-        if laid_out
-            && dom.shows(i)
-            && let side @ ("left" | "right") = dom.style(i, SNAPSHOT_FLOAT)
-            && let Some(rect) = dom.rect(i).filter(|r| !r.is_empty())
-            && rect.height >= MIN_FLOAT_HEIGHT
-            && usize::try_from(dom.parent[i])
-                .ok()
-                .and_then(|p| dom.rect(p))
-                .is_some_and(|parent| rect.width <= 0.7 * parent.width)
-            && self.page.floats.len() < MAX_FLOATS
-        {
-            self.page.floats.push(Float {
-                node: backend,
-                rect,
-                right: side == "right",
-            });
-        }
+        self.float(dom, i, laid_out);
         // Controls: an interactive role in the AX tree, or a form element,
         // or the box a rich text editor is typed in (its AX role is
         // `generic`).
@@ -3617,6 +3601,29 @@ impl Walker<'_> {
         }
         self.page.truncated = true;
         false
+    }
+
+    /// A float text runs beside: in the page's flow (not in a fixed or
+    /// sticky box, where the bar's own layout holds), narrower than the
+    /// box it floats in, and tall enough to have lines beside it.
+    fn float(&mut self, dom: &Dom, i: usize, laid_out: bool) {
+        if laid_out
+            && dom.shows(i)
+            && let side @ ("left" | "right") = dom.style(i, SNAPSHOT_FLOAT)
+            && let Some(rect) = dom.rect(i).filter(|r| !r.is_empty())
+            && rect.height >= MIN_FLOAT_HEIGHT
+            && usize::try_from(dom.parent[i])
+                .ok()
+                .and_then(|p| dom.rect(p))
+                .is_some_and(|parent| rect.width <= 0.7 * parent.width)
+            && self.page.floats.len() < MAX_FLOATS
+        {
+            self.page.floats.push(Float {
+                node: dom.backend[i],
+                rect,
+                right: side == "right",
+            });
+        }
     }
 
     fn media(&mut self, i: usize, kind: MediaKind, context: &Context) {

@@ -4896,3 +4896,34 @@ fn a_diffs_generated_line_numbers_and_markers_are_read() {
         assert!(!joined.contains('\u{e900}'), "{joined}");
     }
 }
+
+#[test]
+fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
+    // tests/fixtures/float-list.html: a mascot floated right in an empty
+    // paragraph, then an introduction and a list. The picture is a float
+    // as a floated box is: it starts level with the introduction, which
+    // wraps beside it, and the list runs beside it too. Taken for a plain
+    // picture, it started under the introduction's first line, which ran
+    // across its columns.
+    for columns in [80, 100] {
+        let lines = source_lines("float-list", columns);
+        let joined = lines.join("\n");
+        let at = |text: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(text))
+                .unwrap_or_else(|| panic!("{text}:\n{joined}"))
+        };
+        assert!(
+            lines[at("The lantern kit is a set")].contains('░'),
+            "{joined}"
+        );
+        assert!(
+            lines[at("A wick trimmer")].contains('░')
+                || lines[at("A wick trimmer")].contains("The kit"),
+            "{joined}"
+        );
+        let picture = lines.iter().rposition(|l| l.contains('░')).unwrap();
+        assert!(at("A glass chimney") <= picture, "{joined}");
+    }
+}
