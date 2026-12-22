@@ -408,7 +408,7 @@ impl Widget for Stack {
             // A row's height: each child's at the width the row gives it
             // when laid out, not the row's whole width (text in a narrower
             // child wraps to more rows).
-            let rects = cx.stack_flow(
+            let widths = cx.stack_main_sizes(
                 self.axis,
                 self.flow,
                 &self.children,
@@ -416,9 +416,9 @@ impl Widget for Stack {
             );
             self.children
                 .iter()
-                .zip(rects)
+                .zip(widths)
                 .filter(|(child, _)| !child.hidden())
-                .map(|(child, rect)| cx.measure(child, axis, rect.width, height))
+                .map(|(child, w)| cx.measure(child, axis, w, height))
                 .max()
                 .unwrap_or(0)
         } else {
