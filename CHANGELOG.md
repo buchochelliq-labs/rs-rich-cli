@@ -115,6 +115,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   lightness put on the terminal's side (a pale green on a white page is a
   dark green on a dark terminal). Tests on `diff-table.html` and a dark
   page's translucent tints.
+- **A card's badges stay on its title's row.** A title row that puts
+  short badges at the right of a taller title, centred on it, had the
+  badges' tops round a row under the title's, and the projection could
+  then lift them a row above it, beside the card before. A short one-line
+  box whose middle is a taller line's box's middle to its left takes that
+  box's row. Fixture `card-badges.html` and a test.
 
 ## 0.1.1 — published 2026-12-22
 

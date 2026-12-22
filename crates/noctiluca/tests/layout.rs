@@ -5021,3 +5021,27 @@ fn a_diffs_added_and_removed_lines_keep_their_tints() {
     );
     assert_eq!(ground(style_of("glow")), None);
 }
+
+#[test]
+fn a_cards_badges_stay_on_its_title_row() {
+    // tests/fixtures/card-badges.html: cards whose title row puts the
+    // name at the left and short badges at the right, centred on the
+    // title's taller line. The badges' tops rounded a row under the
+    // title's; at 80 columns the last card's badges were lifted a row
+    // above its title, beside the card before's description.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("card-badges", columns);
+        let joined = lines.join("\n");
+        for (title, badges) in [
+            ("lantern-kit", "v2.1"),
+            ("tide-tables", "Archived"),
+            ("buoy-lights", "Template"),
+        ] {
+            let row = lines
+                .iter()
+                .find(|l| l.contains(title))
+                .unwrap_or_else(|| panic!("{title}:\n{joined}"));
+            assert!(row.contains(badges), "{title} without {badges}:\n{joined}");
+        }
+    }
+}

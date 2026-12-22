@@ -3217,6 +3217,44 @@ fn project_part(
             }
         }
     }
+    // Short boxes Chrome centred on one line beside a taller one (a
+    // card's badges at the right of its title, a flex row's items
+    // centred) share its middle, but their tops round to different rows:
+    // the badges went a row under the title, where packing could lift
+    // them over the rows above. One whose middle is the middle of a taller
+    // line's box to its left takes that box's row.
+    let one_line = |it: &Item| {
+        it.wrap.is_some()
+            && it.row.is_none()
+            && it.media.is_none()
+            && it.log.is_none()
+            && it.bottom - it.top <= 1.5 * ch
+    };
+    for n in 0..items.len() {
+        if !one_line(&items[n]) {
+            continue;
+        }
+        let (top, height) = (items[n].top, items[n].bottom - items[n].top);
+        let middle = top + height / 2.0;
+        let level = items
+            .iter()
+            .enumerate()
+            .filter(|&(m, it)| {
+                m != n
+                    && one_line(it)
+                    && it.x1 <= items[n].x0
+                    && it.float == items[n].float
+                    && it.bottom - it.top > height
+                    && ((it.top + it.bottom) / 2.0 - middle).abs() <= ch / 4.0
+                    && (it.top / ch).round() != (top / ch).round()
+            })
+            .max_by(|(_, a), (_, b)| a.x1.cmp(&b.x1))
+            .map(|(_, it)| it.top);
+        if let Some(level) = level {
+            items[n].top = level;
+            items[n].bottom = level + height;
+        }
+    }
     // A face in a box taller than a row (a 40 px round menu button whose
     // box starts above the title beside it) is level with the line of
     // text Chrome put within its box's height, the one nearest its

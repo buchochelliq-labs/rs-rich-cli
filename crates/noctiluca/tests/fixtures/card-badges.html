@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cards with badges</title>
+<!-- Written for Noctiluca's corpus: a list of project cards, each with a
+     title row that puts the card's name at the left and its badges at the
+     right (a flex row, its items centred), then a line of description.
+     The badges are shorter boxes than the title's line, centred on it. -->
+<style>
+  body { font: 16px/24px sans-serif; margin: 16px; }
+  .card { border: 1px solid #ccc; border-radius: 6px; padding: 12px 16px; margin: 0 0 16px; max-width: 720px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .head h3 { margin: 0; font-size: 20px; line-height: 32px; }
+  .badges { display: flex; gap: 6px; }
+  .badge { font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: 9px; border: 1px solid #999; }
+  .card p { margin: 6px 0 0; color: #555; }
+</style>
+<div class="card">
+  <div class="head"><h3><a href="#lantern">lantern-kit</a></h3>
+    <div class="badges"><span class="badge">Public</span><span class="badge">v2.1</span></div></div>
+  <p>Wicks, chimneys and oil for the harbour lamps.</p>
+</div>
+<div class="card">
+  <div class="head"><h3><a href="#tide">tide-tables</a></h3>
+    <div class="badges"><span class="badge">Archived</span></div></div>
+  <p>The week's high and low water, by the hour.</p>
+</div>
+<div class="card">
+  <div class="head"><h3><a href="#buoy">buoy-lights</a></h3>
+    <div class="badges"><span class="badge">Public</span><span class="badge">Template</span></div></div>
+  <p>Flash patterns of the bay's buoys.</p>
+</div>
+</html>
