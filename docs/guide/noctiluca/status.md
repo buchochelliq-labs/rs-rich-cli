@@ -15,25 +15,24 @@ on live pages and on hand-written fixtures.
 |---|---|
 | Question-and-answer threads | The next answer and its vote column start under the last answer's comments, never on the same rows, whether the avatars drew or failed to load; each comment's avatar is beside its own comment; a code block's toolbar stays on its code. Done (`qa-thread.html`) |
 | Floated pictures | A picture floated left or right (a docs page's mascot) is a float: the text and lists after it run beside it, with no blank rows held open under it. Done (`float-list.html`) |
+| Bars' pictures | A sticky header's logo and icons are taken where the header is painted, so they are not lost once the page is scrolled; a small icon is its ink on the bar's colour, not a grey box, on the bar's row. Done (`small-icons.html`) |
+| Code hosts' diffs | Added and removed lines are on their green and red tints across the whole row, translucent ones laid over the table's ground, darkened on a dark terminal. Done (`diff-table.html`) |
+| Card titles | Badges at the right of a card's title are on the title's row, not a row above or under it. Done (`card-badges.html`) |
+| Lists | Items Chrome sets 24 px apart are on consecutive rows, with no blank row every third item; product grids unchanged. Done (`list-24.html`) |
+| Code toolbars | A code block's toolbar stays on the row over its code when the page's sidebar folds away and the article moves. Done (`code-toolbar.html`) |
 
 ### Known limits in 0.1.2 so far
 
-- **Small pictures in cells:** an icon or logo a few cells wide is the
-  average of its pixels in half blocks, a grey box on a dark bar; a
-  drawing in a sticky header can be lost. Kitty, iTerm2 and Sixel draw
-  them.
+- **Small pictures in cells:** an icon of a thin stroke two cells wide
+  is a partial block in its ink, not its shape: too few pixels to draw
+  it. A small picture named only by text beside it reads as nothing more
+  than its mark. Kitty, iTerm2 and Sixel draw them.
 - **Still as in 0.1.1:** a guide label at column 0 while its siblings are
   indented, and a "4K" badge on a row of its own, on a video site (not
   reached here: a bot check); a sticky ad slot over a picture's capture;
   link and heading underlines and table captions in block cells; an
   article's video with no poster; a video drawn pixelated on its watch
   page.
-- **Code hosts' diffs:** added and removed lines are not tinted (their
-  tints are translucent cell grounds, which table cells do not carry).
-- **Card titles:** a card whose title row puts its badges at the right can
-  draw the badges a row above the title.
-- **Lists:** items Chrome sets 24 px apart can have a blank row between
-  them where the rounding of their rows drifts.
 
 ## In 0.1.1 (Noctiluca 0.1.1): the projection overhaul
 

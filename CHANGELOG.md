@@ -85,6 +85,61 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `terminal.integrated.windowsUseConptyDll` if images still do not come):
   pictures were half blocks there because nothing turned them on.
 
+### Noctiluca: bars' pictures, small icons, diffs, cards and lists (0.1.2)
+
+- **A sticky or fixed bar keeps its pictures.** A picture's pixels were
+  taken where the page was read, but Chrome paints a sticky header or a
+  fixed bar where the screen is now: scrolled, what was under the icon's
+  old place was the page's ground, one flat colour, so the header's logo
+  and icons were lost. A picture in a fixed or sticky layer is now taken
+  where its layer is painted at Chrome's scroll. A test in the tab.
+- **A small icon is drawn in its own colours, not as a grey box.** In
+  cells, an icon or logo of a few cells (at most six across and two
+  down) was the mean of its pixels: thin white strokes on a dark bar came
+  out a grey or pale box. Such a picture is now split into its ground
+  (the colour round its edge, the bar it sits on) and its ink, each of
+  its cells' pixels ink where half of it is (or as much as any is), so a
+  menu icon is a white mark on the bar's colour; a picture with no one
+  ground (a photograph, an emote) is drawn as before. An icon with no
+  name of its own takes the `aria-label` or `title` of the element that
+  wraps it alone (`<label aria-label="Menu">`). A one-row picture in a
+  top bar sits on the bar's row and moves along after an icon button's
+  face, not onto a row of its own under the bar. Fixture
+  `small-icons.html` and tests.
+- **A diff's added and removed lines keep their tints.** Code hosts tint
+  a diff's lines with backgrounds on its table cells (translucent ones on
+  dark pages), and table cells carried no background: the lines were
+  plain. A cell now has a ground where its own background or its row's
+  differs from the table's, translucent ones laid over what is under the
+  table, and its text is drawn on that tint, its hue kept and its
+  lightness put on the terminal's side (a pale green on a white page is a
+  dark green on a dark terminal). The tint fills the row's cells' boxes,
+  the blank cells between the line numbers and the code and to the row's
+  end included, as the page paints it. Tests on `diff-table.html` and a
+  dark page's translucent tints.
+- **A card's badges stay on its title's row.** A title row that puts
+  short badges at the right of a taller title, centred on it, had the
+  badges' tops round a row under the title's, and the projection could
+  then lift them a row above it, beside the card before. A short one-line
+  box whose middle is a taller line's box's middle to its left takes that
+  box's row. Fixture `card-badges.html` and a test.
+- **No blank rows between list items 24 px apart.** Items a row and a
+  third apart rounded to rows that drifted, a blank row before every
+  third item. A list item Chrome put on the line under the item above
+  it (less than half a row between their text) starts on the next row.
+  Only list items under list items: product grids, cards and paragraphs
+  keep their rows (every fixture checked at 80 and 120 columns; the
+  float fixtures' list beside its picture loses its blank rows too).
+  Fixture `list-24.html` and a test.
+- **A code block's toolbar stays over its code when the page moves it.**
+  Where a sidebar folds away and the article moves left and up, a toolbar
+  positioned at the code's top right moved down with its block but not
+  across: it stood at the screen's edge, and packing lifted it up its
+  free columns to the heading's row. It now moves across with its block,
+  keeping its width and its distance from the block's edge, and a box
+  taken out of the flow is not lifted over the box Chrome put right above
+  it at its left. Fixture `code-toolbar.html` and a test.
+
 ## 0.1.1 — published 2026-12-22
 
 Published from `main` at `0865a1fd` (#1038's merge) by one `release.yml`

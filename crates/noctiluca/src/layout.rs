@@ -1923,6 +1923,10 @@ fn cut_face(face: &str, width: usize) -> String {
 /// one row.
 const MIN_WHOLE_FACE: usize = 8;
 
+/// A tinted table cell's ground: its left and right in Chrome, and the
+/// tint as a rich style (`on rgb(…)`).
+type RowFill = (f64, f64, String);
+
 /// A box to place: where Chrome put it, and what it holds.
 struct Item {
     source: Option<usize>,
@@ -2013,6 +2017,10 @@ fn project_part(
         _ => 0.0,
     };
     let mut items: Vec<Item> = Vec::new();
+    // The tinted cells of each table row (a diff's added and removed
+    // lines): their columns in Chrome and the tint, filled in under the
+    // row's text once it is placed.
+    let mut row_fills: HashMap<(crate::engine::NodeId, usize), Vec<RowFill>> = HashMap::new();
     // The tops of the highest pinned and docked layers: each strip starts
     // at its first.
     let top_of = |place: Place| {
@@ -2396,6 +2404,42 @@ fn project_part(
                                 for span in &mut spans {
                                     if span.picture.is_none() && !span.style.contains(" on ") {
                                         span.style = crate::adapt::on_ground(&span.style, *rgb);
+                                    }
+                                }
+                            }
+                            // A cell the page tints (a diff's added or
+                            // removed line): its text on the tint.
+                            else if let Some(ground) = cell.ground {
+                                let ground = if adapt.on(Rule::PageColors) {
+                                    Some(crate::adapt::tint(ground, crate::adapt::background()))
+                                } else {
+                                    crate::adapt::raw_color(
+                                        &format!("rgb({},{},{})", ground[0], ground[1], ground[2]),
+                                        crate::adapt::background(),
+                                    )
+                                    .and_then(|c| crate::adapt::rgb_of(&c))
+                                    .map(|(r, g, b)| [r as u8, g as u8, b as u8])
+                                };
+                                if let Some([r0, g0, b0]) = ground {
+                                    let fills = row_fills.entry((block.node, r)).or_default();
+                                    let fill = (
+                                        cell.rect.x,
+                                        cell.rect.right(),
+                                        format!("on rgb({r0},{g0},{b0})"),
+                                    );
+                                    if !fills.contains(&fill) {
+                                        fills.push(fill);
+                                    }
+                                }
+                                for span in spans.iter_mut().filter(|s| {
+                                    s.picture.is_none()
+                                        && !s.style.contains(" on ")
+                                        && !s.style.starts_with("on ")
+                                }) {
+                                    if let Some([r, g, b]) = ground {
+                                        span.style = format!("{} on rgb({r},{g},{b})", span.style)
+                                            .trim()
+                                            .to_string();
                                     }
                                 }
                             }
@@ -3138,8 +3182,8 @@ fn project_part(
             }
         }
     }
-    // A bar's one-line items (a menu button, a logo's text, a search box,
-    // sign-in), each centred in the bar's height and as tall as it is,
+    // A bar's one-line items (a menu button, a logo's text or picture, a
+    // search box, sign-in), each centred in the bar's height and as tall as it is,
     // round to different rows by their tops. Those that cross the bar's
     // middle go on the row of the highest of them, so the bar keeps to
     // one row as Chrome draws it.
@@ -3156,10 +3200,15 @@ fn project_part(
             .filter(|&&(n, l, dy)| {
                 let item = &items[n];
                 let middle = bar.rect.y + bar.rect.height / 2.0 + dy;
+                // (A picture one row tall, an icon or a logo, is one of
+                // them: on a row of its own under the bar's text, it
+                // stood apart from the bar.)
                 l == layer
-                    && item.media.is_none()
+                    && item.media.is_none_or(|(_, rows, _)| rows == 1)
                     && item.log.is_none()
-                    && (item.one_line || item.wrap.is_some() && item.bottom - item.top <= 1.5 * ch)
+                    && (item.one_line
+                        || item.media.is_some()
+                        || item.wrap.is_some() && item.bottom - item.top <= 1.5 * ch)
                     && item.top <= middle
                     && middle <= item.bottom
             })
@@ -3185,6 +3234,44 @@ fn project_part(
                 item.bottom = item.top + ch;
                 one_row.push(n);
             }
+        }
+    }
+    // Short boxes Chrome centred on one line beside a taller one (a
+    // card's badges at the right of its title, a flex row's items
+    // centred) share its middle, but their tops round to different rows:
+    // the badges went a row under the title, where packing could lift
+    // them over the rows above. One whose middle is the middle of a taller
+    // line's box to its left takes that box's row.
+    let one_line = |it: &Item| {
+        it.wrap.is_some()
+            && it.row.is_none()
+            && it.media.is_none()
+            && it.log.is_none()
+            && it.bottom - it.top <= 1.5 * ch
+    };
+    for n in 0..items.len() {
+        if !one_line(&items[n]) {
+            continue;
+        }
+        let (top, height) = (items[n].top, items[n].bottom - items[n].top);
+        let middle = top + height / 2.0;
+        let level = items
+            .iter()
+            .enumerate()
+            .filter(|&(m, it)| {
+                m != n
+                    && one_line(it)
+                    && it.x1 <= items[n].x0
+                    && it.float == items[n].float
+                    && it.bottom - it.top > height
+                    && ((it.top + it.bottom) / 2.0 - middle).abs() <= ch / 4.0
+                    && (it.top / ch).round() != (top / ch).round()
+            })
+            .max_by(|(_, a), (_, b)| a.x1.cmp(&b.x1))
+            .map(|(_, it)| it.top);
+        if let Some(level) = level {
+            items[n].top = level;
+            items[n].bottom = level + height;
         }
     }
     // A face in a box taller than a row (a 40 px round menu button whose
@@ -3548,11 +3635,13 @@ fn project_part(
     let on_a_line = |n: usize, item: &Item| {
         // A button's box is taller than its face's line.
         let tall = if one_row.contains(&n) { 2.0 } else { 1.5 };
+        // (A picture one row tall moves along too: an icon after a
+        // search button's face.)
         item.row.is_none()
-            && item.media.is_none()
+            && item.media.is_none_or(|(_, rows, _)| rows == 1)
             && item.log.is_none()
             && item.bottom - item.top <= tall * ch
-            && (item.one_line || item.wrap.is_some())
+            && (item.one_line || item.wrap.is_some() || item.media.is_some())
     };
     let drawn_len = |item: &Item| {
         item.lines
@@ -4379,12 +4468,16 @@ fn project_part(
         }
     }
     let mut row_tops: HashMap<(crate::engine::NodeId, usize), usize> = HashMap::new();
+    // The terminal rows each table row's cells took: first and end.
+    let mut row_rows: HashMap<(crate::engine::NodeId, usize), (usize, usize)> = HashMap::new();
     let mut line_tops: HashMap<usize, usize> = HashMap::new();
     // The last box placed of each of Chrome's rows: its row and its end.
     let mut line_last: HashMap<i64, (usize, usize)> = HashMap::new();
     // Chrome's extent of each box placed: its top and bottom, in pixels,
     // and its columns.
     let mut extents: Vec<(f64, f64, usize, usize)> = Vec::new();
+    // And the row after its last, as placed.
+    let mut placed_above: Vec<(f64, f64, usize, usize, usize)> = Vec::new();
     // The highest row a box of each of Chrome's rows got.
     let mut level_tops: HashMap<i64, usize> = HashMap::new();
     // No box ends past the screen (one moved along by a widened word
@@ -4393,6 +4486,14 @@ fn project_part(
         item.x1 = item.x1.min(columns);
         item.x0 = item.x0.min(item.x1.saturating_sub(1));
     }
+    // The nodes of boxes taken out of the flow (a code block's toolbar).
+    let positioned: std::collections::HashSet<crate::engine::NodeId> = items
+        .iter()
+        .filter(|it| {
+            matches!((source, it.source), (Some(source), Some(n)) if source::positioned(source, n))
+        })
+        .map(|it| it.node)
+        .collect();
     let mut boxes: std::collections::VecDeque<Placed> = items
         .into_iter()
         .map(|i| {
@@ -4436,6 +4537,14 @@ fn project_part(
     let mut under = vec![f64::NEG_INFINITY; columns];
     // Whether the box each column's skyline ends with is a picture's.
     let mut pictured = vec![false; columns];
+    // Whether it is a list item's text, and the list items' nodes.
+    let mut item_above = vec![false; columns];
+    let listed: std::collections::HashSet<crate::engine::NodeId> = page
+        .blocks
+        .iter()
+        .filter(|b| matches!(b.kind, BlockKind::ListItem { .. }))
+        .map(|b| b.node)
+        .collect();
     // Each cell holds its grapheme (a character and any zero-width marks
     // after it); an empty string is the second cell of a wide character.
     let mut grid: Vec<Vec<Option<(String, usize)>>> = Vec::new();
@@ -4639,6 +4748,11 @@ fn project_part(
                         }
                     }
                 }
+                // Whether it is a list item under another of its list.
+                let after_item = listed.contains(&node)
+                    && ranges
+                        .iter()
+                        .all(|&(a, b)| (a..b).all(|c| skyline[c] < sky || item_above[c]));
                 if sky == 0 || !collapse || !edge.is_finite() {
                     return sky.max(y0);
                 }
@@ -4658,7 +4772,11 @@ fn project_part(
                     y0.clamp(sky + 1, sky + 2)
                 } else if gap >= SET_APART * ch {
                     sky + 1
-                } else if gap > -2.0 && float.is_some() {
+                } else if gap > -2.0 && (float.is_some() || (gap < 0.5 * ch && after_item)) {
+                    // (So does a list item Chrome put on the line under
+                    // the item above it: items 24 px apart, a row and a
+                    // third, whose tops rounded a row apart every third
+                    // item.)
                     sky
                 } else if in_table && y0 < sky && gap >= PUSHED_GAP * ch {
                     // A table's row pushed down by a row above it that took
@@ -4762,6 +4880,28 @@ fn project_part(
             // follow it.)
             y = y.max(*row_y);
             *row_y = y;
+        }
+        // A box taken out of the flow is not lifted over the box Chrome
+        // put right above it that ends at its left (a paragraph, then a
+        // code block's toolbar at the block's top right): packed up its
+        // free columns, the toolbar stood rows above its code, beside the
+        // heading.
+        if collapse && float.is_none() && table_row.is_none() && positioned.contains(&node) {
+            let floor = placed_above
+                .iter()
+                .filter(|&&(b_top, b_bottom, b0, b1, _)| {
+                    b_bottom <= top + 1.0
+                        && top - b_bottom < SET_APART * ch * 2.0
+                        && b_top < top
+                        && b0 < x0
+                        && b1 <= x0 + 2
+                        && b1 + LINE_GAP_CELLS >= x0
+                })
+                .map(|&(_, _, _, _, end)| end)
+                .max();
+            if let Some(floor) = floor {
+                y = y.max(floor);
+            }
         }
         // Packing never lifts a box over its row: where Chrome put two
         // boxes on one row (a sidebar's first entry and the paragraph
@@ -4883,12 +5023,14 @@ fn project_part(
         // neighbour leaves that neighbour's rows as they are.)
         if float.is_none() && !lines.is_empty() {
             extents.push((top, bottom, x0, x1));
+            placed_above.push((top, bottom, x0, x1, y + lines.len()));
         }
         for c in x0..x1 {
             if y + lines.len() >= skyline[c] {
                 skyline[c] = y + lines.len();
                 if !lines.is_empty() {
                     under[c] = bottom;
+                    item_above[c] = media.is_none() && listed.contains(&node);
                     // (Its last row is the picture's, not a caption's.)
                     pictured[c] = media.is_some_and(|(_, rows, _)| {
                         rows >= NAMED_PICTURE_ROWS && rows == lines.len()
@@ -4899,11 +5041,43 @@ fn project_part(
         if !lines.is_empty() && table_row.is_none() {
             line_last.insert(chrome_row, (y, x1));
         }
+        if let Some(key) = table_row {
+            let rows = row_rows.entry(key).or_insert((y, y + lines.len()));
+            *rows = (rows.0.min(y), rows.1.max(y + lines.len()));
+        }
         if let Some(f) = float {
             let (c0, c1) = snap(page.floats[f].rect.x, page.floats[f].rect.right());
             let at = float_at[f].get_or_insert(((y, y), (c0.min(x0), c1.max(x1))));
             at.0 = (at.0.0.min(y), at.0.1.max(y + lines.len()));
             at.1 = (at.1.0.min(x0), at.1.1.max(x1));
+        }
+    }
+    // A tinted table row's ground fills its cells' boxes, the blank cells
+    // between and after its text included, as the page paints it, not
+    // only under its text.
+    for (key, fills) in &row_fills {
+        let Some(&(first, end)) = row_rows.get(key) else {
+            continue;
+        };
+        for (left, right, style) in fills {
+            let (c0, c1) = snap(*left, *right);
+            let at = styles
+                .iter()
+                .position(|(s, c)| s == style && c.is_none())
+                .unwrap_or_else(|| {
+                    styles.push((style.clone(), None));
+                    styles.len() - 1
+                });
+            for row in grid.iter_mut().take(end).skip(first) {
+                if row.len() < c1.min(columns) {
+                    row.resize(c1.min(columns), None);
+                }
+                for cell in row.iter_mut().take(c1.min(columns)).skip(c0) {
+                    if cell.is_none() {
+                        *cell = Some((" ".to_string(), at));
+                    }
+                }
+            }
         }
     }
     // Texts over a picture, in its cells where they are in its box; at

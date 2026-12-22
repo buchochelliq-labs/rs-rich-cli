@@ -315,6 +315,7 @@ fn a_tables_rows_keep_their_order_among_blocks_on_the_same_terminal_row() {
                 runs: vec![Run::plain(format!("row{i:02}"))],
                 header: false,
                 rect: Rect::new(x, 4.0 * i as f64, 60.0, 4.0),
+                ground: None,
             }]
         })
         .collect();
@@ -4946,5 +4947,179 @@ fn a_float_hanging_out_of_its_wrapper_keeps_what_follows_in_reading_order() {
         assert!(at("A wick trimmer") < at("A flask of oil"), "{joined}");
         assert!(at("A flask of oil") < at("A glass chimney"), "{joined}");
         assert!(at("A glass chimney") < at("Read on for how"), "{joined}");
+    }
+}
+
+#[test]
+fn a_bars_small_pictures_are_on_its_row_and_a_wrapped_icon_has_its_name() {
+    // tests/fixtures/small-icons.html: a sticky header of icon buttons,
+    // a logo, links, and two small pictures after the search button. The
+    // pictures (one row each) sit on the bar's row, moved along after the
+    // search button's face; before, the face pushed them onto a row of
+    // their own under the bar. The toolbar's pin icon, named only by the
+    // label wrapping it, takes the label's name.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("small-icons", columns);
+        let joined = lines.join("\n");
+        let bar = lines
+            .iter()
+            .position(|l| l.contains("Docs"))
+            .unwrap_or_else(|| panic!("{joined}"));
+        assert!(lines[bar].contains('░'), "{joined}");
+        assert!(lines[bar].find('░') > lines[bar].find("[🔍]"), "{joined}");
+        assert!(
+            !lines[..bar].iter().any(|l| l.contains('░')) && !lines[bar + 1].contains('░'),
+            "{joined}"
+        );
+    }
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/small-icons.json");
+    let page = noctiluca::model::build(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let names: Vec<&str> = page.media.iter().map(|m| m.alt.as_str()).collect();
+    assert_eq!(names, ["Lumen", "Account", "", "Pin"]);
+}
+
+#[test]
+fn a_diffs_added_and_removed_lines_keep_their_tints() {
+    // tests/fixtures/diff-table.html: the removed line's cells are pale
+    // red, the added line's pale green. Their text is drawn on the tint,
+    // put on the terminal's side (dark on a dark terminal), its hue kept;
+    // a context line has none.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/diff-table.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let projected =
+        noctiluca::__private::layout::project_source(&source, 80, (8.0, 18.0), &Marks::default());
+    let style_of = |text: &str| {
+        projected
+            .lines
+            .iter()
+            .flat_map(|l| &l.spans)
+            .find(|s| s.text.contains(text))
+            .map(|s| s.style.clone())
+            .unwrap_or_else(|| panic!("{text}"))
+    };
+    let ground = |style: String| -> Option<[u8; 3]> {
+        let rgb = style
+            .split("on rgb(")
+            .nth(1)?
+            .strip_suffix(')')?
+            .to_string();
+        let parts: Vec<u8> = rgb
+            .split(',')
+            .filter_map(|p| p.trim().parse().ok())
+            .collect();
+        Some([parts[0], parts[1], parts[2]])
+    };
+    let added = ground(style_of("shine")).expect("the added line's tint");
+    let removed = ground(style_of("dim")).expect("the removed line's tint");
+    assert!(added[1] > added[0] && added[1] > added[2], "{added:?}");
+    assert!(
+        removed[0] > removed[1] && removed[0] > removed[2],
+        "{removed:?}"
+    );
+    assert_eq!(ground(style_of("glow")), None);
+    // The tint fills the row's cells, the gaps between number and code
+    // and the rest of the row included, not only under the text.
+    let tinted = |text: &str| -> usize {
+        projected
+            .lines
+            .iter()
+            .find(|l| l.spans.iter().any(|s| s.text.contains(text)))
+            .map(|l| {
+                l.spans
+                    .iter()
+                    .filter(|s| s.style.contains("on rgb("))
+                    .map(|s| s.text.chars().count())
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    assert!(tinted("shine") >= 60, "{}", tinted("shine"));
+    assert!(tinted("dim") >= 60, "{}", tinted("dim"));
+}
+
+#[test]
+fn a_cards_badges_stay_on_its_title_row() {
+    // tests/fixtures/card-badges.html: cards whose title row puts the
+    // name at the left and short badges at the right, centred on the
+    // title's taller line. The badges' tops rounded a row under the
+    // title's; at 80 columns the last card's badges were lifted a row
+    // above its title, beside the card before's description.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("card-badges", columns);
+        let joined = lines.join("\n");
+        for (title, badges) in [
+            ("lantern-kit", "v2.1"),
+            ("tide-tables", "Archived"),
+            ("buoy-lights", "Template"),
+        ] {
+            let row = lines
+                .iter()
+                .find(|l| l.contains(title))
+                .unwrap_or_else(|| panic!("{title}:\n{joined}"));
+            assert!(row.contains(badges), "{title} without {badges}:\n{joined}");
+        }
+    }
+}
+
+#[test]
+fn list_items_a_line_apart_have_no_blank_rows_between_them() {
+    // tests/fixtures/list-24.html: items Chrome sets 24 px apart, a row
+    // and a third. Their tops rounded a row apart every third item, a
+    // blank row before it. Each item now starts on the row after the
+    // item above it; the paragraph-like gaps between lists stay.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("list-24", columns);
+        let joined = lines.join("\n");
+        let at = |text: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(text))
+                .unwrap_or_else(|| panic!("{text}:\n{joined}"))
+        };
+        let items = [
+            "A wick trimmer",
+            "A flask of oil",
+            "A glass chimney",
+            "Spare wicks",
+            "A cloth",
+            "Matches",
+            "A logbook",
+        ];
+        for pair in items.windows(2) {
+            assert_eq!(at(pair[1]), at(pair[0]) + 1, "{pair:?}:\n{joined}");
+        }
+        assert_eq!(at("And the last"), at("Another short item") + 1, "{joined}");
+        assert!(at("Packing list") + 1 < at("A wick trimmer"), "{joined}");
+    }
+}
+
+#[test]
+fn a_code_blocks_toolbar_stays_over_its_code_when_the_page_moves_it() {
+    // tests/fixtures/code-toolbar.html, read 100 columns wide and drawn
+    // at 80: the sidebar folds into one line and the article moves left
+    // and up. The code block's toolbar, positioned at its top right,
+    // stood at the screen's edge, its order turned, and was packed up to
+    // the heading's row. It moves with its code, on the row over it, in
+    // its order.
+    let lines = source_lines("code-toolbar", 80);
+    let joined = lines.join("\n");
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}:\n{joined}"))
+    };
+    let toolbar = at("shell [Copy]");
+    assert!(toolbar > at("Fill the lamp"), "{joined}");
+    assert!(toolbar < at("lantern light"), "{joined}");
+    for columns in [100, 120] {
+        let lines = source_lines("code-toolbar", columns);
+        let joined = lines.join("\n");
+        let at = |text: &str| lines.iter().position(|l| l.contains(text)).unwrap();
+        assert!(at("shell [Copy]") < at("lantern light"), "{joined}");
+        assert!(at("shell [Copy]") > at("Fill the lamp"), "{joined}");
     }
 }

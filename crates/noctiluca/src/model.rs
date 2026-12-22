@@ -140,6 +140,11 @@ pub struct Cell {
     pub runs: Vec<Run>,
     pub header: bool,
     pub rect: Rect,
+    /// The ground the page paints under it, where it differs from the
+    /// table's (a diff's added and removed lines): its own background,
+    /// or its row's, laid over what is under the table when translucent,
+    /// as red, green and blue. `None` where it stands on the table's.
+    pub ground: Option<[u8; 3]>,
 }
 
 impl Cell {
@@ -247,8 +252,11 @@ pub enum Place {
 #[doc(hidden)]
 pub struct Layer {
     pub node: NodeId,
-    /// `fixed`; else `sticky`.
+    /// `position: fixed`, or an app shell's bar, kept on screen as if.
     pub fixed: bool,
+    /// `position: sticky`. A layer that is neither is a dialog the source
+    /// declares, in the page's flow: it scrolls with the page.
+    pub sticky: bool,
     /// Its box as the snapshot reports it: where it is on screen now, in
     /// the document's pixels.
     pub rect: Rect,
@@ -1610,6 +1618,50 @@ impl Dom {
     }
 }
 
+/// The name an icon with none of its own takes from the element that
+/// wraps it (`<label aria-label="Menu">` round a menu's three bars, a
+/// `<span title="Verified">` round a badge): the nearest of its three
+/// closest ancestors with an `aria-label` or a `title`, when nothing up to
+/// it has words of its own and it wraps no other picture, so the name is
+/// the icon's alone. A small picture is drawn as its name where pictures
+/// are cells and it would be a smear.
+fn wrapper_name(dom: &Dom, i: usize) -> Option<String> {
+    let rect = dom.rect(i)?;
+    if rect.width > crate::adapt::WORD_ICON_PX || rect.height > crate::adapt::WORD_ICON_PX {
+        return None;
+    }
+    let picture = |n: usize| {
+        dom.is_element(n)
+            && matches!(
+                dom.name[n].to_ascii_lowercase().as_str(),
+                "img" | "svg" | "canvas"
+            )
+    };
+    let inside: HashSet<usize> = dom.descendants(i).into_iter().collect();
+    let mut at = i;
+    for _ in 0..3 {
+        let parent = usize::try_from(*dom.parent.get(at)?).ok()?;
+        if !dom.raw_text(parent).trim().is_empty()
+            || dom
+                .descendants(parent)
+                .into_iter()
+                .any(|n| n != i && picture(n) && !inside.contains(&n))
+        {
+            return None;
+        }
+        let name = dom
+            .attr(parent, "aria-label")
+            .or_else(|| dom.attr(parent, "title"))
+            .map(clean)
+            .filter(|n| !n.is_empty() && !script_value(n));
+        if name.is_some() {
+            return name;
+        }
+        at = parent;
+    }
+    None
+}
+
 /// Whether a text alternative is a script's value rendered as text, not
 /// words: `alt="true"` from a boolean bound to the attribute (a video
 /// site's thumbnails), `undefined`, `null`, `NaN`, `[object Object]`. It
@@ -2092,6 +2144,86 @@ fn grounds(dom: &Dom, page: &mut Page) {
         }
     }
     page.grounds = found;
+}
+
+/// A computed CSS colour's red, green, blue (0 to 255) and alpha (0 to
+/// 1); `None` for another form.
+fn rgba_of(css: &str) -> Option<[f64; 4]> {
+    let css = css.trim();
+    let inner = css
+        .strip_prefix("rgba(")
+        .or_else(|| css.strip_prefix("rgb("))?
+        .strip_suffix(')')?;
+    let parts: Vec<f64> = inner
+        .split([',', ' ', '/'])
+        .filter(|p| !p.is_empty())
+        .map(|p| p.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
+        .collect::<Option<_>>()?;
+    if !(3..=4).contains(&parts.len()) {
+        return None;
+    }
+    Some([
+        parts[0].clamp(0.0, 255.0),
+        parts[1].clamp(0.0, 255.0),
+        parts[2].clamp(0.0, 255.0),
+        parts.get(3).copied().unwrap_or(1.0).clamp(0.0, 1.0),
+    ])
+}
+
+/// The colour the page shows under `from`: the backgrounds from it up to
+/// the first opaque one (white where none is), the translucent ones laid
+/// over it in turn; and whether anything up to `until` (not included)
+/// painted.
+fn composited(dom: &Dom, from: usize, until: Option<usize>) -> ([f64; 3], bool) {
+    let mut layers = Vec::new();
+    let mut painted = false;
+    let mut at = Some(from);
+    let mut base = [255.0; 3];
+    let mut mine = true;
+    for _ in 0..64 {
+        let Some(i) = at else { break };
+        if Some(i) == until {
+            mine = false;
+        }
+        if dom.is_element(i)
+            && let Some([r, g, b, a]) = rgba_of(dom.style(i, 3))
+            && a > 0.0
+        {
+            painted |= mine;
+            if a >= 1.0 {
+                base = [r, g, b];
+                break;
+            }
+            layers.push([r, g, b, a]);
+        }
+        at = usize::try_from(dom.parent[i]).ok();
+    }
+    for [r, g, b, a] in layers.into_iter().rev() {
+        base = [
+            base[0] * (1.0 - a) + r * a,
+            base[1] * (1.0 - a) + g * a,
+            base[2] * (1.0 - a) + b * a,
+        ];
+    }
+    (base, painted)
+}
+
+/// A table cell's [ground](Cell::ground): what its own background and its
+/// row's (up to `table`, not included) show over what is under the
+/// table, when they paint something that differs from it. A code host's
+/// diff tints its added and removed lines with translucent backgrounds on
+/// their cells: laid over the table's ground they are pale green and red
+/// (on a light page) or dark ones (on a dark page).
+fn cell_ground(dom: &Dom, cell: usize, table: usize) -> Option<[u8; 3]> {
+    let (ground, painted) = composited(dom, cell, Some(table));
+    if !painted {
+        return None;
+    }
+    let (under, _) = composited(dom, table, None);
+    let apart = (0..3)
+        .map(|c| (ground[c] - under[c]).abs())
+        .fold(0.0, f64::max);
+    (apart >= 4.0).then(|| ground.map(|c| c.round() as u8))
 }
 
 /// Whether a computed colour paints anything: not `transparent`, not an
@@ -3658,6 +3790,11 @@ impl Walker<'_> {
         } else {
             alt
         };
+        let alt = if alt.is_empty() && context.control.is_none() {
+            wrapper_name(dom, i).unwrap_or_default()
+        } else {
+            alt
+        };
         let (alt, credit) = without_credit(dom, i, alt);
         let src = dom
             .source
@@ -4466,6 +4603,7 @@ impl Walker<'_> {
                             runs,
                             header,
                             rect: dom.rect(cell).unwrap_or_default(),
+                            ground: cell_ground(dom, cell, i),
                         });
                     }
                     if !row.is_empty() {
@@ -5601,6 +5739,7 @@ fn stack(dom: &Dom, ax: &Ax<'_>, page: &mut Page) {
         page.layers.push(Layer {
             node: dom.backend[r],
             fixed,
+            sticky: !fixed && dom.style(r, 14) == "sticky",
             rect,
             top,
             place,
@@ -8118,5 +8257,70 @@ mod tests {
         let mut runs = vec![Run::plain(" a  "), Run::plain("  b\n"), Run::plain(" c ")];
         tidy(&mut runs);
         assert_eq!(plain(&runs), "a b\nc");
+    }
+
+    #[test]
+    fn a_tinted_cell_has_its_ground_laid_over_the_tables() {
+        // A dark code host's diff: the table on #0d1117, the added line's
+        // cells tinted with a translucent green, the removed line's row
+        // with a translucent red; a context line paints nothing. The
+        // tints, laid over the table's ground, are the cells' grounds.
+        use crate::testing::PageBuilder;
+        let mut builder = PageBuilder::new("https://example.test/diff", "diff", 640.0, 400.0);
+        let body = builder.body();
+        builder.set_style(body, "background-color", "rgb(13, 17, 23)");
+        let table = builder.element(
+            body,
+            "TABLE",
+            &[],
+            &[("display", "table")],
+            Some(Rect::new(0.0, 0.0, 640.0, 60.0)),
+        );
+        let lines = [
+            ("", "", "  context();"),
+            ("", "rgba(46, 160, 67, 0.15)", "+ added();"),
+            ("rgba(248, 81, 73, 0.1)", "", "- removed();"),
+        ];
+        for (n, (row_ground, cell_ground, text)) in lines.into_iter().enumerate() {
+            let y = 20.0 * n as f64;
+            let mut styles = vec![("display", "table-row")];
+            if !row_ground.is_empty() {
+                styles.push(("background-color", row_ground));
+            }
+            let row = builder.element(
+                table,
+                "TR",
+                &[],
+                &styles,
+                Some(Rect::new(0.0, y, 640.0, 20.0)),
+            );
+            let mut styles = vec![("display", "table-cell")];
+            if !cell_ground.is_empty() {
+                styles.push(("background-color", cell_ground));
+            }
+            let cell = builder.element(
+                row,
+                "TD",
+                &[],
+                &styles,
+                Some(Rect::new(0.0, y, 640.0, 20.0)),
+            );
+            builder.text(cell, text, Rect::new(4.0, y + 2.0, 100.0, 16.0));
+        }
+        let page = build(&builder.snapshot(), &mut Revisions::new());
+        let table = page
+            .blocks
+            .iter()
+            .find_map(|b| match &b.kind {
+                BlockKind::Table(t) => Some(t),
+                _ => None,
+            })
+            .expect("a table");
+        let grounds: Vec<Option<[u8; 3]>> = table.rows.iter().map(|r| r[0].ground).collect();
+        assert_eq!(grounds[0], None);
+        let [r, g, b] = grounds[1].expect("the added line's tint");
+        assert!(g > r && g > b && g < 60, "{:?}", grounds[1]);
+        let [r, g, b] = grounds[2].expect("the removed line's tint");
+        assert!(r > g && r > b && r < 60, "{:?}", grounds[2]);
     }
 }

@@ -207,6 +207,21 @@ fn kitty_plays_the_gif_itself_and_a_freeze_sends_its_still() {
     assert!(!frozen.contains("s=3"), "still animated");
 }
 
+/// A block character a picture's cells are drawn with.
+fn is_block(c: char) -> bool {
+    ('\u{2580}'..='\u{259f}').contains(&c)
+}
+
+/// Whether a badge is drawn as a picture in front of its author: a block
+/// character in the two cells before ` ada` (a cell of its ground alone
+/// is a space).
+fn badge_drawn(screen: &str) -> bool {
+    screen.lines().any(|l| {
+        l.match_indices(" ada")
+            .any(|(at, _)| l[..at].chars().rev().take(2).any(is_block))
+    })
+}
+
 #[test]
 fn small_pictures_in_a_logs_lines_are_drawn_in_their_cells() {
     // The stream page's log: each message's emotes are small pictures in
@@ -217,7 +232,14 @@ fn small_pictures_in_a_logs_lines_are_drawn_in_their_cells() {
         // Two emotes in one message's line, each in its two cells. (Not
         // any half block on a message's row of the screen: the video's
         // picture is on the same rows.)
-        screen.lines().any(|l| l.contains("bea: ▀▀ ▀▀"))
+        screen.lines().any(|l| {
+            l.split("bea: ").nth(1).is_some_and(|after| {
+                let cells: Vec<char> = after.chars().take(5).collect();
+                cells.len() == 5
+                    && cells[2] == ' '
+                    && [0, 1, 3, 4].iter().all(|&k| is_block(cells[k]))
+            })
+        })
     });
     let text = screen(&driver);
     assert!(drawn, "no small picture drawn:\n{text}");
@@ -226,10 +248,7 @@ fn small_pictures_in_a_logs_lines_are_drawn_in_their_cells() {
         text.lines().any(|l| l.contains("moderator ada")),
         "no badge as text:\n{text}"
     );
-    assert!(
-        !text.contains("▀ ada"),
-        "a badge drawn as a picture:\n{text}"
-    );
+    assert!(!badge_drawn(&text), "a badge drawn as a picture:\n{text}");
     assert!(!text.contains(":glow:"), "an emote left as text:\n{text}");
 }
 
@@ -247,7 +266,7 @@ fn with_badge_text_off_a_badge_is_drawn_as_its_picture() {
     let options = options_with("stream-with-log.html", Images::Ansi, config);
     let mut driver = app(Box::new(engine), options).driver(120, 40);
     let (_, drawn) = run_until(&mut driver, Duration::from_secs(20), |_, screen| {
-        screen.lines().any(|l| l.contains("▀ ada"))
+        badge_drawn(screen)
     });
     let text = screen(&driver);
     assert!(drawn, "no badge drawn as a picture:\n{text}");
