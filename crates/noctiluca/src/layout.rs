@@ -2912,8 +2912,6 @@ fn project_part(
         close_tall_lines(&mut items, &texts, (cw, ch));
     }
     let mut stacked_grids = Vec::new();
-    // How far a grid's new places moved each box down.
-    let mut allocated = vec![0.0; items.len()];
     // The boxes of each float: what Chrome laid out inside it.
     if part == Part::Flow && adapt.on(Rule::Floats) {
         for item in &mut items {
@@ -2928,9 +2926,7 @@ fn project_part(
     // A grid snaps first, on Chrome's own places.
     if let Some(source) = source {
         if part == Part::Flow {
-            let tops: Vec<f64> = items.iter().map(|i| i.top).collect();
             stacked_grids = source::allocate(source, &mut items, columns, (cw, ch), marks);
-            allocated = items.iter().zip(tops).map(|(i, top)| i.top - top).collect();
             for item in &mut items {
                 let Some((index, _, _)) = item.media.filter(|_| item.allocation.is_some()) else {
                     continue;
@@ -3052,7 +3048,7 @@ fn project_part(
             }
         }
     }
-    let mut stacking = source
+    let stacking = source
         .filter(|_| part == Part::Flow && adapt.on(Rule::CollapseGaps))
         .map(source::Stacking::new);
     // What shrank moves what is under it up by the rows it saved; top to
@@ -3602,8 +3598,6 @@ fn project_part(
             let within = |a: &Item, b: &Item| a.top >= b.top - 1.0 && a.bottom <= b.bottom + 1.0;
             !text || within(it, face) || within(face, it)
         };
-        // (Boxes a grid's new places moved apart, a vote column stacked
-        // over its answer, are level by chance, not on one line.)
         let mut row: Vec<usize> = (0..items.len())
             .filter(|&m| {
                 let it = &items[m];
@@ -3611,7 +3605,6 @@ fn project_part(
                     && on_a_line(m, it)
                     && it.x0 >= after
                     && ((it.top + it.bottom) / 2.0 - middle).abs() < ch / 2.0
-                    && (allocated[m] - allocated[face]).abs() < ch / 2.0
                     && on_its_line(it)
             })
             .collect();
@@ -3731,8 +3724,13 @@ fn project_part(
             // button whose name is wider than its box) keeps its columns
             // and goes under the face's row: flowed on from the face's
             // column, it left its own column for the one beside it.
+            // (Only one on the face's line in Chrome: one a grid's new places
+            // brought level with it, a comment under its answer beside the
+            // vote column stacked over it, stays where it is.)
             if drawn > columns / 2 && !cut.contains_key(&m) {
-                if shift > 0 || a <= end || line > 0 {
+                let anchor = |it: &Item| it.anchor.unwrap_or(it.top);
+                let level = (anchor(it) - anchor(&items[face])).abs() < ch;
+                if level && (shift > 0 || a <= end || line > 0) {
                     moved.push((m, a, a + width, line.max(1)));
                 }
                 continue;
@@ -4370,8 +4368,6 @@ fn project_part(
         Option<usize>,
         // The group of boxes on one line it is in.
         Option<usize>,
-        // The source node it shows.
-        Option<usize>,
     );
     // Each table row's cells' columns, so its first cell placed starts the
     // row below every cell's column, and the rest start there too.
@@ -4421,7 +4417,6 @@ fn project_part(
                 again,
                 i.float,
                 i.line,
-                i.source,
             )
         })
         .collect();
@@ -4477,7 +4472,6 @@ fn project_part(
             again,
             float,
             line,
-            source_node,
         ) = next;
         let sidebar = collapse && !sidebars.is_empty() && in_sidebar(node, media);
         // A page can place a block millions of pixels down: blank rows
@@ -4572,7 +4566,6 @@ fn project_part(
                         None,
                         None,
                         None,
-                        source_node,
                     ));
                     lines = beside[..room].to_vec();
                 }
@@ -4752,18 +4745,6 @@ fn project_part(
                 });
             }
         }
-        // Block flow keeps its order: under what an earlier sibling Chrome
-        // stacked above its block took (the next answer under the last
-        // one's comments, its vote column too), a row apart where Chrome
-        // set them apart.
-        if let (Some(stacking), Some(source), Some(n)) = (&stacking, source, source_node)
-            && float.is_none()
-            && !sidebar
-            && let Some((row, edge)) = stacking.floor(source, n)
-            && y < row
-        {
-            y = row + usize::from(anchor - edge >= SET_APART * ch);
-        }
         // A table row's cells start together: a cell that wrapped onto two
         // rows pushes the next row's cells down, all of them, not only the
         // ones in its column.
@@ -4820,11 +4801,6 @@ fn project_part(
             media: usize::MAX,
         };
         occupied.push((node, rectangle));
-        if let (Some(stacking), Some(source), Some(n)) = (&mut stacking, source, source_node)
-            && !lines.is_empty()
-        {
-            stacking.place(source, n, anchor, bottom, y + lines.len());
-        }
         if !sidebar {
             flow_rows = flow_rows.max(y + lines.len());
         }

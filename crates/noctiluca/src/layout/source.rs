@@ -657,6 +657,18 @@ pub(super) fn allocate(
                 .rev()
                 .find(|a| rel.contains(a.root, node) && ordinary_path(rel, a.root, node))
             else {
+                // A positioned box in an item (a code block's sticky
+                // toolbar) goes down with the item, where Chrome put it
+                // in it: left behind, it stood among the next item's rows.
+                if let Some(a) = allocations
+                    .iter()
+                    .rev()
+                    .find(|a| rel.contains(a.root, node))
+                {
+                    let dy = a.target.y - a.original.y;
+                    item.top += dy;
+                    item.bottom += dy;
+                }
                 continue;
             };
             let rect = Rect::new(
@@ -1139,18 +1151,14 @@ fn union_rect(a: Rect, b: Rect) -> Rect {
     )
 }
 
-/// Block flow's order, kept as rows: a box starts under every box placed
-/// from an earlier sibling that Chrome stacked above one of its ancestors
-/// (an answer's comments, then the next answer, its vote column too).
-/// Packed by columns alone, a narrow column beside a text that grew (a
-/// vote count beside comments wrapped to more rows than Chrome's pixels)
-/// started on its Chrome row, over the rows the text above took.
+/// Block flow's order: a box starts under every box of an earlier sibling
+/// that Chrome stacked above one of its ancestors (an answer's comments,
+/// then the next answer, its vote column too). Moved by columns alone, a
+/// narrow column beside a text that grew or a picture that gave its rows
+/// back (a vote count beside comments) came up over the rows above it.
 pub(super) struct Stacking {
     /// Each node's nearest earlier sibling stacked above it in the flow.
     prev: Vec<Option<usize>>,
-    /// The rows boxes placed inside each node end on, and where Chrome
-    /// ended the lowest of them, in pixels.
-    bottom: Vec<(usize, f64)>,
 }
 
 /// How many earlier siblings are looked through for one stacked above.
@@ -1195,62 +1203,7 @@ impl Stacking {
             }
             siblings.push(i);
         }
-        Self {
-            bottom: vec![(0, f64::NEG_INFINITY); rel.nodes.len()],
-            prev,
-        }
-    }
-
-    /// The row a box shown from `node` starts on at the earliest, and
-    /// where Chrome ended the box that row is under.
-    pub(super) fn floor(&self, source: &Context<'_>, node: usize) -> Option<(usize, f64)> {
-        let rel = source.relations;
-        let mut best: Option<(usize, f64)> = None;
-        let mut at = Some(node);
-        while let Some(c) = at {
-            let mut sibling = self.prev[c];
-            for _ in 0..STACK_LOOKBACK {
-                let Some(s) = sibling else { break };
-                let (row, px) = self.bottom[s];
-                if row > 0 {
-                    if best.is_none_or(|(r, _)| row > r) {
-                        best = Some((row, px));
-                    }
-                    break;
-                }
-                sibling = self.prev[s];
-            }
-            at = rel.nodes[c].parent;
-        }
-        best
-    }
-
-    /// A box shown from `node` placed: Chrome's top and bottom of it, and
-    /// the row it ends on. It counts for the nodes whose box it starts in.
-    pub(super) fn place(
-        &mut self,
-        source: &Context<'_>,
-        node: usize,
-        top: f64,
-        bottom: f64,
-        end: usize,
-    ) {
-        let rel = source.relations;
-        let mut at = Some(node);
-        while let Some(c) = at {
-            if let Some(r) = rel.nodes[c].rect
-                && top >= r.y - 1.0
-                && top < r.bottom() + 1.0
-            {
-                let slot = &mut self.bottom[c];
-                if end > slot.0 {
-                    *slot = (end, bottom);
-                } else if end == slot.0 {
-                    slot.1 = slot.1.max(bottom);
-                }
-            }
-            at = rel.nodes[c].parent;
-        }
+        Self { prev }
     }
 }
 
@@ -1261,24 +1214,29 @@ impl Stacking {
 /// the last answer's comments rather than under them, came up over them
 /// while the comments went down. Every box of a block then starts no
 /// higher than the lowest box of an earlier sibling Chrome stacked above
-/// it, by as much as Chrome set the two apart; the block moves whole.
+/// it; the block moves whole.
 pub(super) fn keep_flow_order(source: &Context<'_>, stacking: &Stacking, items: &mut [Item]) {
     let rel = source.relations;
-    // The boxes in each node, and those that start in its box (what
-    // counts for its extent: not a positioned box hung out of it).
+    // The boxes each node moves (those in its flow, and a positioned box
+    // in its box, a code block's toolbar; not one hung out of it, a menu),
+    // and those in its flow that start in its box, its extent.
     let mut inside: Vec<Vec<usize>> = vec![Vec::new(); rel.nodes.len()];
     let mut extent: Vec<Vec<usize>> = vec![Vec::new(); rel.nodes.len()];
     for (i, item) in items.iter().enumerate() {
         let anchor = item.anchor.unwrap_or(item.top);
         let mut at = item.source;
+        let mut flow = true;
         while let Some(c) = at {
-            inside[c].push(i);
-            if let Some(r) = rel.nodes[c].rect
-                && anchor >= r.y - 1.0
-                && anchor < r.bottom() + 1.0
-            {
+            let within = rel.nodes[c]
+                .rect
+                .is_some_and(|r| anchor >= r.y - 1.0 && anchor < r.bottom() + 1.0);
+            if flow || within {
+                inside[c].push(i);
+            }
+            if flow && within {
                 extent[c].push(i);
             }
+            flow &= rel.nodes[c].rect.is_none() || rel.nodes[c].position == SourcePosition::Flow;
             at = rel.nodes[c].parent;
         }
     }
@@ -1286,9 +1244,9 @@ pub(super) fn keep_flow_order(source: &Context<'_>, stacking: &Stacking, items: 
         if inside[c].is_empty() {
             continue;
         }
-        let Some(rect) = rel.nodes[c].rect else {
+        if rel.nodes[c].rect.is_none() {
             continue;
-        };
+        }
         let mut sibling = stacking.prev[c];
         let mut above = None;
         for _ in 0..STACK_LOOKBACK {
@@ -1304,14 +1262,14 @@ pub(super) fn keep_flow_order(source: &Context<'_>, stacking: &Stacking, items: 
             .iter()
             .map(|&i| items[i].bottom)
             .fold(f64::NEG_INFINITY, f64::max);
-        let top = inside[c]
+        let top = extent[c]
             .iter()
             .map(|&i| items[i].top)
             .fold(f64::INFINITY, f64::min);
-        let gap = rel.nodes[s]
-            .rect
-            .map_or(0.0, |r| (rect.y - r.bottom()).max(0.0));
-        let by = floor + gap - top;
+        if !top.is_finite() {
+            continue;
+        }
+        let by = floor - top;
         if by > 0.5 {
             for &i in &inside[c] {
                 items[i].top += by;

@@ -296,8 +296,11 @@ impl Extraction {
                     .map(|(_, p)| p.as_str())
                     .unwrap_or_else(|| dom.style(i, 14))
                 {
-                    "static" | "relative" => SourcePosition::Flow,
-                    "absolute" | "fixed" | "sticky" => SourcePosition::Positioned,
+                    // A sticky box takes its place in the flow, as a
+                    // static one does (where it sticks is the page's
+                    // scroll, not its layout).
+                    "static" | "relative" | "sticky" => SourcePosition::Flow,
+                    "absolute" | "fixed" => SourcePosition::Positioned,
                     _ => SourcePosition::Unknown,
                 },
                 ordinary: matches!(dom.style(i, 0), "block" | "flow-root" | "list-item")
