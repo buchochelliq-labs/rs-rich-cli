@@ -5101,6 +5101,27 @@ fn an_evenly_spaced_lists_items_are_on_consecutive_rows() {
 }
 
 #[test]
+fn a_counts_icon_reads_as_the_word_its_link_is_named_with() {
+    // tests/fixtures/count-icons.html: rows of counts, each a link round
+    // an unnamed drawing and a number, the link named for both (`12
+    // forks in …`) by an aria-label, an aria-labelledby tooltip that is
+    // not laid out, or a title. The icon reads as the word or two of the
+    // name after the number; dropped as decoration, the row was numbers
+    // that said nothing. A link whose name does not start with what it
+    // shows keeps its number alone.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("count-icons", columns);
+        let all = lines.join("\n");
+        assert!(
+            all.contains("Rust • forks 12 • stars 340 • pull requests 7 • Updated 3 days ago"),
+            "{all}"
+        );
+        assert!(all.contains("| comments 58 |"), "{all}");
+        assert!(!all.contains("Share"), "{all}");
+    }
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float

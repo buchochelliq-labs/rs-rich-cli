@@ -58,3 +58,14 @@
   starts on the next row. A card built as a list item, its lines of
   several sizes set unevenly apart, keeps its rows (a marketplace's
   cards, checked). Fixture `contents-list.html` and a test.
+- **A count's icon reads as its word.** A row of counts, each a link
+  round an unnamed drawing and a number, read `277 • 768 • 2 • 0`: the
+  icons were dropped as decoration beside the link's words, and the
+  numbers said nothing. Where the link (or a box up to six ancestors up)
+  shows a short text and is named for more than it shows, by its
+  `aria-label`, the text its `aria-labelledby` points at (a tooltip not
+  laid out) or its `title`, and the name starts with the shown text, the
+  icon reads as the one or two words after it: `forks 277 • stars 768 •
+  issues 2 • pull requests 0` on a code host's repository list, `|
+  comments 173` on a news site's bylines. Fixture `count-icons.html` and
+  a test.

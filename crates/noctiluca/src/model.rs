@@ -1618,6 +1618,9 @@ impl Dom {
     }
 }
 
+/// The most characters of shown text a count's icon is named beside.
+const COUNT_CHARS: usize = 12;
+
 /// How many of an icon's ancestors may name it ([`wrapper_name`]).
 const WRAPPERS: usize = 6;
 
@@ -3328,6 +3331,28 @@ impl Walker<'_> {
                 && let Some(rect) = pending_box(dom, i)
             {
                 self.pending(i, rect, context);
+            } else if laid_out
+                && dom.shows(i)
+                && !dom.concealed[i]
+                && !context.silent
+                && let Some(word) = self.counted_word(i, kind)
+            {
+                // An icon before a count, in a link named for both (`277
+                // forks in …`): the word the icon stands for, in the
+                // link's line. The count alone says nothing.
+                self.push(
+                    Run {
+                        text: format!("{word} "),
+                        bold: context.bold,
+                        italic: context.italic,
+                        code: context.code,
+                        control: context.control,
+                        twin: context.twin,
+                        ..Run::default()
+                    },
+                    dom.rect(i),
+                    i,
+                );
             } else if laid_out && dom.shows(i) && !dom.concealed[i] {
                 let index = self.page.media.len();
                 self.media(i, kind, context);
@@ -3995,6 +4020,96 @@ impl Walker<'_> {
             }
             _ => None,
         }
+    }
+
+    /// What a small drawing with no name stands for, when the link (or
+    /// other box) that wraps it shows a short text beside it and is named
+    /// for more than it shows: a count's icon, in a link that shows `277`
+    /// and is named `277 forks in a/b` (its `aria-label`, the text its
+    /// `aria-labelledby` points at, or its `title`). The one or two words
+    /// of the name right after the shown text, without a trailing `in`,
+    /// `of` and the like: `forks`, `pull requests`. `None` where the name
+    /// does not start with the shown text, or the wrapper holds another
+    /// picture.
+    fn counted_word(&self, i: usize, kind: MediaKind) -> Option<String> {
+        let dom = self.dom;
+        let rect = dom.rect(i)?;
+        if kind != MediaKind::Svg
+            || rect.width > crate::adapt::WORD_ICON_PX
+            || rect.height > crate::adapt::WORD_ICON_PX
+            || ["aria-label", "title", "alt"]
+                .iter()
+                .any(|a| dom.attr(i, a).is_some_and(|v| !v.trim().is_empty()))
+            || dom.children[i]
+                .iter()
+                .any(|&c| dom.name[c].eq_ignore_ascii_case("title"))
+        {
+            return None;
+        }
+        let picture = |n: usize| {
+            dom.is_element(n)
+                && matches!(
+                    dom.name[n].to_ascii_lowercase().as_str(),
+                    "img" | "svg" | "canvas"
+                )
+        };
+        let mut at = i;
+        for _ in 0..WRAPPERS {
+            let parent = usize::try_from(*dom.parent.get(at)?).ok()?;
+            let inside = dom.descendants(parent);
+            if inside.iter().any(|&n| n != i && picture(n)) {
+                return None;
+            }
+            let name = dom
+                .attr(parent, "aria-label")
+                .map(clean)
+                .filter(|n| !n.is_empty())
+                .or_else(|| {
+                    dom.attr(parent, "aria-labelledby")
+                        .map(|ids| self.text_of_ids(ids))
+                        .filter(|n| !n.is_empty())
+                })
+                .or_else(|| {
+                    dom.attr(parent, "title")
+                        .map(clean)
+                        .filter(|n| !n.is_empty())
+                });
+            let Some(name) = name else {
+                at = parent;
+                continue;
+            };
+            // The text the wrapper shows: short, and the name's start.
+            let shown: String = inside
+                .iter()
+                .filter(|&&t| dom.kind[t] == 3 && dom.layout[t].is_some() && !dom.concealed[t])
+                .map(|&t| dom.value[t].trim())
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+            if shown.is_empty() || shown.chars().count() > COUNT_CHARS {
+                return None;
+            }
+            let rest = name
+                .get(..shown.len())
+                .filter(|start| start.eq_ignore_ascii_case(&shown))
+                .and_then(|_| name.get(shown.len()..))?
+                .strip_prefix(' ')?;
+            let mut words: Vec<&str> = rest.split_whitespace().take(2).collect();
+            while words.last().is_some_and(|w| {
+                [
+                    "in", "on", "of", "for", "at", "by", "to", "the", "a", "an", "and",
+                ]
+                .contains(&w.to_ascii_lowercase().as_str())
+            }) {
+                words.pop();
+            }
+            let word = words.join(" ");
+            return (!word.is_empty()
+                && word.chars().any(char::is_alphabetic)
+                && word.chars().count() <= crate::adapt::ICON_NAME_CELLS)
+                .then_some(word);
+        }
+        None
     }
 
     /// The text of the elements `ids` (space-separated) names, as
