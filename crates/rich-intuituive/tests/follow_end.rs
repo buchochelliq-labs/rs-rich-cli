@@ -4,7 +4,9 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use intuituive::Axis;
 use intuituive::prelude::*;
+use intuituive::widget::{Canvas, DrawCx, MeasureCx};
 
 /// The text of each row, without the bar's column.
 fn rows(driver: &intuituive::Driver) -> Vec<String> {
@@ -270,4 +272,40 @@ fn a_virtual_scroll_follows_to_the_last_wrapped_row_of_a_row() {
     driver.settle();
     let shown = rows(&driver);
     assert!(shown.iter().any(|r| r.contains("end11")), "{shown:#?}");
+}
+
+/// A leaf that counts how often it is measured.
+struct Counted(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+impl Widget for Counted {
+    fn measure(&mut self, _cx: &MeasureCx, axis: Axis, _width: u16, _height: u16) -> u16 {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        match axis {
+            Axis::Horizontal => 4,
+            Axis::Vertical => 1,
+        }
+    }
+
+    fn draw(&mut self, _cx: &mut DrawCx, _canvas: &mut Canvas) {}
+}
+
+#[test]
+fn nested_centred_rows_measure_their_leaf_a_bounded_number_of_times() {
+    // A row's height is measured from its children's widths. Placing them
+    // across the row to find those widths measured each child's height as
+    // well, then the height was measured again: twice per level, so 16
+    // nested rows measured their one leaf 131,072 times.
+    let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = count.clone();
+    let app = App::new(move || {
+        let mut node = widget(Counted(seen.clone()));
+        for _ in 0..16 {
+            node = row([node]).align_items(Align::Center);
+        }
+        column([node, text!("end")])
+    });
+    let mut driver = app.driver(80, 24);
+    driver.settle();
+    let measured = count.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(measured < 5_000, "the leaf was measured {measured} times");
 }
