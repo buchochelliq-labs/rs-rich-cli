@@ -18,3 +18,9 @@
   of its own, or generated content) and a line with none stay level.
   Checked on both of a code host's diff layouts. Fixtures `diff-rows.html`
   and `diff-table.html` and a test.
+- **A wrapped line of code hangs under its text.** A diff's line too
+  long for its row continued at the cell's left edge, with no sign and
+  no indent: it read as a new line. A line that keeps its indent (held
+  spaces, and a diff's `+` or `-` after them) continues under its own
+  first word, by at most half the row's width. Any wrapped text with a
+  held indent, not only a diff's. Fixture `diff-rows.html` and a test.

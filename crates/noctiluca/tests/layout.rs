@@ -4979,6 +4979,33 @@ fn a_diffs_lines_keep_their_indent() {
 }
 
 #[test]
+fn a_wrapped_line_of_code_hangs_under_its_text() {
+    // tests/fixtures/diff-rows.html: the last added line is too long for
+    // its row. The row it continues on starts under the line's own first
+    // word, past its sign and indent: at the cell's left edge it read as
+    // a new line with no sign and no indent.
+    for columns in [80, 100, 120] {
+        let rows = source_lines("diff-rows", columns);
+        let first = rows
+            .iter()
+            .position(|l| l.contains("// The spring tide"))
+            .unwrap_or_else(|| panic!("{rows:#?}"));
+        let column = |row: &str, words: &str| row[..row.find(words).unwrap()].chars().count();
+        let next = &rows[first + 1];
+        let start = next
+            .chars()
+            .position(|c| !c.is_whitespace())
+            .unwrap_or_else(|| panic!("{rows:#?}"));
+        assert!(!rows[first].contains("on the day."), "{rows:#?}");
+        assert_eq!(
+            start,
+            column(&rows[first], "// The spring tide"),
+            "{columns} columns: {rows:#?}"
+        );
+    }
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float

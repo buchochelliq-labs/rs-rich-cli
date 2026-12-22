@@ -535,7 +535,34 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
         }
     };
     let mut start_of_line = true;
-    for (word, i) in words {
+    // The hanging indent of the line being wrapped (see [`hang`]), and
+    // the spans a row it continues on starts with.
+    let hanging = |from: usize| {
+        if !rest.is_empty() {
+            return 0;
+        }
+        let text: String = words[from..]
+            .iter()
+            .map(|(word, _)| word.as_str())
+            .take_while(|word| *word != "\n")
+            .flat_map(str::chars)
+            .take(MAX_HANG + 2)
+            .collect();
+        let cells = hang(&text);
+        if cells * 2 <= width { cells } else { 0 }
+    };
+    let mut indent = hanging(0);
+    let continued = |indent: usize| -> Vec<Span> {
+        if indent == 0 {
+            rest.to_vec()
+        } else {
+            // (In the style its indent has: a tinted row's ground.)
+            let style = spans.first().map_or("", |s| s.style.as_str());
+            vec![Span::new("\u{a0}".repeat(indent), style)]
+        }
+    };
+    for (at, (word, i)) in words.iter().enumerate() {
+        let (word, i) = (word.as_str(), *i);
         if word == "\n" {
             lines.push(std::mem::replace(
                 &mut line,
@@ -545,6 +572,7 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
             ));
             used = prefix_width(rest);
             start_of_line = true;
+            indent = hanging(at + 1);
             continue;
         }
         if word == " " {
@@ -557,7 +585,7 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
             }
             continue;
         }
-        let w = cell_len(&word);
+        let w = cell_len(word);
         if used + w > width && !start_of_line {
             // Drop the trailing space before breaking.
             if let Some(last) = line.spans.last_mut()
@@ -568,10 +596,10 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
             lines.push(std::mem::replace(
                 &mut line,
                 Line {
-                    spans: rest.to_vec(),
+                    spans: continued(indent),
                 },
             ));
-            used = prefix_width(rest);
+            used = prefix_width(rest) + indent;
         }
         if w > avail(used.min(width)) && used + w > width {
             // A word longer than a line: break it by characters.
@@ -584,17 +612,17 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
                     lines.push(std::mem::replace(
                         &mut line,
                         Line {
-                            spans: rest.to_vec(),
+                            spans: continued(indent),
                         },
                     ));
-                    used = prefix_width(rest);
+                    used = prefix_width(rest) + indent;
                 }
                 chunk.push(c);
             }
             used += cell_len(&chunk);
             push(&mut line, &chunk, i);
         } else {
-            push(&mut line, &word, i);
+            push(&mut line, word, i);
             used += w;
         }
         start_of_line = false;
@@ -606,6 +634,36 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
     }
     lines.push(line);
     lines
+}
+
+/// The most cells a wrapped line's rows hang in by.
+const MAX_HANG: usize = 40;
+
+/// The cells a line that keeps its indent hangs by when it wraps: its
+/// held indent (no-break spaces, as the model holds the spaces of text
+/// that keeps them: a line of code in a table cell), and a diff's `+` or
+/// `-` sign with the spaces after it. A row the line continues on starts
+/// under the line's own first word, so it reads as the same line, not as
+/// a new one with no indent. 0 for a line that starts with a word.
+fn hang(text: &str) -> usize {
+    let chars: Vec<char> = text.chars().collect();
+    let mut cells = chars.iter().take_while(|c| **c == '\u{a0}').count();
+    if cells == 0 {
+        return 0;
+    }
+    if matches!(chars.get(cells), Some('+' | '-'))
+        && matches!(chars.get(cells + 1), Some(' ' | '\u{a0}'))
+    {
+        cells += 1;
+        cells += chars[cells..]
+            .iter()
+            .take_while(|c| matches!(**c, ' ' | '\u{a0}'))
+            .count();
+    }
+    if cells >= chars.len() || cells > MAX_HANG {
+        return 0;
+    }
+    cells
 }
 
 /// A piece of the reader view.
