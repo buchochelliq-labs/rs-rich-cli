@@ -25,6 +25,9 @@ yes	TERM=mlterm	inferred	no	no
 yes	TERM=xterm-sixel	inferred	no	no
 yes	TERM_PROGRAM=mintty	inferred	no	no
 yes	TERM_PROGRAM=vscode	no	no	no
+yes	WT_SESSION=1 TERM_PROGRAM=vscode	no	no	no
+yes	WT_SESSION=1 TERM_PROGRAM=WezTerm	inferred	no	inferred
+yes	WT_SESSION=1 TERM_PROGRAM=vscode RICH_GRAPHICS=sixel	confirmed	no	no
 yes	TERM=xterm-256color	no	no	no
 yes	TERM=dumb	no	no	no
 no	WT_SESSION=1	no	no	no

@@ -279,8 +279,13 @@ WezTerm, mintty, foot or mlterm.
 ```
 
 There is no reliable way to ask a terminal whether it supports Sixel without a
-round trip on a tty, so support is guessed from environment variables (`TERM`,
-`TERM_PROGRAM`, `WT_SESSION`).
+round trip on a tty, so a console's support is guessed from environment
+variables (`TERM`, `TERM_PROGRAM`, `WT_SESSION`; the last only where no
+`TERM_PROGRAM` names another terminal, since VS Code inherits it from a Windows
+Terminal it was started in). A full-screen program can afford the round trip:
+rs-rich-ext's `graphics::query_graphics` asks the terminal (on Windows, through
+the console) and its answer wins over the guess. VS Code's terminal draws Sixel
+only with its `terminal.integrated.enableImages` setting on.
 `RICH_GRAPHICS=sixel` forces Sixel on and `RICH_GRAPHICS=none` (or `kitty`,
 `iterm`) rules it out; otherwise `RICH_SIXEL=1` or `RICH_SIXEL=0` overrides the
 guess. With the feature on you can also use `SixelArt` directly:

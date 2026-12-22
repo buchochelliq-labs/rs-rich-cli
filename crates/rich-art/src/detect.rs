@@ -37,7 +37,8 @@ enum Graphics {
 ///    confirms Sixel or turns graphics off;
 /// 3. else nothing off a terminal, or inside tmux (`TMUX`) or GNU screen
 ///    (`STY`), whose graphics transport is not known;
-/// 4. else, inferred: Sixel for `WT_SESSION`, a `TERM` naming `sixel`,
+/// 4. else, inferred: Sixel for `WT_SESSION` (when no `TERM_PROGRAM` names
+///    another terminal), a `TERM` naming `sixel`,
 ///    `mlterm` or `foot`, or a `TERM_PROGRAM` naming WezTerm or mintty; Kitty
 ///    for Ghostty (`TERM_PROGRAM`, or a `TERM` naming it), `TERM=xterm-kitty`
 ///    or `KITTY_WINDOW_ID`; iTerm2's for `TERM_PROGRAM` iTerm.app or WezTerm.
@@ -95,7 +96,10 @@ pub(crate) fn protocols(terminal: bool, var: &dyn Fn(&str) -> Option<String>) ->
     let term = get("TERM").unwrap_or_default().to_ascii_lowercase();
     let program = get("TERM_PROGRAM").unwrap_or_default();
     let lower = program.to_ascii_lowercase();
-    let sixel = get("WT_SESSION").is_some()
+    // `WT_SESSION` is inherited by what Windows Terminal starts, VS Code
+    // included: it names Windows Terminal only where no `TERM_PROGRAM` names
+    // another terminal.
+    let sixel = (get("WT_SESSION").is_some() && program.is_empty())
         || ["sixel", "mlterm", "foot"].iter().any(|t| term.contains(t))
         || lower.contains("wezterm")
         || lower.contains("mintty");

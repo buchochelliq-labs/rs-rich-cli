@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::panic::UnwindSafe;
 use std::process::Command;
 use std::sync::Once;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 #[cfg(target_arch = "wasm32")]
@@ -65,7 +65,7 @@ pub const END_SYNCHRONIZED_UPDATE: &str = "\x1b[?2026l";
 /// the kitty query and the device attributes: a reply arriving after the
 /// session stopped waiting then runs into theirs, which crossterm's parser
 /// reads as one answer of its own, never as keys.
-#[cfg(unix)]
+#[cfg(any(unix, windows, test))]
 const ASK_SYNC: &str = "\x1b[?2026$p";
 /// The environment variable that turns synchronized output off (`0`) or on
 /// (`1`) whatever the terminal answers.
@@ -1213,7 +1213,7 @@ fn strip_answers(bytes: &[u8]) -> Vec<u8> {
 /// One complete `ESC [ ? <parameters> <intermediates> <final>` in what the
 /// terminal answered: the shape of the device attributes answer (`c`), the
 /// kitty flags one (`u`) and DECRQM's (`$ y`).
-#[cfg(any(unix, test))]
+#[cfg(any(unix, windows, test))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct PrivateAnswer<'a> {
     parameters: &'a [u8],
@@ -1223,7 +1223,7 @@ struct PrivateAnswer<'a> {
 
 /// Each complete private answer in `bytes`, in order. Anything else (keys
 /// typed meanwhile, an answer cut short) is passed over.
-#[cfg(any(unix, test))]
+#[cfg(any(unix, windows, test))]
 fn private_answers(bytes: &[u8]) -> impl Iterator<Item = PrivateAnswer<'_>> + '_ {
     let mut at = 0;
     std::iter::from_fn(move || {
@@ -1289,7 +1289,7 @@ impl Answers {
     /// mode 2026 set, reset or permanently set (1, 2, 3) means the terminal
     /// knows it; not recognised (0) or permanently reset (4), or no report,
     /// means it does not.
-    #[cfg(any(unix, test))]
+    #[cfg(any(unix, windows, test))]
     fn read(bytes: &[u8]) -> Option<Answers> {
         let mut answers = Answers::default();
         for answer in private_answers(bytes) {
@@ -1328,6 +1328,58 @@ fn ask_start() -> (Answers, Vec<u8>) {
             (answers, strip_answers(&asked.bytes))
         }
         None => (Answers::default(), Vec::new()),
+    }
+}
+
+/// The start-up query on Windows, through the console: synchronized
+/// output, the cell size, then the device attributes. crossterm reads
+/// Windows' own input records, not a terminal's replies, so this is asked
+/// apart from it, once, before its reader starts; what the terminal (or
+/// the console host in front of it) answers is read by
+/// [`console_answers`].
+#[cfg(windows)]
+fn ask_start_console() -> Answers {
+    let query = format!("{ASK_SYNC}\x1b[16t\x1b[c");
+    rich_ext::graphics::ask_terminal(query.as_bytes(), CONSOLE_ANSWER_WAIT, |bytes| {
+        Answers::read(bytes).is_some()
+    })
+    .map(|bytes| console_answers(&bytes))
+    .unwrap_or_default()
+}
+
+/// How long [`ask_start_console`] waits: the console host answers the
+/// device attributes itself, at once, so this only bounds one that
+/// does not.
+#[cfg(windows)]
+const CONSOLE_ANSWER_WAIT: Duration = Duration::from_millis(500);
+
+/// The cell size a terminal reported at start-up (`CSI 16 t`), where the
+/// window's size in pixels cannot be read (Windows): width in the high
+/// half, height in the low, 0 for none.
+static ANSWERED_CELL: AtomicU32 = AtomicU32::new(0);
+
+/// What a console answered [`ask_start_console`]'s query: synchronized
+/// output, as [`Answers::read`] reads it, and the cell size, kept for
+/// [`cell_size`]. Windows Terminal reports the cell its Sixel images are
+/// scaled to (10 by 20 pixels, whatever the font), so pictures are made
+/// that size and cover their cells exactly.
+#[cfg(any(windows, test))]
+fn console_answers(bytes: &[u8]) -> Answers {
+    if let Some(cell) = rich_ext::graphics::parse_cell_pixels_reply(bytes)
+        && let (Ok(width), Ok(height)) = (u16::try_from(cell.width()), u16::try_from(cell.height()))
+        && width > 0
+        && height > 0
+    {
+        ANSWERED_CELL.store(u32::from(width) << 16 | u32::from(height), Ordering::SeqCst);
+    }
+    Answers::read(bytes).unwrap_or_default()
+}
+
+/// The cell size answered at start-up, if any.
+fn answered_cell() -> Option<(u16, u16)> {
+    match ANSWERED_CELL.load(Ordering::SeqCst) {
+        0 => None,
+        bits => Some(((bits >> 16) as u16, bits as u16)),
     }
 }
 
@@ -1382,8 +1434,11 @@ fn ask_cursor_row() -> (Option<u16>, Vec<u8>) {
 /// size's pixel fields (`TIOCGWINSZ`); `None` where the terminal leaves
 /// them 0 or there is none, and then the mouse stays in cells.
 fn cell_size() -> Option<(u16, u16)> {
-    let size = crossterm::terminal::window_size().ok()?;
-    cell_of(size.columns, size.rows, size.width, size.height)
+    crossterm::terminal::window_size()
+        .ok()
+        .and_then(|size| cell_of(size.columns, size.rows, size.width, size.height))
+        // Windows has no window size in pixels: what the terminal said.
+        .or_else(answered_cell)
 }
 
 /// One cell's size for a window of `columns` by `rows` cells and `width`
@@ -1923,9 +1978,10 @@ impl Input {
 /// `CSI ? 2026 l`, so the terminal shows it whole, without tearing, and a
 /// screen reader that follows the cursor does not see it jump across each
 /// changed region. The terminal is asked in the start-up query that asks
-/// for the kitty keyboard protocol, so detecting it costs no extra wait;
-/// `RICH_SYNC_OUTPUT` and [`SessionOptions::synchronized_output`] override
-/// what it answers.
+/// for the kitty keyboard protocol, so detecting it costs no extra wait
+/// (on Windows, through the console, with the cell size, which the window
+/// does not give there); `RICH_SYNC_OUTPUT` and
+/// [`SessionOptions::synchronized_output`] override what it answers.
 ///
 /// The terminal's modes are process-wide, so only one session exists at a
 /// time: starting a second while the first is alive (a component that
@@ -2143,8 +2199,21 @@ impl Session {
         let (answers, typed) = match self.options.backend {
             #[cfg(unix)]
             BackendKind::Crossterm => answered(ask_start),
-            // Windows: crossterm's own answer, which reads no reply.
-            #[cfg(not(unix))]
+            // Windows: the console is asked about synchronized output and
+            // the cell size; crossterm's own answer for the keyboard,
+            // which reads no reply.
+            #[cfg(windows)]
+            BackendKind::Crossterm => answered(|| {
+                let kitty = crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false);
+                (
+                    Answers {
+                        kitty,
+                        ..ask_start_console()
+                    },
+                    Vec::new(),
+                )
+            }),
+            #[cfg(not(any(unix, windows)))]
             BackendKind::Crossterm => answered(|| {
                 let kitty = crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false);
                 (
@@ -2612,6 +2681,28 @@ mod tests {
         // An answer broken off by another sequence is passed over, and the
         // next one still read.
         assert_eq!(lasts(b"\x1b[?2026\x1b[?62c"), b"c");
+    }
+
+    /// Windows, where crossterm cannot read a reply and the window has no
+    /// size in pixels: the console's answers turn synchronized output on
+    /// and give the cell size pictures are made for. Without them a
+    /// Sixel video was made for an 8x16 guess that Windows Terminal scaled
+    /// to its 10x20 cell, so it fell short of its cells, and its frames
+    /// went out unsynchronized.
+    #[test]
+    fn a_console_answers_synchronized_output_and_its_cell_size() {
+        let _held = EXTRA_TEST.lock().unwrap_or_else(|e| e.into_inner());
+        ANSWERED_CELL.store(0, Ordering::SeqCst);
+        // An older console host: only the device attributes.
+        assert_eq!(console_answers(b"\x1b[?1;0c"), Answers::default());
+        assert_eq!(answered_cell(), None);
+        // Windows Terminal: mode 2026 known, a 10x20 cell.
+        let answers = console_answers(
+            b"\x1b[?2026;2$y\x1b[6;20;10t\x1b[?61;4;6;7;14;21;22;23;24;28;32;42;52c",
+        );
+        assert!(answers.sync && !answers.kitty && !answers.pixels);
+        assert_eq!(answered_cell(), Some((10, 20)));
+        ANSWERED_CELL.store(0, Ordering::SeqCst);
     }
 
     #[test]
