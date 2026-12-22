@@ -25,6 +25,13 @@
 //! `TIOCSTI` would replay whatever arrived (another program's terminal
 //! reply included) to the shell as typed input. Only a key pressed in the
 //! milliseconds the terminal takes to answer can be lost that way.
+//!
+//! On Windows the same questions go through the console ([`ask_terminal`]):
+//! with virtual-terminal input on for the exchange, the console host, or
+//! the terminal behind it through ConPTY (Windows Terminal, VS Code's
+//! terminal), answers as a Unix terminal does. A terminal's answer beats
+//! what its environment variables suggest: an inherited `WT_SESSION` says
+//! nothing about the terminal a program is in now.
 
 use std::time::Duration;
 
@@ -46,13 +53,13 @@ pub fn parse_cell_pixels_reply(bytes: &[u8]) -> Option<CellPixels> {
 
 /// Ask the controlling terminal for its cell size with `CSI 16 t`, waiting
 /// at most `timeout` for the reply. The terminal is put in raw mode for the
-/// exchange and restored after. `None` without a controlling terminal, on
-/// Windows, when the process is not in the terminal's foreground process
-/// group, when input is already waiting to be read, or when the terminal
-/// does not answer in time.
+/// exchange and restored after. `None` without a controlling terminal (on
+/// Windows, a console), when the process is not in the terminal's
+/// foreground process group, when input is already waiting to be read, or
+/// when the terminal does not answer in time.
 ///
 /// Only call it when the program is interactive: it writes to and reads
-/// from `/dev/tty`.
+/// from `/dev/tty` (on Windows, the console, through [`ask_terminal`]).
 pub fn query_cell_pixels(timeout: Duration) -> Option<CellPixels> {
     #[cfg(unix)]
     {
@@ -60,8 +67,10 @@ pub fn query_cell_pixels(timeout: Duration) -> Option<CellPixels> {
     }
     #[cfg(not(unix))]
     {
-        let _ = timeout;
-        None
+        ask_terminal(b"\x1b[16t\x1b[c", timeout, |bytes| {
+            attributes_reply(bytes).is_some()
+        })
+        .and_then(|bytes| parse_cell_pixels_reply(&bytes))
     }
 }
 
@@ -419,41 +428,275 @@ fn attributes_reply(bytes: &[u8]) -> Option<(usize, usize)> {
 
 /// Ask the controlling terminal what graphics it has ([`GRAPHICS_QUERY`]),
 /// waiting at most `timeout` for its answers; the device-attributes reply
-/// ends the wait at once. The same care as [`query_cell_pixels`]: only
-/// from the foreground, never when input is waiting, the terminal in raw
-/// mode for the exchange and restored after. `None` where it cannot ask
-/// (no controlling terminal, Windows, a background job, typeahead).
+/// ends the wait at once. Through [`ask_terminal`], so with the same care
+/// as [`query_cell_pixels`]: never when input is waiting, the terminal in
+/// raw mode for the exchange and restored after; on Unix only from the
+/// foreground. `None` where it cannot ask (no terminal or console, a
+/// background job, typeahead).
 ///
 /// Call it before the program takes the terminal over, and only when it
 /// is interactive.
 pub fn query_graphics(timeout: Duration) -> Option<GraphicsReply> {
+    ask_terminal(GRAPHICS_QUERY, timeout, |bytes| {
+        attributes_reply(bytes).is_some() || bytes.len() > 4096
+    })
+    .map(|bytes| parse_graphics_replies(&bytes))
+}
+
+/// Ask the controlling terminal `query` and read its replies until `done`
+/// says they are complete or `timeout` passes: everything read, reply or
+/// not. End `query` with a device-attributes request (`CSI c`), which every
+/// terminal answers, and let `done` look for its reply, so a terminal that
+/// knows none of the rest ends the wait at once.
+///
+/// On Unix through `/dev/tty`, in raw mode, only from the terminal's
+/// foreground process group. On Windows through the console (`CONIN$` and
+/// `CONOUT$`), with virtual-terminal input on and line input and echo off
+/// for the exchange: the console host (or the terminal behind it, through
+/// ConPTY) answers there as it would a Unix program. Either way the modes
+/// are put back after, and nothing is asked when input is already waiting
+/// (typeahead belongs to whatever reads next). `None` where it cannot ask.
+pub fn ask_terminal(
+    query: &[u8],
+    timeout: Duration,
+    done: impl Fn(&[u8]) -> bool,
+) -> Option<Vec<u8>> {
     #[cfg(unix)]
     {
         with_raw_tty(|tty| {
-            use std::time::Instant;
-            rustix::io::write(tty, GRAPHICS_QUERY).ok()?;
-            let deadline = Instant::now() + timeout;
-            let mut bytes: Vec<u8> = Vec::new();
-            while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-                if readable(tty, left) != Some(true) {
-                    break;
-                }
-                let mut chunk = [0u8; 256];
-                match rustix::io::read(tty, &mut chunk) {
-                    Ok(n) if n > 0 => bytes.extend_from_slice(&chunk[..n]),
-                    _ => break,
-                }
-                if attributes_reply(&bytes).is_some() || bytes.len() > 4096 {
-                    break;
-                }
-            }
-            Some(parse_graphics_replies(&bytes))
+            rustix::io::write(tty, query).ok()?;
+            Some(read_replies(
+                timeout,
+                |left| {
+                    if readable(tty, left) != Some(true) {
+                        return None;
+                    }
+                    let mut chunk = [0u8; 256];
+                    match rustix::io::read(tty, &mut chunk) {
+                        Ok(n) if n > 0 => Some(chunk[..n].to_vec()),
+                        _ => None,
+                    }
+                },
+                done,
+            ))
         })
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        let _ = timeout;
+        console::ask(query, timeout, done)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (query, timeout, done);
         None
+    }
+}
+
+/// Read through `read` until `done` says the bytes are complete or
+/// `timeout` passes. `read` waits at most the time it is given for more
+/// bytes: `Some` with what came (maybe nothing, for an input event that was
+/// not a byte), `None` when nothing came in time or the source failed.
+#[cfg_attr(not(any(unix, windows)), allow(dead_code))]
+fn read_replies(
+    timeout: Duration,
+    mut read: impl FnMut(Duration) -> Option<Vec<u8>>,
+    done: impl Fn(&[u8]) -> bool,
+) -> Vec<u8> {
+    use std::time::Instant;
+    let deadline = Instant::now() + timeout;
+    let mut bytes: Vec<u8> = Vec::new();
+    while !done(&bytes) {
+        let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+            break;
+        };
+        match read(left) {
+            Some(chunk) => bytes.extend_from_slice(&chunk),
+            None => break,
+        }
+    }
+    bytes
+}
+
+/// The Windows console side of [`ask_terminal`].
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod console {
+    use std::time::Duration;
+
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, WriteFile,
+    };
+    use windows_sys::Win32::System::Console::{
+        ENABLE_ECHO_INPUT, ENABLE_LINE_INPUT, ENABLE_PROCESSED_INPUT, ENABLE_PROCESSED_OUTPUT,
+        ENABLE_VIRTUAL_TERMINAL_INPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleMode,
+        GetNumberOfConsoleInputEvents, INPUT_RECORD, KEY_EVENT, PeekConsoleInputW,
+        ReadConsoleInputW, SetConsoleMode,
+    };
+    use windows_sys::Win32::System::Threading::WaitForSingleObject;
+
+    /// A console handle, closed when dropped.
+    struct Handle(HANDLE);
+
+    impl Drop for Handle {
+        fn drop(&mut self) {
+            // SAFETY: the handle was opened by `open` and is closed once.
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+
+    /// The console's input (`CONIN$`) or screen (`CONOUT$`), whatever
+    /// standard input and output are.
+    fn open(name: &str) -> Option<Handle> {
+        let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        // SAFETY: `wide` is a NUL-terminated UTF-16 string that outlives
+        // the call; no security attributes or template are passed.
+        let handle = unsafe {
+            CreateFileW(
+                wide.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                0,
+                std::ptr::null_mut(),
+            )
+        };
+        (!handle.is_null() && handle != INVALID_HANDLE_VALUE).then_some(Handle(handle))
+    }
+
+    fn mode(handle: &Handle) -> Option<u32> {
+        let mut mode = 0;
+        // SAFETY: `handle` is open and `mode` is a valid out pointer.
+        (unsafe { GetConsoleMode(handle.0, &mut mode) } != 0).then_some(mode)
+    }
+
+    fn set_mode(handle: &Handle, mode: u32) -> bool {
+        // SAFETY: `handle` is open.
+        unsafe { SetConsoleMode(handle.0, mode) != 0 }
+    }
+
+    /// The input records waiting (up to 256), read (`take`) or only
+    /// looked at.
+    fn records(input: &Handle, take: bool) -> Option<Vec<INPUT_RECORD>> {
+        let mut waiting = 0u32;
+        // SAFETY: `input` is open and `waiting` a valid out pointer.
+        if unsafe { GetNumberOfConsoleInputEvents(input.0, &mut waiting) } == 0 {
+            return None;
+        }
+        if !take && waiting == 0 {
+            return Some(Vec::new());
+        }
+        let count = waiting.clamp(1, 256);
+        // SAFETY: INPUT_RECORD is plain data, valid all zeroes.
+        let mut buffer = vec![unsafe { std::mem::zeroed::<INPUT_RECORD>() }; count as usize];
+        let mut read = 0u32;
+        // SAFETY: `buffer` holds `count` records, `read` is a valid out
+        // pointer, and `input` is open.
+        let ok = unsafe {
+            if take {
+                ReadConsoleInputW(input.0, buffer.as_mut_ptr(), count, &mut read)
+            } else {
+                PeekConsoleInputW(input.0, buffer.as_mut_ptr(), count, &mut read)
+            }
+        };
+        if ok == 0 {
+            return None;
+        }
+        buffer.truncate(read as usize);
+        Some(buffer)
+    }
+
+    /// The characters of the key presses among `records`: with
+    /// virtual-terminal input on, a terminal's reply arrives as these.
+    fn typed(records: &[INPUT_RECORD]) -> Vec<u16> {
+        records
+            .iter()
+            .filter(|record| u32::from(record.EventType) == KEY_EVENT)
+            .filter_map(|record| {
+                // SAFETY: the record is a key event, so `KeyEvent` is the
+                // union's member in use.
+                let key = unsafe { record.Event.KeyEvent };
+                // SAFETY: `UnicodeChar` is the member ReadConsoleInputW fills.
+                let unit = unsafe { key.uChar.UnicodeChar };
+                (key.bKeyDown != 0 && unit != 0).then_some(unit)
+            })
+            .collect()
+    }
+
+    /// Puts the console's modes back when dropped.
+    struct Restore<'a> {
+        input: (&'a Handle, u32),
+        output: (&'a Handle, u32),
+    }
+
+    impl Drop for Restore<'_> {
+        fn drop(&mut self) {
+            set_mode(self.input.0, self.input.1);
+            set_mode(self.output.0, self.output.1);
+        }
+    }
+
+    pub(super) fn ask(
+        query: &[u8],
+        timeout: Duration,
+        done: impl Fn(&[u8]) -> bool,
+    ) -> Option<Vec<u8>> {
+        let input = open("CONIN$")?;
+        let output = open("CONOUT$")?;
+        let (input_mode, output_mode) = (mode(&input)?, mode(&output)?);
+        // A key already pressed is the user's: do not ask (its reply would
+        // be read among their keys) and do not read it.
+        let waiting = records(&input, false)?;
+        if !typed(&waiting).is_empty() {
+            return None;
+        }
+        let raw = (input_mode & !(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT))
+            | ENABLE_VIRTUAL_TERMINAL_INPUT;
+        let _restore = Restore {
+            input: (&input, input_mode),
+            output: (&output, output_mode),
+        };
+        if !set_mode(&input, raw)
+            || !set_mode(
+                &output,
+                output_mode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING,
+            )
+        {
+            return None;
+        }
+        let mut written = 0u32;
+        // SAFETY: `query` is valid for its length, `written` is a valid
+        // out pointer, and the write is synchronous (no OVERLAPPED).
+        let wrote = unsafe {
+            WriteFile(
+                output.0,
+                query.as_ptr(),
+                u32::try_from(query.len()).ok()?,
+                &mut written,
+                std::ptr::null_mut(),
+            )
+        };
+        if wrote == 0 {
+            return None;
+        }
+        Some(super::read_replies(
+            timeout,
+            |left| {
+                let millis = u32::try_from(left.as_millis().max(1)).unwrap_or(u32::MAX - 1);
+                // SAFETY: `input` is an open, waitable console handle.
+                if unsafe { WaitForSingleObject(input.0, millis) } != WAIT_OBJECT_0 {
+                    return None;
+                }
+                let units = typed(&records(&input, true)?);
+                Some(String::from_utf16_lossy(&units).into_bytes())
+            },
+            done,
+        ))
     }
 }
 
@@ -643,6 +886,54 @@ mod tests {
             attributes_reply(b"\x1b[?2026;2$y\x1b[?62;4c"),
             Some((14, 18))
         );
+    }
+
+    /// A terminal's replies as they come, in pieces: the reader stops at
+    /// the device attributes, keeps what came before them (a Windows
+    /// console gives input events with no character as empty pieces), and
+    /// stops when the source has nothing more in time.
+    #[test]
+    fn reads_replies_from_a_stream_until_the_device_attributes() {
+        let windows_terminal: [&[u8]; 6] = [
+            b"",
+            b"\x1bP>|Windows Terminal\x1b\\",
+            b"\x1b[6;20;10t\x1b[?61;4;6;7;14",
+            b"",
+            b";21;22;23;24;28;32;42;52c",
+            b"never read",
+        ];
+        let mut pieces = windows_terminal.iter();
+        let bytes = read_replies(
+            Duration::from_secs(5),
+            |_| pieces.next().map(|piece| piece.to_vec()),
+            |bytes| attributes_reply(bytes).is_some(),
+        );
+        assert_eq!(pieces.next(), Some(&&b"never read"[..]));
+        let reply = parse_graphics_replies(&bytes);
+        assert!(reply.answered && reply.sixel && !reply.kitty);
+        assert_eq!(reply.cell_pixels, Some(CellPixels::new(10, 20)));
+        assert_eq!(reply.graphics().unwrap().value, Graphics::Sixel);
+        // VS Code's terminal (xterm.js) with its image addon on: Sixel in
+        // the attributes, its name from XTVERSION.
+        let vscode = parse_graphics_replies(b"\x1bP>|xterm.js(5.5.0)\x1b\\\x1b[?62;4;9;22c");
+        assert_eq!(vscode.graphics().unwrap().value, Graphics::Sixel);
+        // ... and with it off, or an older console host: no Sixel.
+        let plain = parse_graphics_replies(b"\x1b[?1;0c");
+        assert_eq!(plain.graphics().unwrap().value, Graphics::None);
+        // A source that goes quiet ends the read with what came.
+        let mut once = Some(b"\x1b[6;20;10t".to_vec());
+        let bytes = read_replies(
+            Duration::from_secs(5),
+            |_| once.take(),
+            |bytes| attributes_reply(bytes).is_some(),
+        );
+        assert_eq!(
+            parse_cell_pixels_reply(&bytes),
+            Some(CellPixels::new(10, 20))
+        );
+        // No time at all: nothing is read.
+        let bytes = read_replies(Duration::ZERO, |_| Some(b"x".to_vec()), |_| false);
+        assert!(bytes.len() <= 1);
     }
 
     #[test]

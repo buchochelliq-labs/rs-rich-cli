@@ -33,8 +33,13 @@
 //! * **graphics** — on a tty only: kitty (`TERM=xterm-kitty` or
 //!   `KITTY_WINDOW_ID`) and Ghostty → kitty; `TERM_PROGRAM` iTerm.app or WezTerm → iTerm
 //!   inline images; else the Sixel heuristic → sixel. **sixel** is reported
-//!   separately (WezTerm speaks both): `WT_SESSION`, a `TERM` containing
-//!   `sixel`/`mlterm`/`foot`, or `TERM_PROGRAM` wezterm/mintty.
+//!   separately (WezTerm speaks both): `WT_SESSION` (unless `TERM_PROGRAM`
+//!   names another terminal, such as VS Code's, which inherits it from a
+//!   Windows Terminal it was started in), a `TERM` containing
+//!   `sixel`/`mlterm`/`foot`, or `TERM_PROGRAM` wezterm/mintty. These are
+//!   guesses: a program that can ask the terminal
+//!   ([`graphics::query_graphics`](crate::graphics::query_graphics), on Unix
+//!   and on Windows) trusts its answer over them.
 //!   Inside tmux or screen, graphics transport is unknown and defaults to none;
 //!   an explicit override still takes precedence. rs-rich-art follows the
 //!   same rules for a console that has no render environment; one table of
@@ -723,7 +728,7 @@ impl Probe<'_> {
             })
     }
     fn terminal(&self) -> Option<String> {
-        if self.get("WT_SESSION").is_some() {
+        if self.windows_terminal() {
             return Some("Windows Terminal".into());
         }
         if self.kitty().is_some() {
@@ -734,8 +739,15 @@ impl Probe<'_> {
         }
         self.get("VTE_VERSION").map(|v| format!("VTE {v}"))
     }
+    /// Windows Terminal's `WT_SESSION`, unless `TERM_PROGRAM` names
+    /// another terminal: a program started from Windows Terminal (VS Code)
+    /// passes the variable on to the terminals it opens, which are not
+    /// Windows Terminal.
+    fn windows_terminal(&self) -> bool {
+        self.get("WT_SESSION").is_some() && self.get("TERM_PROGRAM").is_none()
+    }
     fn sixel(&self) -> Option<String> {
-        if self.get("WT_SESSION").is_some() {
+        if self.windows_terminal() {
             return Some("WT_SESSION".into());
         }
         let term = self.term();
