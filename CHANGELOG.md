@@ -113,8 +113,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   differs from the table's, translucent ones laid over what is under the
   table, and its text is drawn on that tint, its hue kept and its
   lightness put on the terminal's side (a pale green on a white page is a
-  dark green on a dark terminal). Tests on `diff-table.html` and a dark
-  page's translucent tints.
+  dark green on a dark terminal). The tint fills the row's cells' boxes,
+  the blank cells between the line numbers and the code and to the row's
+  end included, as the page paints it. Tests on `diff-table.html` and a
+  dark page's translucent tints.
 - **A card's badges stay on its title's row.** A title row that puts
   short badges at the right of a taller title, centred on it, had the
   badges' tops round a row under the title's, and the projection could

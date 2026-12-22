@@ -2013,6 +2013,11 @@ fn project_part(
         _ => 0.0,
     };
     let mut items: Vec<Item> = Vec::new();
+    // The tinted cells of each table row (a diff's added and removed
+    // lines): their columns in Chrome and the tint, filled in under the
+    // row's text once it is placed.
+    let mut row_fills: HashMap<(crate::engine::NodeId, usize), Vec<(f64, f64, String)>> =
+        HashMap::new();
     // The tops of the highest pinned and docked layers: each strip starts
     // at its first.
     let top_of = |place: Place| {
@@ -2412,6 +2417,17 @@ fn project_part(
                                     .and_then(|c| crate::adapt::rgb_of(&c))
                                     .map(|(r, g, b)| [r as u8, g as u8, b as u8])
                                 };
+                                if let Some([r0, g0, b0]) = ground {
+                                    let fills = row_fills.entry((block.node, r)).or_default();
+                                    let fill = (
+                                        cell.rect.x,
+                                        cell.rect.right(),
+                                        format!("on rgb({r0},{g0},{b0})"),
+                                    );
+                                    if !fills.contains(&fill) {
+                                        fills.push(fill);
+                                    }
+                                }
                                 for span in spans.iter_mut().filter(|s| {
                                     s.picture.is_none()
                                         && !s.style.contains(" on ")
@@ -4449,6 +4465,8 @@ fn project_part(
         }
     }
     let mut row_tops: HashMap<(crate::engine::NodeId, usize), usize> = HashMap::new();
+    // The terminal rows each table row's cells took: first and end.
+    let mut row_rows: HashMap<(crate::engine::NodeId, usize), (usize, usize)> = HashMap::new();
     let mut line_tops: HashMap<usize, usize> = HashMap::new();
     // The last box placed of each of Chrome's rows: its row and its end.
     let mut line_last: HashMap<i64, (usize, usize)> = HashMap::new();
@@ -4987,11 +5005,43 @@ fn project_part(
         if !lines.is_empty() && table_row.is_none() {
             line_last.insert(chrome_row, (y, x1));
         }
+        if let Some(key) = table_row {
+            let rows = row_rows.entry(key).or_insert((y, y + lines.len()));
+            *rows = (rows.0.min(y), rows.1.max(y + lines.len()));
+        }
         if let Some(f) = float {
             let (c0, c1) = snap(page.floats[f].rect.x, page.floats[f].rect.right());
             let at = float_at[f].get_or_insert(((y, y), (c0.min(x0), c1.max(x1))));
             at.0 = (at.0.0.min(y), at.0.1.max(y + lines.len()));
             at.1 = (at.1.0.min(x0), at.1.1.max(x1));
+        }
+    }
+    // A tinted table row's ground fills its cells' boxes, the blank cells
+    // between and after its text included, as the page paints it, not
+    // only under its text.
+    for (key, fills) in &row_fills {
+        let Some(&(first, end)) = row_rows.get(key) else {
+            continue;
+        };
+        for (left, right, style) in fills {
+            let (c0, c1) = snap(*left, *right);
+            let at = styles
+                .iter()
+                .position(|(s, c)| s == style && c.is_none())
+                .unwrap_or_else(|| {
+                    styles.push((style.clone(), None));
+                    styles.len() - 1
+                });
+            for row in grid.iter_mut().take(end).skip(first) {
+                if row.len() < c1.min(columns) {
+                    row.resize(c1.min(columns), None);
+                }
+                for cell in row.iter_mut().take(c1.min(columns)).skip(c0) {
+                    if cell.is_none() {
+                        *cell = Some((" ".to_string(), at));
+                    }
+                }
+            }
         }
     }
     // Texts over a picture, in its cells where they are in its box; at

@@ -5020,6 +5020,24 @@ fn a_diffs_added_and_removed_lines_keep_their_tints() {
         "{removed:?}"
     );
     assert_eq!(ground(style_of("glow")), None);
+    // The tint fills the row's cells, the gaps between number and code
+    // and the rest of the row included, not only under the text.
+    let tinted = |text: &str| -> usize {
+        projected
+            .lines
+            .iter()
+            .find(|l| l.spans.iter().any(|s| s.text.contains(text)))
+            .map(|l| {
+                l.spans
+                    .iter()
+                    .filter(|s| s.style.contains("on rgb("))
+                    .map(|s| s.text.chars().count())
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    assert!(tinted("shine") >= 60, "{}", tinted("shine"));
+    assert!(tinted("dim") >= 60, "{}", tinted("dim"));
 }
 
 #[test]
