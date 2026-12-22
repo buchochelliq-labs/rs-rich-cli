@@ -84,7 +84,7 @@
 //! another while it renders). [`PluginRegistrar`] needs
 //! neither: it is borrowed as `&mut dyn` for one `register` call. Every value
 //! type is `Send + Sync`, except the `#[repr(C)]` ABI structs that carry raw
-//! pointers. [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-plugin-api-v0.1.1/crates/rich-plugin-api/tests/auto_traits.rs) asserts this at compile time.
+//! pointers. [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-plugin-api-v0.1.2/crates/rich-plugin-api/tests/auto_traits.rs) asserts this at compile time.
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").

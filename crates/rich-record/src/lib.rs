@@ -109,9 +109,9 @@
 //! rs-rich-embed. Every other dependency is private: vt100 behind
 //! [`terminal::Screen`], fancy-regex behind `tape::Pattern` and
 //! `tape::Mask`, portable-pty, png, gif, flate2, fontdue, ttf-parser,
-//! color_quant and serde_json. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-record-v0.1.1/crates/rich-record/tests/dependencies.rs) pins the list.
+//! color_quant and serde_json. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-record-v0.1.2/crates/rich-record/tests/dependencies.rs) pins the list.
 //!
-//! Every public type is `Send + Sync` ([`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-record-v0.1.1/crates/rich-record/tests/auto_traits.rs)). No public
+//! Every public type is `Send + Sync` ([`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-record-v0.1.2/crates/rich-record/tests/auto_traits.rs)). No public
 //! trait is defined here.
 //!
 //! # What is promised

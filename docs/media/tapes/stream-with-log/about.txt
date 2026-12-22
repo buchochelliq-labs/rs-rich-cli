@@ -1,7 +1,7 @@
  ◐ ▌Stream with log
  ◀ ▶ ↻  file:///noctiluca/fixtures/stream-with-log.html                                   PROJECTION + SIXEL
      ╭─ About Noctiluca ───────────────────────────────────────────────────────────────────────────────╮
-     │Noctiluca 0.1.1                                                                                 ┃│
+     │Noctiluca 0.1.2                                                                                 ┃│
      │Browser: unknown                                                                                ┃│
      │                                                                                                ┃│
      │Terminal adaptations (active rules):                                                            ┃│

@@ -58,8 +58,8 @@ variables), written down in the
 [CLI reference](https://buchochelliq-labs.github.io/rs-rich-cli/cli-reference/).
 The library target exists only so the Python wheel can run it in-process.
 
-This source is **`0.1.1`**, prepared but not yet published (the latest
-published version is 0.1.0). It follows independent SemVer; its version does
+This source is **`0.1.2`**, prepared but not yet published (the latest
+published version is 0.1.1). It follows independent SemVer; its version does
 not mirror Python `rich-cli`. The tracked upstream release is **`rich-cli`
 1.8.1**, recorded in [`UPSTREAM.toml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/UPSTREAM.toml).
 

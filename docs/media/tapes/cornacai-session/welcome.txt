@@ -11,7 +11,7 @@
 
 
 
-                                      Cornacai 0.1.1
+                                      Cornacai 0.1.2
                                       Scripted Agent 0.9.1 · mode Ask
                                       in ~/project
 

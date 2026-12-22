@@ -11,7 +11,7 @@
 # docs/PLUGINS.md.
 [package]
 name = "rs-rich-mermaid"
-version = "0.1.1"
+version = "0.1.2"
 description = "Mermaid diagrams for the `rich` Rust port: flowcharts, sequence and ER diagrams drawn as text, and every diagram type through mermaid-cli"
 edition.workspace = true
 license.workspace = true
