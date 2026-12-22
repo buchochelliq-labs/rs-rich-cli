@@ -59,6 +59,11 @@ install, and you do it. For Claude, that is the ACP adapter,
 (`claude-code-acp`) is deprecated, though Cornacai still starts it. On
 Windows, npm's `.cmd` launchers are what Cornacai runs.
 
+To build Cornacai from a clone of this repository on Windows, keep the
+clone outside a OneDrive folder with Files On-Demand: inside one, the
+build failed with "the cloud operation timed out" errors (os error 426
+and 389).
+
 If the agent does not answer within 20 seconds, Cornacai says so; and when
 it fails to start or to open a session, the notice quotes the error the
 agent wrote, which `F2` shows in full.

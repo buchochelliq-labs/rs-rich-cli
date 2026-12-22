@@ -17,8 +17,8 @@ options, see the
 
 **Assumes** you can run commands in a terminal. Examples use real CLI output;
 sections marked with a version need at least that version. The latest
-published release is 0.1.0 (see the
-[0.1.0 release notes](releases/0.1.0.md)), which this page describes.
+published release is 0.1.1 (see the
+[0.1.1 release notes](releases/0.1.1.md)), which this page describes.
 
 ---
 

@@ -9,7 +9,33 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Noctiluca: a long page is fast again
+## 0.1.1 — published 2026-12-22
+
+Published from `main` at `0865a1fd` (#1038's merge) by one `release.yml`
+run on rab v2.4.5 (tag `release-0.1.1`): every crate at 0.1.1 (core / macros / plugin API / art /
+diagram / mermaid / lumis / ext / micro / record / interact / ratatui /
+intuituive / embed / web / data / marketplace / acp / noctiluca / cornacai /
+CLI), and `rs-rich` 0.1.1 on PyPI (`python-v0.1.1`, same commit). The
+overhaul of Noctiluca and Cornacai that the maintainer put before 1.0 on
+2026-12-20 ([the plan to 1.0.0](docs/plans/1.0.0.md#the-flagship-apps-overhaul-011),
+decision 16): intuiTUIve's design language and default theme, Tide (#1019);
+both apps on the theme system (#1024); Noctiluca's render faults fixed
+against real sites (#1018, #1020, #1021, #1022, #1025, #1026, #1027,
+#1029, #1033, #1037, #1038); Cornacai's audit (#1017). The core still tracks upstream `rich`
+15.0.0 and the CLI `rich-cli` 1.8.1 (`UPSTREAM.toml`); no golden fixture
+changed. Every package moved to 0.1.1 after 0.1.0's publication: the
+internal requirements are written `"0.1.1"` (Cargo's caret holds them to
+`>=0.1.1, <0.2.0`), with rs-rich-macros's and rs-rich-marketplace's exact
+(`=0.1.1`). 0.1.1 is compatible with 0.1.0 under Cargo's rules: CI's
+`public API and SemVer` job checks each crate against 0.1.0 on crates.io,
+and `api/semver-breaks.toml` is empty. An intuiTUIve app that sets no
+theme now draws in Tide. Two earlier runs published nothing: the first
+tag's stopped in its `semver` job (fixed by #1036), and a re-run was
+cancelled before any upload to take #1038; the tags were then moved to
+`0865a1fd`. The Cornacai run with a real agent was not recorded and is
+carried to 0.1.2. See [the release notes](docs/releases/0.1.1.md).
+
+### Noctiluca: a long page is fast again (0.1.1, #1038)
 
 - A check added in 0.1.1's render fixes (a placeholder a page draws over
   a text box beside it) looked through every element's siblings for a
@@ -17,7 +43,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   4,000-row page's test went from 1.4 s to about 5 s and timed out on
   macOS. Each element's text-box children are now found once per page.
 
-### Noctiluca: the organisation's sites and GitHub (0.1.2)
+### Noctiluca: the organisation's sites and GitHub (0.1.1, #1037)
 
 Walked against the organisation's own sites (its home, the docs site with
 its tape players, release notes and playground, the marketplace, the hub,
@@ -57,7 +83,7 @@ fixture.
   in the picture already; they were drawn again under it.
 - An icon button whose name is too wide for its few cells draws its glyph.
 
-### Infrastructure: the release's SemVer job installs ALSA and libdav1d
+### Infrastructure: the release's SemVer job installs ALSA and libdav1d (0.1.1, #1036)
 
 - `release.yml`'s `semver` job runs cargo-semver-checks, which builds each
   crate's docs with its features: rs-rich-art's `avif` links libdav1d and
@@ -65,28 +91,6 @@ fixture.
   release job did not. A 0.0.x or 0.1.0 bump is a breaking one and skipped
   the build, so 0.1.1's run was the first to need them: it stopped before
   publishing anything. The job now installs both.
-
-## 0.1.1 — to be published (planned about 2027-01-06)
-
-To be published from `main` by one `release.yml` run on rab v2.4.5 (tag
-`release-0.1.1`): every crate at 0.1.1 (core / macros / plugin API / art /
-diagram / mermaid / lumis / ext / micro / record / interact / ratatui /
-intuituive / embed / web / data / marketplace / acp / noctiluca / cornacai /
-CLI), and `rs-rich` 0.1.1 on PyPI (`python-v0.1.1`, same commit). The
-overhaul of Noctiluca and Cornacai that the maintainer put before 1.0 on
-2026-12-20 ([the plan to 1.0.0](docs/plans/1.0.0.md#the-flagship-apps-overhaul-011),
-decision 16): intuiTUIve's design language and default theme, Tide (#1019);
-both apps on the theme system (#1024); Noctiluca's render faults fixed
-against real sites (#1018, #1020, #1021, #1022, #1025, #1026, #1027,
-#1029, #1033); Cornacai's audit (#1017). The core still tracks upstream `rich`
-15.0.0 and the CLI `rich-cli` 1.8.1 (`UPSTREAM.toml`); no golden fixture
-changed. Every package moved to 0.1.1 after 0.1.0's publication: the
-internal requirements are written `"0.1.1"` (Cargo's caret holds them to
-`>=0.1.1, <0.2.0`), with rs-rich-macros's and rs-rich-marketplace's exact
-(`=0.1.1`). 0.1.1 is compatible with 0.1.0 under Cargo's rules: CI's
-`public API and SemVer` job checks each crate against 0.1.0 on crates.io,
-and `api/semver-breaks.toml` is empty. An intuiTUIve app that sets no
-theme now draws in Tide. See [the release notes](docs/releases/0.1.1.md).
 
 ### Python: what changed since `rs-rich` 0.1.0
 
