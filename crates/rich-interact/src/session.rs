@@ -1978,9 +1978,10 @@ impl Input {
 /// `CSI ? 2026 l`, so the terminal shows it whole, without tearing, and a
 /// screen reader that follows the cursor does not see it jump across each
 /// changed region. The terminal is asked in the start-up query that asks
-/// for the kitty keyboard protocol, so detecting it costs no extra wait;
-/// `RICH_SYNC_OUTPUT` and [`SessionOptions::synchronized_output`] override
-/// what it answers.
+/// for the kitty keyboard protocol, so detecting it costs no extra wait
+/// (on Windows, through the console, with the cell size, which the window
+/// does not give there); `RICH_SYNC_OUTPUT` and
+/// [`SessionOptions::synchronized_output`] override what it answers.
 ///
 /// The terminal's modes are process-wide, so only one session exists at a
 /// time: starting a second while the first is alive (a component that
