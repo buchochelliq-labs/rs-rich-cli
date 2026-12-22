@@ -4927,3 +4927,24 @@ fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
         assert!(at("A glass chimney") <= picture, "{joined}");
     }
 }
+
+#[test]
+fn a_float_hanging_out_of_its_wrapper_keeps_what_follows_in_reading_order() {
+    // tests/fixtures/float-wrapper.html: float-list.html with the floated
+    // picture and the introduction in one short wrapper the picture hangs
+    // out of. The picture runs beside the list; it does not hold the rest
+    // of the list under its height, after the paragraph that follows it.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("float-wrapper", columns);
+        let joined = lines.join("\n");
+        let at = |text: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(text))
+                .unwrap_or_else(|| panic!("{text}:\n{joined}"))
+        };
+        assert!(at("A wick trimmer") < at("A flask of oil"), "{joined}");
+        assert!(at("A flask of oil") < at("A glass chimney"), "{joined}");
+        assert!(at("A glass chimney") < at("Read on for how"), "{joined}");
+    }
+}

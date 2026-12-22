@@ -1159,6 +1159,8 @@ fn union_rect(a: Rect, b: Rect) -> Rect {
 pub(super) struct Stacking {
     /// Each node's nearest earlier sibling stacked above it in the flow.
     prev: Vec<Option<usize>>,
+    /// The page's floats, as source nodes: beside the flow, not in it.
+    floats: HashSet<usize>,
 }
 
 /// How many earlier siblings are looked through for one stacked above.
@@ -1203,7 +1205,7 @@ impl Stacking {
             }
             siblings.push(i);
         }
-        Self { prev }
+        Self { prev, floats }
     }
 }
 
@@ -1218,8 +1220,8 @@ impl Stacking {
 pub(super) fn keep_flow_order(source: &Context<'_>, stacking: &Stacking, items: &mut [Item]) {
     let rel = source.relations;
     // The boxes each node moves (those in its flow, and a positioned box
-    // in its box, a code block's toolbar; not one hung out of it, a menu),
-    // and those in its flow that start in its box, its extent.
+    // or a float in its box, a code block's toolbar; not one hung out of
+    // it, a menu), and those in its flow that start in its box, its extent.
     let mut inside: Vec<Vec<usize>> = vec![Vec::new(); rel.nodes.len()];
     let mut extent: Vec<Vec<usize>> = vec![Vec::new(); rel.nodes.len()];
     for (i, item) in items.iter().enumerate() {
@@ -1236,7 +1238,10 @@ pub(super) fn keep_flow_order(source: &Context<'_>, stacking: &Stacking, items: 
             if flow && within {
                 extent[c].push(i);
             }
-            flow &= rel.nodes[c].rect.is_none() || rel.nodes[c].position == SourcePosition::Flow;
+            // (Nor a float's, past the float: it hangs beside what follows
+            // its block, out of the block's extent, though it moves with it.)
+            flow &= (rel.nodes[c].rect.is_none() || rel.nodes[c].position == SourcePosition::Flow)
+                && !stacking.floats.contains(&c);
             at = rel.nodes[c].parent;
         }
     }
@@ -1299,6 +1304,11 @@ impl Stacking {
             {
                 let slot = ends.entry(c).or_insert(f64::NEG_INFINITY);
                 *slot = slot.max(end);
+            }
+            // A float's boxes end the float, not the blocks it is in: what
+            // follows them runs beside it.
+            if self.floats.contains(&c) {
+                break;
             }
             at = rel.nodes[c].parent;
         }
