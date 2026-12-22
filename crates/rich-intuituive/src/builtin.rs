@@ -404,6 +404,23 @@ impl Widget for Stack {
             self.children.iter().fold(gaps, |sum, child| {
                 sum.saturating_add(cx.extent(child, axis, width, height))
             })
+        } else if self.axis == Axis::Horizontal {
+            // A row's height: each child's at the width the row gives it
+            // when laid out, not the row's whole width (text in a narrower
+            // child wraps to more rows).
+            let rects = cx.stack_flow(
+                self.axis,
+                self.flow,
+                &self.children,
+                Rect::new(0, 0, width, height),
+            );
+            self.children
+                .iter()
+                .zip(rects)
+                .filter(|(child, _)| !child.hidden())
+                .map(|(child, rect)| cx.measure(child, axis, rect.width, height))
+                .max()
+                .unwrap_or(0)
         } else {
             self.children
                 .iter()
