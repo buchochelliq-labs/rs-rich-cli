@@ -34,8 +34,13 @@ on live pages and on hand-written fixtures.
 - **A video site, seen live this time** (no bot check): the guide rail's
   entries read as their names; a "4K" badge under a result's description
   is on a row of its own because the page puts it there. Not yet done: a
-  Shorts shelf's menu buttons stand over its titles, and thumbnails not
-  yet loaded are empty boxes.
+  shelf's menu buttons, icon buttons named in words (`[More actions]`),
+  stand over the next card's title (drawn as their glyph wherever a box
+  is close after them, a bar's `[Settings]` became `[⚙]` too: dropped);
+  and a picture under Chrome's fold is an empty box until the page is
+  scrolled to it and it loads, a few seconds after.
+- **A wrapped row of counts:** its last separator stands apart, and a
+  date after it takes a row of its own.
 - **Still as in 0.1.1:** a sticky ad slot over a picture's capture;
   link and heading underlines and table captions in block cells; an
   article's video with no poster; a video drawn pixelated on its watch
