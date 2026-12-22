@@ -4899,6 +4899,40 @@ fn a_diffs_generated_line_numbers_and_markers_are_read() {
 }
 
 #[test]
+fn a_diffs_lines_are_on_consecutive_rows() {
+    // tests/fixtures/diff-rows.html: a diff's table, its rows 24 px
+    // apart (a row and a third). Each line of code is on the row under
+    // the line before it: rounded from Chrome's pixels, every third line
+    // had a blank row after it.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("diff-rows", columns);
+        let first = lines
+            .iter()
+            .position(|l| l.contains("fn tide"))
+            .unwrap_or_else(|| panic!("{lines:#?}"));
+        for (k, words) in [
+            "fn tide",
+            "let moon",
+            "if moon.full() {",
+            "rise(2);",
+            "moon.new()",
+            "rise(3);",
+            "glow();",
+            "} else {",
+            "fall(1);",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert!(
+                lines[first + k].contains(words),
+                "{columns} columns, line {k}: {lines:#?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float

@@ -4545,6 +4545,29 @@ fn project_part(
         .filter(|b| matches!(b.kind, BlockKind::ListItem { .. }))
         .map(|b| b.node)
         .collect();
+    // The tables of code (a diff's or a code view's lines, a row each):
+    // most of their text is code, whatever else each row has (its line
+    // numbers).
+    let code_tables: std::collections::HashSet<crate::engine::NodeId> = page
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockKind::Table(table) => Some((b.node, table)),
+            _ => None,
+        })
+        .filter(|(_, table)| {
+            let (mut code, mut all) = (0, 0);
+            for run in table.rows.iter().flatten().flat_map(|cell| &cell.runs) {
+                let cells = cell_len(run.text.trim());
+                all += cells;
+                if run.code {
+                    code += cells;
+                }
+            }
+            code * 2 > all
+        })
+        .map(|(node, _)| node)
+        .collect();
     // Each cell holds its grapheme (a character and any zero-width marks
     // after it); an empty string is the second cell of a wide character.
     let mut grid: Vec<Vec<Option<(String, usize)>>> = Vec::new();
@@ -4753,6 +4776,16 @@ fn project_part(
                     && ranges
                         .iter()
                         .all(|&(a, b)| (a..b).all(|c| skyline[c] < sky || item_above[c]));
+                // Whether it is a line of code under the line before it:
+                // a row of a table of code, under the row before it.
+                let after_line = in_table
+                    && table_row.is_some_and(|(table, r)| {
+                        r > 0
+                            && code_tables.contains(&table)
+                            && row_rows
+                                .get(&(table, r - 1))
+                                .is_some_and(|rows| rows.1 == sky)
+                    });
                 if sky == 0 || !collapse || !edge.is_finite() {
                     return sky.max(y0);
                 }
@@ -4772,11 +4805,16 @@ fn project_part(
                     y0.clamp(sky + 1, sky + 2)
                 } else if gap >= SET_APART * ch {
                     sky + 1
-                } else if gap > -2.0 && (float.is_some() || (gap < 0.5 * ch && after_item)) {
+                } else if gap > -2.0
+                    && (float.is_some() || (gap < 0.5 * ch && after_item) || after_line)
+                {
                     // (So does a list item Chrome put on the line under
                     // the item above it: items 24 px apart, a row and a
                     // third, whose tops rounded a row apart every third
-                    // item.)
+                    // item. And a line of code in a table under the line
+                    // before it, however tall the page makes its rows: a
+                    // diff's lines 24 px apart had a blank row after every
+                    // third.)
                     sky
                 } else if in_table && y0 < sky && gap >= PUSHED_GAP * ch {
                     // A table's row pushed down by a row above it that took
@@ -4932,6 +4970,13 @@ fn project_part(
             && (x0..x1).any(|c| pictured[c] && skyline[c] == y)
         {
             y += 1;
+        }
+        // (A table row's cells stay together where its first cell was
+        // moved down since: level with a box beside the table.)
+        if let Some(key) = table_row {
+            let top = row_tops.entry(key).or_insert(y);
+            y = y.max(*top);
+            *top = y;
         }
         let rectangle = Region {
             row: y,
