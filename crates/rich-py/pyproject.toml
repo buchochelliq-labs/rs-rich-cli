@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "rs-rich"
-version = "0.1.1"
+version = "0.1.2"
 description = "Rich-compatible terminal rendering, backed by the rs-rich Rust port"
 readme = "README.md"
 # PEP 639: the SPDX expression, and the files every wheel and the sdist carry

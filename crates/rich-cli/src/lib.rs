@@ -6343,7 +6343,7 @@ fn image_graphics(
 /// This function only opens the file and maps CLI flags onto the facade's
 /// builder; picking a backend, sizing and colour handling all stay inside
 /// [`rich_art::ImageArt`]; nothing here reimplements that logic (see
-/// [AGENTS.md](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-cli-v0.1.1/AGENTS.md)'s mirror/ext boundary).
+/// [AGENTS.md](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-cli-v0.1.2/AGENTS.md)'s mirror/ext boundary).
 #[cfg(feature = "art")]
 fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
     use rich_art::ImageArt;

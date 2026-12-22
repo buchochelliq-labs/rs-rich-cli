@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anstyle-query",
  "compact_str",
@@ -410,7 +410,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-ext"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "fancy-regex 0.19.2",
  "libc",
@@ -423,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-interact"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crossterm",
  "fancy-regex 0.19.2",
@@ -436,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-intuituive"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rs-rich",
  "rs-rich-ext",
@@ -445,7 +445,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-plugin-api"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "inventory",
  "rs-rich",

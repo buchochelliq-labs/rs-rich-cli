@@ -824,7 +824,7 @@ mod tests {
         assert_eq!(format("open {", lookup), "open {");
     }
 
-    /// The rows of a golden TSV fixture, as [`tests/golden.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.1/crates/rich/tests/golden.rs) reads them.
+    /// The rows of a golden TSV fixture, as [`tests/golden.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.2/crates/rich/tests/golden.rs) reads them.
     fn tsv_rows(data: &str, fields: usize) -> Vec<(usize, Vec<&str>)> {
         data.lines()
             .enumerate()

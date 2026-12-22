@@ -9,6 +9,19 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Versions: 0.1.2 opened
+
+- Every package moves to 0.1.2 after 0.1.1's publication, for stage 4's
+  hardening ([the plan](docs/plans/1.0.0.md), about 13 January 2027): the
+  internal requirements are written `"0.1.2"` (Cargo's caret holds them to
+  `>=0.1.2, <0.2.0`), with rs-rich-macros's and rs-rich-marketplace's
+  exact (`=0.1.2`), and `rs-rich` on PyPI is 0.1.2. `rab.yml` names the
+  release 0.1.2. A 0.1.2 is compatible with 0.1.1 under Cargo's rules, so
+  nothing breaking may merge for it: CI's `public API and SemVer` job
+  checks each crate against 0.1.1 on crates.io, and
+  `api/semver-breaks.toml` is empty. 0.1.1's docs are built from
+  `0e4fd80a` (#1039's merge, its publication notes).
+
 ## 0.1.1 — published 2026-12-22
 
 Published from `main` at `0865a1fd` (#1038's merge) by one `release.yml`

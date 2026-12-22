@@ -368,7 +368,7 @@ dependencies = [
 
 [[package]]
 name = "cornacai"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "pulldown-cmark",
  "rs-rich-acp",
@@ -1105,7 +1105,7 @@ dependencies = [
 
 [[package]]
 name = "noctiluca"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "image",
  "libc",
@@ -1478,7 +1478,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anstyle-query",
  "compact_str",
@@ -1493,7 +1493,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-acp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "libc",
  "serde",
@@ -1502,7 +1502,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-art"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flate2",
  "icy_sixel",
@@ -1513,7 +1513,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "cap-fs-ext",
  "cap-std",
@@ -1537,7 +1537,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-data"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rs-rich",
  "rs-rich-diagram",
@@ -1548,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-diagram"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rs-rich",
  "rs-rich-plugin-api",
@@ -1556,7 +1556,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-embed"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "command-fds",
  "image",
@@ -1572,7 +1572,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-ext"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "fancy-regex 0.19.2",
  "libc",
@@ -1619,7 +1619,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-interact"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crossterm",
  "fancy-regex 0.19.2",
@@ -1632,7 +1632,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-intuituive"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "flate2",
@@ -1649,7 +1649,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-marketplace"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flate2",
  "minisign-verify",
@@ -1663,7 +1663,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-mermaid"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rs-rich",
  "rs-rich-diagram",
@@ -1672,7 +1672,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-micro"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flate2",
  "image",
@@ -1689,7 +1689,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-plugin-api"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "inventory",
  "rs-rich",
@@ -1697,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-record"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "color_quant 2.0.0",
  "fancy-regex 0.19.2",
@@ -1716,7 +1716,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-web"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rs-rich-intuituive",
  "serde_json",

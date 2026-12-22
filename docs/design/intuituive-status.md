@@ -3,7 +3,23 @@
 Status: handoff note, updated when a session ends mid-round. The loop and its
 rules are in [the demo gaps](intuituive-demo-gaps.md).
 
-## Where things stand (2026-12-22)
+## Where things stand (2026-12-22, 0.1.2 open)
+
+- **The 0.1.2 versions are open**: every package at 0.1.2, with `rs-rich`
+  0.1.2 on PyPI, in the commit after 0.1.1's publication notes; 0.1.1's
+  docs are built from `0e4fd80a` (#1039's merge), the line
+  `docs-versions.toml` now names. 0.1.2 is compatible with 0.1.1: a
+  breaking change does not merge for it. A change to a package that was
+  released in 0.1.1 can merge again (the release rehearsal refused it
+  while the packages were still at 0.1.1).
+- **Next: 0.1.2, stage 4's hardening**, about 13 January 2027
+  ([the plan to 1.0.0](../plans/1.0.0.md), stage 4), with the Cornacai
+  run with a real agent and 0.1.1's known limits carried to it; the date
+  of the fuzz clock in [the fuzzing design](fuzzing.md#the-four-week-clock)
+  once a night is clean. Then `1.0.0-rc.1` about 20 January and 1.0.0
+  about 3 February 2027.
+
+## Where things stood (2026-12-22, after the publication)
 
 - **0.1.1 is published** (21 crates and `rs-rich` 0.1.1 on PyPI from
   `main` at `0865a1fd`, #1038's merge, `release-0.1.1`, by run 116 on

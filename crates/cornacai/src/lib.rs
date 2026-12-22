@@ -23,7 +23,7 @@
 //! [asks]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/cornacai/#what-the-agent-asks
 //! [privacy]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/cornacai/#privacy
 //! [library]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/cornacai/#as-a-library
-//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/cornacai-v0.1.1/docs/formats
+//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/cornacai-v0.1.2/docs/formats
 //! [design]: https://buchochelliq-labs.github.io/rs-rich-cli/design/cornacai/
 //!
 //! # A conversation with a recorded agent
@@ -141,7 +141,7 @@
 //! rs-rich-embed's `TerminalPane`: a major of rs-rich-intuituive,
 //! rs-rich-acp or rs-rich-embed is a major of this crate.
 //! rs-rich-marketplace, rs-rich-ext, serde_json, toml, toml_edit and
-//! pulldown-cmark are private. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/cornacai-v0.1.1/crates/cornacai/tests/dependencies.rs) pins the set.
+//! pulldown-cmark are private. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/cornacai-v0.1.2/crates/cornacai/tests/dependencies.rs) pins the set.
 //!
 //! # Environment
 //!

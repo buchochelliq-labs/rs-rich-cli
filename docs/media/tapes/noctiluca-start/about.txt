@@ -1,7 +1,7 @@
  ◐ ▌Noctiluca
  ◀ ▶ ↻                                                                                              PROJECTION + CELLS
       ╭─ About Noctiluca ────────────────────────────────────────────────────────────────────────────────────────╮
-      │Noctiluca 0.1.1                                                                                          ┃│
+      │Noctiluca 0.1.2                                                                                          ┃│
    _  │Browser: (replayed)
   | \ │                                                                                                         ┃│
   |  \│Terminal adaptations (active rules):                                                                     ┃│

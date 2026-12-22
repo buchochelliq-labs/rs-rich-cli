@@ -17,7 +17,7 @@ outside the 1.0 promise; `(rich-cli)` marks one of rich-cli 1.8.1's options.
 
 ## rich
 
-rich 0.1.1 — Rust port of the rich-cli terminal toolbox
+rich 0.1.2 — Rust port of the rich-cli terminal toolbox
 
 RESOURCE is a file path, an http(s) URL, or `-` for stdin. Everything after a bare `--` is a RESOURCE, however much it looks like an option. Input modes with no RESOURCE read stdin until EOF; `-p -` reads markup from stdin too. Terminal stdin shows an input hint. Repeated scalar options use their last value.
 

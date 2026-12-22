@@ -2,9 +2,9 @@
   "schema": 1,
   "tape": "docs/tapes/stream-with-log.tape",
   "tape_fnv1a64": "97605ce05902c3d9",
-  "recorder": "rs-rich-record 0.1.1",
-  "rich": "rich (rs-rich-cli) 0.1.1",
-  "commit": "409794c4ee8a732c60aaf109bf7169c9f5e88ee8",
+  "recorder": "rs-rich-record 0.1.2",
+  "rich": "rich (rs-rich-cli) 0.1.2",
+  "commit": "0e4fd80aa8d450c874379fecd2d49abc7251934c",
   "screenshots": [
     "stream",
     "paused",
