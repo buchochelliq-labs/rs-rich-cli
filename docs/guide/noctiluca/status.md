@@ -6,6 +6,35 @@ terminal for. The phases and their tests are in
 0.0.22 to 0.0.27 releases have, what 0.1.0 and 0.1.1 add, and what comes
 next.
 
+## In 0.1.2 (in progress): faults carried from 0.1.1
+
+From [0.1.1's known limits](../../releases/0.1.1.md#known-limits), checked
+on live pages and on hand-written fixtures.
+
+| Works | Notes |
+|---|---|
+| Question-and-answer threads | The next answer and its vote column start under the last answer's comments, never on the same rows, whether the avatars drew or failed to load; each comment's avatar is beside its own comment; a code block's toolbar stays on its code. Done (`qa-thread.html`) |
+| Floated pictures | A picture floated left or right (a docs page's mascot) is a float: the text and lists after it run beside it, with no blank rows held open under it. Done (`float-list.html`) |
+
+### Known limits in 0.1.2 so far
+
+- **Small pictures in cells:** an icon or logo a few cells wide is the
+  average of its pixels in half blocks, a grey box on a dark bar; a
+  drawing in a sticky header can be lost. Kitty, iTerm2 and Sixel draw
+  them.
+- **Still as in 0.1.1:** a guide label at column 0 while its siblings are
+  indented, and a "4K" badge on a row of its own, on a video site (not
+  reached here: a bot check); a sticky ad slot over a picture's capture;
+  link and heading underlines and table captions in block cells; an
+  article's video with no poster; a video drawn pixelated on its watch
+  page.
+- **Code hosts' diffs:** added and removed lines are not tinted (their
+  tints are translucent cell grounds, which table cells do not carry).
+- **Card titles:** a card whose title row puts its badges at the right can
+  draw the badges a row above the title.
+- **Lists:** items Chrome sets 24 px apart can have a blank row between
+  them where the rounding of their rows drifts.
+
 ## In 0.1.1 (Noctiluca 0.1.1): the projection overhaul
 
 From an audit of 0.1.0 on real sites. Checked on snapshots of the live

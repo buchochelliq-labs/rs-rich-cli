@@ -3048,6 +3048,9 @@ fn project_part(
             }
         }
     }
+    let stacking = source
+        .filter(|_| part == Part::Flow && adapt.on(Rule::CollapseGaps))
+        .map(source::Stacking::new);
     // What shrank moves what is under it up by the rows it saved; top to
     // bottom, so the moves add up.
     shrunk.sort_by(|a, b| items[a.0].top.total_cmp(&items[b.0].top));
@@ -3086,13 +3089,29 @@ fn project_part(
             .filter(|&n| n != at && rows(items[n].top) >= under)
             .collect();
         moving.sort_by(|&a, &b| items[a].top.total_cmp(&items[b].top));
+        // Nor past the lowest box of a block Chrome stacked above its own
+        // (an answer's vote column, beside the last answer's comments, is
+        // under them): the boxes that stay count first, then each that
+        // moves, where it moved to.
+        let mut blocks = stacking.as_ref().zip(source).map(|(stacking, source)| {
+            let mut ends = HashMap::new();
+            for (n, item) in items.iter().enumerate() {
+                if n != at && rows(item.top) < under {
+                    let anchor = item.anchor.unwrap_or(item.top);
+                    stacking.extend(source, item.source, anchor, item.bottom, &mut ends);
+                }
+            }
+            (stacking, source, ends)
+        });
         for n in moving {
+            let block = blocks
+                .as_ref()
+                .map_or(f64::NEG_INFINITY, |(stacking, source, ends)| {
+                    stacking.lowest_above(source, items[n].source, ends)
+                });
             let item = &mut items[n];
             let (c0, c1) = (item.x0.min(columns), item.x1.min(columns));
-            let above = floor[c0..c1]
-                .iter()
-                .copied()
-                .fold(f64::NEG_INFINITY, f64::max);
+            let above = floor[c0..c1].iter().copied().fold(block, f64::max);
             let room = ((item.top - above) / ch).floor().max(0.0) * ch;
             let by = saved.min(room);
             item.top -= by;
@@ -3101,6 +3120,11 @@ fn project_part(
                 for slot in &mut floor[c0..c1] {
                     *slot = slot.max(item.bottom);
                 }
+            }
+            if let Some((stacking, source, ends)) = &mut blocks {
+                let item = &items[n];
+                let anchor = item.anchor.unwrap_or(item.top);
+                stacking.extend(source, item.source, anchor, item.bottom, ends);
             }
         }
     }
@@ -3696,6 +3720,21 @@ fn project_part(
         for &m in &row {
             let it = &items[m];
             let (mut a, mut width, mut drawn) = (it.x0, it.x1 - it.x0, drawn_len(it));
+            // A paragraph the face runs into (a comment beside a vote
+            // button whose name is wider than its box) keeps its columns
+            // and goes under the face's row: flowed on from the face's
+            // column, it left its own column for the one beside it.
+            // (Only one on the face's line in Chrome: one a grid's new places
+            // brought level with it, a comment under its answer beside the
+            // vote column stacked over it, stays where it is.)
+            if drawn > columns / 2 && !cut.contains_key(&m) {
+                let anchor = |it: &Item| it.anchor.unwrap_or(it.top);
+                let level = (anchor(it) - anchor(&items[face])).abs() < ch;
+                if level && (shift > 0 || a <= end || line > 0) {
+                    moved.push((m, a, a + width, line.max(1)));
+                }
+                continue;
+            }
             if let Some(&len) = cut.get(&m) {
                 (width, drawn) = (len, len);
             }
@@ -4097,8 +4136,18 @@ fn project_part(
     if let Some(source) = source
         && part == Part::Flow
     {
-        source::stack_grids(source, &mut items, &stacked_grids, columns, (cw, ch));
+        source::stack_grids(
+            source,
+            &mut items,
+            &stacked_grids,
+            columns,
+            (cw, ch),
+            stacking.as_ref(),
+        );
         source::stack_figures(source, &mut items, columns, (cw, ch), marks);
+        if let Some(stacking) = &stacking {
+            source::keep_flow_order(source, stacking, &mut items);
+        }
     }
     code_pitch(&mut items, ch);
     // Boxes Chrome started at one height, side by side, are a row (a row

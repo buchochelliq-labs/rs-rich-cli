@@ -34,6 +34,27 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   it. Tests in Cornacai (four endings, at 80 to 160 columns and 24 and 40
   rows) and intuiTUIve.
 
+### Noctiluca: question-and-answer threads and floated pictures (0.1.2)
+
+- **The next answer no longer overlaps the last one's comments.** On a
+  question-and-answer page, an answer's vote column could be drawn beside
+  or over the previous answer's comments: rows given back by avatars that
+  failed to load moved boxes up by columns, and a stacked grid moved the
+  comments down, so the narrow vote column came up over them. Block flow's
+  order is now kept before boxes are placed: a box never moves above the
+  lowest box of a block Chrome stacked above its own, a grid's measure
+  stacks sibling blocks the same way (each avatar beside its own comment),
+  a sticky box counts as in the flow, and a positioned box in a grid item
+  moves with the item (a code block's toolbar stays on its code). A
+  paragraph a wide button face runs into moves under it only when Chrome
+  had the two on one line, and keeps its column. Fixture `qa-thread.html`
+  and a test.
+- **A floated picture is a float.** A picture, drawing or frame floated
+  left or right was only a media region, so the text after it ran across
+  its columns or waited under it with blank rows. It now registers as a
+  float, and text and lists wrap beside it. Fixture `float-list.html` and
+  a test.
+
 ### Noctiluca: video on Windows, in Windows Terminal and VS Code (0.1.2)
 
 - **Pictures were made for the wrong cell size on Windows.** The window's
