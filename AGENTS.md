@@ -298,7 +298,8 @@ Use the [`sync-upstream`](.claude/skills/sync-upstream/SKILL.md) skill:
 3. Bump the mirror crate's independent SemVer as appropriate, and update
    `UPSTREAM.toml`; never copy the Python version into the crate manifest.
 4. Re-capture golden fixtures against the new version; make CI green.
-5. Add a `CHANGELOG.md` entry noting the upstream version absorbed.
+5. Add a changelog entry (a file under `changelog.d/`, see below) noting
+   the upstream version absorbed.
 
 `rich-ext` code should keep working across syncs because it only touches core
 through public APIs / extension traits. If a sync forces an `rich-ext` change,
@@ -334,6 +335,26 @@ never a variable. Workflows read them as `secrets.NAME`, setup docs tell
 the maintainer to add them as secrets, and a check that names a missing
 one says `secret:NAME`. Variables are only for plain settings such as a
 ref to check out.
+
+## Keeping pull requests free of conflicts
+
+Two pull requests open at once conflict where both write the same lines.
+Two places caused nearly all of them; both have a rule.
+
+- **A changelog entry is a file of its own.** Do not add to `CHANGELOG.md`'s
+  `## [Unreleased]` section. Add `changelog.d/<date>-<a-few-words>.md`
+  holding the `### ` heading and entries you would have put there
+  ([changelog.d/README.md](changelog.d/README.md)). CI runs
+  `python3 scripts/changelog.py check`; the release runs `collect`, which
+  moves the fragments into `CHANGELOG.md`.
+- **Record tapes from the latest `main`.** Before re-recording a tape,
+  merge `origin/main` into the branch (a merge commit). When a merge
+  conflicts in a tape's files because both sides recorded it, take
+  `main`'s files for that tape and record it again from the merged code;
+  never pick one side's recording by hand.
+- **After anything merges to `main`**, merge `main` into each branch that
+  is still open (lead and delegated agents alike) and check the pull
+  request is mergeable before calling it ready.
 
 ## Before you commit
 

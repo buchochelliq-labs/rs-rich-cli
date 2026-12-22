@@ -113,6 +113,8 @@ jobs:
       - scripts/test_api_checks.py
       - scripts/check_docs_policy.py
       - scripts/test_check_docs_policy.py
+      - scripts/changelog.py
+      - scripts/test_changelog.py
       - api/stable.toml
       - api/docs-exceptions.toml
       - scripts/check_msrv.py
@@ -130,6 +132,7 @@ jobs:
       - schemas/marketplace/**
       - README.md
       - CHANGELOG.md
+      - changelog.d/**
       - UPSTREAM.toml
       - docs/index.md
       - docs/guide/micro/**

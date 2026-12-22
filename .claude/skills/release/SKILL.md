@@ -32,7 +32,8 @@ first versions upload with the environment's token. Versions accept
 prereleases such as `-rc.1`. Manual workflow dispatch takes an existing
 release tag, never a branch name.
 
-Choose versions from the non-empty `Unreleased` changelog. Cargo's `^0.0.2`
+Choose versions from the unreleased changes: `CHANGELOG.md`'s `Unreleased`
+section and the fragments under `changelog.d/`. Cargo's `^0.0.2`
 means `>=0.0.2,<0.0.3`: an internal dependency bump requires updating dependent
 requirements and publishing changed dependent manifests. Unrelated packages
 need not bump. Unselected dependencies must already exist in the registry.
@@ -112,7 +113,9 @@ removed stable name outside a major bump) and give the CHANGELOG entry a
 changes (docs/BRANCHING.md, "Python package").
 
 These commands plan only; they do not create a tag or publish. Confirm the JSON
-selection, then regenerate version docs and CLI help. Move only the selected
+selection, then regenerate version docs and CLI help. Run
+`python3 scripts/changelog.py collect` first: it moves every fragment under
+`changelog.d/` to the end of `Unreleased` and deletes the files. Move only the selected
 changes from `Unreleased` under the appropriate release heading when finalizing
 the release. Record tests and actual screenshot evidence in the PR.
 

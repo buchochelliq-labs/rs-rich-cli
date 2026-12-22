@@ -191,6 +191,13 @@ jobs:
           python3 scripts/check_docs_policy.py
           python3 -m unittest discover -s scripts -p 'test_check_docs_policy.py' -v
 
+      # A change's changelog entry is a file under changelog.d/ (its README):
+      # two pull requests then never write the same lines of CHANGELOG.md.
+      - name: Changelog fragments are well formed
+        run: |
+          python3 scripts/changelog.py check
+          python3 -m unittest discover -s scripts -p 'test_changelog.py' -v
+
       # The listing format (docs/design/marketplace.md): the examples against
       # the schema, with jsonschema as well as the script's own evaluator.
       - name: Marketplace listings validate, and the bad examples do not
