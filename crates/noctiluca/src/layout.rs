@@ -1675,6 +1675,13 @@ const LINE_GAP_CELLS: usize = 8;
 /// that keeps a blank row over it when the rows above pushed it down.
 const PUSHED_GAP: f64 = 0.4;
 
+/// How far right of a box's left edge, in cells, a row under it may
+/// start and still be in that box's column.
+const CONTAINER_INSET: usize = 3;
+/// How far above a row, in rows, a box may end and still be the box
+/// the row is under: a run too long for its row does not move left of it.
+const CONTAINER_ROWS: f64 = 2.5;
+
 /// The most rows a media region takes in the projection.
 const MAX_MEDIA_ROWS: usize = 200;
 
@@ -3921,6 +3928,30 @@ fn project_part(
             .map(|(_, it)| it.x1 + 1)
             .max()
             .unwrap_or(0);
+        // Nor left of the box it is in: the left edge of what is right
+        // above it, over its first column (a card's description over its
+        // row of counts). A row grown past the edge goes onto more rows
+        // under its card, not out into the columns of the sidebar beside
+        // it. (A bar at the top of the page has nothing above it.)
+        let floor = {
+            let (top, face) = (items[face].top, &items[face]);
+            items
+                .iter()
+                .enumerate()
+                .filter(|&(o, it)| {
+                    !row.contains(&o)
+                        && it.bottom <= top + 0.5
+                        && top - it.bottom < CONTAINER_ROWS * ch
+                        && it.x0 <= x0
+                        && x0 <= it.x0 + CONTAINER_INSET
+                        && x0 < it.x1
+                        && it.wrap.is_some()
+                        && !std::ptr::eq(it, face)
+                })
+                .map(|(_, it)| it.x0)
+                .min()
+                .map_or(floor, |left| floor.max(left))
+        };
         let shift = match packed.checked_sub(columns) {
             Some(over) if over > 0 && x0 >= floor + over => over,
             _ => 0,

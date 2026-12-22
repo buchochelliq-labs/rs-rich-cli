@@ -5122,6 +5122,38 @@ fn a_counts_icon_reads_as_the_word_its_link_is_named_with() {
 }
 
 #[test]
+fn a_row_too_long_for_its_card_wraps_under_the_cards_edge() {
+    // tests/fixtures/count-row-card.html: a card's row of counts, which
+    // fits its card in Chrome and is longer in cells (each icon reads as
+    // a word). It goes onto a second row from the card's left edge, the
+    // column its description starts in: moved left to fit on one row, it
+    // stood out of its card, in the gutter before the sidebar.
+    for columns in [100, 120] {
+        let lines = source_lines("count-row-card", columns);
+        let all = lines.join("\n");
+        let column = |words: &str| {
+            lines
+                .iter()
+                .find_map(|l| l.find(words).map(|at| l[..at].chars().count()))
+                .unwrap_or_else(|| panic!("{words}: {all}"))
+        };
+        let card = column("Keeps a lantern");
+        assert_eq!(column("Rust •"), card, "{columns} columns: {all}");
+        assert!(all.contains("forks 16k • stars 122k"), "{all}");
+        // What does not fit starts a row at the card's edge too.
+        let rest = lines
+            .iter()
+            .find(|l| l.contains("Updated 6 minutes ago") && !l.contains("Rust"))
+            .unwrap_or_else(|| panic!("{all}"));
+        assert_eq!(
+            rest.chars().position(|c| !c.is_whitespace()),
+            Some(card),
+            "{columns} columns: {all}"
+        );
+    }
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float

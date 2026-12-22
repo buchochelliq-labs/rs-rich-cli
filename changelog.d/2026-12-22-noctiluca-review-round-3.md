@@ -69,3 +69,12 @@
   issues 2 • pull requests 0` on a code host's repository list, `|
   comments 173` on a news site's bylines. Fixture `count-icons.html` and
   a test.
+- **A row too long for its card wraps under the card's edge.** A line
+  of boxes longer in cells than in Chrome's pixels (a card's row of
+  counts, each icon now a word) moved left to fit on one row, into any
+  cells free on that row: out of its card, into the gutter before the
+  sidebar. It no longer moves left of the box it is under, the text
+  that ends right above it and starts at most three cells left of it;
+  what does not fit goes onto the next row from that edge. A bar at the
+  top of a page, with nothing above it, still moves left. Fixture
+  `count-row-card.html` and a test.
