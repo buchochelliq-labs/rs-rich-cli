@@ -4727,6 +4727,42 @@ fn project_part(
         })
         .map(|(node, _)| node)
         .collect();
+    // The list items of an evenly spaced list: under the item before
+    // them at its left edge, as tall a line, and as far from it as their
+    // neighbour is from its own (a contents list, a sidebar's links). A
+    // card's lines, each a list item's too, are of several sizes, set
+    // unevenly apart.
+    let even_items: std::collections::HashSet<crate::engine::NodeId> = {
+        let items: Vec<&Block> = page
+            .blocks
+            .iter()
+            .filter(|b| matches!(b.kind, BlockKind::ListItem { .. }) && in_part(b).is_some())
+            .collect();
+        // Each item's gap from the item before it, when it is its like.
+        let gaps: Vec<Option<f64>> = (0..items.len())
+            .map(|i| {
+                let (above, item) = (items.get(i.checked_sub(1)?)?, items[i]);
+                let line = above.rect.height.min(item.rect.height);
+                let gap = item.rect.y - above.rect.bottom();
+                ((item.rect.x - above.rect.x).abs() <= 1.0
+                    && gap > 0.0
+                    && gap < SET_APART * ch
+                    && [above.rect.height, item.rect.height]
+                        .iter()
+                        .all(|h| (h - line).abs() <= 1.0 || *h >= 1.8 * line))
+                .then_some(gap)
+            })
+            .collect();
+        let same =
+            |a: Option<f64>, b: Option<f64>| a.zip(b).is_some_and(|(a, b)| (a - b).abs() <= 1.0);
+        (0..items.len())
+            .filter(|&i| {
+                same(gaps[i], i.checked_sub(1).and_then(|k| gaps[k]))
+                    || same(gaps[i], gaps.get(i + 1).copied().flatten())
+            })
+            .map(|i| items[i].node)
+            .collect()
+    };
     // Each cell holds its grapheme (a character and any zero-width marks
     // after it); an empty string is the second cell of a wide character.
     let mut grid: Vec<Vec<Option<(String, usize)>>> = Vec::new();
@@ -4965,12 +5001,16 @@ fn project_part(
                 } else if gap >= SET_APART * ch {
                     sky + 1
                 } else if gap > -2.0
-                    && (float.is_some() || (gap < 0.5 * ch && after_item) || after_line)
+                    && (float.is_some()
+                        || (after_item && (gap < 0.5 * ch || even_items.contains(&node)))
+                        || after_line)
                 {
                     // (So does a list item Chrome put on the line under
                     // the item above it: items 24 px apart, a row and a
                     // third, whose tops rounded a row apart every third
-                    // item. And a line of code in a table under the line
+                    // item; or further apart, but less than a blank row,
+                    // in a list set evenly: items 32 px apart had a blank
+                    // row at three places in four. And a line of code in a table under the line
                     // before it, however tall the page makes its rows: a
                     // diff's lines 24 px apart had a blank row after every
                     // third.)

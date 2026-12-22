@@ -49,3 +49,12 @@
   iTerm2 graphics the icon is drawn. Part of the `badge-text`
   adaptation: `--adapt=-badge-text` draws the cells. Fixtures
   `guide-rail.html` and `small-icons.html` and a test.
+- **An evenly spaced list's items are on consecutive rows.** A reference
+  page's contents list sets its links 12 px apart, 28 or 32 px from one
+  to the next: more than the half row the 24 px rule covers, less than a
+  blank row, so the rows rounded to a blank row at some gaps and none at
+  others. A list item under the item before it, at its left edge, as
+  tall a line, and as far from it as its neighbour is from its own,
+  starts on the next row. A card built as a list item, its lines of
+  several sizes set unevenly apart, keeps its rows (a marketplace's
+  cards, checked). Fixture `contents-list.html` and a test.

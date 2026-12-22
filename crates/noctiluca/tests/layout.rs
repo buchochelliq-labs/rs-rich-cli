@@ -5059,6 +5059,48 @@ fn a_rails_icons_read_as_their_names_in_cells() {
 }
 
 #[test]
+fn an_evenly_spaced_lists_items_are_on_consecutive_rows() {
+    // tests/fixtures/contents-list.html: a contents list beside its
+    // article, its links 28 px apart (12 px between their text: more
+    // than half a row, less than a blank one). Each item is on the row
+    // under the item before it; rounded from Chrome's pixels, every
+    // other gap was a blank row. The card under the page, a list item
+    // whose lines are of several sizes set unevenly apart, keeps its
+    // rows.
+    for columns in [100, 120] {
+        let lines = source_lines("contents-list", columns);
+        let at = |words: &str| {
+            lines
+                .iter()
+                .position(|l| l.trim_start().starts_with(words))
+                .unwrap_or_else(|| panic!("{words}: {lines:#?}"))
+        };
+        let first = at("Main root");
+        for (k, words) in [
+            "Main root",
+            "Document metadata",
+            "Sectioning root",
+            "Content sectioning",
+            "Text content",
+            "Inline text semantics",
+            "Obsolete and deprecated",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(at(words), first + k, "{columns} columns: {lines:#?}");
+        }
+        // (The wrapped item takes one row or two.)
+        assert!(at("Forms") <= first + 8, "{lines:#?}");
+        assert_eq!(at("See also"), at("Forms") + 1, "{lines:#?}");
+        assert!(
+            at("Cuts the wick level.") > at("Wick trimmer") + 1,
+            "{lines:#?}"
+        );
+    }
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float
