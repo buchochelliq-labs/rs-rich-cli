@@ -37,10 +37,10 @@ Steps                                                                           
 ▌ Note A quote that runs long enough to wrap at eighty columns so that we can see how continuation                                                                                                     ┃
 ▌ lines of a block quote are drawn in the transcript.                                                                                                                                                  ┃
                                                                                                                                                                                                        ┃
-Code                                                                                                                                                                                                   ┃
-                                                                                                                                                                                                       ┃
-                                                                                                                                                                                                       ┃
- /// A long line follows to check how code blocks handle overflow in a narrow terminal window                                                                                                          ┃
+Code                                                                                                                                                                                                   │
+                                                                                                                                                                                                       │
+                                                                                                                                                                                                       │
+ /// A long line follows to check how code blocks handle overflow in a narrow terminal window                                                                                                          │
  without wrapping badly.                                                                                                                                                                               │
  pub fn render<'a>(console: &'a Console, renderable: &dyn Renderable, options: &ConsoleOptions) ->                                                                                                     │
  impl Iterator<Item = Segment> + 'a {                                                                                                                                                                  │

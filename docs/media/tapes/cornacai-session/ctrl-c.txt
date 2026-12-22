@@ -1,6 +1,4 @@
 ▌1 tools please
-     }                                                                                                                 │
-     out.into_iter()                                                                                                   │
  }                                                                                                                     │
                                                                                                                        │
                                                                                                                        │
@@ -14,15 +12,17 @@
                                                                                                                        │
                                                                                                                        │
                                                                                                                        │
- -    println!("Hell╭─ Quit Cornacai? ─────────────────────────────────────────────────────────────╮                   │
- +    println!("Hell│ Ctrl+O reopens a session the next time, when the agent kept it.              │                   │
-                    │                                                                              │                   │
+ -    println!("Hello");                                                                                               │
+ +    println!("Hello, {name}!");                                                                                      │
+                    ╭─ Quit Cornacai? ─────────────────────────────────────────────────────────────╮                   │
+                    │ Ctrl+O reopens a session the next time, when the agent kept it.              │                   │
+--------------------│                                                                              │                   │
                     │   y  Quit  Ctrl+C again does too                                             │                   │
---------------------│ ▌ n  Stay                                                                    │                   │
+Term : A definition-│ ▌ n  Stay                                                                    │                   │
                     │                                                                              │                   │
-Term : A definition-│ ↑↓ choose   enter confirm   esc deny                                         │                   ┃
-                    ╰──────────────────────────────────────────────────────────────────────────────╯                   ┃
-Final paragraph with a bare URL                                                                                        ┃
+Final paragraph with│ ↑↓ choose   enter confirm   esc deny                                         │                   ┃
+https://example.com/╰──────────────────────────────────────────────────────────────────────────────╯                   ┃
+ns/in/the/transcript and some more code.                                                                               ┃
                                                                                                                        ┃
 ❯ slow                                                                                                                 ┃
 ▸ Run Long computation                                                                                   0.0 s ✗ failed┃

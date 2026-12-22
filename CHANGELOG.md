@@ -9,6 +9,18 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Cornacai: an answer's last row is shown (0.1.2)
+
+- On a screen wider than 104 columns, the end of an agent's answer could
+  be cut off once its turn ended: the last wrapped row sat below the
+  prompt box. Answers are kept to 100 columns, and intuiTUIve measured a
+  row's height with each child at the row's whole width, so the answer
+  wrapped to fewer rows there than it was drawn in, and the conversation's
+  scroll view, following the end, stopped short of it. intuiTUIve now
+  measures a row's height with each child at the width its layout gives
+  it. Tests in Cornacai (four endings, at 80 to 160 columns and 24 and 40
+  rows) and intuiTUIve.
+
 ## 0.1.1 — published 2026-12-22
 
 Published from `main` at `0865a1fd` (#1038's merge) by one `release.yml`
