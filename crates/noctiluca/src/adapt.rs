@@ -95,8 +95,10 @@ pub enum Rule {
     WrapActionLabels,
     /// A picture of at most three cells in front of a line's text, whose
     /// alt text needs more (a chat's badge before the author: two cells
-    /// for `moderator`), reads as that text, dimmed. Off, it is drawn as
-    /// the picture, like an emote among the words.
+    /// for `moderator`), reads as that text, dimmed. So does a small
+    /// drawing with a short name, standing alone (an icon in a rail or a
+    /// bar: [`icon_of_name`]). Off, each is drawn as the picture, like an
+    /// emote among the words.
     BadgeText,
     /// A top or bottom bar Chrome draws as one row (a cookie banner, a
     /// toolbar) stays one row: its text takes the cells it needs, pushing
@@ -246,7 +248,7 @@ pub const RULES: &[RuleInfo] = &[
     RuleInfo {
         rule: Rule::BadgeText,
         name: "badge-text",
-        what: "a tiny badge before a line's text reads as its alt text",
+        what: "a tiny badge before a line's text, or a small icon with a name, reads as that name",
         default: true,
     },
     RuleInfo {
@@ -470,6 +472,43 @@ pub fn picture_of_text(media: &Media, cell_height: f64) -> bool {
             || (media.rect.width >= BANNER_RATIO * media.rect.height
                 && media.rect.height <= 3.0 * cell_height))
 }
+
+/// Whether `media` is an icon that reads as its name: a small drawing
+/// (an inline SVG, or an image whose source is one; at most
+/// [`WORD_ICON_PX`] a side: four cells by two) with a short name (at most
+/// [`ICON_NAME_CELLS`]), where pictures are drawn in cells (`graphics`
+/// off). A handful of cells cannot show a house or a bell, only a smear
+/// of its ink; its name, or the name of the link that wraps it alone,
+/// says what it is. With a graphics protocol the icon is drawn. A photo
+/// (a raster image: an avatar) keeps its cells, as does a picture whose
+/// name the text beside it already says, or whose name is a sentence.
+pub fn icon_of_name(media: &Media, graphics: bool) -> bool {
+    use crate::model::MediaKind;
+    let drawing = match media.kind {
+        MediaKind::Svg => true,
+        MediaKind::Image => {
+            let src = media.src.trim_start().to_ascii_lowercase();
+            src.starts_with("data:image/svg")
+                || src
+                    .split(['?', '#'])
+                    .next()
+                    .is_some_and(|path| path.ends_with(".svg"))
+        }
+        _ => false,
+    };
+    let name = media.alt.trim();
+    !graphics
+        && drawing
+        && !name.is_empty()
+        && rich::cells::cell_len(name) <= ICON_NAME_CELLS
+        && !media.captioned
+        && media.rect.width <= WORD_ICON_PX
+        && media.rect.height <= WORD_ICON_PX
+}
+
+/// The most cells of a name an icon reads as: `Subscriptions`, not a
+/// sentence.
+pub const ICON_NAME_CELLS: usize = 14;
 
 /// How many rows a picture of `rect` takes, `cell_height` CSS pixels a
 /// row, and how many columns of its `columns`: capped, it keeps its

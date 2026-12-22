@@ -19,18 +19,23 @@ on live pages and on hand-written fixtures.
 | Code hosts' diffs | Added and removed lines are on their green and red tints across the whole row, translucent ones laid over the table's ground, darkened on a dark terminal; each line is on the row under the line before it, with no blank row after every third, and keeps its indent, whether or not it has a `+` or `-`; a line too long for its row continues under its own text. Done (`diff-table.html`, `diff-rows.html`; checked on a live commit page) |
 | Card titles | Badges at the right of a card's title are on the title's row, not a row above or under it. Done (`card-badges.html`) |
 | Lists | Items Chrome sets 24 px apart are on consecutive rows, with no blank row every third item; product grids unchanged. Done (`list-24.html`) |
+| Small icons | In cells, a small drawing standing alone with a short name reads as that name, its own or the link's or label's that wraps it alone: a guide rail collapsed to its icons reads `Home`, `Shorts`, `Subscri…`, a code host's logo `Homepage`, a tick after a channel `Verified`. Nothing around it moves. Graphics protocols draw the icon. Done (`guide-rail.html`, `small-icons.html`; seen on a live video site and code host) |
 | Consent boxes | A non-modal box fixed in a corner at the view's bottom (a cookie box) floats over the page, which keeps its adaptations: no rows of blank between a question's text and its code while the box is up. Done (`corner-box.html`; seen on a live question page) |
 | Code toolbars | A code block's toolbar stays on the row over its code when the page's sidebar folds away and the article moves. Done (`code-toolbar.html`) |
 
 ### Known limits in 0.1.2 so far
 
-- **Small pictures in cells:** an icon of a thin stroke two cells wide
-  is a partial block in its ink, not its shape: too few pixels to draw
-  it. A small picture named only by text beside it reads as nothing more
-  than its mark. Kitty, iTerm2 and Sixel draw them.
-- **Still as in 0.1.1:** a guide label at column 0 while its siblings are
-  indented, and a "4K" badge on a row of its own, on a video site (not
-  reached here: a bot check); a sticky ad slot over a picture's capture;
+- **Small pictures in cells:** an icon with no name anywhere (its own,
+  or a link's or label's round it alone), or a small photo, is still a
+  partial block in its ink: too few pixels to draw it. An icon's name
+  longer than the cells free after it is cut (`Subscri…`). Kitty, iTerm2
+  and Sixel draw them.
+- **A video site, seen live this time** (no bot check): the guide rail's
+  entries read as their names; a "4K" badge under a result's description
+  is on a row of its own because the page puts it there. Not yet done: a
+  Shorts shelf's menu buttons stand over its titles, and thumbnails not
+  yet loaded are empty boxes.
+- **Still as in 0.1.1:** a sticky ad slot over a picture's capture;
   link and heading underlines and table captions in block cells; an
   article's video with no poster; a video drawn pixelated on its watch
   page.

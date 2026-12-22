@@ -33,3 +33,19 @@
   most a quarter of the view floats over the page as a bar does; modal
   dialogs and popups elsewhere are unchanged. Fixture `corner-box.html`
   and a test.
+- **A small icon reads as its name in cells.** An icon of two or three
+  cells was a smear of its ink: a video site's guide rail was four
+  partial blocks, a code host's logo two. Where pictures are drawn in
+  cells, a small drawing standing alone (an SVG, or an image whose
+  source is one, at most 32 px a side) with a name of at most 14 cells
+  reads as that name: its own, or the `aria-label` or `title` of the
+  link or label that wraps it alone (up to six ancestors, none showing
+  words of its own; a label the page keeps but does not lay out is not
+  beside the icon). In a bar what follows moves along; in the page the
+  name keeps the icon's own box, so nothing around it moves, and runs on
+  over the free cells after it, cut with `…` a cell before the next box
+  (`Subscri…` in a rail six cells wide). Avatars and other photos keep
+  their cells, as do names that are sentences. In Kitty, Sixel and
+  iTerm2 graphics the icon is drawn. Part of the `badge-text`
+  adaptation: `--adapt=-badge-text` draws the cells. Fixtures
+  `guide-rail.html` and `small-icons.html` and a test.

@@ -1618,13 +1618,17 @@ impl Dom {
     }
 }
 
+/// How many of an icon's ancestors may name it ([`wrapper_name`]).
+const WRAPPERS: usize = 6;
+
 /// The name an icon with none of its own takes from the element that
 /// wraps it (`<label aria-label="Menu">` round a menu's three bars, a
-/// `<span title="Verified">` round a badge): the nearest of its three
-/// closest ancestors with an `aria-label` or a `title`, when nothing up to
-/// it has words of its own and it wraps no other picture, so the name is
-/// the icon's alone. A small picture is drawn as its name where pictures
-/// are cells and it would be a smear.
+/// `<span title="Verified">` round a badge, a link round a rail's house):
+/// the nearest of its [`WRAPPERS`] closest ancestors with an `aria-label`
+/// or a `title`, when nothing up to it shows words of its own and it
+/// wraps no other picture, so the name is the icon's alone. A small
+/// picture is drawn as its name where pictures are cells and it would be
+/// a smear.
 fn wrapper_name(dom: &Dom, i: usize) -> Option<String> {
     let rect = dom.rect(i)?;
     if rect.width > crate::adapt::WORD_ICON_PX || rect.height > crate::adapt::WORD_ICON_PX {
@@ -1638,10 +1642,20 @@ fn wrapper_name(dom: &Dom, i: usize) -> Option<String> {
             )
     };
     let inside: HashSet<usize> = dom.descendants(i).into_iter().collect();
+    // Words that show: a label the page keeps for wider screens, not
+    // laid out now (`display: none`), is not beside the icon.
+    let words = |n: usize| {
+        dom.descendants(n).into_iter().any(|t| {
+            dom.kind[t] == 3
+                && dom.layout[t].is_some()
+                && !dom.concealed[t]
+                && !dom.value[t].trim().is_empty()
+        })
+    };
     let mut at = i;
-    for _ in 0..3 {
+    for _ in 0..WRAPPERS {
         let parent = usize::try_from(*dom.parent.get(at)?).ok()?;
-        if !dom.raw_text(parent).trim().is_empty()
+        if words(parent)
             || dom
                 .descendants(parent)
                 .into_iter()
@@ -3833,7 +3847,7 @@ impl Walker<'_> {
         } else {
             alt
         };
-        let alt = if alt.is_empty() && context.control.is_none() {
+        let alt = if alt.is_empty() {
             wrapper_name(dom, i).unwrap_or_default()
         } else {
             alt

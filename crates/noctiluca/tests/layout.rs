@@ -5006,6 +5006,59 @@ fn a_wrapped_line_of_code_hangs_under_its_text() {
 }
 
 #[test]
+fn a_rails_icons_read_as_their_names_in_cells() {
+    // tests/fixtures/guide-rail.html: a guide rail collapsed to its
+    // icons, each a link round a 24 px drawing, named by its aria-label
+    // (its label is in the page, not laid out). Three cells cannot show
+    // a house: in cells each icon reads as its name, in the icon's own
+    // box, running on over the free cells before the cards and cut there.
+    // The cards beside the rail stay where they were.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/guide-rail.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let lines = |columns: u16, marks: &Marks| -> Vec<String> {
+        noctiluca::__private::layout::project_source(&source, columns, (8.0, 18.0), marks)
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect()
+    };
+    for columns in [100, 120] {
+        let rows = lines(columns, &Marks::default());
+        let all = rows.join("\n");
+        let row = |words: &str| {
+            rows.iter()
+                .find(|l| l.trim_start().starts_with(words))
+                .unwrap_or_else(|| panic!("{words}: {all}"))
+        };
+        for name in ["Home", "Clips", "You"] {
+            row(name);
+        }
+        // The long name is cut before the thumbnail, a cell clear of it.
+        let long = row("Subscri");
+        assert!(long.contains("… ░"), "{all}");
+        // The first card: its title on the thumbnail's first row, beside
+        // the rail's first name, as with the icons drawn.
+        assert!(row("Home").contains("The glowing tide at night"), "{all}");
+        // A tick after a channel's name reads as its name too.
+        assert!(all.contains("Glow Studio Verified"), "{all}");
+    }
+    // With a graphics protocol the icons are drawn: no names.
+    let drawn = Marks {
+        pictures: true,
+        graphics: true,
+        ..Marks::default()
+    };
+    let all = lines(100, &drawn).join("\n");
+    assert!(!all.contains("Home") && !all.contains("Verified"), "{all}");
+    // And with the rule off, they are pictures in cells.
+    let mut off = Marks::default();
+    off.adapt = off.adapt.apply("-badge-text").unwrap();
+    assert!(!lines(100, &off).join("\n").contains("Home"));
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float

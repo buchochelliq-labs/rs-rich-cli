@@ -2093,6 +2093,12 @@ fn project_part(
     // The pictures this part draws: a box over one of them is in its
     // pixels, or (a short text) drawn in its cells.
     let adapt = marks.adapt;
+    // The icons that read as their names in the page's flow: each keeps
+    // its icon's box, its name running on over the free cells after it.
+    let mut icon_names: std::collections::HashSet<crate::engine::NodeId> =
+        std::collections::HashSet::new();
+    // Their rows, once placed: (row, the box's columns, the name).
+    let mut icon_rows: Vec<(usize, usize, usize, String)> = Vec::new();
     let pictured: std::collections::HashSet<usize> = page
         .blocks
         .iter()
@@ -2106,6 +2112,7 @@ fn project_part(
             !(adapt.on(Rule::DecorativeImages) && crate::adapt::decoration(page, m))
                 && !(adapt.on(Rule::TextOverPictures)
                     && crate::adapt::picture_of_text(media, cell.1.max(1.0)))
+                && !(adapt.on(Rule::BadgeText) && crate::adapt::icon_of_name(media, marks.graphics))
         })
         .collect();
     // Short texts over a picture: (the picture, the box), placed in its
@@ -2618,6 +2625,100 @@ fn project_part(
                     if (full as f64) < (indicator.rect.height / ch).round() {
                         shrunk.push((items.len() - 1, indicator.rect.height, i0, i1));
                     }
+                }
+            }
+            BlockKind::Media(index)
+                if adapt.on(Rule::BadgeText)
+                    && !crate::adapt::nothing_to_show(&page.media[*index])
+                    && !(adapt.on(Rule::TextOverPictures)
+                        && crate::adapt::picture_of_text(&page.media[*index], ch))
+                    && crate::adapt::icon_of_name(&page.media[*index], marks.graphics) =>
+            {
+                // An icon's name, where the icon was, on one row: as wide
+                // as the name (a word or two), so what is beside it on
+                // its row moves along a little.
+                let media = &page.media[*index];
+                let mut name = media.alt.trim().to_string();
+                // In the page's flow nothing moves along for it (a rail
+                // of icons down the page's side, the page's columns
+                // beside it): there it keeps to the cells free up to the
+                // next box on its rows, cut with `…`. A bar's row moves
+                // what follows along.
+                if part == Part::Flow {
+                    let next = page
+                        .blocks
+                        .iter()
+                        .filter(|b| !b.stack.covered && in_part(b).is_some())
+                        .filter(|b| {
+                            b.node != block.node
+                                && b.rect.x >= media.rect.right() - 1.0
+                                && b.rect.y < media.rect.bottom()
+                                && b.rect.bottom() > media.rect.y
+                        })
+                        .map(|b| b.rect.x)
+                        .fold(f64::INFINITY, f64::min);
+                    let icon = ((media.rect.width / cw).round() as usize).max(3);
+                    if next.is_finite() {
+                        let free = (((next - media.rect.x) / cw).floor() as usize)
+                            .saturating_sub(1)
+                            .max(icon);
+                        if cell_len(&name) > free {
+                            name = crate::clean::truncate(&name, free);
+                        }
+                    }
+                }
+                // In a bar the name is a one-row text as wide as it is,
+                // and what follows on the bar's row moves along.
+                if part != Part::Flow {
+                    let mut rect = media.rect;
+                    rect.height = ch;
+                    rect.width = rect.width.max(cell_len(&name) as f64 * cw);
+                    let mut item = text_item(
+                        media.node,
+                        rect,
+                        rect.x,
+                        rect.right(),
+                        vec![Span::new(name, "")],
+                        Vec::new(),
+                    );
+                    item.one_line = true;
+                    items.push(item);
+                } else {
+                    // In the flow it keeps the icon's own box, rows and
+                    // columns, so the page around it is laid out as with the
+                    // icon drawn; the name runs on over the free cells at its
+                    // right.
+                    icon_names.insert(media.node);
+                    let (m0, m1) = snap(media.rect.x, media.rect.right());
+                    let rows = ((media.rect.height / ch).round() as usize).clamp(1, 2);
+                    let mut lines = vec![Line::default(); rows];
+                    lines[0].spans.push(Span::new(name, ""));
+                    items.push(Item {
+                        source: None,
+                        anchor: None,
+                        allocation: None,
+                        top: media.rect.y,
+                        bottom: media.rect.y + rows as f64 * ch,
+                        left: media.rect.x,
+                        source_x: source_snap(media.rect.x, media.rect.right()),
+                        x0: m0,
+                        x1: m1,
+                        wrap: None,
+                        code: None,
+                        lines,
+                        node: media.node,
+                        log: None,
+                        media: None,
+                        one_line: true,
+                        whole: false,
+                        shrinks: false,
+                        run: false,
+                        row: None,
+                        caption: None,
+                        editor: None,
+                        float: None,
+                        line: None,
+                    });
                 }
             }
             BlockKind::Media(index)
@@ -5073,6 +5174,13 @@ fn project_part(
             }
             owner[row].get_or_insert((node, k, anchor + k as f64 * ch));
             let mut x = x0;
+            // (An icon's name is written once every box has its cells.)
+            if icon_names.contains(&node) {
+                if !line.spans.is_empty() {
+                    icon_rows.push((row, x0, x1, line.plain()));
+                }
+                continue;
+            }
             for span in &line.spans {
                 let start = x;
                 let style = styles
@@ -5153,6 +5261,42 @@ fn project_part(
             let at = float_at[f].get_or_insert(((y, y), (c0.min(x0), c1.max(x1))));
             at.0 = (at.0.0.min(y), at.0.1.max(y + lines.len()));
             at.1 = (at.1.0.min(x0), at.1.1.max(x1));
+        }
+    }
+    // An icon's name, from its icon's first cell on over the cells no
+    // box has; a cell later, where a word ends at the icon's edge and
+    // the name still has a free cell after it.
+    for (row, x0, x1, name) in icon_rows {
+        let free = |at: usize, grid: &[Vec<Option<(String, usize)>>]| {
+            at < columns && grid[row][at].is_none()
+        };
+        let cells = cell_len(&name);
+        let glued = x0 > 0
+            && grid[row][x0 - 1]
+                .as_ref()
+                .is_some_and(|(g, _)| !g.trim().is_empty());
+        let mut x = if glued && (x0 + 1..=x0 + 1 + cells).all(|at| free(at, &grid)) {
+            x0 + 1
+        } else {
+            x0
+        };
+        let style = styles
+            .iter()
+            .position(|(s, c)| s.is_empty() && c.is_none())
+            .unwrap_or_else(|| {
+                styles.push((String::new(), None));
+                styles.len() - 1
+            });
+        for c in name.chars() {
+            let w = cell_len(&c.to_string());
+            if w == 0 || x + w > columns || (x + w > x1 && !(x..x + w).all(|at| free(at, &grid))) {
+                break;
+            }
+            grid[row][x] = Some((c.to_string(), style));
+            for extra in 1..w {
+                grid[row][x + extra] = Some((String::new(), style));
+            }
+            x += w;
         }
     }
     // A tinted table row's ground fills its cells' boxes, the blank cells
