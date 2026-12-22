@@ -252,8 +252,11 @@ pub enum Place {
 #[doc(hidden)]
 pub struct Layer {
     pub node: NodeId,
-    /// `fixed`; else `sticky`.
+    /// `position: fixed`, or an app shell's bar, kept on screen as if.
     pub fixed: bool,
+    /// `position: sticky`. A layer that is neither is a dialog the source
+    /// declares, in the page's flow: it scrolls with the page.
+    pub sticky: bool,
     /// Its box as the snapshot reports it: where it is on screen now, in
     /// the document's pixels.
     pub rect: Rect,
@@ -5736,6 +5739,7 @@ fn stack(dom: &Dom, ax: &Ax<'_>, page: &mut Page) {
         page.layers.push(Layer {
             node: dom.backend[r],
             fixed,
+            sticky: !fixed && dom.style(r, 14) == "sticky",
             rect,
             top,
             place,

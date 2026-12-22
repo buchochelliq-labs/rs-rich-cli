@@ -3218,12 +3218,16 @@ fn under_a_layer(page: &Page, scroll: f64, node: NodeId, rect: &Rect) -> bool {
 /// Where `layer`'s top is painted, in the document's pixels, with Chrome
 /// scrolled to `scroll`: a fixed layer keeps its place on screen; a
 /// sticky one keeps to the top of the screen once scrolled past (its
-/// containing block, which may end it sooner, is not known here).
+/// containing block, which may end it sooner, is not known here); a
+/// dialog in the page's flow, neither, scrolls with the page and stays
+/// where it was read.
 fn layer_top(page: &Page, layer: &crate::model::Layer, scroll: f64) -> f64 {
     if layer.fixed {
         layer.rect.y - page.scroll_y + scroll
-    } else {
+    } else if layer.sticky {
         layer.rect.y.max(scroll)
+    } else {
+        layer.rect.y
     }
 }
 
@@ -4405,6 +4409,38 @@ mod tests {
             .map(|m| painted_now(&page, m, 0.0).y)
             .collect();
         assert_eq!(tops, [12.0, 712.0, 200.0]);
+    }
+
+    #[test]
+    fn a_picture_in_a_dialog_in_the_flow_is_taken_where_it_was_read() {
+        // A dialog the source declares, not fixed and not sticky, is a
+        // layer too, but it scrolls with the page: with Chrome scrolled
+        // past its top, its picture is still where the page was read.
+        // Taken as a sticky layer's, the capture moved down the page to
+        // pixels that are not the picture's.
+        use crate::testing::PageBuilder;
+        let mut builder = PageBuilder::new("https://example.test/dialog", "dialog", 400.0, 800.0);
+        let body = builder.body();
+        let dialog = builder.element(
+            body,
+            "DIV",
+            &[("role", "dialog")],
+            &[],
+            Some(Rect::new(0.0, 100.0, 400.0, 300.0)),
+        );
+        builder.text(dialog, "Notice", Rect::new(12.0, 110.0, 60.0, 17.0));
+        builder.image(
+            dialog,
+            "https://example.test/photo.png",
+            "",
+            Rect::new(12.0, 140.0, 200.0, 100.0),
+        );
+        let page = crate::model::build(&builder.snapshot(), &mut Revisions::new());
+        assert_eq!(page.layers.len(), 1);
+        assert!(!page.layers[0].fixed && !page.layers[0].sticky);
+        for scroll in [0.0, 250.0, 1500.0] {
+            assert_eq!(painted_now(&page, &page.media[0], scroll).y, 140.0);
+        }
     }
 
     #[test]

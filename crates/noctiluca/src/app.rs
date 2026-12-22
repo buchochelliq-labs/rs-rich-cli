@@ -6526,6 +6526,7 @@ mod update_measurements {
                     p.layers.push(crate::model::Layer {
                         node: log.node,
                         fixed: true,
+                        sticky: false,
                         rect: log.rect,
                         top: 0.0,
                         place,
