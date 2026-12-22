@@ -121,6 +121,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   then lift them a row above it, beside the card before. A short one-line
   box whose middle is a taller line's box's middle to its left takes that
   box's row. Fixture `card-badges.html` and a test.
+- **No blank rows between list items 24 px apart.** Items a row and a
+  third apart rounded to rows that drifted, a blank row before every
+  third item. A list item Chrome put on the line under the item above
+  it (less than half a row between their text) starts on the next row.
+  Only list items under list items: product grids, cards and paragraphs
+  keep their rows (every fixture checked at 80 and 120 columns; the
+  float fixtures' list beside its picture loses its blank rows too).
+  Fixture `list-24.html` and a test.
 
 ## 0.1.1 — published 2026-12-22
 

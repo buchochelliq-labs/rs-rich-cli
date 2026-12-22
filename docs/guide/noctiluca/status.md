@@ -18,6 +18,7 @@ on live pages and on hand-written fixtures.
 | Bars' pictures | A sticky header's logo and icons are taken where the header is painted, so they are not lost once the page is scrolled; a small icon is its ink on the bar's colour, not a grey box, on the bar's row. Done (`small-icons.html`) |
 | Code hosts' diffs | Added and removed lines are on their green and red tints, translucent ones laid over the table's ground, darkened on a dark terminal. Done (`diff-table.html`) |
 | Card titles | Badges at the right of a card's title are on the title's row, not a row above or under it. Done (`card-badges.html`) |
+| Lists | Items Chrome sets 24 px apart are on consecutive rows, with no blank row every third item; product grids unchanged. Done (`list-24.html`) |
 
 ### Known limits in 0.1.2 so far
 
@@ -31,8 +32,6 @@ on live pages and on hand-written fixtures.
   link and heading underlines and table captions in block cells; an
   article's video with no poster; a video drawn pixelated on its watch
   page.
-- **Lists:** items Chrome sets 24 px apart can have a blank row between
-  them where the rounding of their rows drifts.
 
 ## In 0.1.1 (Noctiluca 0.1.1): the projection overhaul
 

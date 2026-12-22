@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lists at 24 pixels</title>
+<!-- Written for Noctiluca's corpus: lists whose items Chrome sets 24 px
+     apart (16 px type, a line height of 24 px), as many docs and shop
+     pages do: a plain list of short items, a list of links, and a list
+     whose second item wraps. 24 px is a row and a third: the rows the
+     items' tops round to drift, and every third item had a blank row
+     before it. -->
+<style>
+  body { font: 16px/24px sans-serif; margin: 16px; max-width: 640px; }
+  ul { margin: 0 0 24px; padding-left: 24px; }
+  li { margin: 0; }
+  nav ul { list-style: none; padding: 0; }
+</style>
+<h2>Packing list</h2>
+<ul>
+  <li>A wick trimmer</li><li>A flask of oil</li><li>A glass chimney</li>
+  <li>Spare wicks</li><li>A cloth</li><li>Matches</li><li>A logbook</li>
+</ul>
+<nav><ul>
+  <li><a href="#a">Getting started</a></li><li><a href="#b">Trimming the wick</a></li>
+  <li><a href="#c">Filling the lamp</a></li><li><a href="#d">Lighting it</a></li>
+  <li><a href="#e">Cleaning the glass</a></li><li><a href="#f">Storing it</a></li>
+</ul></nav>
+<ul>
+  <li>One short item.</li>
+  <li>An item long enough to wrap onto a second line in a narrow window, so the list's rows are not all one line tall, as reference pages' lists are not.</li>
+  <li>Another short item.</li><li>And the last.</li>
+</ul>
+</html>

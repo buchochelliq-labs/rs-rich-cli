@@ -5045,3 +5045,35 @@ fn a_cards_badges_stay_on_its_title_row() {
         }
     }
 }
+
+#[test]
+fn list_items_a_line_apart_have_no_blank_rows_between_them() {
+    // tests/fixtures/list-24.html: items Chrome sets 24 px apart, a row
+    // and a third. Their tops rounded a row apart every third item, a
+    // blank row before it. Each item now starts on the row after the
+    // item above it; the paragraph-like gaps between lists stay.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("list-24", columns);
+        let joined = lines.join("\n");
+        let at = |text: &str| {
+            lines
+                .iter()
+                .position(|l| l.contains(text))
+                .unwrap_or_else(|| panic!("{text}:\n{joined}"))
+        };
+        let items = [
+            "A wick trimmer",
+            "A flask of oil",
+            "A glass chimney",
+            "Spare wicks",
+            "A cloth",
+            "Matches",
+            "A logbook",
+        ];
+        for pair in items.windows(2) {
+            assert_eq!(at(pair[1]), at(pair[0]) + 1, "{pair:?}:\n{joined}");
+        }
+        assert_eq!(at("And the last"), at("Another short item") + 1, "{joined}");
+        assert!(at("Packing list") + 1 < at("A wick trimmer"), "{joined}");
+    }
+}

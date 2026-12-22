@@ -4506,6 +4506,14 @@ fn project_part(
     let mut under = vec![f64::NEG_INFINITY; columns];
     // Whether the box each column's skyline ends with is a picture's.
     let mut pictured = vec![false; columns];
+    // Whether it is a list item's text, and the list items' nodes.
+    let mut item_above = vec![false; columns];
+    let listed: std::collections::HashSet<crate::engine::NodeId> = page
+        .blocks
+        .iter()
+        .filter(|b| matches!(b.kind, BlockKind::ListItem { .. }))
+        .map(|b| b.node)
+        .collect();
     // Each cell holds its grapheme (a character and any zero-width marks
     // after it); an empty string is the second cell of a wide character.
     let mut grid: Vec<Vec<Option<(String, usize)>>> = Vec::new();
@@ -4709,6 +4717,11 @@ fn project_part(
                         }
                     }
                 }
+                // Whether it is a list item under another of its list.
+                let after_item = listed.contains(&node)
+                    && ranges
+                        .iter()
+                        .all(|&(a, b)| (a..b).all(|c| skyline[c] < sky || item_above[c]));
                 if sky == 0 || !collapse || !edge.is_finite() {
                     return sky.max(y0);
                 }
@@ -4728,7 +4741,11 @@ fn project_part(
                     y0.clamp(sky + 1, sky + 2)
                 } else if gap >= SET_APART * ch {
                     sky + 1
-                } else if gap > -2.0 && float.is_some() {
+                } else if gap > -2.0 && (float.is_some() || (gap < 0.5 * ch && after_item)) {
+                    // (So does a list item Chrome put on the line under
+                    // the item above it: items 24 px apart, a row and a
+                    // third, whose tops rounded a row apart every third
+                    // item.)
                     sky
                 } else if in_table && y0 < sky && gap >= PUSHED_GAP * ch {
                     // A table's row pushed down by a row above it that took
@@ -4959,6 +4976,7 @@ fn project_part(
                 skyline[c] = y + lines.len();
                 if !lines.is_empty() {
                     under[c] = bottom;
+                    item_above[c] = media.is_none() && listed.contains(&node);
                     // (Its last row is the picture's, not a caption's.)
                     pictured[c] = media.is_some_and(|(_, rows, _)| {
                         rows >= NAMED_PICTURE_ROWS && rows == lines.len()
