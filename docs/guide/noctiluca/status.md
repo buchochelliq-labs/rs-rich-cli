@@ -19,6 +19,7 @@ on live pages and on hand-written fixtures.
 | Code hosts' diffs | Added and removed lines are on their green and red tints across the whole row, translucent ones laid over the table's ground, darkened on a dark terminal; each line is on the row under the line before it, with no blank row after every third, and keeps its indent, whether or not it has a `+` or `-`; a line too long for its row continues under its own text. Done (`diff-table.html`, `diff-rows.html`; checked on a live commit page) |
 | Card titles | Badges at the right of a card's title are on the title's row, not a row above or under it. Done (`card-badges.html`) |
 | Lists | Items Chrome sets 24 px apart are on consecutive rows, with no blank row every third item; product grids unchanged. Done (`list-24.html`) |
+| Consent boxes | A non-modal box fixed in a corner at the view's bottom (a cookie box) floats over the page, which keeps its adaptations: no rows of blank between a question's text and its code while the box is up. Done (`corner-box.html`; seen on a live question page) |
 | Code toolbars | A code block's toolbar stays on the row over its code when the page's sidebar folds away and the article moves. Done (`code-toolbar.html`) |
 
 ### Known limits in 0.1.2 so far

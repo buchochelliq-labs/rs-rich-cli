@@ -24,3 +24,12 @@
   spaces, and a diff's `+` or `-` after them) continues under its own
   first word, by at most half the row's width. Any wrapped text with a
   held indent, not only a diff's. Fixture `diff-rows.html` and a test.
+- **A consent box in a corner leaves the page its adaptations.** Under
+  any dialog that was not a bar across the view, the page was laid out
+  with every adaptation off, at Chrome's pixels: a question-and-answer
+  page with a cookie box in its bottom left corner had six blank rows
+  between a question's first paragraph and its code, for as long as the
+  box was up. A non-modal box fixed at the view's bottom that takes at
+  most a quarter of the view floats over the page as a bar does; modal
+  dialogs and popups elsewhere are unchanged. Fixture `corner-box.html`
+  and a test.

@@ -582,10 +582,22 @@ fn lay_out_pair(
                 ) && l.rect.x <= f64::from(CELL.0)
                     && l.rect.width >= 0.75 * view
             };
-            let covering = page
-                .overlays
-                .iter()
-                .any(|o| o.modal || !page.layers.get(o.layer).is_some_and(bar));
+            // Nor does a small box fixed at the view's bottom (a consent
+            // box in a corner, a chat bubble): it floats over the page,
+            // whose rows under it are a few of a screen.
+            let corner = |l: &crate::model::Layer| {
+                l.fixed
+                    && page.view_height > 0.0
+                    && l.rect.bottom() - page.scroll_y >= page.view_height - 2.0 * f64::from(CELL.1)
+                    && l.rect.width * l.rect.height <= CORNER_BOX * view * page.view_height
+            };
+            let covering = page.overlays.iter().any(|o| {
+                o.modal
+                    || !page
+                        .layers
+                        .get(o.layer)
+                        .is_some_and(|l| bar(l) || corner(l))
+            });
             if covering {
                 underlay.adapt = crate::adapt::Adapt::none()
                     .with(
@@ -620,6 +632,10 @@ fn lay_out_pair(
         }
     }
 }
+
+/// The most of the view a non-modal box fixed at its bottom may take and
+/// still leave the page its adaptations: a quarter.
+const CORNER_BOX: f64 = 0.25;
 
 /// Where find's matches are: (row, nth on the row).
 fn find_rows(b: Browser) -> Rc<Vec<(usize, usize)>> {
