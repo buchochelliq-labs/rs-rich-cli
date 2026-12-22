@@ -248,7 +248,7 @@ pub const RULES: &[RuleInfo] = &[
     RuleInfo {
         rule: Rule::BadgeText,
         name: "badge-text",
-        what: "a tiny badge before a line's text, or a small icon with a name, reads as that name",
+        what: "a tiny badge before a line's text reads as its alt text",
         default: true,
     },
     RuleInfo {
