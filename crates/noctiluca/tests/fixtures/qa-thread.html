@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Q&amp;A thread</title>
+<!-- Written for Noctiluca's corpus: a question-and-answer thread. Each
+     answer is a row of two columns, a narrow vote column (a score and two
+     buttons) beside the answer's text, and under the text a list of
+     comments in small type. The comments wrap to more terminal rows than
+     Chrome's pixels give them, and each has its author's avatar, a
+     picture that can fail to load and give its rows back: the next answer
+     must start under them, its vote column with it, not on its Chrome row
+     beside the comments. -->
+<style>
+  body { margin: 0; font: 15px/1.4 sans-serif }
+  .answer { display: grid; grid-template-columns: 48px 1fr; gap: 16px; padding: 12px 8px; border-top: 1px solid #ccc }
+  .votes { display: flex; flex-direction: column; align-items: center; gap: 4px }
+  .votes button { width: 40px; height: 32px }
+  .post { min-width: 0 }
+  .comments img { flex: none; width: 36px; height: 36px }
+  .comments { list-style: none; padding: 0; margin: 12px 0 0 }
+  .comments li { display: flex; gap: 6px; font: 11px/1.3 sans-serif; border-top: 1px solid #eee; padding: 2px 0 }
+  form { padding: 12px 72px }
+  textarea { width: 90%; height: 60px }
+</style>
+<h1>Why does the lantern flicker?</h1>
+<div class="answer">
+  <div class="votes"><button aria-label="Up vote">▲</button><span>412</span><button aria-label="Down vote">▼</button></div>
+  <div class="post">
+    <p>First answer. The wick is trimmed too short, so the flame draws air unevenly and flickers.</p>
+    <ul class="comments">
+      <li><img src="media/avatar-1.png" alt="Avatar"><span>One comment on the first answer, long enough that the terminal wraps it onto more rows than the small type takes in the browser, which is the point of this fixture and the reason it goes on.</span></li>
+      <li><img src="media/avatar-2.png" alt="Avatar"><span>Another comment on the first answer, also long: the oil was fresh, the glass was clean, and the lantern still flickered all night until the wick was trimmed again.</span></li>
+      <li><img src="media/avatar-3.png" alt="Avatar"><span>A third comment on the first answer, as long as the others, about how a draught from the window can do the same to any flame, trimmed or not, so close the window first.</span></li>
+      <li><img src="media/avatar-4.png" alt="Avatar"><span>The last comment on the first answer, which ends the list: it says thank you and that the flame is steady now, and wishes everyone a quiet evening by the lantern light.</span></li>
+    </ul>
+  </div>
+</div>
+<div class="answer">
+  <div class="votes"><button aria-label="Up vote">▲</button><span>87</span><button aria-label="Down vote">▼</button></div>
+  <div class="post">
+    <p>Second answer. Check the chimney for soot.</p>
+  </div>
+</div>
+<form>
+  <h2>Your answer</h2>
+  <textarea aria-label="Your answer"></textarea>
+</form>
+</html>
