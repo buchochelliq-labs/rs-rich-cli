@@ -90,10 +90,12 @@ rustix = { version = "1", default-features = false, features = ["std", "termios"
 libc = "0.2"
 
 # The `local-socket` feature's named pipes, their security descriptors,
-# and the random pipe names. Already in the tree through several crates.
+# and the random pipe names; the console, for asking the terminal what it
+# draws (`graphics::ask_terminal`). Already in the tree through several crates.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_System_Console",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Security_Cryptography",

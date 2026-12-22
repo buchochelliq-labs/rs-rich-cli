@@ -207,15 +207,33 @@ every terminal answers and which end the wait. From the answers:
 |---|---|
 | The Kitty query, and names itself kitty or Ghostty | Kitty graphics |
 | That it is iTerm2 or WezTerm | iTerm2's inline images (with Sixel to step down to, where listed) |
-| Sixel in its device attributes (foot, xterm built with it, a tmux that has it) | Sixel |
+| Sixel in its device attributes (foot, xterm built with it, a tmux that has it, Windows Terminal 1.22 or later, VS Code's terminal with images on) | Sixel |
 | The Kitty query, but is no terminal known to have placeholders, and lists no Sixel | Block characters. The header says why: `CELLS (… Kitty graphics without Unicode placeholders, no Sixel)` |
 | Nothing but its device attributes | Block characters |
-| Nothing at all | The environment's hints, as before (`TERM`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`) |
+| Nothing at all | The environment's hints, as before (`TERM`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`, `WT_SESSION`) |
 
 `RICH_GRAPHICS`, `RICH_SIXEL` and `RICH_KITTY_PLACEHOLDERS` still win over
 the answers. The header's address row names the protocol in use
 (`PIXELS + KITTY`). The query is asked only from the foreground and only
 when no input is waiting, as the cell-size query always was.
+
+**On Windows too.** The questions go through the console, which passes
+them to the terminal (ConPTY) or answers them itself, so Windows Terminal,
+VS Code's terminal and the classic console are asked rather than guessed
+at. The cell size they report is the size pictures are made for: Windows
+Terminal scales Sixel to a 10 by 20 pixel cell whatever the font, and a
+picture made for another size falls short of its cells or spills past
+them. `WT_SESSION` alone is only a hint, and not one where `TERM_PROGRAM`
+names another terminal: VS Code started from Windows Terminal inherits it.
+
+**In VS Code's terminal**, pictures need its image support, which is off
+by default: turn on `terminal.integrated.enableImages` in the settings,
+then open a new terminal. VS Code then draws Sixel and iTerm2's inline
+images, and answers that it has Sixel. On Windows, if it still answers
+without Sixel, the console host in between is an older one: setting
+`terminal.integrated.windowsUseConptyDll` to use the ConPTY that ships
+with VS Code may help, and `--images sixel` (or `RICH_GRAPHICS=sixel`)
+asks for Sixel whatever it answers.
 
 Ghostty 1.4 supports native Kitty animation; older or unknown Ghostty versions
 use software frame stepping. A byte budget falls back only through formats

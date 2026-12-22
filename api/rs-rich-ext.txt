@@ -9172,6 +9172,7 @@ impl core::marker::UnsafeUnpin for rich_ext::graphics::GraphicsReply
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::graphics::GraphicsReply
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::graphics::GraphicsReply
 pub const rich_ext::graphics::GRAPHICS_QUERY: &[u8]
+pub fn rich_ext::graphics::ask_terminal(&[u8], core::time::Duration, impl core::ops::function::Fn(&[u8]) -> bool) -> core::option::Option<alloc::vec::Vec<u8>>
 pub fn rich_ext::graphics::parse_cell_pixels_reply(&[u8]) -> core::option::Option<rich_plugin_api::environment::CellPixels>
 pub fn rich_ext::graphics::parse_graphics_replies(&[u8]) -> rich_ext::graphics::GraphicsReply
 pub fn rich_ext::graphics::query_cell_pixels(core::time::Duration) -> core::option::Option<rich_plugin_api::environment::CellPixels>
