@@ -78,3 +78,11 @@
   what does not fit goes onto the next row from that edge. A bar at the
   top of a page, with nothing above it, still moves left. Fixture
   `count-row-card.html` and a test.
+- **An icon's name is its link's face.** The name an icon reads as
+  carries the control of the link (or label) the icon is in, in a bar
+  and in the page: a click on it and its hint are the link's, as the
+  icon's cells were (an image link's name was painted with no control,
+  and could not be clicked). A character with no width in the name (an
+  accent written apart from its letter, a variation selector, a joiner)
+  stays with the one before it; the painting stopped at it. Fixture
+  `icon-names.html` and a test.

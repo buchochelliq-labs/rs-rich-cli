@@ -2104,8 +2104,9 @@ fn project_part(
     // its icon's box, its name running on over the free cells after it.
     let mut icon_names: std::collections::HashSet<crate::engine::NodeId> =
         std::collections::HashSet::new();
-    // Their rows, once placed: (row, the box's columns, the name).
-    let mut icon_rows: Vec<(usize, usize, usize, String)> = Vec::new();
+    // Their rows, once placed: (row, the box's columns, the name, the
+    // control it is the face of).
+    let mut icon_rows: Vec<(usize, usize, usize, String, Option<usize>)> = Vec::new();
     let pictured: std::collections::HashSet<usize> = page
         .blocks
         .iter()
@@ -2646,6 +2647,16 @@ fn project_part(
                 // its row moves along a little.
                 let media = &page.media[*index];
                 let mut name = media.alt.trim().to_string();
+                // The link (or other control) the icon is in: the name is
+                // its face now, so a click on it, and its hint, are the
+                // link's, as the icon's cells were.
+                let link = source.and_then(|s| s.relations.media_controls.get(*index).copied()?);
+                let named = |name: String| Span {
+                    text: name,
+                    style: String::new(),
+                    control: link,
+                    picture: None,
+                };
                 // In the page's flow nothing moves along for it (a rail
                 // of icons down the page's side, the page's columns
                 // beside it): there it keeps to the cells free up to the
@@ -2685,7 +2696,7 @@ fn project_part(
                         rect,
                         rect.x,
                         rect.right(),
-                        vec![Span::new(name, "")],
+                        vec![named(name)],
                         Vec::new(),
                     );
                     item.one_line = true;
@@ -2699,7 +2710,7 @@ fn project_part(
                     let (m0, m1) = snap(media.rect.x, media.rect.right());
                     let rows = ((media.rect.height / ch).round() as usize).clamp(1, 2);
                     let mut lines = vec![Line::default(); rows];
-                    lines[0].spans.push(Span::new(name, ""));
+                    lines[0].spans.push(named(name));
                     items.push(Item {
                         source: None,
                         anchor: None,
@@ -5247,8 +5258,8 @@ fn project_part(
             let mut x = x0;
             // (An icon's name is written once every box has its cells.)
             if icon_names.contains(&node) {
-                if !line.spans.is_empty() {
-                    icon_rows.push((row, x0, x1, line.plain()));
+                if let Some(span) = line.spans.first() {
+                    icon_rows.push((row, x0, x1, line.plain(), span.control));
                 }
                 continue;
             }
@@ -5337,7 +5348,7 @@ fn project_part(
     // An icon's name, from its icon's first cell on over the cells no
     // box has; a cell later, where a word ends at the icon's edge and
     // the name still has a free cell after it.
-    for (row, x0, x1, name) in icon_rows {
+    for (row, x0, x1, name, control) in icon_rows {
         let free = |at: usize, grid: &[Vec<Option<(String, usize)>>]| {
             at < columns && grid[row][at].is_none()
         };
@@ -5353,20 +5364,33 @@ fn project_part(
         };
         let style = styles
             .iter()
-            .position(|(s, c)| s.is_empty() && c.is_none())
+            .position(|(s, c)| s.is_empty() && *c == control)
             .unwrap_or_else(|| {
-                styles.push((String::new(), None));
+                styles.push((String::new(), control));
                 styles.len() - 1
             });
+        // The cell the name's last grapheme went in.
+        let mut last: Option<usize> = None;
         for c in name.chars() {
             let w = cell_len(&c.to_string());
-            if w == 0 || x + w > columns || (x + w > x1 && !(x..x + w).all(|at| free(at, &grid))) {
+            if w == 0 {
+                // A zero-width character (a combining accent, a
+                // variation selector, a joiner) is part of the grapheme
+                // before it, in that grapheme's cell; with none written
+                // yet, it is dropped.
+                if let Some(Some((g, _))) = last.map(|at| &mut grid[row][at]) {
+                    g.push(c);
+                }
+                continue;
+            }
+            if x + w > columns || (x + w > x1 && !(x..x + w).all(|at| free(at, &grid))) {
                 break;
             }
             grid[row][x] = Some((c.to_string(), style));
             for extra in 1..w {
                 grid[row][x + extra] = Some((String::new(), style));
             }
+            last = Some(x);
             x += w;
         }
     }

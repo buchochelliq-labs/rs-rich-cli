@@ -5154,6 +5154,74 @@ fn a_row_too_long_for_its_card_wraps_under_the_cards_edge() {
 }
 
 #[test]
+fn an_icons_name_is_its_links_face_and_keeps_its_zero_width_characters() {
+    // tests/fixtures/icon-names.html, guide-rail.html and small-icons.html:
+    // links round a small drawing alone (an inline SVG, or an image whose
+    // source is one). The name the icon reads as is the link's face: its
+    // cells carry the link's control, so a click or a hint on them is the
+    // link's, as on the icon's cells with `badge-text` off; painted with
+    // no control, a rail's links could not be clicked. And a character
+    // with no width (an accent written apart, a variation selector, a
+    // joiner) stays with the one before it: the painting stopped at it,
+    // and `Cafe\u{301} menu` read `Cafe`.
+    let projected = |name: &str, columns: u16| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("tests/snapshots/{name}.json"));
+        let source =
+            noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+        let projection = noctiluca::__private::layout::project_source(
+            &source,
+            columns,
+            (8.0, 18.0),
+            &Marks::default(),
+        );
+        (source, projection)
+    };
+    // Each name's cells are its link's: the control at its first and last
+    // cell is a link of that address.
+    for (fixture, name, href) in [
+        ("icon-names", "Home", "#home"),
+        ("icon-names", "Cafe\u{301} menu", "#cafe"),
+        ("guide-rail", "Clips", "#clips"),
+        ("guide-rail", "Subscri…", "#following"),
+        ("small-icons", "Account", "#account"),
+    ] {
+        let (source, projection) = projected(fixture, 100);
+        let lines: Vec<&Line> = projection
+            .pinned
+            .iter()
+            .flat_map(|p| p.lines.iter())
+            .chain(&projection.lines)
+            .collect();
+        let (line, at) = lines
+            .iter()
+            .find_map(|l| l.plain().find(name).map(|at| (*l, at)))
+            .unwrap_or_else(|| panic!("{fixture}: {name}"));
+        let first = rich::cells::cell_len(&line.plain()[..at]);
+        let last = first + rich::cells::cell_len(name) - 1;
+        for column in [first, last] {
+            let control = noctiluca::__private::layout::control_at(line, column)
+                .unwrap_or_else(|| panic!("{fixture}: no control under {name} at {column}"));
+            let control = &source.page().controls[control];
+            assert!(
+                control.href.as_deref().is_some_and(|h| h.ends_with(href)),
+                "{fixture}: {name} is {control:?}"
+            );
+        }
+    }
+    // The names with a zero-width character, whole.
+    let (_, projection) = projected("icon-names", 100);
+    let all: Vec<String> = projection.lines.iter().map(Line::plain).collect();
+    for name in [
+        "Cafe\u{301} menu",
+        "\u{2600}\u{fe0e} deck",
+        "Tea\u{200d}room",
+    ] {
+        assert!(all.iter().any(|l| l.contains(name)), "{name:?}: {all:#?}");
+    }
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float
