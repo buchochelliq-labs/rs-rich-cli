@@ -128,6 +128,10 @@ pub struct FakeState {
     /// The colour a capture of Chrome's pixels shows (`None`: blue): a
     /// test changes it, as a canvas's script draws.
     pub paint: Option<[u8; 3]>,
+    /// Captures are textured, every other pixel a shade off: a part cut
+    /// from one is then not one flat colour (which stands for Chrome's
+    /// pixels of a picture it has not painted yet).
+    pub textured: bool,
     /// The regions captured of Chrome's pixels, in order.
     pub captures: Vec<Rect>,
     /// The `<img>`s whose put-off fetch was asked for, in order.
@@ -1095,7 +1099,7 @@ impl Engine for FakeEngine {
     fn capture(&mut self, _tab: TabId, region: Rect, format: Format) -> io::Result<Frame> {
         // A blue picture of the region's size (or the test's colour), as
         // PNG.
-        let paint = {
+        let (paint, textured) = {
             let mut state = self.lock();
             state.answers()?;
             state.captures.push(region);
@@ -1104,13 +1108,21 @@ impl Engine for FakeEngine {
                     .map(|bytes| Frame { format, bytes })
                     .ok_or_else(|| io::Error::other("scripted capture failure"));
             }
-            state.paint.unwrap_or([30, 90, 220])
+            (state.paint.unwrap_or([30, 90, 220]), state.textured)
         };
         let (w, h) = (region.width.max(1.0) as u32, region.height.max(1.0) as u32);
         let mut image = image::RgbImage::from_pixel(w, h, image::Rgb(paint));
         // A stand-in for a picture, not a blank still: its last pixel is a
         // shade off, so it is not taken for a load that ended empty.
         image.put_pixel(w - 1, h - 1, image::Rgb([paint[0], paint[1], paint[2] ^ 1]));
+        if textured {
+            // And every other pixel of the page, so a part cut from it
+            // is not one flat colour either.
+            let (left, top) = (region.x.max(0.0) as u32, region.y.max(0.0) as u32);
+            for (x, y, pixel) in image.enumerate_pixels_mut() {
+                pixel.0[2] = paint[2] ^ ((left + x + top + y) & 1) as u8;
+            }
+        }
         let mut bytes = Vec::new();
         image
             .write_to(

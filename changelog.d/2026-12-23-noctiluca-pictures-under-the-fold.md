@@ -24,3 +24,21 @@
   viewport. Fixture `lazy-shelf.html`; tests over the scripted engine
   (which now models a script's lazy loading), the app, and a live
   Chrome.
+- **A blank capture of a loaded picture is taken again.** Chrome
+  decodes a picture it has only just loaded when it first paints it: its
+  pixels taken at once, outside the viewport, were one flat colour, which
+  was read as a load that ended empty, and the picture's box was dropped
+  from the page for good. A flat capture of an `<img>` that has its
+  picture is taken again after 0.4 s and 1.5 s; flat three times, it
+  shows nothing, as before. A test.
+- **A picture whose element the page replaces with a twin keeps its
+  pixels.** Taking Chrome's pixels outside its viewport resizes the page
+  for a moment, and a page that rebuilds a shelf on a resize then
+  replaced the element just captured: a new node, so a new picture,
+  captured in turn, the shelf rebuilt again, without end (a reading and
+  a capture every two seconds, and the shelf's pictures grey for ever;
+  measured on a live video site: 450 nodes added after each such
+  capture, none after one inside the viewport). An `<img>` that is gone
+  hands its still, and what was tried for it, to a new one with the same
+  source at the same size: nothing is read or captured again, and the
+  loop ends after its first turn. A test.

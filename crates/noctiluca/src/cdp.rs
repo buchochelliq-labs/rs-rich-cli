@@ -1536,6 +1536,12 @@ impl Engine for ChromeBackend {
         // intersections, their callbacks run after it), and a moment for
         // what they start; a page that paints no frame (hidden) ends on
         // the timer.
+        // Past the end is the end: the document's own height.
+        let y = if y.is_finite() && y < 1e12 {
+            format!("{y}")
+        } else {
+            "document.scrollingElement.scrollHeight".to_string()
+        };
         let expression = format!(
             "(async () => {{ const back = window.scrollY; \
                window.scrollTo({{top: {y}, behavior: 'instant'}}); \

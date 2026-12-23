@@ -1330,6 +1330,65 @@ impl Worker<'_> {
         true
     }
 
+    /// Hand the stills of `<img>`s that are gone to the new ones like
+    /// them: the same source at the same size, under another node. A page
+    /// that renders a list again (a shelf rebuilt when its window is
+    /// resized) replaces each picture's element with a twin, and the twin
+    /// shows the same picture: it keeps the pixels, and what was tried
+    /// for them, and nothing is read or captured again.
+    ///
+    /// It also ends a loop. A capture of Chrome's pixels outside its
+    /// viewport resizes the page for a moment, and a page that rebuilds
+    /// its shelf on a resize then replaced the element just captured:
+    /// taken as a new picture, the twin was captured in turn, the shelf
+    /// rebuilt again, and so on, every picture a grey box for ever. With
+    /// the first one's state the twin is captured at most as often as one
+    /// element would be ([`BLANK_AGAIN`]).
+    fn adopt_stills(&mut self, live: &HashMap<StillKey, MediaKind>, now: Instant) {
+        let like = |key: &StillKey| (key.1.clone(), key.2, key.3);
+        let mut gone: HashMap<(String, u64, u64), Vec<StillKey>> = HashMap::new();
+        for (key, state) in &self.recovery {
+            if state.kind == MediaKind::Image && !key.1.is_empty() && !live.contains_key(key) {
+                gone.entry(like(key)).or_default().push(key.clone());
+            }
+        }
+        if gone.is_empty() {
+            return;
+        }
+        for (key, kind) in live {
+            if *kind != MediaKind::Image || key.1.is_empty() || self.recovery.contains_key(key) {
+                continue;
+            }
+            let Some(old) = gone.get_mut(&like(key)).and_then(Vec::pop) else {
+                continue;
+            };
+            let Some(mut state) = self.recovery.remove(&old) else {
+                continue;
+            };
+            // What was at the decoder comes back under the old key, and
+            // is dropped: the file is read again; Chrome's pixels are
+            // taken again as after a blank capture, or no more.
+            match state.pending.take() {
+                Some((_, StillOrigin::Original, _)) => state.started = false,
+                Some((_, StillOrigin::Screenshot, _)) if state.blanks < BLANK_AGAIN.len() => {
+                    state.screenshot_due = Some(now + BLANK_AGAIN[state.blanks]);
+                    state.blanks += 1;
+                }
+                Some(_) => state.empty = true,
+                None => {}
+            }
+            if let Some(picture) = self.pictures.remove(&old) {
+                self.pictures.insert(key.clone(), picture);
+                if let Some(bytes) = self.stills.remove(&old) {
+                    self.stills.insert(key.clone(), bytes);
+                }
+            } else {
+                self.stills.remove(&old);
+            }
+            self.recovery.insert(key.clone(), state);
+        }
+    }
+
     /// What a reading does once its page is built, on the tab's thread:
     /// the page dressed (Chrome's error page, live logs, pictures, media
     /// state, unless the reader's thread read it: `aside`), its document's
@@ -1358,6 +1417,7 @@ impl Worker<'_> {
             self.canvases.clear();
         }
         let live: HashMap<_, _> = page.media.iter().map(|m| (key_of(m), m.kind)).collect();
+        self.adopt_stills(&live, Instant::now());
         self.recovery
             .retain(|key, state| live.get(key) == Some(&state.kind));
         self.stills.retain(|key, _| self.recovery.contains_key(key));
@@ -2277,6 +2337,27 @@ impl Worker<'_> {
                 continue;
             }
             let (_, _, bytes) = state.pending.take().unwrap();
+            // One flat colour where an `<img>` that has its picture is:
+            // Chrome had not painted the picture yet (one it has only
+            // just loaded, outside its viewport, is decoded when it is
+            // first painted). Its pixels are taken again, a few times,
+            // before it is taken to show nothing.
+            if origin == StillOrigin::Screenshot
+                && state.kind == MediaKind::Image
+                && state.blanks < BLANK_AGAIN.len()
+                && !self.pictures.contains_key(&key)
+                && picture.as_ref().is_some_and(flat)
+            {
+                state.screenshot_due = Some(now + BLANK_AGAIN[state.blanks]);
+                state.blanks += 1;
+                self.stills.remove(&key);
+                any = true;
+                crate::trace::event(
+                    "still_blank",
+                    serde_json::json!({"node": key.0, "again": state.blanks}),
+                );
+                continue;
+            }
             if let Some(picture) = picture {
                 if state.kind == MediaKind::Svg {
                     self.svg_accepted.insert(
@@ -3290,6 +3371,9 @@ struct StillRecovery {
     screenshot_due: Option<Instant>,
     original_failures: u8,
     screenshot_failures: u8,
+    /// The captures of it that were one flat colour and were taken
+    /// again ([`BLANK_AGAIN`]).
+    blanks: usize,
     /// Its load ended with nothing to show ([`Media::empty`]).
     empty: bool,
     /// Where the picture shown came from ([`Media::captured`]).
@@ -3320,6 +3404,7 @@ impl StillRecovery {
             screenshot_due: None,
             original_failures: 0,
             screenshot_failures: 0,
+            blanks: 0,
             empty: false,
             shown: None,
         }
@@ -3331,6 +3416,10 @@ impl StillRecovery {
                 || self.screenshot_due.is_some_and(|due| due <= now))
     }
 }
+
+/// How long after a capture of an `<img>` came out one flat colour its
+/// pixels are taken again, each time it does: then it shows nothing.
+const BLANK_AGAIN: [Duration; 2] = [Duration::from_millis(400), Duration::from_millis(1500)];
 
 /// How far from the view's top, in CSS pixels, a picture the browser put
 /// off is asked for: about three views.
@@ -3828,6 +3917,8 @@ mod tests {
         engine: FakeEngine,
         update: &'a dyn Fn(Update),
     ) -> (Worker<'a>, Receiver<Job>, Sender<StillCompletion>) {
+        // Parts cut from a capture are not one flat colour.
+        engine.state.lock().unwrap().textured = true;
         worker_of(Box::new(engine), update)
     }
 
@@ -4058,6 +4149,14 @@ mod tests {
         bytes.into_inner()
     }
 
+    fn recovery_two_tone_png() -> Vec<u8> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_fn(2, 2, |x, _| image::Rgba([1, 2, 3 + x as u8, 255]))
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
+        bytes.into_inner()
+    }
+
     fn recovery_animation() -> Vec<u8> {
         let mut bytes = Vec::new();
         {
@@ -4255,7 +4354,9 @@ mod tests {
                 None,
                 Some(recovery_png()[..41].to_vec()),
                 None,
-                Some(recovery_png()),
+                // (Not one flat colour: that is taken again, as Chrome's
+                // pixels of a picture it has not painted yet.)
+                Some(recovery_two_tone_png()),
             ]
             .into();
         }
@@ -5037,6 +5138,162 @@ mod tests {
         worker.run_command(Command::Pictures(nodes)).unwrap();
         assert!(!worker.peek_pictures(Instant::now() + PEEK_REST));
         assert!(scrolls(&state).is_empty());
+    }
+
+    /// A capture that is one flat colour, as Chrome's pixels of a picture
+    /// it has not painted yet.
+    fn blank_capture() -> Vec<u8> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(160, 90, image::Rgb([48, 52, 58]))
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
+        bytes.into_inner()
+    }
+
+    /// [`peek_worker`] with its decoder's other end, the pictures' files
+    /// in a format that is not decoded: Chrome's pixels are taken.
+    fn captured_worker<'a>(
+        tops: &[f64],
+        update: &'a dyn Fn(Update),
+    ) -> (
+        Worker<'a>,
+        Arc<Mutex<crate::testing::FakeState>>,
+        Receiver<Job>,
+        Sender<StillCompletion>,
+    ) {
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/shelf", "shelf", 400.0, 12000.0);
+        for (n, y) in tops.iter().enumerate() {
+            let src = format!("https://example.test/{n}.avif");
+            builder.image(
+                builder.body(),
+                &src,
+                "image",
+                Rect::new(0.0, *y, 160.0, 90.0),
+            );
+            let mut state = state.lock().unwrap();
+            state.resources.insert(src, b"not decoded here".to_vec());
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("shelf".into(), builder.snapshot());
+            state.current = Some("shelf".into());
+            state.viewport_height = 600.0;
+        }
+        let (mut worker, jobs, done) = recovery_worker(engine, update);
+        worker.read().unwrap();
+        (worker, state, jobs, done)
+    }
+
+    #[test]
+    fn a_blank_capture_of_a_loaded_picture_is_taken_again() {
+        let update = |_: Update| {};
+        let (mut worker, state, jobs, done) = captured_worker(&[100.0], &update);
+        // Chrome has the picture but has not painted it: its place is one
+        // flat colour the first time.
+        state
+            .lock()
+            .unwrap()
+            .capture_steps
+            .push_back(Some(blank_capture()));
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
+        worker.take_decoded_at(now);
+        let media = worker.page.as_ref().unwrap().media[0].clone();
+        assert!(
+            media.picture.is_none() && media.still.is_none() && !media.empty,
+            "a blank capture is not its picture, nor the end of it"
+        );
+        // Not before its time, then again: now Chrome has painted it.
+        worker.capture_stills_at(now + BLANK_AGAIN[0] - Duration::from_millis(1));
+        assert!(jobs.try_recv().is_err());
+        worker.capture_stills_at(now + BLANK_AGAIN[0]);
+        assert_eq!(complete_recovery(&jobs, &done).3, StillOrigin::Screenshot);
+        worker.take_decoded_at(now + BLANK_AGAIN[0]);
+        let media = worker.page.as_ref().unwrap().media[0].clone();
+        assert!(media.picture.is_some() && media.captured && !media.empty);
+        assert_eq!(state.lock().unwrap().captures.len(), 2);
+    }
+
+    #[test]
+    fn a_picture_that_stays_blank_ends_empty_after_a_few_captures() {
+        let update = |_: Update| {};
+        let (mut worker, state, jobs, done) = captured_worker(&[100.0], &update);
+        for _ in 0..8 {
+            state
+                .lock()
+                .unwrap()
+                .capture_steps
+                .push_back(Some(blank_capture()));
+        }
+        let mut now = Instant::now();
+        for _ in 0..8 {
+            worker.capture_stills_at(now);
+            if jobs
+                .try_recv()
+                .map(|job| done.send((job.0, Picture::decode_animated(&job.1).ok())))
+                .is_ok()
+            {
+                worker.take_decoded_at(now);
+            }
+            now += Duration::from_secs(60);
+        }
+        // The first capture and one for each of BLANK_AGAIN, no more.
+        assert_eq!(state.lock().unwrap().captures.len(), 1 + BLANK_AGAIN.len());
+        assert!(worker.page.as_ref().unwrap().media[0].empty);
+    }
+
+    #[test]
+    fn a_picture_whose_element_is_replaced_by_a_twin_keeps_its_still() {
+        use crate::testing::PageBuilder;
+        let update = |_: Update| {};
+        let (mut worker, state, jobs, done) = captured_worker(&[100.0, 300.0], &update);
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        for _ in 0..2 {
+            complete_recovery(&jobs, &done);
+        }
+        worker.take_decoded_at(now);
+        let before = worker.page.clone().unwrap();
+        assert!(before.media.iter().all(|m| m.picture.is_some()));
+        let captures = state.lock().unwrap().captures.len();
+        let reads = state.lock().unwrap().resource_reads.len();
+        // The page renders its shelf again (as when a capture outside
+        // the viewport resizes it): the same pictures, in new elements.
+        let mut builder = PageBuilder::new("https://example.test/shelf", "shelf", 400.0, 12000.0);
+        let shelf = builder.element(
+            builder.body(),
+            "DIV",
+            &[],
+            &[],
+            Some(Rect::new(0.0, 0.0, 400.0, 600.0)),
+        );
+        for (n, y) in [100.0, 300.0].iter().enumerate() {
+            let src = format!("https://example.test/{n}.avif");
+            builder.image(shelf, &src, "image", Rect::new(0.0, *y, 160.0, 90.0));
+        }
+        state
+            .lock()
+            .unwrap()
+            .pages
+            .insert("shelf".into(), builder.snapshot());
+        worker.read().unwrap();
+        let after = worker.page.clone().unwrap();
+        assert_eq!(after.media.len(), 2);
+        for (old, new) in before.media.iter().zip(&after.media) {
+            assert_ne!(old.node, new.node, "another element");
+            assert_eq!(old.picture, new.picture, "with the first one's pixels");
+            assert!(new.captured);
+        }
+        // And nothing is read or captured for them again: a capture
+        // would have the page render the shelf once more, for ever.
+        worker.capture_stills_at(now + Duration::from_secs(60));
+        assert!(jobs.try_recv().is_err());
+        assert_eq!(state.lock().unwrap().captures.len(), captures);
+        assert_eq!(state.lock().unwrap().resource_reads.len(), reads);
     }
 
     #[test]
@@ -6379,7 +6636,7 @@ mod tests {
         done.send((old_key, Some(old))).unwrap();
         worker.take_decoded();
         assert!(worker.page.as_ref().unwrap().media[0].picture.is_none());
-        let new = Picture::from_rgba(1, 1, vec![0, 255, 0, 255]).unwrap();
+        let new = Picture::from_rgba(2, 1, vec![0, 255, 0, 255, 0, 0, 255, 255]).unwrap();
         done.send((new_key, Some(new.clone()))).unwrap();
         worker.take_decoded();
         assert_eq!(
