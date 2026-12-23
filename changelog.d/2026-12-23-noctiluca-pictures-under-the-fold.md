@@ -38,6 +38,9 @@ textured) and against a live Chrome.
   scrolled to the boxes for the capture and put back
   (`Engine::capture_shown`), which changes no size; boxes are grouped so
   each capture fits in the viewport with room for the bars at its edges.
+  A capture that scrolls waits, like a peek, until Chrome's own scroll
+  has been at rest for a third of a second: a wheel turn is animated,
+  and the page would be put back where the turn had got to.
   Where the page cannot be scrolled (a video cast, the pixel view, a
   picture taller than the viewport, a fixed layer over the place),
   captures outside the viewport come one at a time, 150 ms apart, so the
@@ -45,7 +48,8 @@ textured) and against a live Chrome.
 - **A picture whose element the page replaces with a twin keeps its
   pixels.** An `<img>` that is gone hands its still, and what was tried
   for it, to a new one with the same source at the same size: a list
-  rendered again costs no new read or capture.
+  rendered again costs no new read or capture. One whose file was at
+  the decoder at that moment is read again at once.
 - **A blank capture of a loaded picture is taken again.** Chrome decodes
   a picture it has only just loaded when it first paints it: one flat
   colour was read as a load that ended empty, and the picture's box was
