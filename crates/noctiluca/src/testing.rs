@@ -62,6 +62,11 @@ pub struct FakeState {
     pub viewport_height: f64,
     /// Image nodes whose picture has not loaded (lazy, below the fold).
     pub not_loaded: std::collections::HashSet<i64>,
+    /// Image nodes the page loads only once its viewport reaches them
+    /// (a script's lazy loading), each with its top in the document's CSS
+    /// pixels: a scroll that brings one into the viewport takes it out of
+    /// [`not_loaded`](Self::not_loaded).
+    pub lazy: HashMap<i64, f64>,
     /// Image nodes whose load ended with no picture (a broken image).
     pub failed: std::collections::HashSet<i64>,
     /// Whether the screencast is on.
@@ -123,8 +128,16 @@ pub struct FakeState {
     /// The colour a capture of Chrome's pixels shows (`None`: blue): a
     /// test changes it, as a canvas's script draws.
     pub paint: Option<[u8; 3]>,
+    /// Captures are textured, every other pixel a shade off: a part cut
+    /// from one is then not one flat colour (which stands for Chrome's
+    /// pixels of a picture it has not painted yet).
+    pub textured: bool,
     /// The regions captured of Chrome's pixels, in order.
     pub captures: Vec<Rect>,
+    /// The regions captured with the page scrolled for the capture
+    /// ([`Engine::capture_shown`]), each with where it was scrolled to;
+    /// they are in [`captures`](Self::captures) too.
+    pub shown: Vec<(Rect, f64)>,
     /// The `<img>`s whose put-off fetch was asked for, in order.
     pub woken: Vec<i64>,
     /// Scripted capture bytes or failures, consumed before the default paint.
@@ -1090,7 +1103,7 @@ impl Engine for FakeEngine {
     fn capture(&mut self, _tab: TabId, region: Rect, format: Format) -> io::Result<Frame> {
         // A blue picture of the region's size (or the test's colour), as
         // PNG.
-        let paint = {
+        let (paint, textured) = {
             let mut state = self.lock();
             state.answers()?;
             state.captures.push(region);
@@ -1099,13 +1112,21 @@ impl Engine for FakeEngine {
                     .map(|bytes| Frame { format, bytes })
                     .ok_or_else(|| io::Error::other("scripted capture failure"));
             }
-            state.paint.unwrap_or([30, 90, 220])
+            (state.paint.unwrap_or([30, 90, 220]), state.textured)
         };
         let (w, h) = (region.width.max(1.0) as u32, region.height.max(1.0) as u32);
         let mut image = image::RgbImage::from_pixel(w, h, image::Rgb(paint));
         // A stand-in for a picture, not a blank still: its last pixel is a
         // shade off, so it is not taken for a load that ended empty.
         image.put_pixel(w - 1, h - 1, image::Rgb([paint[0], paint[1], paint[2] ^ 1]));
+        if textured {
+            // And every other pixel of the page, so a part cut from it
+            // is not one flat colour either.
+            let (left, top) = (region.x.max(0.0) as u32, region.y.max(0.0) as u32);
+            for (x, y, pixel) in image.enumerate_pixels_mut() {
+                pixel.0[2] = paint[2] ^ ((left + x + top + y) & 1) as u8;
+            }
+        }
         let mut bytes = Vec::new();
         image
             .write_to(
@@ -1114,6 +1135,17 @@ impl Engine for FakeEngine {
             )
             .map_err(io::Error::other)?;
         Ok(Frame { format, bytes })
+    }
+
+    fn capture_shown(
+        &mut self,
+        tab: TabId,
+        region: Rect,
+        to: f64,
+        format: Format,
+    ) -> io::Result<Frame> {
+        self.lock().shown.push((region, to));
+        self.capture_model(tab, region, format)
     }
 
     fn act(&mut self, _tab: TabId, action: &PageAction) -> io::Result<()> {
@@ -1128,6 +1160,20 @@ impl Engine for FakeEngine {
                 PageAction::ScrollTo(y) => state.scroll_y = y.clamp(0.0, bottom),
                 PageAction::Wheel(d) => state.scroll_y = (state.scroll_y + d).clamp(0.0, bottom),
                 _ => {}
+            }
+            if matches!(action, PageAction::ScrollTo(_) | PageAction::Wheel(_)) {
+                // A script's lazy loading: what the viewport reaches loads.
+                let view = state.scroll_y..state.scroll_y + state.viewport_height;
+                let seen: Vec<i64> = state
+                    .lazy
+                    .iter()
+                    .filter(|(_, y)| view.contains(y))
+                    .map(|(node, _)| *node)
+                    .collect();
+                for node in seen {
+                    state.lazy.remove(&node);
+                    state.not_loaded.remove(&node);
+                }
             }
             if let PageAction::Media { node, op } = action {
                 // A recorded video's clock stops where it is; a play, or a

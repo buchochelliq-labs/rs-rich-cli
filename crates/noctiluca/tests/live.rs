@@ -454,6 +454,63 @@ fn a_lazy_image_loads_and_gets_its_still_when_scrolled_near() {
     }
 }
 
+/// A page that gives a picture its source only when the browser's
+/// viewport reaches it (an IntersectionObserver): the pictures the view
+/// shows under the browser's fold load once the tab is told of them, the
+/// browser stays where it was, and one that fails or never gets a source
+/// is left as it is.
+#[test]
+fn pictures_in_view_under_the_browsers_fold_load_without_a_scroll() {
+    let Some(binary) = chrome() else { return };
+    let mut live = Live::start(binary);
+    live.open("lazy-shelf.html");
+    let of = |page: &Page, alt: &str| {
+        page.media
+            .iter()
+            .find(|m| m.alt == alt)
+            .unwrap_or_else(|| panic!("no picture {alt:?}"))
+            .clone()
+    };
+    // What the browser's own viewport holds loads by itself.
+    let page = live.wait("the first shelf's stills", |p| {
+        of(p, "Anemone at low tide").still.is_some() && of(p, "Crab under a ledge").still.is_some()
+    });
+    std::thread::sleep(Duration::from_secs(1));
+    while let Ok(update) = live.updates.try_recv() {
+        if let Update::Page(page) = update {
+            live.page = Some(page);
+        }
+    }
+    let waiting = ["Starfish, five arms", "Urchin spines", "Sea hare grazing"];
+    for alt in waiting {
+        let page = live.page.clone().unwrap();
+        assert!(of(&page, alt).still.is_none(), "{alt} loaded by itself");
+    }
+    // The view shows the third shelf, under the browser's fold.
+    let id = live.tab.send(Command::Pictures(
+        waiting.iter().map(|alt| of(&page, alt).node).collect(),
+    ));
+    assert_eq!(live.result(id), Ok(()));
+    let page = live.wait("the shelf under the fold", |p| {
+        of(p, "Starfish, five arms").picture.is_some() && of(p, "Urchin spines").empty
+    });
+    // The one the page never gives a source has none, and is not empty:
+    // its box, as before.
+    let hare = of(&page, "Sea hare grazing");
+    assert!(hare.still.is_none() && !hare.empty);
+    // The browser was put back: the last shelf, which only a scroll
+    // further down shows it, has no source yet.
+    std::thread::sleep(Duration::from_secs(4));
+    while let Ok(update) = live.updates.try_recv() {
+        if let Update::Page(page) = update {
+            live.page = Some(page);
+        }
+    }
+    let page = live.page.clone().unwrap();
+    assert!(of(&page, "The harbour wall").still.is_none());
+    assert!(of(&page, "Sea hare grazing").still.is_none());
+}
+
 /// The projection of `page` at the live browser's 100 columns, as text.
 fn projected(page: &Page) -> Vec<String> {
     use noctiluca::__private::layout::{Line, Marks, projection};
