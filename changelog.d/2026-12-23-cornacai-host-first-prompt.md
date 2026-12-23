@@ -21,3 +21,6 @@ the options set, nothing is sent until the person sends it. Tests over
   it, the person is told why and nothing of the host's is sent.
 - **The permission model is unchanged.** The host cannot answer a
   permission prompt, a review, a command prompt or a sign-in.
+- **An example and its recording:** `crates/cornacai/examples/plan_host.rs`
+  hands over a plan and checks the result itself; the tape is
+  `docs/tapes/cornacai-host.tape`.

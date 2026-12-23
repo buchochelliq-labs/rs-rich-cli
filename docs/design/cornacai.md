@@ -3,7 +3,7 @@
 Status: phases 1 to 3 shipped in 0.0.24; phase 4 done in 0.0.25 (wave 1,
 branch `025-cornacai`): resume with `session/load` and a session store,
 sign-in with `authenticate`, agent terminals on a PTY behind a setting, and
-the marketplace's `agent` kind. Left: an agent terminal drawn live as a
+the marketplace's `agent` kind. Host programs since 0.1.2. Left: an agent terminal drawn live as a
 terminal in its card, sending the shell pane's selection, and terminal
 sign-in methods. Written 1 November 2026. Tracking issue:
 [#794](https://github.com/buchochelliq-labs/rs-rich-cli/issues/794).
@@ -284,6 +284,41 @@ terminal methods). With no usable method, the notice lists what the agent
 offered and, for known agents, how to sign in by hand (0.1.0, after the
 0.0.27 run with `claude-agent-acp`, which offered nothing to a client
 without `auth.terminal`).
+
+## A host program (0.1.2)
+
+A program that already knows what it wants from an agent can use Cornacai
+as the screen for that one job (#1045): `Options::first_prompt`,
+`Options::start_mode` and `Options::on_turn_end`. The guide's "A host
+program" says how to use them; `examples/plan_host.rs` is one. The
+decisions:
+
+- **Opt-in, and not a second user.** With none of the options set, nothing
+  is sent until the person sends it. The host can send a prompt or close
+  the app. It cannot answer a permission prompt, a review, a command prompt
+  or a sign-in, and is not told of them: a turn has not ended while one is
+  open. Point 3 of the security model is unchanged.
+- **The person sees what the host did.** Its prompts are headed "From the
+  host program:", and a mode it set, or a prompt that could not be sent, is
+  a notice in the conversation.
+- **The first prompt goes once.** A sign-in, a restart before it went, or a
+  turn the person started first delays it. Once it has gone, a restart does
+  not send it again: the work may be half done, and the person decides.
+- **No starting mode, no prompt.** If the agent does not offer the mode or
+  refuses it, nothing of the host's is sent, so work meant for an asking
+  mode never starts in one that does not ask. The mode is set again when a
+  restart reopens the session.
+- **A callback, not a channel.** `on_turn_end` runs on the app's thread and
+  returns what to do (`Next`), so there is no moment when the queue has
+  gone on and the host's answer arrives late. The cost is that a slow check
+  holds the screen still.
+- **The host's follow-up goes before the person's queue,** which goes on
+  after it. Nothing is sent to a tab that was closed.
+- **`Next::Quit` does not ask,** though turns may be running in other tabs:
+  a host that closes the app has decided to.
+
+Left: the command line has `--prompt-file` and no flag for the mode, and
+nothing that reports how turns ended.
 
 ## First run
 
