@@ -141,6 +141,18 @@ In **the projection**, an image is drawn over the box Chrome gave it (see
 as you scroll, as in a browser, and a picture partly in view shows the
 part on screen.
 
+A screen of the projection holds more of the page than Chrome's own
+window does, so it can show a picture the page has not fetched yet: many
+pages give a picture its address only when the browser comes near it.
+Noctiluca notices a picture on screen (or on the screen under it) that
+has no pixels, shows Chrome that part of the page for a moment, and puts
+Chrome back where it was. The picture then loads and is drawn a moment
+after its text; what you are reading does not move. A picture is asked
+for this way twice at most: one whose load fails shows its alt text, and
+one the page never fills stays an empty box, as before. With
+`--images none`, while a video plays on screen, and in the pixel view,
+nothing is asked for.
+
 A frame (an `iframe`, an `embed`) shows as its alt text in both views. A
 canvas and an inline SVG drawing are drawn from Chrome's pixels in the
 projection, and stay live (below); in reader mode they show as their alt
