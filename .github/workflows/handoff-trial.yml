@@ -9,21 +9,26 @@
 #
 # On a push the checks are still running and GitHub may not have computed
 # mergeability, so the first note says `N pending` or `unknown`. Re-run the job
-# (or dispatch it with the pull request's number) once CI is done.
+# once CI is done.
+#
+# Two rules keep a pull request's code from running here or reaching a cache
+# that other runs read. Verlato is restored or built before the pull request
+# is checked out, so no file of its (.cargo/config.toml, rust-toolchain.toml)
+# steers the build. And the job has no trigger that runs with main's cache on
+# a pull request's code (workflow_dispatch did): on main it only fills the
+# cache, and a pull request's run can write only its own.
 name: handoff trial
 
 on:
   pull_request:
     types: [opened, reopened, synchronize]
-  workflow_dispatch:
-    inputs:
-      pr:
-        description: The pull request's number
-        required: true
-        type: number
+  push:
+    # Fills the cache every pull request can read; drafts nothing.
+    branches: [main]
+    paths: [.github/workflows/handoff-trial.yml]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pr }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -42,14 +47,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-        with:
-          # The pull request's head, not GitHub's merge commit: the note
-          # describes the head, and the range starts at the base branch.
-          ref: refs/pull/${{ github.event.pull_request.number || inputs.pr }}/head
-          fetch-depth: 0
-          persist-credentials: false
-
       - name: Cache Verlato
         id: cache
         uses: actions/cache@v6
@@ -66,19 +63,31 @@ jobs:
             --git https://github.com/buchochelliq-labs/verlato-core \
             --rev "$VERLATO_REV" verlato
 
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          # The pull request's head, not GitHub's merge commit: the note
+          # describes the head, and the range starts at the base branch.
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Draft the note (read-only)
+        if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           ~/verlato/bin/verlato handoff --pr "$PR" > handoff.md 2> handoff.err || {
             cat handoff.err; exit 1; }
           cat handoff.err
 
       - name: Compare it with the readiness policy
+        if: github.event_name == 'pull_request'
         shell: bash   # with pipefail, which the default shell lacks
         run: |
-          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          # -I: no module is imported from the checkout.
+          python3 -I - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import json, re, subprocess
           note = open("handoff.md", encoding="utf-8").read()
           said = open("handoff.err", encoding="utf-8").read().strip()
