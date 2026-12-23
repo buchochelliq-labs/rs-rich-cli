@@ -203,7 +203,7 @@ mod store;
 mod terminals;
 mod welcome;
 
-pub use app::{Handle, Launch, Options, app};
+pub use app::{Ended, Handle, Launch, Next, Options, TurnEnd, app};
 
 /// The `cornacai` command line: what the binary runs. Outside SemVer;
 /// the command line itself is the promise.

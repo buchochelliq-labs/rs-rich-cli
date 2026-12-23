@@ -40,6 +40,9 @@ pub(crate) enum Entry {
         text: String,
         /// The `@` mentions sent as resource links.
         mentions: Vec<String>,
+        /// Whether the host program sent it, not the person
+        /// (`Options::first_prompt`, a follow-up from `on_turn_end`).
+        host: bool,
     },
     /// The agent's answer (Markdown), growing as chunks arrive.
     Agent {
@@ -310,6 +313,7 @@ impl Session {
                     self.push(Entry::User {
                         text,
                         mentions: Vec::new(),
+                        host: false,
                     });
                 }
             }

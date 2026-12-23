@@ -134,6 +134,77 @@ pub struct Options {
     cancel_grace: Duration,
     replays: Vec<Transcript>,
     notices: Vec<String>,
+    first_prompt: Option<String>,
+    start_mode: Option<String>,
+    on_turn_end: Option<OnTurnEnd>,
+}
+
+/// What a host program is told when a turn ends ([`Options::on_turn_end`]).
+type OnTurnEnd = Box<dyn FnMut(&TurnEnd) -> Next + Send>;
+
+/// How a turn ended.
+///
+/// ```
+/// use cornacai::Ended;
+///
+/// let ended = Ended::Stopped("end_turn".to_string());
+/// assert!(matches!(&ended, Ended::Stopped(reason) if reason == "end_turn"));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Ended {
+    /// The agent ended the turn. Its stop reason, as ACP names it:
+    /// `end_turn` for a turn that ran to its end, `cancelled`,
+    /// `max_tokens`, `max_turn_requests`, `refusal`, or a name of the
+    /// agent's own.
+    Stopped(String),
+    /// The prompt failed: why, in words. It may not have reached the
+    /// agent.
+    Failed(String),
+    /// The agent went away during the turn (it exited, or the person
+    /// restarted it with Ctrl+R): why, in words. What it finished is not
+    /// known.
+    AgentGone(String),
+}
+
+/// The end of one turn, as [`Options::on_turn_end`] is told it. Every
+/// field is information for the host: it gives the host no way to answer
+/// a permission prompt or a review.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct TurnEnd {
+    /// The agent's id for the session the turn ran in.
+    pub session_id: String,
+    /// How the turn ended.
+    pub ended: Ended,
+    /// The agent's last message of the turn, as the agent sent it
+    /// (Markdown, not made safe to print); empty when it sent none.
+    pub last_message: String,
+    /// Whether the turn's prompt was the host's own
+    /// ([`Options::first_prompt`], or [`Next::Prompt`]), not the person's.
+    pub from_host: bool,
+}
+
+/// What a host program wants after a turn ([`Options::on_turn_end`]).
+///
+/// ```
+/// use cornacai::Next;
+///
+/// let next = Next::Prompt("The tests still fail.".to_string());
+/// assert_ne!(next, Next::Wait);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Next {
+    /// Nothing: the person goes on, as with no host.
+    Wait,
+    /// Send this prompt to the same session, shown as the host's. It is
+    /// not sent, and the person is told why, when the agent is not
+    /// connected or the session is not open.
+    Prompt(String),
+    /// Close the app: the job is done. The agent stops with it, for every
+    /// tab.
+    Quit,
 }
 
 impl std::fmt::Debug for Options {
@@ -152,6 +223,9 @@ impl std::fmt::Debug for Options {
             .field("sign_in_command", &self.sign_in_command)
             .field("cancel_grace", &self.cancel_grace)
             .field("replays", &self.replays.len())
+            .field("first_prompt", &self.first_prompt.is_some())
+            .field("start_mode", &self.start_mode)
+            .field("on_turn_end", &self.on_turn_end.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -348,7 +422,73 @@ impl Options {
             cancel_grace: CANCEL_GRACE,
             replays: Vec::new(),
             notices: Vec::new(),
+            first_prompt: None,
+            start_mode: None,
+            on_turn_end: None,
         }
+    }
+
+    /// A prompt from the host program, sent once, as soon as the first
+    /// session is open: for a program that already knows what it wants
+    /// from the agent and uses Cornacai as the screen for that job. The
+    /// conversation shows it as the host's. It is sent as plain text, as
+    /// given: an `@` in it names no file.
+    ///
+    /// A sign-in first, or a restart (Ctrl+R) before it went, does not
+    /// lose it; once it has gone it is never sent again. With
+    /// [`Options::start_mode`], it waits for the mode. Not set by default:
+    /// nothing is sent until the person sends it.
+    ///
+    /// ```
+    /// use cornacai::{Launch, Options};
+    ///
+    /// let options = Options::new(Launch::command(["claude-agent-acp"]), "/home/me/project")
+    ///     .first_prompt("Carry out the plan in PLAN.md.");
+    /// assert!(format!("{options:?}").contains("first_prompt: true"));
+    /// ```
+    pub fn first_prompt(mut self, text: impl Into<String>) -> Options {
+        self.first_prompt = Some(text.into()).filter(|text: &String| !text.trim().is_empty());
+        self
+    }
+
+    /// The mode the first session starts in, by the agent's id for it
+    /// (`session/set_mode`), whatever mode the agent's own settings open
+    /// it in: so a host can choose a mode that asks before it acts. It is
+    /// set as soon as the session opens, and again when a restart reopens
+    /// it. The person can still change the mode after.
+    ///
+    /// When the agent does not offer the mode, or refuses it, the person
+    /// is told why and nothing of the host's is sent: neither
+    /// [`Options::first_prompt`] nor a [`Next::Prompt`]. Ctrl+R tries
+    /// again.
+    pub fn start_mode(mut self, id: impl Into<String>) -> Options {
+        self.start_mode = Some(id.into());
+        self
+    }
+
+    /// Tell the host program how each turn ended, in any tab: `then` runs
+    /// on the app's thread with the [`TurnEnd`], and answers with what it
+    /// wants [`Next`]. It should return quickly; the screen waits for it.
+    ///
+    /// The host learns how turns end and may send a prompt or close the
+    /// app. It cannot answer a permission prompt, a review or a sign-in:
+    /// those stay the person's.
+    ///
+    /// ```
+    /// use cornacai::{Ended, Launch, Next, Options};
+    ///
+    /// let options = Options::new(Launch::command(["claude-agent-acp"]), "/home/me/project")
+    ///     .first_prompt("Carry out the plan in PLAN.md.")
+    ///     .on_turn_end(|turn| match &turn.ended {
+    ///         // The job's own check would go here.
+    ///         Ended::Stopped(reason) if reason == "end_turn" && turn.from_host => Next::Quit,
+    ///         _ => Next::Wait,
+    ///     });
+    /// assert!(format!("{options:?}").contains("on_turn_end: true"));
+    /// ```
+    pub fn on_turn_end(mut self, then: impl FnMut(&TurnEnd) -> Next + Send + 'static) -> Options {
+        self.on_turn_end = Some(Box::new(then));
+        self
     }
 
     /// Offer `fs/read_text_file` (default on): reads inside the workspace,
@@ -542,7 +682,26 @@ pub(crate) struct Hub {
     /// Whether conversations are kept on disk
     /// ([`Options::keep_conversations`]).
     keep: bool,
+    /// What the host program asked for.
+    host: Mutex<Host>,
 }
+
+/// What a host program asked for ([`Options::first_prompt`],
+/// [`Options::start_mode`], [`Options::on_turn_end`]), and where that
+/// stands.
+struct Host {
+    /// The first prompt, until it is sent: taken as it goes, so it goes
+    /// once.
+    first: Option<String>,
+    /// The mode the first session starts in.
+    mode: Option<String>,
+    /// The starting mode could not be set: nothing of the host's is sent.
+    blocked: bool,
+    on_turn_end: Option<OnTurnEnd>,
+}
+
+/// The tab a host's first prompt and starting mode are for: the first.
+const HOST_TAB: u64 = 0;
 
 /// The most of the agent's stderr lines kept, and quoted by a failure.
 const SAID_LINES: usize = 40;
@@ -736,6 +895,7 @@ fn show_kept(hub: &Hub, s: Session, id: &str) -> bool {
             "user" => Entry::User {
                 text,
                 mentions: Vec::new(),
+                host: false,
             },
             "agent" => Entry::Agent {
                 message_id: None,
@@ -920,7 +1080,7 @@ impl Ui {
     /// known, and nothing is sent again), and every prompt still open for
     /// it no longer asks anything. Once per runtime; nothing for a runtime
     /// already replaced.
-    pub fn lost(&self, hub: &Hub, generation: u64, why: String) {
+    pub fn lost(&self, hub: &Arc<Hub>, proxy: &Proxy, generation: u64, why: String) {
         if !hub.is_current(generation) || matches!(self.link.get_untracked(), Link::Lost(_)) {
             return;
         }
@@ -928,7 +1088,8 @@ impl Ui {
         invalidate_dialogs(|d| d.generation == generation, "the agent disconnected");
         for s in self.all() {
             s.pause_queue("the agent disconnected");
-            let what = if self.abandon_turn(s) {
+            let running = self.abandon_turn(s);
+            let what = if running {
                 "The agent disconnected during this turn"
             } else {
                 "The agent disconnected"
@@ -943,6 +1104,9 @@ impl Ui {
                  your draft stay.",
                 markup(&why)
             ));
+            if running {
+                host_turn_end(hub, proxy, s, Ended::AgentGone(why.clone()));
+            }
         }
     }
 
@@ -1914,6 +2078,9 @@ pub fn app(options: Options) -> (App, Handle) {
         cancel_grace,
         replays,
         mut notices,
+        first_prompt,
+        start_mode,
+        on_turn_end,
         ..
     } = options;
     if let Some(warning) = wide_workspace(&cwd) {
@@ -1961,6 +2128,12 @@ pub fn app(options: Options) -> (App, Handle) {
         answered: AtomicBool::new(false),
         history,
         keep,
+        host: Mutex::new(Host {
+            first: first_prompt,
+            mode: start_mode,
+            blocked: false,
+            on_turn_end,
+        }),
     });
     CWD.with(|c| *c.borrow_mut() = cwd);
     let out = Rc::new(RefCell::new(None));
@@ -2269,11 +2442,15 @@ fn restart_now(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
     invalidate_dialogs(|d| d.generation == old, "the agent was restarted");
     for s in ui.all() {
         s.pause_queue("the agent was restarted");
-        if ui.abandon_turn(s) && !was_lost {
-            s.notice(
-                "[warning]The agent was restarted during this turn:[/] what it finished is not \
-                 known, and nothing is sent again.",
-            );
+        if ui.abandon_turn(s) {
+            if !was_lost {
+                s.notice(
+                    "[warning]The agent was restarted during this turn:[/] what it finished is \
+                     not known, and nothing is sent again.",
+                );
+            }
+            let why = "the agent was restarted".to_string();
+            host_turn_end(hub, &cx.proxy(), s, Ended::AgentGone(why));
         }
         if let Some(id) = s.id.get_untracked() {
             s.previous.set(Some(id));
@@ -2420,10 +2597,11 @@ fn open_session(
                                  not remember the conversation above.",
                             );
                         }
-                        // What was queued while it opened goes now: no
-                        // turn's end comes first to send it.
+                        // What the host asked for, then what was queued
+                        // while it opened: no turn's end comes first to
+                        // send it.
                         if let Some(hub) = weak.upgrade() {
-                            dispatch_next(&hub, &again, session);
+                            host_begin(&hub, &again, session);
                         }
                     });
                 }
@@ -2502,9 +2680,10 @@ fn open_session(
                                 "[muted]Reopened: the conversation so far, as the agent kept it.[/]",
                             );
                         }
-                        // Queued, or resumed, while it reopened: goes now.
+                        // The host's, then what was queued, or resumed,
+                        // while it reopened: goes now.
                         if let Some(hub) = weak.upgrade() {
-                            dispatch_next(&hub, &again, session);
+                            host_begin(&hub, &again, session);
                         }
                     });
                 }
@@ -3895,11 +4074,19 @@ fn send(hub: &Arc<Hub>, ui: Ui, s: Session, text: &str, cx: &mut Ctx) {
     };
     let request = prompt_request(id, &text, &hub.cwd);
     s.prompt.set(String::new());
-    start_turn(hub, &cx.proxy(), s, text, request);
+    start_turn(hub, &cx.proxy(), s, text, request, false);
 }
 
-/// Starts a prompt turn of `s` with `request`, whose text is `text`.
-fn start_turn(hub: &Arc<Hub>, proxy: &Proxy, s: Session, text: String, request: PromptRequest) {
+/// Starts a prompt turn of `s` with `request`, whose text is `text`;
+/// `host` when the host program sent it, not the person.
+fn start_turn(
+    hub: &Arc<Hub>,
+    proxy: &Proxy,
+    s: Session,
+    text: String,
+    request: PromptRequest,
+    host: bool,
+) {
     let mentions = request
         .prompt
         .iter()
@@ -3911,6 +4098,7 @@ fn start_turn(hub: &Arc<Hub>, proxy: &Proxy, s: Session, text: String, request: 
     s.push(Entry::User {
         text: text.clone(),
         mentions,
+        host,
     });
     let turn = hub.turns.fetch_add(1, Ordering::SeqCst) + 1;
     s.turn_id.set(turn);
@@ -4005,6 +4193,10 @@ fn end_turn(
         Err(_) => "the turn failed",
     });
     keep_conversation(hub, s);
+    let ended = match &result {
+        Ok(done) => Ended::Stopped(done.stop_reason.as_str().to_string()),
+        Err(e) => Ended::Failed(e.to_string()),
+    };
     match &result {
         Ok(done) if done.stop_reason == StopReason::EndTurn => {}
         Ok(done) if done.stop_reason == StopReason::Cancelled => {
@@ -4038,7 +4230,201 @@ fn end_turn(
             markup(&e.to_string())
         )),
     }
-    dispatch_next(hub, proxy, s);
+    if host_turn_end(hub, proxy, s, ended) {
+        dispatch_next(hub, proxy, s);
+    }
+}
+
+/// Opens the host program's part of `s`, just opened or reopened: in the
+/// first tab, the starting mode ([`Options::start_mode`]) and then the
+/// first prompt ([`Options::first_prompt`]). What was queued goes after.
+fn host_begin(hub: &Arc<Hub>, proxy: &Proxy, s: Session) {
+    let mode = hub
+        .host
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .mode
+        .clone();
+    let Some(mode) = mode.filter(|_| s.key == HOST_TAB) else {
+        return host_first(hub, proxy, s);
+    };
+    if s.mode.get_untracked().as_deref() == Some(mode.as_str()) {
+        host_block(hub, None);
+        return host_first(hub, proxy, s);
+    }
+    let offered = s
+        .modes
+        .with_untracked(|modes| modes.iter().any(|m| m.id.0 == mode));
+    let Some(session_id) = s.id.get_untracked().filter(|_| offered) else {
+        host_block(
+            hub,
+            Some((s, format!("this agent does not offer a mode `{mode}`"))),
+        );
+        return dispatch_next(hub, proxy, s);
+    };
+    // Nothing of the host's goes until the agent has agreed.
+    host_block(hub, None);
+    hub.host.lock().unwrap_or_else(|e| e.into_inner()).blocked = true;
+    let (hub, proxy) = (hub.clone(), proxy.clone());
+    let generation = hub.generation();
+    thread::spawn(move || {
+        let Some(connection) = hub.connection_at(generation) else {
+            return;
+        };
+        let id = rich_acp::SessionModeId::from(mode.as_str());
+        let result = connection
+            .set_session_mode(rich_acp::SetSessionModeRequest::new(session_id, id))
+            .map_err(|e| control_error(&e));
+        let (owner, by) = (hub.clone(), proxy.clone());
+        on_current(&hub, &proxy, generation, move || match result {
+            Ok(_) => {
+                let name = markup(
+                    &s.modes
+                        .with_untracked(|m| crate::session::mode_name(m, &mode)),
+                );
+                s.picked_mode(&mode);
+                s.mode.set(Some(mode));
+                s.notice(format!(
+                    "[muted]The host program started this session in {name} mode.[/]"
+                ));
+                host_block(&owner, None);
+                host_first(&owner, &by, s);
+            }
+            Err(e) => {
+                host_block(&owner, Some((s, e)));
+                dispatch_next(&owner, &by, s);
+            }
+        });
+    });
+}
+
+/// Whether the host's starting mode could be set: `Some` when it could
+/// not, with the tab to say so in and why. While it is not set, nothing
+/// of the host's is sent.
+fn host_block(hub: &Hub, why: Option<(Session, String)>) {
+    let mut host = hub.host.lock().unwrap_or_else(|e| e.into_inner());
+    host.blocked = why.is_some();
+    let Some((s, why)) = why else {
+        return;
+    };
+    let unsent = if host.first.is_some() {
+        " Its prompt was not sent."
+    } else {
+        ""
+    };
+    s.notice(format!(
+        "[error]The host program's starting mode could not be set:[/] {}.{unsent} Nothing of \
+         the host's is sent in another mode; [b]Ctrl+R[/] restarts the agent and tries again.",
+        markup(&why)
+    ));
+}
+
+/// Sends the host's first prompt in `s`, the first tab, if it has not
+/// gone yet; else what was queued.
+fn host_first(hub: &Arc<Hub>, proxy: &Proxy, s: Session) {
+    let ready = s.key == HOST_TAB && !s.busy.get_untracked() && hub.current().is_some();
+    let first = match s.id.get_untracked() {
+        Some(id) if ready => {
+            let mut host = hub.host.lock().unwrap_or_else(|e| e.into_inner());
+            if host.blocked {
+                None
+            } else {
+                host.first.take().map(|text| (id, text))
+            }
+        }
+        _ => None,
+    };
+    match first {
+        Some((id, text)) => host_send(hub, proxy, s, id, text),
+        None => dispatch_next(hub, proxy, s),
+    }
+}
+
+/// Starts a turn of `s` with the host's `text`, as plain text.
+fn host_send(hub: &Arc<Hub>, proxy: &Proxy, s: Session, id: SessionId, text: String) {
+    let request = PromptRequest::new(id, vec![rich_acp::ContentBlock::text(&text)]);
+    start_turn(hub, proxy, s, text, request, true);
+}
+
+/// The agent's last message since `s`'s last prompt, and whether that
+/// prompt was the host's.
+fn last_turn(s: Session) -> (String, bool) {
+    s.entries.with_untracked(|entries| {
+        let from = entries
+            .iter()
+            .rposition(|e| matches!(e, Entry::User { .. }));
+        let host = from.is_some_and(|at| matches!(entries[at], Entry::User { host: true, .. }));
+        let message = entries[from.map_or(0, |at| at + 1)..]
+            .iter()
+            .rev()
+            .find_map(|e| match e {
+                Entry::Agent { doc, .. } => Some(doc.get_untracked()),
+                _ => None,
+            })
+            .unwrap_or_default();
+        (message, host)
+    })
+}
+
+/// Tells the host program that a turn of `s` ended as `ended`
+/// ([`Options::on_turn_end`]), and does what it answers. Whether the
+/// queue goes on as with no host: not after a prompt of the host's, nor
+/// when it closes the app.
+fn host_turn_end(hub: &Arc<Hub>, proxy: &Proxy, s: Session, ended: Ended) -> bool {
+    let Some(id) = s.id.get_untracked().or_else(|| s.previous.get_untracked()) else {
+        return true;
+    };
+    let gone = matches!(ended, Ended::AgentGone(_));
+    let (last_message, from_host) = last_turn(s);
+    let turn = TurnEnd {
+        session_id: id.as_str().to_string(),
+        ended,
+        last_message,
+        from_host,
+    };
+    let (next, blocked) = {
+        let mut host = hub.host.lock().unwrap_or_else(|e| e.into_inner());
+        let blocked = host.blocked;
+        match host.on_turn_end.as_mut() {
+            Some(then) => (then(&turn), blocked),
+            None => return true,
+        }
+    };
+    let text = match next {
+        Next::Wait => return true,
+        Next::Quit => {
+            proxy.run_with(|cx| cx.quit());
+            return false;
+        }
+        Next::Prompt(text) if text.trim().is_empty() => return true,
+        Next::Prompt(text) => text,
+    };
+    let why = if gone || hub.current().is_none() {
+        "the agent is not connected"
+    } else if blocked {
+        "its starting mode is not set"
+    } else if s.busy.get_untracked() {
+        "the session is busy"
+    } else {
+        ""
+    };
+    match s.id.get_untracked() {
+        Some(id) if why.is_empty() => {
+            host_send(hub, proxy, s, id, text);
+            false
+        }
+        _ => {
+            s.notice(format!(
+                "[warning]The host program's prompt was not sent:[/] {}.",
+                if why.is_empty() {
+                    "the session is not open"
+                } else {
+                    why
+                }
+            ));
+            true
+        }
+    }
 }
 
 /// Why a turn ended other than normally, in words.
@@ -4072,7 +4458,7 @@ fn dispatch_next(hub: &Arc<Hub>, proxy: &Proxy, s: Session) {
     prompt.extend(next.links);
     let request = PromptRequest::new(id, prompt);
     hub.touch(&request.session_id, Some(&next.text));
-    start_turn(hub, proxy, s, next.text, request);
+    start_turn(hub, proxy, s, next.text, request, false);
 }
 
 /// Alt+Q: queue the draft as a follow-up of `s`, sent once the turns
@@ -4815,8 +5201,17 @@ fn entry_view(s: Session, i: usize) -> Node {
         return label("");
     };
     match entry {
-        Entry::User { text, mentions } => {
-            let mut shown = format!("[b][primary]❯[/][/] {}", markup(&text));
+        Entry::User {
+            text,
+            mentions,
+            host,
+        } => {
+            let from = if host {
+                "[muted]From the host program:[/]\n"
+            } else {
+                ""
+            };
+            let mut shown = format!("{from}[b][primary]❯[/][/] {}", markup(&text));
             if !mentions.is_empty() {
                 shown.push_str(&format!(
                     "\n  [muted]with {}[/]",
