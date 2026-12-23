@@ -153,6 +153,12 @@ one the page never fills stays an empty box, as before. With
 `--images none`, while a video plays on screen, and in the pixel view,
 nothing is asked for.
 
+A picture Noctiluca cannot decode from its file (AVIF without the `avif`
+feature, an SVG) is drawn from Chrome's own pixels of its box. For one
+under Chrome's fold, Chrome is scrolled to it for the capture and put
+back, in the same way: taken from a larger window instead, a page that
+arranges itself by its window's size drew something else in the box.
+
 A frame (an `iframe`, an `embed`) shows as its alt text in both views. A
 canvas and an inline SVG drawing are drawn from Chrome's pixels in the
 projection, and stay live (below); in reader mode they show as their alt

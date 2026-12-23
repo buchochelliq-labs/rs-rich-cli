@@ -23,7 +23,7 @@ on live pages and on hand-written fixtures.
 | Counts | A count's icon reads as the word its link is named with: `forks 277 • stars 768` on a repository list, `comments 173` on a byline, where the link's name starts with the number it shows; a row grown longer than its card wraps under the card's left edge, not out to the left of it. Done (`count-icons.html`, `count-row-card.html`; seen on a live repository list) |
 | Consent boxes | A non-modal box fixed in a corner at the view's bottom (a cookie box) floats over the page, which keeps its adaptations: no rows of blank between a question's text and its code while the box is up. Done (`corner-box.html`; seen on a live question page) |
 | Code toolbars | A code block's toolbar stays on the row over its code when the page's sidebar folds away and the article moves. Done (`code-toolbar.html`) |
-| Pictures under Chrome's fold | A page that gives a picture its source only near the browser's viewport (a results page's thumbnails, a shelf further down) no longer leaves grey boxes on a screen that reaches under that viewport's fold: Chrome is shown the place for a moment and put back, the picture loads, and the reading position does not move. A picture whose load fails ends as its name, one the page never gives a source as its box, each after two looks at most. Not with pictures off. A picture Chrome had not painted when its pixels were taken is taken again (it was dropped as empty), and a shelf the page rebuilds when its pixels are taken keeps its pictures (they were taken and rebuilt without end, grey all the while). Done (`lazy-shelf.html`; seen on a live video site) |
+| Pictures under Chrome's fold | A page that gives a picture its source only near the browser's viewport (a results page's thumbnails, a shelf further down) no longer leaves grey boxes on a screen that reaches under that viewport's fold: Chrome is shown the place for a moment and put back, the picture loads, and the reading position does not move. A picture whose load fails ends as its name, one the page never gives a source as its box, each after two looks at most. Chrome's pixels of a picture are taken with the page scrolled to it, not from a larger window: a shelf the page lays out for its window keeps its columns (a thumbnail was parts of two cards and the page's white) and is not rebuilt and captured without end. Not with pictures off. Done (`lazy-shelf.html`; seen on a live video site) |
 
 ### Known limits in 0.1.2 so far
 
@@ -43,7 +43,11 @@ on live pages and on hand-written fixtures.
   page fetches it). One whose placeholder is itself a picture (a blurred
   preview), or a background picture set by a script, is not known to be
   waiting and still loads only when the page is scrolled to it. None
-  are asked for while a video plays in view or in the pixel view.
+  are asked for while a video plays in view or in the pixel view; a
+  picture taken from Chrome's pixels under its fold then is still taken
+  from a larger window, and can be the wrong part of a page that
+  arranges itself by its window. The page sees these looks as scrolls
+  down and back: one that counts how far it was read counts them.
 - **A wrapped row of counts:** its last separator stands apart, and a
   date after it takes a row of its own.
 - **Still as in 0.1.1:** a sticky ad slot over a picture's capture;

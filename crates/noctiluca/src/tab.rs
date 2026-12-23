@@ -1848,6 +1848,7 @@ impl Worker<'_> {
     }
 
     /// Capture new or due sources after the current model's ownership checks.
+    #[cfg(test)]
     fn capture_stills(&mut self) {
         self.capture_stills_at(Instant::now());
     }
@@ -1856,6 +1857,7 @@ impl Worker<'_> {
         self.recovery.values().any(|state| state.due(now))
     }
 
+    #[cfg(test)]
     fn capture_stills_at(&mut self, now: Instant) {
         self.capture_stills_with(now, true);
     }
@@ -2283,6 +2285,13 @@ impl Worker<'_> {
             state.screenshot_due = Some(now);
             out.push((key, state, None));
         };
+        // Where Chrome is scrolled now, and how tall its viewport is: a
+        // page not scrolled yet has not said, and a script can scroll it.
+        if shots.peek().is_some()
+            && let Ok(metrics) = self.engine.metrics(TabId(0))
+        {
+            self.metrics = Some(metrics);
+        }
         // Chrome's viewport, when it is known: a capture outside it
         // resizes the page for a moment, and a page can lay itself out
         // again for that. The next such capture would then be of boxes
@@ -2358,6 +2367,13 @@ impl Worker<'_> {
                 }
                 settled = false;
                 self.shot_outside = Some(now);
+            }
+            if crate::trace::on() {
+                crate::trace::event(
+                    "still_shot",
+                    serde_json::json!({"y": band.y, "height": band.height, "boxes": group.len(),
+                        "scrolled_to": shown, "nodes": group.iter().map(|g| g.0.0).collect::<Vec<_>>()}),
+                );
             }
             let captured = (group.len() > 1).then(|| self.capture_still(band, shown));
             let banded = captured.is_some();
