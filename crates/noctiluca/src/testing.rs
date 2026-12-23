@@ -62,6 +62,11 @@ pub struct FakeState {
     pub viewport_height: f64,
     /// Image nodes whose picture has not loaded (lazy, below the fold).
     pub not_loaded: std::collections::HashSet<i64>,
+    /// Image nodes the page loads only once its viewport reaches them
+    /// (a script's lazy loading), each with its top in the document's CSS
+    /// pixels: a scroll that brings one into the viewport takes it out of
+    /// [`not_loaded`](Self::not_loaded).
+    pub lazy: HashMap<i64, f64>,
     /// Image nodes whose load ended with no picture (a broken image).
     pub failed: std::collections::HashSet<i64>,
     /// Whether the screencast is on.
@@ -1128,6 +1133,20 @@ impl Engine for FakeEngine {
                 PageAction::ScrollTo(y) => state.scroll_y = y.clamp(0.0, bottom),
                 PageAction::Wheel(d) => state.scroll_y = (state.scroll_y + d).clamp(0.0, bottom),
                 _ => {}
+            }
+            if matches!(action, PageAction::ScrollTo(_) | PageAction::Wheel(_)) {
+                // A script's lazy loading: what the viewport reaches loads.
+                let view = state.scroll_y..state.scroll_y + state.viewport_height;
+                let seen: Vec<i64> = state
+                    .lazy
+                    .iter()
+                    .filter(|(_, y)| view.contains(y))
+                    .map(|(node, _)| *node)
+                    .collect();
+                for node in seen {
+                    state.lazy.remove(&node);
+                    state.not_loaded.remove(&node);
+                }
             }
             if let PageAction::Media { node, op } = action {
                 // A recorded video's clock stops where it is; a play, or a

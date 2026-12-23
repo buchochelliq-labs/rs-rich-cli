@@ -349,6 +349,12 @@ const LIVE_GROUP: &str = "noctiluca-live";
 #[doc(hidden)]
 pub const CELL: (u32, u32) = (8, 18);
 
+/// How long a peek ([`Engine::peek`]) stays after the page's second
+/// animation frame there, and the longest it stays when no frame comes,
+/// in milliseconds.
+const PEEK_AFTER: u32 = 20;
+const PEEK_MOST: u32 = 250;
+
 /// How the browser is started: [`ChromeBackend::start`]'s options.
 ///
 /// ```
@@ -1517,6 +1523,30 @@ impl Engine for ChromeBackend {
             "function() { if (this instanceof HTMLImageElement && !this.complete && \
                this.loading === 'lazy') this.loading = 'eager'; }",
             vec![],
+        )
+        .map(drop)
+    }
+
+    fn peek(&mut self, _tab: TabId, y: f64) -> io::Result<()> {
+        let _wait = self.waiting(PERIODIC);
+        let context = self.world()?;
+        // One call: the page is never left scrolled away, whatever comes
+        // between two of ours. Two animation frames, so the page's
+        // observers have seen the place and run (a frame computes the
+        // intersections, their callbacks run after it), and a moment for
+        // what they start; a page that paints no frame (hidden) ends on
+        // the timer.
+        let expression = format!(
+            "(async () => {{ const back = window.scrollY; \
+               window.scrollTo({{top: {y}, behavior: 'instant'}}); \
+               await new Promise(done => {{ \
+                 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, {PEEK_AFTER}))); \
+                 setTimeout(done, {PEEK_MOST}); }}); \
+               window.scrollTo({{top: back, behavior: 'instant'}}); }})()"
+        );
+        self.call(
+            "Runtime.evaluate",
+            json!({"expression": expression, "contextId": context, "awaitPromise": true}),
         )
         .map(drop)
     }

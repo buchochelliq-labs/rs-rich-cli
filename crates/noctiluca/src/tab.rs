@@ -333,6 +333,13 @@ pub enum Command {
     /// Text typed into what has the page's focus
     /// ([`PageAction::InsertText`]).
     Type(String),
+    /// The pictures the view shows, or will a screen further down, that
+    /// have none yet (`<img>`s with no pixels, or one flat colour): the
+    /// browser is shown their places, so a page that loads a picture only
+    /// near the browser's viewport loads them ([`Engine::peek`]). Empty
+    /// when every picture in view has its pixels, and always while
+    /// pictures are off.
+    Pictures(Vec<NodeId>),
     /// The media regions the view shows now, how long the app's pacing
     /// wants between two frames of each (none: [`crate::video::MAX_FPS`]),
     /// and the screencast's scale: the fraction of the page's pixels the
@@ -707,6 +714,8 @@ struct Worker<'a> {
     /// The `<img>`s whose put-off fetch was asked for, so each is asked
     /// once ([`Engine::wake_image`]).
     woken: HashSet<NodeId>,
+    /// The pictures in view with none yet, and the browser's looks at them.
+    peek: Peeks,
     /// How long a turn may spend starting stills.
     turn: StillsTurn,
     /// The pixel view's frames as a fraction of the viewport's size.
@@ -736,6 +745,34 @@ struct Worker<'a> {
     /// Readings on the reader's thread.
     aside: Aside,
 }
+
+/// The pictures the view shows that have none yet, and the looks the
+/// browser was given at them ([`Worker::peek_pictures`]).
+#[derive(Debug, Default)]
+struct Peeks {
+    /// The pictures the view shows, or is about to, that have none yet,
+    /// as the app last said ([`Command::Pictures`]).
+    wanted: HashSet<NodeId>,
+    /// How many times the browser was shown each picture's place, and
+    /// when last.
+    tried: HashMap<NodeId, (u8, Instant)>,
+    /// No peek before this: the view rests first, and two peeks are a
+    /// moment apart.
+    rest: Option<Instant>,
+}
+
+/// The most times the browser is shown one picture's place: a picture
+/// that has none after these is left as it is (its box, or its name).
+const PEEKS: u8 = 2;
+/// How long the view rests before the browser is shown a place, and how
+/// long after one peek the next comes.
+const PEEK_REST: Duration = Duration::from_millis(300);
+/// How long after a picture's place was shown it is shown again, when it
+/// still has no picture: the page may not have been watching yet.
+const PEEK_AGAIN: Duration = Duration::from_secs(3);
+/// At most this many pictures are asked about (two calls each) for one
+/// peek.
+const PEEK_CHECKS: usize = 8;
 
 /// The screencast's watch for stalls ([`STALL`]).
 #[derive(Clone, Copy, Debug, Default)]
@@ -1314,6 +1351,7 @@ impl Worker<'_> {
             self.pictures.clear();
             self.recovery.clear();
             self.woken.clear();
+            self.peek.tried.clear();
             self.svg_accepted.clear();
             self.inline.clear();
             self.inline_asked.clear();
@@ -1803,7 +1841,8 @@ impl Worker<'_> {
                     let mut state = StillRecovery::new(media.kind);
                     state.empty = true;
                     self.recovery.insert(key_of(media), state);
-                } else if (media.painted_rect().y - view).abs() <= WAKE_WITHIN
+                } else if ((media.painted_rect().y - view).abs() <= WAKE_WITHIN
+                    || self.peek.wanted.contains(&media.node))
                     && self.woken.insert(media.node)
                 {
                     // One near the view that the browser put off (it is not
@@ -1911,6 +1950,122 @@ impl Worker<'_> {
             media.captured = media.picture.is_some() && self.captured(media);
         }
         self.publish(Arc::new(next), None);
+    }
+
+    /// Whether a picture in view may be waiting for the browser to come
+    /// near it, and the view has rested: [`Self::peek_pictures`] is due.
+    fn peek_due(&self, now: Instant) -> bool {
+        !self.peek.wanted.is_empty() && self.peek.rest.is_none_or(|rest| now >= rest)
+    }
+
+    /// Show the browser the place of a picture the view shows that the
+    /// page has not loaded, then put its scroll back ([`Engine::peek`]).
+    ///
+    /// The projection packs more of the page into a screen than the
+    /// browser's viewport holds, and a page that gives a picture its
+    /// source only near that viewport (a script's lazy loading) leaves
+    /// the ones further down with none: an empty box in view. Among the
+    /// pictures the app says are in view with none
+    /// ([`Command::Pictures`]), the first down the page that the element
+    /// itself says has no pixels (and did not fail), and that the
+    /// browser's viewport does not hold, is brought into it with the
+    /// others that fit beside it. The page then loads them as after a
+    /// scroll; its change is read and they are captured as any picture.
+    ///
+    /// Bounded: one peek a call, [`PEEK_REST`] apart; each picture's
+    /// place is shown [`PEEKS`] times at most, so one that never loads
+    /// ends as it does with no peek; at most [`PEEK_CHECKS`] pictures are
+    /// asked about. Not while a video is cast or the pixel view is shown:
+    /// their frames are of the browser's viewport. Whether it peeked.
+    fn peek_pictures(&mut self, now: Instant) -> bool {
+        if !self.peek_due(now) || self.frames.on || self.pixels || self.theatre.is_some() {
+            return false;
+        }
+        self.peek.rest = Some(now + PEEK_REST);
+        let Some(page) = self.page.clone() else {
+            return false;
+        };
+        // Those with no pixels as far as the tab knows: never started (an
+        // element not ready is not), or ended as one flat colour (a
+        // placeholder the page swaps for the picture).
+        let mut waiting: Vec<&Media> = page
+            .media
+            .iter()
+            .filter(|m| {
+                m.kind == MediaKind::Image
+                    && self.peek.wanted.contains(&m.node)
+                    && self
+                        .peek
+                        .tried
+                        .get(&m.node)
+                        .is_none_or(|(times, last)| *times < PEEKS && now >= *last + PEEK_AGAIN)
+                    && self
+                        .recovery
+                        .get(&key_of(m))
+                        .is_none_or(|state| state.empty && state.pending.is_none())
+            })
+            .collect();
+        if waiting.is_empty() {
+            return false;
+        }
+        let Ok(metrics) = self.engine.metrics(TabId(0)) else {
+            return false;
+        };
+        let (top, height) = (metrics.scroll_y, metrics.viewport_height);
+        if height <= 0.0 {
+            return false;
+        }
+        let place = |m: &Media| painted_now(&page, m, top);
+        // What the browser's viewport holds, the page has seen already.
+        waiting.retain(|m| {
+            let rect = place(m);
+            rect.bottom() <= top || rect.y >= top + height
+        });
+        waiting.sort_by(|a, b| place(a).y.total_cmp(&place(b).y));
+        // The first the element says is waiting: not one whose pixels the
+        // tab has only not taken yet, nor one whose load failed.
+        let mut first = None;
+        for media in waiting.iter().take(PEEK_CHECKS) {
+            let ready = self
+                .engine
+                .image_ready(TabId(0), media.node)
+                .unwrap_or(true);
+            let flat = self.recovery.get(&key_of(media)).is_some_and(|s| s.empty);
+            let failed = (!ready || flat)
+                && self
+                    .engine
+                    .image_failed(TabId(0), media.node)
+                    .unwrap_or(false);
+            if (!ready || flat) && !failed {
+                first = Some(place(media));
+                break;
+            }
+            // Ready, or failed: no peek helps it.
+            self.peek.tried.insert(media.node, (PEEKS, now));
+        }
+        let Some(first) = first else {
+            return false;
+        };
+        // A quarter of the viewport over it, within the document.
+        let last = (metrics.content_height - height).max(0.0);
+        let to = (first.y - height / 4.0).clamp(0.0, last);
+        for media in &waiting {
+            let rect = place(media);
+            if rect.bottom() > to && rect.y < to + height {
+                let tried = self.peek.tried.entry(media.node).or_insert((0, now));
+                *tried = (tried.0.saturating_add(1), now);
+            }
+        }
+        if crate::trace::on() {
+            crate::trace::event("peek", serde_json::json!({"from": top, "to": to}));
+        }
+        if self.engine.peek(TabId(0), to).is_err() {
+            return false;
+        }
+        // What loaded is captured when the page says it changed; what was
+        // ready all along, now.
+        self.stills_pending = true;
+        true
     }
 
     /// Hand a still's bytes to the decoder.
@@ -2991,6 +3146,18 @@ impl Worker<'_> {
                 .engine
                 .act(TabId(0), &PageAction::InsertText(text))
                 .map_err(failed),
+            Command::Pictures(waiting) => {
+                self.peek.wanted = waiting.into_iter().collect();
+                if crate::trace::on() {
+                    let mut nodes: Vec<_> = self.peek.wanted.iter().copied().collect();
+                    nodes.sort_unstable();
+                    crate::trace::event("pictures_waiting", serde_json::json!({"nodes": nodes}));
+                }
+                // The view moved, or a picture came: it rests first.
+                self.peek.rest = Some(Instant::now() + PEEK_REST);
+                self.stills_pending |= !self.peek.wanted.is_empty();
+                Ok(())
+            }
             Command::Regions {
                 on_screen,
                 intervals,
@@ -3446,6 +3613,7 @@ fn run_with_source(
         stills_pending: false,
         originals_pending: false,
         woken: HashSet::new(),
+        peek: Peeks::default(),
         turn,
         pixel_scale: 1.0,
         screen_last: None,
@@ -3611,6 +3779,18 @@ fn run_with_source(
         {
             worker.capture_stills();
         }
+        // A picture in view that the page has not loaded: the browser is
+        // shown its place. Not with a reading out (it would read the page
+        // there); a page that changed since it was read is shown it all
+        // the same, as a box that moved a little is still in the place
+        // shown, and a page that never rests would get none.
+        if !read_now
+            && worker.page.is_some()
+            && worker.aside.out.is_none()
+            && worker.peek_due(Instant::now())
+        {
+            worker.peek_pictures(Instant::now());
+        }
         turn.lap("stills");
         // A sole fresh frame belongs to the model published for its document.
         // Keep it in the engine while an initial/navigation snapshot is refused.
@@ -3701,6 +3881,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            peek: Peeks::default(),
             // No limit with no video cast: what a turn of these tests
             // starts does not depend on the clock.
             turn: StillsTurn {
@@ -4657,6 +4838,207 @@ mod tests {
         assert_eq!(jobs.try_recv().unwrap().0.3, StillOrigin::Original);
     }
 
+    /// A page 12000 CSS pixels tall with a picture at each of `tops`, in
+    /// a browser whose viewport is 600 tall: the worker that read it, the
+    /// engine's state, the decoder's jobs and the pictures' nodes.
+    fn peek_worker<'a>(
+        tops: &[f64],
+        update: &'a dyn Fn(Update),
+    ) -> (
+        Worker<'a>,
+        Arc<Mutex<crate::testing::FakeState>>,
+        Receiver<Job>,
+        Vec<NodeId>,
+    ) {
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/shelf", "shelf", 400.0, 12000.0);
+        for (n, y) in tops.iter().enumerate() {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(0.0, *y, 160.0, 90.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("shelf".into(), builder.snapshot());
+            state.current = Some("shelf".into());
+            state.viewport_height = 600.0;
+        }
+        let (mut worker, jobs, _done) = recovery_worker(engine, update);
+        worker.read().unwrap();
+        let nodes = worker
+            .page
+            .as_ref()
+            .unwrap()
+            .media
+            .iter()
+            .map(|m| m.node)
+            .collect();
+        (worker, state, jobs, nodes)
+    }
+
+    /// The scrolls the engine was asked for.
+    fn scrolls(state: &Arc<Mutex<crate::testing::FakeState>>) -> Vec<f64> {
+        state
+            .lock()
+            .unwrap()
+            .actions
+            .iter()
+            .filter_map(|action| match action {
+                PageAction::ScrollTo(y) => Some(*y),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_picture_in_view_under_the_browsers_fold_is_shown_to_the_browser() {
+        // The page gives a picture its source only once the browser's
+        // viewport reaches it: one the view shows under that viewport's
+        // fold (the projection packs more of the page into a screen), and
+        // one far down that the view does not show.
+        let updates = std::cell::RefCell::new(Vec::new());
+        let update = |u: Update| updates.borrow_mut().push(u);
+        let (mut worker, state, jobs, nodes) = peek_worker(&[900.0, 9000.0], &update);
+        let (near, far) = (nodes[0], nodes[1]);
+        {
+            let mut state = state.lock().unwrap();
+            state.not_loaded.extend([near, far]);
+            state.lazy.extend([(near, 900.0), (far, 9000.0)]);
+        }
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        assert!(jobs.try_recv().is_err(), "nothing to decode yet");
+        assert!(!worker.peek_pictures(now), "the view shows neither yet");
+        // The app says the view shows the near one, with no pixels.
+        worker.run_command(Command::Pictures(vec![near])).unwrap();
+        assert!(
+            !worker.peek_pictures(Instant::now()),
+            "the view rests first"
+        );
+        updates.borrow_mut().clear();
+        let rested = Instant::now() + PEEK_REST;
+        assert!(worker.peek_pictures(rested));
+        // The browser was shown its place and put back: the reading
+        // position is where it was, and the app heard of no scroll.
+        assert_eq!(scrolls(&state), [750.0, 0.0]);
+        assert_eq!(state.lock().unwrap().scroll_y, 0.0);
+        assert!(
+            !updates
+                .borrow()
+                .iter()
+                .any(|u| matches!(u, Update::Metrics(_))),
+            "the app is told of no scroll"
+        );
+        {
+            let state = state.lock().unwrap();
+            assert!(!state.not_loaded.contains(&near), "the near one loaded");
+            assert!(state.not_loaded.contains(&far), "the far one was left");
+        }
+        // Loaded, it is captured as any picture.
+        state
+            .lock()
+            .unwrap()
+            .resources
+            .insert("https://example.test/0.png".into(), recovery_png());
+        worker.capture_stills_at(rested);
+        assert_eq!(jobs.try_recv().unwrap().0.3, StillOrigin::Original);
+        // And the browser is shown nothing more.
+        assert!(!worker.peek_pictures(rested + PEEK_AGAIN + PEEK_REST));
+        assert_eq!(scrolls(&state).len(), 2);
+    }
+
+    #[test]
+    fn a_picture_that_never_loads_stops_being_shown_to_the_browser() {
+        let update = |_: Update| {};
+        // One the page never gives a source, one whose load failed.
+        let (mut worker, state, _jobs, nodes) = peek_worker(&[900.0, 2400.0], &update);
+        let (never, failed) = (nodes[0], nodes[1]);
+        {
+            let mut state = state.lock().unwrap();
+            state.not_loaded.extend([never, failed]);
+            state.failed.insert(failed);
+        }
+        worker
+            .run_command(Command::Pictures(vec![never, failed]))
+            .unwrap();
+        let mut now = Instant::now();
+        let mut peeks = 0;
+        for _ in 0..40 {
+            now += PEEK_AGAIN + PEEK_REST;
+            peeks += usize::from(worker.peek_pictures(now));
+        }
+        assert_eq!(peeks, usize::from(PEEKS), "then it is left as it is");
+        // Each time to the one with no source, and back; never to the
+        // one that failed.
+        assert_eq!(scrolls(&state), [750.0, 0.0, 750.0, 0.0]);
+        assert_eq!(state.lock().unwrap().scroll_y, 0.0);
+    }
+
+    #[test]
+    fn many_pictures_under_the_fold_cost_a_few_peeks_each_of_one_viewport() {
+        let update = |_: Update| {};
+        // Forty down the page, none of which ever loads.
+        let tops: Vec<f64> = (0..40).map(|n| 1000.0 + 200.0 * f64::from(n)).collect();
+        let (mut worker, state, _jobs, nodes) = peek_worker(&tops, &update);
+        state
+            .lock()
+            .unwrap()
+            .not_loaded
+            .extend(nodes.iter().copied());
+        worker
+            .run_command(Command::Pictures(nodes.clone()))
+            .unwrap();
+        let mut now = Instant::now();
+        let mut turns = 0;
+        // One peek a call at most, and the calls end.
+        loop {
+            now += PEEK_REST;
+            let before = scrolls(&state).len();
+            let peeked = worker.peek_pictures(now);
+            assert_eq!(scrolls(&state).len() - before, if peeked { 2 } else { 0 });
+            turns += 1;
+            if turns > 400 {
+                break;
+            }
+        }
+        // Three fit in a viewport: fourteen places, each shown twice.
+        let shown = scrolls(&state).len() / 2;
+        assert!(shown <= 14 * usize::from(PEEKS), "{shown} peeks");
+        assert!(shown >= 14, "{shown} peeks");
+        assert_eq!(state.lock().unwrap().scroll_y, 0.0);
+    }
+
+    #[test]
+    fn no_place_is_shown_while_frames_of_the_viewport_are_drawn() {
+        let update = |_: Update| {};
+        let (mut worker, state, _jobs, nodes) = peek_worker(&[900.0], &update);
+        state.lock().unwrap().not_loaded.insert(nodes[0]);
+        worker
+            .run_command(Command::Pictures(nodes.clone()))
+            .unwrap();
+        let later = Instant::now() + PEEK_REST;
+        // The pixel view draws the browser's own viewport.
+        worker.pixels = true;
+        assert!(!worker.peek_pictures(later));
+        worker.pixels = false;
+        // So does a video being cast.
+        worker.frames.on = true;
+        assert!(!worker.peek_pictures(later));
+        worker.frames.on = false;
+        assert!(scrolls(&state).is_empty());
+        // One the browser's own viewport holds needs no peek either.
+        let (mut worker, state, _jobs, nodes) = peek_worker(&[300.0], &update);
+        state.lock().unwrap().not_loaded.insert(nodes[0]);
+        worker.run_command(Command::Pictures(nodes)).unwrap();
+        assert!(!worker.peek_pictures(Instant::now() + PEEK_REST));
+        assert!(scrolls(&state).is_empty());
+    }
+
     #[test]
     fn a_part_of_a_capture_is_cut_at_its_scale() {
         // A capture of a 100 x 50 band at two device pixels a CSS pixel.
@@ -5279,6 +5661,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            peek: Peeks::default(),
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -5547,6 +5930,7 @@ mod tests {
                 stills_pending: false,
                 originals_pending: false,
                 woken: HashSet::new(),
+                peek: Peeks::default(),
                 turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
@@ -5968,6 +6352,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            peek: Peeks::default(),
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -6075,6 +6460,7 @@ mod tests {
                 stills_pending: false,
                 originals_pending: false,
                 woken: HashSet::new(),
+                peek: Peeks::default(),
                 turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
@@ -6221,6 +6607,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            peek: Peeks::default(),
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -6483,6 +6870,7 @@ mod tests {
             stills_pending: false,
             originals_pending: false,
             woken: HashSet::new(),
+            peek: Peeks::default(),
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,

@@ -478,6 +478,22 @@ pub trait Engine: Send + sealed::Sealed {
     fn wake_image(&mut self, _tab: TabId, _node: NodeId) -> io::Result<()> {
         Ok(())
     }
+    /// Show the page the part of itself that starts `y` CSS pixels down,
+    /// for a moment, then put its scroll back where it was: a page that
+    /// gives a picture its source only once the picture is near the
+    /// browser's viewport (an IntersectionObserver's lazy loading) then
+    /// loads the pictures there, as a scroll down and back up would have
+    /// it. The view shows the page further down than the browser's
+    /// viewport reaches, so a picture in view may never have been near
+    /// it. The scroll position after is the one before: the caller's
+    /// model of where the browser is stays right. Backends that cannot
+    /// scroll leave the page alone.
+    #[doc(hidden)]
+    fn peek(&mut self, tab: TabId, y: f64) -> io::Result<()> {
+        let back = self.metrics(tab)?.scroll_y;
+        self.act(tab, &PageAction::ScrollTo(y))?;
+        self.act(tab, &PageAction::ScrollTo(back))
+    }
     /// Where `query` is in the page's text as the browser laid it out:
     /// each place's box in CSS pixels of the document, and the words
     /// there as written, in the document's order; the letters' case does
