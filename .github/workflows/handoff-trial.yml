@@ -1,0 +1,98 @@
+# A trial: Verlato drafts the release handoff note, into the job summary only.
+#
+# The note pr-hygiene.yml's `release readiness` job asks for is posted by hand
+# (or by an agent's script) after every push. `verlato handoff`
+# (buchochelliq-labs/verlato-core#62) can print one. This job prints it, and
+# says whether it would satisfy .github/release-readiness.json. It posts no
+# comment, its token can write nothing, and an incomplete note does not fail
+# it: the posted note stays the one that counts until the trial is judged.
+#
+# On a push the checks are still running and GitHub may not have computed
+# mergeability, so the first note says `N pending` or `unknown`. Re-run the job
+# (or dispatch it with the pull request's number) once CI is done.
+name: handoff trial
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: The pull request's number
+        required: true
+        type: number
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
+env:
+  # verlato-core main after #64. No release has `verlato handoff` yet; when one
+  # does, install that instead.
+  VERLATO_REV: 3716c98350e45f1e93a9823a16f7c4a810385fe4
+
+jobs:
+  note:
+    name: draft the handoff note (trial)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The pull request's head, not GitHub's merge commit: the note
+          # describes the head, and the range starts at the base branch.
+          ref: refs/pull/${{ github.event.pull_request.number || inputs.pr }}/head
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Cache Verlato
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ~/verlato
+          key: verlato-git-engine-ubuntu-24.04-${{ env.VERLATO_REV }}
+
+      # Without its default feature Verlato has only the `git` engine, the one
+      # verlato.json asks for: a smaller build, and no parser bundle to fetch.
+      - name: Build Verlato
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cargo install --locked --no-default-features --root ~/verlato \
+            --git https://github.com/buchochelliq-labs/verlato-core \
+            --rev "$VERLATO_REV" verlato
+
+      - name: Draft the note (read-only)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          ~/verlato/bin/verlato handoff --pr "$PR" > handoff.md 2> handoff.err || {
+            cat handoff.err; exit 1; }
+          cat handoff.err
+
+      - name: Compare it with the readiness policy
+        shell: bash   # with pipefail, which the default shell lacks
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, re, subprocess
+          note = open("handoff.md", encoding="utf-8").read()
+          said = open("handoff.err", encoding="utf-8").read().strip()
+          policy = json.load(open(".github/release-readiness.json", encoding="utf-8"))
+          head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          # The rules of pr-hygiene.yml's `release readiness` job.
+          problems = [] if re.search(r"^\s*## Release handoff:", note, re.M) else ["the heading"]
+          problems += [] if head in note else ["the head SHA"]
+          problems += [label for label in policy["handoffRequiredText"] if label not in note]
+          unknown = re.findall(r"^- (.+?):? unknown$", note, re.M)
+          print(note)
+          print("\n---\n**Trial only; this note was not posted.**\n")
+          print("- Readiness check:", "missing " + ", ".join(problems) if problems else "would pass")
+          print("- Unknown fields:", ", ".join(unknown) or "none")
+          if said:
+              print("\nVerlato said:\n\n```text\n" + said + "\n```")
+          PY

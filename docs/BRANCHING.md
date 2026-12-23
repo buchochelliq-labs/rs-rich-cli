@@ -302,6 +302,11 @@ handoff-field list. The policy owns:
 Update `scripts/test_release_readiness.py` with any policy-shape change so the
 schema fails locally before the workflow fails remotely.
 
+**Trial.** `.github/workflows/handoff-trial.yml` has Verlato draft the note
+(`verlato handoff`) into its job summary, and says there whether the note
+would satisfy the policy. It posts nothing: keep posting the handoff until the
+trial is judged. `verlato.json` sets the heading the readiness job looks for.
+
 ### Windows validation ordering
 
 Do not run Cargo commands that build the same binary in parallel on Windows when
