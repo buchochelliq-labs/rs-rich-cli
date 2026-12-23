@@ -535,7 +535,34 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
         }
     };
     let mut start_of_line = true;
-    for (word, i) in words {
+    // The hanging indent of the line being wrapped (see [`hang`]), and
+    // the spans a row it continues on starts with.
+    let hanging = |from: usize| {
+        if !rest.is_empty() {
+            return 0;
+        }
+        let text: String = words[from..]
+            .iter()
+            .map(|(word, _)| word.as_str())
+            .take_while(|word| *word != "\n")
+            .flat_map(str::chars)
+            .take(MAX_HANG + 2)
+            .collect();
+        let cells = hang(&text);
+        if cells * 2 <= width { cells } else { 0 }
+    };
+    let mut indent = hanging(0);
+    let continued = |indent: usize| -> Vec<Span> {
+        if indent == 0 {
+            rest.to_vec()
+        } else {
+            // (In the style its indent has: a tinted row's ground.)
+            let style = spans.first().map_or("", |s| s.style.as_str());
+            vec![Span::new("\u{a0}".repeat(indent), style)]
+        }
+    };
+    for (at, (word, i)) in words.iter().enumerate() {
+        let (word, i) = (word.as_str(), *i);
         if word == "\n" {
             lines.push(std::mem::replace(
                 &mut line,
@@ -545,6 +572,7 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
             ));
             used = prefix_width(rest);
             start_of_line = true;
+            indent = hanging(at + 1);
             continue;
         }
         if word == " " {
@@ -557,7 +585,7 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
             }
             continue;
         }
-        let w = cell_len(&word);
+        let w = cell_len(word);
         if used + w > width && !start_of_line {
             // Drop the trailing space before breaking.
             if let Some(last) = line.spans.last_mut()
@@ -568,10 +596,10 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
             lines.push(std::mem::replace(
                 &mut line,
                 Line {
-                    spans: rest.to_vec(),
+                    spans: continued(indent),
                 },
             ));
-            used = prefix_width(rest);
+            used = prefix_width(rest) + indent;
         }
         if w > avail(used.min(width)) && used + w > width {
             // A word longer than a line: break it by characters.
@@ -584,17 +612,17 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
                     lines.push(std::mem::replace(
                         &mut line,
                         Line {
-                            spans: rest.to_vec(),
+                            spans: continued(indent),
                         },
                     ));
-                    used = prefix_width(rest);
+                    used = prefix_width(rest) + indent;
                 }
                 chunk.push(c);
             }
             used += cell_len(&chunk);
             push(&mut line, &chunk, i);
         } else {
-            push(&mut line, &word, i);
+            push(&mut line, word, i);
             used += w;
         }
         start_of_line = false;
@@ -606,6 +634,36 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
     }
     lines.push(line);
     lines
+}
+
+/// The most cells a wrapped line's rows hang in by.
+const MAX_HANG: usize = 40;
+
+/// The cells a line that keeps its indent hangs by when it wraps: its
+/// held indent (no-break spaces, as the model holds the spaces of text
+/// that keeps them: a line of code in a table cell), and a diff's `+` or
+/// `-` sign with the spaces after it. A row the line continues on starts
+/// under the line's own first word, so it reads as the same line, not as
+/// a new one with no indent. 0 for a line that starts with a word.
+fn hang(text: &str) -> usize {
+    let chars: Vec<char> = text.chars().collect();
+    let mut cells = chars.iter().take_while(|c| **c == '\u{a0}').count();
+    if cells == 0 {
+        return 0;
+    }
+    if matches!(chars.get(cells), Some('+' | '-'))
+        && matches!(chars.get(cells + 1), Some(' ' | '\u{a0}'))
+    {
+        cells += 1;
+        cells += chars[cells..]
+            .iter()
+            .take_while(|c| matches!(**c, ' ' | '\u{a0}'))
+            .count();
+    }
+    if cells >= chars.len() || cells > MAX_HANG {
+        return 0;
+    }
+    cells
 }
 
 /// A piece of the reader view.
@@ -1617,6 +1675,13 @@ const LINE_GAP_CELLS: usize = 8;
 /// that keeps a blank row over it when the rows above pushed it down.
 const PUSHED_GAP: f64 = 0.4;
 
+/// How far right of a box's left edge, in cells, a row under it may
+/// start and still be in that box's column.
+const CONTAINER_INSET: usize = 3;
+/// How far above a row, in rows, a box may end and still be the box
+/// the row is under: a run too long for its row does not move left of it.
+const CONTAINER_ROWS: f64 = 2.5;
+
 /// The most rows a media region takes in the projection.
 const MAX_MEDIA_ROWS: usize = 200;
 
@@ -2035,6 +2100,13 @@ fn project_part(
     // The pictures this part draws: a box over one of them is in its
     // pixels, or (a short text) drawn in its cells.
     let adapt = marks.adapt;
+    // The icons that read as their names in the page's flow: each keeps
+    // its icon's box, its name running on over the free cells after it.
+    let mut icon_names: std::collections::HashSet<crate::engine::NodeId> =
+        std::collections::HashSet::new();
+    // Their rows, once placed: (row, the box's columns, the name, the
+    // control it is the face of).
+    let mut icon_rows: Vec<(usize, usize, usize, String, Option<usize>)> = Vec::new();
     let pictured: std::collections::HashSet<usize> = page
         .blocks
         .iter()
@@ -2048,6 +2120,7 @@ fn project_part(
             !(adapt.on(Rule::DecorativeImages) && crate::adapt::decoration(page, m))
                 && !(adapt.on(Rule::TextOverPictures)
                     && crate::adapt::picture_of_text(media, cell.1.max(1.0)))
+                && !(adapt.on(Rule::BadgeText) && crate::adapt::icon_of_name(media, marks.graphics))
         })
         .collect();
     // Short texts over a picture: (the picture, the box), placed in its
@@ -2560,6 +2633,110 @@ fn project_part(
                     if (full as f64) < (indicator.rect.height / ch).round() {
                         shrunk.push((items.len() - 1, indicator.rect.height, i0, i1));
                     }
+                }
+            }
+            BlockKind::Media(index)
+                if adapt.on(Rule::BadgeText)
+                    && !crate::adapt::nothing_to_show(&page.media[*index])
+                    && !(adapt.on(Rule::TextOverPictures)
+                        && crate::adapt::picture_of_text(&page.media[*index], ch))
+                    && crate::adapt::icon_of_name(&page.media[*index], marks.graphics) =>
+            {
+                // An icon's name, where the icon was, on one row: as wide
+                // as the name (a word or two), so what is beside it on
+                // its row moves along a little.
+                let media = &page.media[*index];
+                let mut name = media.alt.trim().to_string();
+                // The link (or other control) the icon is in: the name is
+                // its face now, so a click on it, and its hint, are the
+                // link's, as the icon's cells were.
+                let link = source.and_then(|s| s.relations.media_controls.get(*index).copied()?);
+                let named = |name: String| Span {
+                    text: name,
+                    style: String::new(),
+                    control: link,
+                    picture: None,
+                };
+                // In the page's flow nothing moves along for it (a rail
+                // of icons down the page's side, the page's columns
+                // beside it): there it keeps to the cells free up to the
+                // next box on its rows, cut with `…`. A bar's row moves
+                // what follows along.
+                if part == Part::Flow {
+                    let next = page
+                        .blocks
+                        .iter()
+                        .filter(|b| !b.stack.covered && in_part(b).is_some())
+                        .filter(|b| {
+                            b.node != block.node
+                                && b.rect.x >= media.rect.right() - 1.0
+                                && b.rect.y < media.rect.bottom()
+                                && b.rect.bottom() > media.rect.y
+                        })
+                        .map(|b| b.rect.x)
+                        .fold(f64::INFINITY, f64::min);
+                    let icon = ((media.rect.width / cw).round() as usize).max(3);
+                    if next.is_finite() {
+                        let free = (((next - media.rect.x) / cw).floor() as usize)
+                            .saturating_sub(1)
+                            .max(icon);
+                        if cell_len(&name) > free {
+                            name = crate::clean::truncate(&name, free);
+                        }
+                    }
+                }
+                // In a bar the name is a one-row text as wide as it is,
+                // and what follows on the bar's row moves along.
+                if part != Part::Flow {
+                    let mut rect = media.rect;
+                    rect.height = ch;
+                    rect.width = rect.width.max(cell_len(&name) as f64 * cw);
+                    let mut item = text_item(
+                        media.node,
+                        rect,
+                        rect.x,
+                        rect.right(),
+                        vec![named(name)],
+                        Vec::new(),
+                    );
+                    item.one_line = true;
+                    items.push(item);
+                } else {
+                    // In the flow it keeps the icon's own box, rows and
+                    // columns, so the page around it is laid out as with the
+                    // icon drawn; the name runs on over the free cells at its
+                    // right.
+                    icon_names.insert(media.node);
+                    let (m0, m1) = snap(media.rect.x, media.rect.right());
+                    let rows = ((media.rect.height / ch).round() as usize).clamp(1, 2);
+                    let mut lines = vec![Line::default(); rows];
+                    lines[0].spans.push(named(name));
+                    items.push(Item {
+                        source: None,
+                        anchor: None,
+                        allocation: None,
+                        top: media.rect.y,
+                        bottom: media.rect.y + rows as f64 * ch,
+                        left: media.rect.x,
+                        source_x: source_snap(media.rect.x, media.rect.right()),
+                        x0: m0,
+                        x1: m1,
+                        wrap: None,
+                        code: None,
+                        lines,
+                        node: media.node,
+                        log: None,
+                        media: None,
+                        one_line: true,
+                        whole: false,
+                        shrinks: false,
+                        run: false,
+                        row: None,
+                        caption: None,
+                        editor: None,
+                        float: None,
+                        line: None,
+                    });
                 }
             }
             BlockKind::Media(index)
@@ -3762,6 +3939,30 @@ fn project_part(
             .map(|(_, it)| it.x1 + 1)
             .max()
             .unwrap_or(0);
+        // Nor left of the box it is in: the left edge of what is right
+        // above it, over its first column (a card's description over its
+        // row of counts). A row grown past the edge goes onto more rows
+        // under its card, not out into the columns of the sidebar beside
+        // it. (A bar at the top of the page has nothing above it.)
+        let floor = {
+            let (top, face) = (items[face].top, &items[face]);
+            items
+                .iter()
+                .enumerate()
+                .filter(|&(o, it)| {
+                    !row.contains(&o)
+                        && it.bottom <= top + 0.5
+                        && top - it.bottom < CONTAINER_ROWS * ch
+                        && it.x0 <= x0
+                        && x0 <= it.x0 + CONTAINER_INSET
+                        && x0 < it.x1
+                        && it.wrap.is_some()
+                        && !std::ptr::eq(it, face)
+                })
+                .map(|(_, it)| it.x0)
+                .min()
+                .map_or(floor, |left| floor.max(left))
+        };
         let shift = match packed.checked_sub(columns) {
             Some(over) if over > 0 && x0 >= floor + over => over,
             _ => 0,
@@ -4545,6 +4746,65 @@ fn project_part(
         .filter(|b| matches!(b.kind, BlockKind::ListItem { .. }))
         .map(|b| b.node)
         .collect();
+    // The tables of code (a diff's or a code view's lines, a row each):
+    // most of their text is code, whatever else each row has (its line
+    // numbers).
+    let code_tables: std::collections::HashSet<crate::engine::NodeId> = page
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockKind::Table(table) => Some((b.node, table)),
+            _ => None,
+        })
+        .filter(|(_, table)| {
+            let (mut code, mut all) = (0, 0);
+            for run in table.rows.iter().flatten().flat_map(|cell| &cell.runs) {
+                let cells = cell_len(run.text.trim());
+                all += cells;
+                if run.code {
+                    code += cells;
+                }
+            }
+            code * 2 > all
+        })
+        .map(|(node, _)| node)
+        .collect();
+    // The list items of an evenly spaced list: under the item before
+    // them at its left edge, as tall a line, and as far from it as their
+    // neighbour is from its own (a contents list, a sidebar's links). A
+    // card's lines, each a list item's too, are of several sizes, set
+    // unevenly apart.
+    let even_items: std::collections::HashSet<crate::engine::NodeId> = {
+        let items: Vec<&Block> = page
+            .blocks
+            .iter()
+            .filter(|b| matches!(b.kind, BlockKind::ListItem { .. }) && in_part(b).is_some())
+            .collect();
+        // Each item's gap from the item before it, when it is its like.
+        let gaps: Vec<Option<f64>> = (0..items.len())
+            .map(|i| {
+                let (above, item) = (items.get(i.checked_sub(1)?)?, items[i]);
+                let line = above.rect.height.min(item.rect.height);
+                let gap = item.rect.y - above.rect.bottom();
+                ((item.rect.x - above.rect.x).abs() <= 1.0
+                    && gap > 0.0
+                    && gap < SET_APART * ch
+                    && [above.rect.height, item.rect.height]
+                        .iter()
+                        .all(|h| (h - line).abs() <= 1.0 || *h >= 1.8 * line))
+                .then_some(gap)
+            })
+            .collect();
+        let same =
+            |a: Option<f64>, b: Option<f64>| a.zip(b).is_some_and(|(a, b)| (a - b).abs() <= 1.0);
+        (0..items.len())
+            .filter(|&i| {
+                same(gaps[i], i.checked_sub(1).and_then(|k| gaps[k]))
+                    || same(gaps[i], gaps.get(i + 1).copied().flatten())
+            })
+            .map(|i| items[i].node)
+            .collect()
+    };
     // Each cell holds its grapheme (a character and any zero-width marks
     // after it); an empty string is the second cell of a wide character.
     let mut grid: Vec<Vec<Option<(String, usize)>>> = Vec::new();
@@ -4753,6 +5013,16 @@ fn project_part(
                     && ranges
                         .iter()
                         .all(|&(a, b)| (a..b).all(|c| skyline[c] < sky || item_above[c]));
+                // Whether it is a line of code under the line before it:
+                // a row of a table of code, under the row before it.
+                let after_line = in_table
+                    && table_row.is_some_and(|(table, r)| {
+                        r > 0
+                            && code_tables.contains(&table)
+                            && row_rows
+                                .get(&(table, r - 1))
+                                .is_some_and(|rows| rows.1 == sky)
+                    });
                 if sky == 0 || !collapse || !edge.is_finite() {
                     return sky.max(y0);
                 }
@@ -4772,11 +5042,20 @@ fn project_part(
                     y0.clamp(sky + 1, sky + 2)
                 } else if gap >= SET_APART * ch {
                     sky + 1
-                } else if gap > -2.0 && (float.is_some() || (gap < 0.5 * ch && after_item)) {
+                } else if gap > -2.0
+                    && (float.is_some()
+                        || (after_item && (gap < 0.5 * ch || even_items.contains(&node)))
+                        || after_line)
+                {
                     // (So does a list item Chrome put on the line under
                     // the item above it: items 24 px apart, a row and a
                     // third, whose tops rounded a row apart every third
-                    // item.)
+                    // item; or further apart, but less than a blank row,
+                    // in a list set evenly: items 32 px apart had a blank
+                    // row at three places in four. And a line of code in a table under the line
+                    // before it, however tall the page makes its rows: a
+                    // diff's lines 24 px apart had a blank row after every
+                    // third.)
                     sky
                 } else if in_table && y0 < sky && gap >= PUSHED_GAP * ch {
                     // A table's row pushed down by a row above it that took
@@ -4933,6 +5212,13 @@ fn project_part(
         {
             y += 1;
         }
+        // (A table row's cells stay together where its first cell was
+        // moved down since: level with a box beside the table.)
+        if let Some(key) = table_row {
+            let top = row_tops.entry(key).or_insert(y);
+            y = y.max(*top);
+            *top = y;
+        }
         let rectangle = Region {
             row: y,
             column: x0,
@@ -4970,6 +5256,13 @@ fn project_part(
             }
             owner[row].get_or_insert((node, k, anchor + k as f64 * ch));
             let mut x = x0;
+            // (An icon's name is written once every box has its cells.)
+            if icon_names.contains(&node) {
+                if let Some(span) = line.spans.first() {
+                    icon_rows.push((row, x0, x1, line.plain(), span.control));
+                }
+                continue;
+            }
             for span in &line.spans {
                 let start = x;
                 let style = styles
@@ -5050,6 +5343,55 @@ fn project_part(
             let at = float_at[f].get_or_insert(((y, y), (c0.min(x0), c1.max(x1))));
             at.0 = (at.0.0.min(y), at.0.1.max(y + lines.len()));
             at.1 = (at.1.0.min(x0), at.1.1.max(x1));
+        }
+    }
+    // An icon's name, from its icon's first cell on over the cells no
+    // box has; a cell later, where a word ends at the icon's edge and
+    // the name still has a free cell after it.
+    for (row, x0, x1, name, control) in icon_rows {
+        let free = |at: usize, grid: &[Vec<Option<(String, usize)>>]| {
+            at < columns && grid[row][at].is_none()
+        };
+        let cells = cell_len(&name);
+        let glued = x0 > 0
+            && grid[row][x0 - 1]
+                .as_ref()
+                .is_some_and(|(g, _)| !g.trim().is_empty());
+        let mut x = if glued && (x0 + 1..=x0 + 1 + cells).all(|at| free(at, &grid)) {
+            x0 + 1
+        } else {
+            x0
+        };
+        let style = styles
+            .iter()
+            .position(|(s, c)| s.is_empty() && *c == control)
+            .unwrap_or_else(|| {
+                styles.push((String::new(), control));
+                styles.len() - 1
+            });
+        // The cell the name's last grapheme went in.
+        let mut last: Option<usize> = None;
+        for c in name.chars() {
+            let w = cell_len(&c.to_string());
+            if w == 0 {
+                // A zero-width character (a combining accent, a
+                // variation selector, a joiner) is part of the grapheme
+                // before it, in that grapheme's cell; with none written
+                // yet, it is dropped.
+                if let Some(Some((g, _))) = last.map(|at| &mut grid[row][at]) {
+                    g.push(c);
+                }
+                continue;
+            }
+            if x + w > columns || (x + w > x1 && !(x..x + w).all(|at| free(at, &grid))) {
+                break;
+            }
+            grid[row][x] = Some((c.to_string(), style));
+            for extra in 1..w {
+                grid[row][x + extra] = Some((String::new(), style));
+            }
+            last = Some(x);
+            x += w;
         }
     }
     // A tinted table row's ground fills its cells' boxes, the blank cells

@@ -717,6 +717,33 @@ fn a_shops_ratings_read_natively_beside_a_cookie_banner() {
 }
 
 #[test]
+fn a_page_keeps_its_adaptations_under_a_consent_box_in_a_corner() {
+    // corner-box.html at 100x40: a non-modal role=dialog fixed in the
+    // bottom left corner, a third of the view wide. It floats over a
+    // corner of the page, so the page keeps its adaptations: the two
+    // paragraphs Chrome set 200 px apart are a couple of rows apart, not
+    // ten (the whole page was drawn at Chrome's pixels while the box was
+    // up, as under a modal dialog).
+    let mut driver = app(
+        Box::new(engine()),
+        projection(Config::default(), "corner-box.html"),
+    )
+    .driver(100, 40);
+    wait_for(&mut driver, "The second paragraph");
+    let rows = driver.screen().plain();
+    let all = rows.join("\n");
+    let at = |words: &str| {
+        rows.iter()
+            .position(|r| r.contains(words))
+            .unwrap_or_else(|| panic!("{words}: {all}"))
+    };
+    let apart = at("The second paragraph") - at("The first paragraph");
+    assert!(apart <= 3, "{apart} rows apart: {all}");
+    // The box is still drawn, with its buttons.
+    assert!(all.contains("Accept"), "{all}");
+}
+
+#[test]
 fn a_site_with_audio_off_keeps_its_media_muted() {
     let config = Config::parse("[site.\"fixture.example\"]\naudio = false\n").unwrap();
     let engine = audio_engine();

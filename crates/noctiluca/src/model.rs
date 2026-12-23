@@ -1618,13 +1618,20 @@ impl Dom {
     }
 }
 
+/// The most characters of shown text a count's icon is named beside.
+const COUNT_CHARS: usize = 12;
+
+/// How many of an icon's ancestors may name it ([`wrapper_name`]).
+const WRAPPERS: usize = 6;
+
 /// The name an icon with none of its own takes from the element that
 /// wraps it (`<label aria-label="Menu">` round a menu's three bars, a
-/// `<span title="Verified">` round a badge): the nearest of its three
-/// closest ancestors with an `aria-label` or a `title`, when nothing up to
-/// it has words of its own and it wraps no other picture, so the name is
-/// the icon's alone. A small picture is drawn as its name where pictures
-/// are cells and it would be a smear.
+/// `<span title="Verified">` round a badge, a link round a rail's house):
+/// the nearest of its [`WRAPPERS`] closest ancestors with an `aria-label`
+/// or a `title`, when nothing up to it shows words of its own and it
+/// wraps no other picture, so the name is the icon's alone. A small
+/// picture is drawn as its name where pictures are cells and it would be
+/// a smear.
 fn wrapper_name(dom: &Dom, i: usize) -> Option<String> {
     let rect = dom.rect(i)?;
     if rect.width > crate::adapt::WORD_ICON_PX || rect.height > crate::adapt::WORD_ICON_PX {
@@ -1638,10 +1645,20 @@ fn wrapper_name(dom: &Dom, i: usize) -> Option<String> {
             )
     };
     let inside: HashSet<usize> = dom.descendants(i).into_iter().collect();
+    // Words that show: a label the page keeps for wider screens, not
+    // laid out now (`display: none`), is not beside the icon.
+    let words = |n: usize| {
+        dom.descendants(n).into_iter().any(|t| {
+            dom.kind[t] == 3
+                && dom.layout[t].is_some()
+                && !dom.concealed[t]
+                && !dom.value[t].trim().is_empty()
+        })
+    };
     let mut at = i;
-    for _ in 0..3 {
+    for _ in 0..WRAPPERS {
         let parent = usize::try_from(*dom.parent.get(at)?).ok()?;
-        if !dom.raw_text(parent).trim().is_empty()
+        if words(parent)
             || dom
                 .descendants(parent)
                 .into_iter()
@@ -2874,6 +2891,12 @@ struct Walker<'a> {
     rect: Option<Rect>,
     /// The box of the last text in [`runs`](Self::runs).
     last: Option<Rect>,
+    /// Whether that box is a text's own (not a pseudo-element's, which
+    /// may be wider than its text), and the cells its text takes.
+    last_text: (bool, usize),
+    /// Inside a table cell whose text keeps its spaces: the cell's left
+    /// edge, which its texts' places on their line are counted from.
+    kept_origin: Option<f64>,
     /// A box in the line just ended: the next text keeps a space from it.
     gap: bool,
     /// The boxes that say they hold the page's content: their blocks
@@ -3005,8 +3028,31 @@ impl Walker<'_> {
                         source.runs.push(vec![None]);
                     }
                 }
+                // In a cell whose text keeps its spaces, a text is where
+                // Chrome put it on its line: after a `+` set in the
+                // cell's padding (a box of its own, or one wider than its
+                // sign), the code starts in the column it has on a line
+                // with no sign.
+                if let Some(origin) = self.kept_origin
+                    && one_line
+                    && keeps_spaces(self.dom.style(node, 7))
+                    && (!self.last_text.0 || rect.x - last.right() >= GAP)
+                    && !run.text.is_empty()
+                    && self.runs.last().is_some_and(|r| !r.text.ends_with('\n'))
+                {
+                    let column = |x: f64| ((x - origin) / SPACE_PX).round();
+                    let room = column(rect.x) - column(last.x) - self.last_text.1 as f64;
+                    if room >= 1.0 {
+                        let room = (room as usize).min(MAX_OFFSET_SPACES);
+                        self.runs.push(Run::plain("\u{a0}".repeat(room)));
+                        if let Some(source) = &mut self.source {
+                            source.runs.push(vec![None; room]);
+                        }
+                    }
+                }
             }
             self.last = Some(rect);
+            self.last_text = (self.dom.kind[node] == 3, run.text.chars().count());
             self.rect = Some(union(self.rect, rect));
         }
         match self.runs.last_mut() {
@@ -3140,6 +3186,20 @@ impl Walker<'_> {
                 } else {
                     clean_inline(&text)
                 };
+                // Outside a block of code, text that keeps its spaces (a
+                // diff's line in a table cell) holds the ones that place
+                // its words: they are not collapsed with a paragraph's.
+                let text = if !context.pre && keeps_spaces(dom.style(i, 7)) {
+                    let line_start = self
+                        .runs
+                        .iter()
+                        .rev()
+                        .find(|r| !r.text.is_empty())
+                        .is_none_or(|r| r.text.ends_with('\n'));
+                    hold_spaces(&text, line_start, context.code)
+                } else {
+                    text
+                };
                 if text.is_empty() {
                     return;
                 }
@@ -3271,6 +3331,28 @@ impl Walker<'_> {
                 && let Some(rect) = pending_box(dom, i)
             {
                 self.pending(i, rect, context);
+            } else if laid_out
+                && dom.shows(i)
+                && !dom.concealed[i]
+                && !context.silent
+                && let Some(word) = self.counted_word(i, kind)
+            {
+                // An icon before a count, in a link named for both (`277
+                // forks in …`): the word the icon stands for, in the
+                // link's line. The count alone says nothing.
+                self.push(
+                    Run {
+                        text: format!("{word} "),
+                        bold: context.bold,
+                        italic: context.italic,
+                        code: context.code,
+                        control: context.control,
+                        twin: context.twin,
+                        ..Run::default()
+                    },
+                    dom.rect(i),
+                    i,
+                );
             } else if laid_out && dom.shows(i) && !dom.concealed[i] {
                 let index = self.page.media.len();
                 self.media(i, kind, context);
@@ -3790,7 +3872,7 @@ impl Walker<'_> {
         } else {
             alt
         };
-        let alt = if alt.is_empty() && context.control.is_none() {
+        let alt = if alt.is_empty() {
             wrapper_name(dom, i).unwrap_or_default()
         } else {
             alt
@@ -3938,6 +4020,96 @@ impl Walker<'_> {
             }
             _ => None,
         }
+    }
+
+    /// What a small drawing with no name stands for, when the link (or
+    /// other box) that wraps it shows a short text beside it and is named
+    /// for more than it shows: a count's icon, in a link that shows `277`
+    /// and is named `277 forks in a/b` (its `aria-label`, the text its
+    /// `aria-labelledby` points at, or its `title`). The one or two words
+    /// of the name right after the shown text, without a trailing `in`,
+    /// `of` and the like: `forks`, `pull requests`. `None` where the name
+    /// does not start with the shown text, or the wrapper holds another
+    /// picture.
+    fn counted_word(&self, i: usize, kind: MediaKind) -> Option<String> {
+        let dom = self.dom;
+        let rect = dom.rect(i)?;
+        if kind != MediaKind::Svg
+            || rect.width > crate::adapt::WORD_ICON_PX
+            || rect.height > crate::adapt::WORD_ICON_PX
+            || ["aria-label", "title", "alt"]
+                .iter()
+                .any(|a| dom.attr(i, a).is_some_and(|v| !v.trim().is_empty()))
+            || dom.children[i]
+                .iter()
+                .any(|&c| dom.name[c].eq_ignore_ascii_case("title"))
+        {
+            return None;
+        }
+        let picture = |n: usize| {
+            dom.is_element(n)
+                && matches!(
+                    dom.name[n].to_ascii_lowercase().as_str(),
+                    "img" | "svg" | "canvas"
+                )
+        };
+        let mut at = i;
+        for _ in 0..WRAPPERS {
+            let parent = usize::try_from(*dom.parent.get(at)?).ok()?;
+            let inside = dom.descendants(parent);
+            if inside.iter().any(|&n| n != i && picture(n)) {
+                return None;
+            }
+            let name = dom
+                .attr(parent, "aria-label")
+                .map(clean)
+                .filter(|n| !n.is_empty())
+                .or_else(|| {
+                    dom.attr(parent, "aria-labelledby")
+                        .map(|ids| self.text_of_ids(ids))
+                        .filter(|n| !n.is_empty())
+                })
+                .or_else(|| {
+                    dom.attr(parent, "title")
+                        .map(clean)
+                        .filter(|n| !n.is_empty())
+                });
+            let Some(name) = name else {
+                at = parent;
+                continue;
+            };
+            // The text the wrapper shows: short, and the name's start.
+            let shown: String = inside
+                .iter()
+                .filter(|&&t| dom.kind[t] == 3 && dom.layout[t].is_some() && !dom.concealed[t])
+                .map(|&t| dom.value[t].trim())
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+            if shown.is_empty() || shown.chars().count() > COUNT_CHARS {
+                return None;
+            }
+            let rest = name
+                .get(..shown.len())
+                .filter(|start| start.eq_ignore_ascii_case(&shown))
+                .and_then(|_| name.get(shown.len()..))?
+                .strip_prefix(' ')?;
+            let mut words: Vec<&str> = rest.split_whitespace().take(2).collect();
+            while words.last().is_some_and(|w| {
+                [
+                    "in", "on", "of", "for", "at", "by", "to", "the", "a", "an", "and",
+                ]
+                .contains(&w.to_ascii_lowercase().as_str())
+            }) {
+                words.pop();
+            }
+            let word = words.join(" ");
+            return (!word.is_empty()
+                && word.chars().any(char::is_alphabetic)
+                && word.chars().count() <= crate::adapt::ICON_NAME_CELLS)
+                .then_some(word);
+        }
+        None
     }
 
     /// The text of the elements `ids` (space-separated) names, as
@@ -4554,6 +4726,8 @@ impl Walker<'_> {
         let mut table = Table::default();
         let block = self.page.blocks.len();
         let mut cells = Vec::new();
+        // The columns whose cells keep their text's spaces (a diff's code).
+        let mut kept_columns = std::collections::HashSet::new();
         let mut stack: Vec<usize> = dom.children[i].iter().rev().copied().collect();
         while let Some(n) = stack.pop() {
             match dom.name[n].as_str() {
@@ -4584,8 +4758,41 @@ impl Walker<'_> {
                         if !(header || dom.name[cell] == "TD") || dom.layout[cell].is_none() {
                             continue;
                         }
-                        let (mut runs, mut origins) = self.inline(cell, context);
+                        // A cell whose text keeps its spaces is a line of
+                        // code (a diff's): its spaces are held, and its
+                        // first text is as far from the cell's edge as
+                        // Chrome put it, so a line with a `+` in the
+                        // cell's padding and one without stay level.
+                        let rect = dom.rect(cell).unwrap_or_default();
+                        let column = row.len();
+                        let kept = kept_text_left(dom, cell, kept_columns.contains(&column));
+                        if kept.is_some() {
+                            kept_columns.insert(column);
+                        }
+                        let outer = std::mem::replace(&mut self.kept_origin, kept.map(|_| rect.x));
+                        let (mut runs, mut origins) = if kept.is_some() {
+                            let code = Context {
+                                code: true,
+                                ..context.clone()
+                            };
+                            self.inline(cell, &code)
+                        } else {
+                            self.inline(cell, context)
+                        };
+                        self.kept_origin = outer;
                         tidy_origins(&mut runs, origins.as_mut());
+                        if let Some(x) = kept
+                            && !runs.is_empty()
+                        {
+                            let offset = (((x - rect.x) / SPACE_PX).round().max(0.0) as usize)
+                                .min(MAX_OFFSET_SPACES);
+                            if offset > 0 {
+                                runs.insert(0, Run::plain("\u{a0}".repeat(offset)));
+                                if let Some(origins) = &mut origins {
+                                    origins.insert(0, vec![None; offset]);
+                                }
+                            }
+                        }
                         if let Some(origins) = origins {
                             for (run, origins) in origins.into_iter().enumerate() {
                                 cells.push((
@@ -4602,7 +4809,7 @@ impl Walker<'_> {
                         row.push(Cell {
                             runs,
                             header,
-                            rect: dom.rect(cell).unwrap_or_default(),
+                            rect,
                             ground: cell_ground(dom, cell, i),
                         });
                     }
@@ -5526,6 +5733,90 @@ fn dom_role(dom: &Dom, i: usize) -> Option<Role> {
     }
 }
 
+/// Where the first text shown in `cell` starts, when some text of the
+/// cell keeps its spaces, or `column` is set: the cells above it in its
+/// column did (a diff's empty added line has a `+` and no code). `None`
+/// for a cell of ordinary text.
+fn kept_text_left(dom: &Dom, cell: usize, column: bool) -> Option<f64> {
+    let (mut first, mut kept, mut seen) = (None, column, 0);
+    let mut stack = vec![cell];
+    while let Some(n) = stack.pop() {
+        let pseudo = matches!(dom.name[n].as_str(), "::BEFORE" | "::AFTER");
+        if dom.kind[n] != 3 && !pseudo {
+            stack.extend(dom.children[n].iter().rev());
+            continue;
+        }
+        let Some(text) = dom.text[n].as_deref() else {
+            continue;
+        };
+        let keeps = keeps_spaces(dom.style(n, 7));
+        // (Blank text shows only where spaces are kept, on a line.)
+        let blank = text.trim().is_empty();
+        if !dom.shows(n)
+            || dom.concealed[n]
+            || text.is_empty()
+            || (blank && (pseudo || !keeps || text.contains('\n')))
+        {
+            continue;
+        }
+        let Some(rect) = dom.rect(n).filter(|r| r.width > 0.0) else {
+            continue;
+        };
+        first.get_or_insert(rect.x);
+        kept |= keeps;
+        seen += 1;
+        if kept || seen >= 64 {
+            break;
+        }
+    }
+    first.filter(|_| kept)
+}
+
+/// Whether text of this `white-space` keeps its spaces as written.
+fn keeps_spaces(white_space: &str) -> bool {
+    matches!(white_space, "pre" | "pre-wrap" | "break-spaces")
+}
+
+/// A cell of the terminal, in CSS pixels, for an offset kept as spaces.
+const SPACE_PX: f64 = 8.0;
+/// The most spaces an offset is kept as.
+const MAX_OFFSET_SPACES: usize = 16;
+
+/// `text`, which keeps its spaces, with the spaces that place its words
+/// held as no-break spaces, so nothing collapses them or wraps at them: a
+/// line's indent (`line_start`: the text starts a line) and, in `code`,
+/// a run of two or more inside a line. A single space between words stays
+/// a space, and so do the spaces a line ends with.
+fn hold_spaces(text: &str, mut line_start: bool, code: bool) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let blank = chars.iter().all(|&c| c == ' ');
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while at < chars.len() {
+        if chars[at] != ' ' {
+            line_start = chars[at] == '\n';
+            out.push(chars[at]);
+            at += 1;
+            continue;
+        }
+        let end = (at..chars.len())
+            .find(|&k| chars[k] != ' ')
+            .unwrap_or(chars.len());
+        let held = (line_start || (code && end - at >= 2))
+            && match chars.get(end) {
+                Some(&next) => next != '\n',
+                None => blank,
+            };
+        out.extend(std::iter::repeat_n(
+            if held { '\u{a0}' } else { ' ' },
+            end - at,
+        ));
+        line_start = false;
+        at = end;
+    }
+    out
+}
+
 /// Collapse whitespace across runs as a browser does: one space between
 /// words, none at the ends; line breaks of the page stay.
 fn tidy(runs: &mut Vec<Run>) {
@@ -6123,6 +6414,8 @@ fn build_parts(
         runs: Vec::new(),
         rect: None,
         last: None,
+        last_text: (false, 0),
+        kept_origin: None,
         gap: false,
         contents: Vec::new(),
         marker: None,

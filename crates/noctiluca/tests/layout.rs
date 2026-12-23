@@ -4899,6 +4899,329 @@ fn a_diffs_generated_line_numbers_and_markers_are_read() {
 }
 
 #[test]
+fn a_diffs_lines_are_on_consecutive_rows() {
+    // tests/fixtures/diff-rows.html: a diff's table, its rows 24 px
+    // apart (a row and a third). Each line of code is on the row under
+    // the line before it: rounded from Chrome's pixels, every third line
+    // had a blank row after it.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("diff-rows", columns);
+        let first = lines
+            .iter()
+            .position(|l| l.contains("fn tide"))
+            .unwrap_or_else(|| panic!("{lines:#?}"));
+        for (k, words) in [
+            "fn tide",
+            "let moon",
+            "if moon.full() {",
+            "rise(2);",
+            "moon.new()",
+            "rise(3);",
+            "glow();",
+            "} else {",
+            "fall(1);",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert!(
+                lines[first + k].contains(words),
+                "{columns} columns, line {k}: {lines:#?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_diffs_lines_keep_their_indent() {
+    // tests/fixtures/diff-rows.html and diff-table.html: a diff's code
+    // cells keep their spaces (`white-space: pre-wrap`); an added or
+    // removed line's sign is set in the cell's padding, as a box of its
+    // own or as generated content. Each line's code starts as far right
+    // of the first line's as its indent says, signed or not: collapsed
+    // like a paragraph's spaces, every line started at the left edge.
+    for (name, lines) in [
+        (
+            "diff-rows",
+            vec![
+                ("fn tide", 0),
+                ("let moon", 4),
+                ("if moon.full() {", 4),
+                ("rise(2);", 8),
+                ("if moon.full() ||", 4),
+                ("glow();", 8),
+                ("} else {", 4),
+                ("fall(1);", 8),
+            ],
+        ),
+        (
+            "diff-table",
+            vec![("fn glow", 0), ("dim();", 4), ("shine();", 4)],
+        ),
+    ] {
+        for columns in [80, 120] {
+            let rows = source_lines(name, columns);
+            let column = |words: &str| {
+                rows.iter()
+                    .find_map(|l| l.find(words).map(|at| l[..at].chars().count()))
+                    .unwrap_or_else(|| panic!("{words}: {rows:#?}"))
+            };
+            let left = column(lines[0].0);
+            for (words, indent) in &lines {
+                assert_eq!(
+                    column(words),
+                    left + indent,
+                    "{name} at {columns} columns, {words}: {rows:#?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_wrapped_line_of_code_hangs_under_its_text() {
+    // tests/fixtures/diff-rows.html: the last added line is too long for
+    // its row. The row it continues on starts under the line's own first
+    // word, past its sign and indent: at the cell's left edge it read as
+    // a new line with no sign and no indent.
+    for columns in [80, 100, 120] {
+        let rows = source_lines("diff-rows", columns);
+        let first = rows
+            .iter()
+            .position(|l| l.contains("// The spring tide"))
+            .unwrap_or_else(|| panic!("{rows:#?}"));
+        let column = |row: &str, words: &str| row[..row.find(words).unwrap()].chars().count();
+        let next = &rows[first + 1];
+        let start = next
+            .chars()
+            .position(|c| !c.is_whitespace())
+            .unwrap_or_else(|| panic!("{rows:#?}"));
+        assert!(!rows[first].contains("on the day."), "{rows:#?}");
+        assert_eq!(
+            start,
+            column(&rows[first], "// The spring tide"),
+            "{columns} columns: {rows:#?}"
+        );
+    }
+}
+
+#[test]
+fn a_rails_icons_read_as_their_names_in_cells() {
+    // tests/fixtures/guide-rail.html: a guide rail collapsed to its
+    // icons, each a link round a 24 px drawing, named by its aria-label
+    // (its label is in the page, not laid out). Three cells cannot show
+    // a house: in cells each icon reads as its name, in the icon's own
+    // box, running on over the free cells before the cards and cut there.
+    // The cards beside the rail stay where they were.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/guide-rail.json");
+    let source =
+        noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+    let lines = |columns: u16, marks: &Marks| -> Vec<String> {
+        noctiluca::__private::layout::project_source(&source, columns, (8.0, 18.0), marks)
+            .lines
+            .iter()
+            .map(Line::plain)
+            .collect()
+    };
+    for columns in [100, 120] {
+        let rows = lines(columns, &Marks::default());
+        let all = rows.join("\n");
+        let row = |words: &str| {
+            rows.iter()
+                .find(|l| l.trim_start().starts_with(words))
+                .unwrap_or_else(|| panic!("{words}: {all}"))
+        };
+        for name in ["Home", "Clips", "You"] {
+            row(name);
+        }
+        // The long name is cut before the thumbnail, a cell clear of it.
+        let long = row("Subscri");
+        assert!(long.contains("… ░"), "{all}");
+        // The first card: its title on the thumbnail's first row, beside
+        // the rail's first name, as with the icons drawn.
+        assert!(row("Home").contains("The glowing tide at night"), "{all}");
+        // A tick after a channel's name reads as its name too.
+        assert!(all.contains("Glow Studio Verified"), "{all}");
+    }
+    // With a graphics protocol the icons are drawn: no names.
+    let drawn = Marks {
+        pictures: true,
+        graphics: true,
+        ..Marks::default()
+    };
+    let all = lines(100, &drawn).join("\n");
+    assert!(!all.contains("Home") && !all.contains("Verified"), "{all}");
+    // And with the rule off, they are pictures in cells.
+    let mut off = Marks::default();
+    off.adapt = off.adapt.apply("-badge-text").unwrap();
+    assert!(!lines(100, &off).join("\n").contains("Home"));
+}
+
+#[test]
+fn an_evenly_spaced_lists_items_are_on_consecutive_rows() {
+    // tests/fixtures/contents-list.html: a contents list beside its
+    // article, its links 28 px apart (12 px between their text: more
+    // than half a row, less than a blank one). Each item is on the row
+    // under the item before it; rounded from Chrome's pixels, every
+    // other gap was a blank row. The card under the page, a list item
+    // whose lines are of several sizes set unevenly apart, keeps its
+    // rows.
+    for columns in [100, 120] {
+        let lines = source_lines("contents-list", columns);
+        let at = |words: &str| {
+            lines
+                .iter()
+                .position(|l| l.trim_start().starts_with(words))
+                .unwrap_or_else(|| panic!("{words}: {lines:#?}"))
+        };
+        let first = at("Main root");
+        for (k, words) in [
+            "Main root",
+            "Document metadata",
+            "Sectioning root",
+            "Content sectioning",
+            "Text content",
+            "Inline text semantics",
+            "Obsolete and deprecated",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(at(words), first + k, "{columns} columns: {lines:#?}");
+        }
+        // (The wrapped item takes one row or two.)
+        assert!(at("Forms") <= first + 8, "{lines:#?}");
+        assert_eq!(at("See also"), at("Forms") + 1, "{lines:#?}");
+        assert!(
+            at("Cuts the wick level.") > at("Wick trimmer") + 1,
+            "{lines:#?}"
+        );
+    }
+}
+
+#[test]
+fn a_counts_icon_reads_as_the_word_its_link_is_named_with() {
+    // tests/fixtures/count-icons.html: rows of counts, each a link round
+    // an unnamed drawing and a number, the link named for both (`12
+    // forks in …`) by an aria-label, an aria-labelledby tooltip that is
+    // not laid out, or a title. The icon reads as the word or two of the
+    // name after the number; dropped as decoration, the row was numbers
+    // that said nothing. A link whose name does not start with what it
+    // shows keeps its number alone.
+    for columns in [80, 100, 120] {
+        let lines = source_lines("count-icons", columns);
+        let all = lines.join("\n");
+        assert!(
+            all.contains("Rust • forks 12 • stars 340 • pull requests 7 • Updated 3 days ago"),
+            "{all}"
+        );
+        assert!(all.contains("| comments 58 |"), "{all}");
+        assert!(!all.contains("Share"), "{all}");
+    }
+}
+
+#[test]
+fn a_row_too_long_for_its_card_wraps_under_the_cards_edge() {
+    // tests/fixtures/count-row-card.html: a card's row of counts, which
+    // fits its card in Chrome and is longer in cells (each icon reads as
+    // a word). It goes onto a second row from the card's left edge, the
+    // column its description starts in: moved left to fit on one row, it
+    // stood out of its card, in the gutter before the sidebar.
+    for columns in [100, 120] {
+        let lines = source_lines("count-row-card", columns);
+        let all = lines.join("\n");
+        let column = |words: &str| {
+            lines
+                .iter()
+                .find_map(|l| l.find(words).map(|at| l[..at].chars().count()))
+                .unwrap_or_else(|| panic!("{words}: {all}"))
+        };
+        let card = column("Keeps a lantern");
+        assert_eq!(column("Rust •"), card, "{columns} columns: {all}");
+        assert!(all.contains("forks 16k • stars 122k"), "{all}");
+        // What does not fit starts a row at the card's edge too.
+        let rest = lines
+            .iter()
+            .find(|l| l.contains("Updated 6 minutes ago") && !l.contains("Rust"))
+            .unwrap_or_else(|| panic!("{all}"));
+        assert_eq!(
+            rest.chars().position(|c| !c.is_whitespace()),
+            Some(card),
+            "{columns} columns: {all}"
+        );
+    }
+}
+
+#[test]
+fn an_icons_name_is_its_links_face_and_keeps_its_zero_width_characters() {
+    // tests/fixtures/icon-names.html, guide-rail.html and small-icons.html:
+    // links round a small drawing alone (an inline SVG, or an image whose
+    // source is one). The name the icon reads as is the link's face: its
+    // cells carry the link's control, so a click or a hint on them is the
+    // link's, as on the icon's cells with `badge-text` off; painted with
+    // no control, a rail's links could not be clicked. And a character
+    // with no width (an accent written apart, a variation selector, a
+    // joiner) stays with the one before it: the painting stopped at it,
+    // and `Cafe\u{301} menu` read `Cafe`.
+    let projected = |name: &str, columns: u16| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("tests/snapshots/{name}.json"));
+        let source =
+            noctiluca::model::build_source(&snapshot_file(&path).unwrap(), &mut Revisions::new());
+        let projection = noctiluca::__private::layout::project_source(
+            &source,
+            columns,
+            (8.0, 18.0),
+            &Marks::default(),
+        );
+        (source, projection)
+    };
+    // Each name's cells are its link's: the control at its first and last
+    // cell is a link of that address.
+    for (fixture, name, href) in [
+        ("icon-names", "Home", "#home"),
+        ("icon-names", "Cafe\u{301} menu", "#cafe"),
+        ("guide-rail", "Clips", "#clips"),
+        ("guide-rail", "Subscri…", "#following"),
+        ("small-icons", "Account", "#account"),
+    ] {
+        let (source, projection) = projected(fixture, 100);
+        let lines: Vec<&Line> = projection
+            .pinned
+            .iter()
+            .flat_map(|p| p.lines.iter())
+            .chain(&projection.lines)
+            .collect();
+        let (line, at) = lines
+            .iter()
+            .find_map(|l| l.plain().find(name).map(|at| (*l, at)))
+            .unwrap_or_else(|| panic!("{fixture}: {name}"));
+        let first = rich::cells::cell_len(&line.plain()[..at]);
+        let last = first + rich::cells::cell_len(name) - 1;
+        for column in [first, last] {
+            let control = noctiluca::__private::layout::control_at(line, column)
+                .unwrap_or_else(|| panic!("{fixture}: no control under {name} at {column}"));
+            let control = &source.page().controls[control];
+            assert!(
+                control.href.as_deref().is_some_and(|h| h.ends_with(href)),
+                "{fixture}: {name} is {control:?}"
+            );
+        }
+    }
+    // The names with a zero-width character, whole.
+    let (_, projection) = projected("icon-names", 100);
+    let all: Vec<String> = projection.lines.iter().map(Line::plain).collect();
+    for name in [
+        "Cafe\u{301} menu",
+        "\u{2600}\u{fe0e} deck",
+        "Tea\u{200d}room",
+    ] {
+        assert!(all.iter().any(|l| l.contains(name)), "{name:?}: {all:#?}");
+    }
+}
+
+#[test]
 fn a_floated_picture_is_a_float_the_text_and_list_run_beside() {
     // tests/fixtures/float-list.html: a mascot floated right in an empty
     // paragraph, then an introduction and a list. The picture is a float

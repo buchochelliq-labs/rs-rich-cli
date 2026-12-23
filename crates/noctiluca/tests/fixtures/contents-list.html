@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Contents list</title>
+<!-- Written for Noctiluca's corpus: a reference page's contents list,
+     beside its article: links 16 px tall set 12 px apart, 28 px from one
+     to the next (a row and a half), one of them wrapped onto two lines.
+     Rounded from Chrome's pixels, every other gap was a blank row. Under the page, a card built as a list
+     item: lines of several sizes set unevenly apart, which keep their
+     rows. -->
+<style>
+  body { font: 16px/20px sans-serif; margin: 16px; }
+  #page { display: flex; }
+  #contents { width: 200px; flex: none; font: 14px/20px sans-serif; }
+  #contents ul { list-style: none; margin: 0; padding: 0; }
+  #contents li { margin: 0 0 8px; }
+  article { margin-left: 24px; width: 480px; }
+  article p { margin: 0 0 16px; }
+  ul.cards { list-style: none; padding: 0; margin: 24px 0 0; }
+  ul.cards li { border: 1px solid #ccc; padding: 8px; }
+  ul.cards .name { font-size: 18px; line-height: 24px; margin-bottom: 9px; }
+  ul.cards .about { font-size: 14px; line-height: 18px; margin-bottom: 13px; }
+  ul.cards .when { font-size: 12px; line-height: 16px; }
+</style>
+<div id="page">
+  <div id="contents">
+    <ul>
+      <li><a href="#a">Main root</a></li><li><a href="#b">Document metadata</a></li>
+      <li><a href="#c">Sectioning root</a></li><li><a href="#d">Content sectioning</a></li>
+      <li><a href="#e">Text content</a></li><li><a href="#f">Inline text semantics</a></li>
+      <li><a href="#g">Obsolete and deprecated elements of old pages</a></li>
+      <li><a href="#h">Forms</a></li><li><a href="#i">See also</a></li>
+    </ul>
+  </div>
+  <article>
+    <p>This page lists the parts of a lantern, grouped by what they do, so the one you have in mind is easy to find.</p>
+    <p>Each group has a table of its parts and what each is for.</p>
+  </article>
+</div>
+<ul class="cards">
+  <li><div class="name">Wick trimmer</div><div class="about">Cuts the wick level.</div><div class="when">Added in spring</div></li>
+</ul>
+</html>

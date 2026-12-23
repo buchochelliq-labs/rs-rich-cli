@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Icon names</title>
+<!-- Written for Noctiluca's corpus: a column of links, each round a small
+     drawing alone and named by its `aria-label`, as a rail of icons is;
+     the last is an image whose source is an SVG, named by its alt text.
+     Three of the names hold a character with no width of its own: an
+     accent written apart from its letter (`Cafe` and U+0301), a
+     variation selector after a sign (U+2600 U+FE0E), and a joiner
+     between two letters (U+200D). In cells each icon reads as its name,
+     which is the link's face: its cells are the link's, and a character
+     with no width stays with the one before it. -->
+<style>
+  body { margin: 16px; font: 14px/20px sans-serif; }
+  #rail a { display: block; width: 24px; height: 24px; margin-bottom: 12px; color: #111; }
+  #rail svg, #rail img { width: 24px; height: 24px; display: block; }
+  p { margin: 0 0 0 240px; }
+</style>
+<div id="rail">
+  <a href="#cafe" aria-label="Café menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v8H4zM16 10h4v4h-4z"/></svg></a>
+  <a href="#deck" aria-label="☀︎ deck"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg></a>
+  <a href="#tea" aria-label="Tea‍room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h10v10H5z"/></svg></a>
+  <a href="#home"><img alt="Home" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M4 11l8-7 8 7v9H4z'/%3E%3C/svg%3E"></a>
+</div>
+<p>The page beside the rail.</p>
+</html>

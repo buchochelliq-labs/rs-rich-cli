@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Guide rail</title>
+<!-- Written for Noctiluca's corpus: a video site's page as it is laid out
+     on a narrow screen. A top bar, and under it a guide rail fixed down the left side, collapsed
+     to its icons: each entry is a link round a 24 px drawing, named by
+     its `aria-label`; its label is in the page but not laid out
+     (`display: none`), kept for the rail's wide form. Beside the rail,
+     result cards: a thumbnail with a duration badge and a resolution
+     badge laid over its corners, a title, a channel with a "verified"
+     tick (a 14 px drawing with a `<title>`), and a badge on a row of its
+     own under the description. In cells an icon of three cells is a
+     smear of its ink: each reads as its name instead, cut to the cells
+     free before the cards. -->
+<style>
+  body { margin: 0; font: 14px/20px sans-serif; }
+  header { position: fixed; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center;
+           padding: 0 16px; background: #fff; }
+  #rail { position: fixed; top: 56px; left: 0; bottom: 0; width: 72px; padding-top: 12px; }
+  #rail a { display: block; width: 48px; height: 40px; margin: 0 12px 2px; box-sizing: border-box;
+            padding: 8px 12px; color: #111; }
+  #rail svg { width: 24px; height: 24px; display: block; }
+  #rail .label { display: none; }
+  main { margin-left: 96px; width: 760px; padding-top: 68px; }
+  .card { display: flex; margin-bottom: 16px; }
+  .thumb { position: relative; flex: none; width: 240px; height: 135px; }
+  .thumb img { width: 240px; height: 135px; display: block; }
+  .thumb .time, .thumb .res { position: absolute; font-size: 12px; line-height: 16px; padding: 0 4px;
+                              background: #111; color: #fff; border-radius: 3px; }
+  .thumb .time { right: 4px; bottom: 4px; }
+  .thumb .res { left: 4px; top: 4px; }
+  .text { margin-left: 16px; }
+  .text h3 { margin: 0 0 4px; font-size: 18px; line-height: 24px; }
+  .text .by { display: flex; align-items: center; gap: 4px; }
+  .text .by svg { width: 14px; height: 14px; }
+  .text p { margin: 4px 0; }
+  .badge { display: inline-block; font-size: 12px; line-height: 16px; padding: 0 4px; background: #ddd; }
+</style>
+<header><b>Tideo</b></header>
+<div id="rail">
+  <a href="#home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span class="label">Home</span></a>
+  <a href="#clips" aria-label="Clips"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 9l5 3-5 3z"/></svg><span class="label">Clips</span></a>
+  <a href="#following" aria-label="Subscriptions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v12H4zM6 5h12v2H6zM10 11l5 3-5 3z"/></svg><span class="label">Subscriptions</span></a>
+  <a href="#you" aria-label="You"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7z"/></svg><span class="label">You</span></a>
+</div>
+<main>
+  <div class="card">
+    <a class="thumb" href="#one"><img src="media/thumb-1.jpg" alt=""><span class="res">4K</span><span class="time">4:12</span></a>
+    <div class="text">
+      <h3><a href="#one">The glowing tide at night</a></h3>
+      <p>23K views • 3 weeks ago</p>
+      <p class="by"><a href="#studio">Glow Studio</a> <svg viewBox="0 0 14 14"><title>Verified</title><circle cx="7" cy="7" r="6"/></svg></p>
+      <p>A calm night on the shore, filmed in one take from the pier.</p>
+      <p><span class="badge">4K</span></p>
+    </div>
+  </div>
+  <div class="card">
+    <a class="thumb" href="#two"><img src="media/thumb-2.jpg" alt=""><span class="time">12:40</span></a>
+    <div class="text">
+      <h3><a href="#two">Waves under the pier</a></h3>
+      <p>9K views • 2 months ago</p>
+      <p class="by"><a href="#pier">Pier Films</a></p>
+      <p>Slow waves and a lantern, with no music.</p>
+      <p><span class="badge">New</span></p>
+    </div>
+  </div>
+</main>
+</html>
