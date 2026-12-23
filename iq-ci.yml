@@ -55,6 +55,8 @@ ignore:
   # Other workflows carry their own triggers (python.yml, docs.yml,
   # pr-hygiene.yml, release.yml, ...); ci.yml itself is a full run above.
   - .github/workflows/**
+  # Verlato's configuration, read by handoff-trial.yml only.
+  - verlato.json
   # The docs playground is docs.yml's (release-tests checks its lockfile).
   - playground/**
   # Used only by other workflows (docs.yml, python.yml), or by hand.
