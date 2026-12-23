@@ -199,7 +199,8 @@ jobs:
             const versionSignal = new RegExp(policy.versionPattern).test(text);
             const releaseFiles = changed.some(({ filename }) =>
               policy.releaseFiles.includes(filename) ||
-              policy.releaseFileSuffixes.some((suffix) => filename.endsWith(suffix))
+              policy.releaseFileSuffixes.some((suffix) => filename.endsWith(suffix)) ||
+              policy.releaseFilePrefixes.some((prefix) => filename.startsWith(prefix))
             );
             const triggerChecks = { versionSignal, releaseFiles };
             const needsHandoff = policy.handoffTriggers.some((trigger) => {

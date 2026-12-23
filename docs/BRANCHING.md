@@ -290,8 +290,10 @@ using those fields rather than adding another release-file, trigger, or
 handoff-field list. The policy owns:
 
 - `versionPattern`: text that marks a PR as release-related.
-- `releaseFiles` / `releaseFileSuffixes`: changed files that require a release
-  handoff even if no version appears in the title, body, or branch.
+- `releaseFiles` / `releaseFileSuffixes` / `releaseFilePrefixes`: changed
+  files that require a release handoff even if no version appears in the
+  title, body, or branch. `changelog.d/` is a prefix there: a change's
+  changelog fragment asks for a handoff, as an edit to `CHANGELOG.md` did.
 - `handoffTriggers`: the allowed trigger checks the workflow may combine.
 - `handoffCommentWaitSeconds`: the bounded wait that lets CI observe a
   just-posted current-SHA handoff comment before failing as stale.

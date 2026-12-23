@@ -42,6 +42,7 @@ def release_policy():
         "versionPattern",
         "releaseFiles",
         "releaseFileSuffixes",
+        "releaseFilePrefixes",
         "handoffTriggers",
         "handoffCommentWaitSeconds",
         "handoffRequiredText",
@@ -56,6 +57,8 @@ def release_policy():
         raise AssertionError("releaseFiles must be a non-empty list")
     if not isinstance(policy["releaseFileSuffixes"], list) or not policy["releaseFileSuffixes"]:
         raise AssertionError("releaseFileSuffixes must be a non-empty list")
+    if not isinstance(policy["releaseFilePrefixes"], list) or not policy["releaseFilePrefixes"]:
+        raise AssertionError("releaseFilePrefixes must be a non-empty list")
     if not isinstance(policy["handoffTriggers"], list) or not policy["handoffTriggers"]:
         raise AssertionError("handoffTriggers must be a non-empty list")
     if not set(policy["handoffTriggers"]).issubset(ALLOWED_HANDOFF_TRIGGERS):
@@ -64,7 +67,7 @@ def release_policy():
         raise AssertionError("handoffCommentWaitSeconds must be a non-negative integer")
     if not isinstance(policy["handoffRequiredText"], list) or not policy["handoffRequiredText"]:
         raise AssertionError("handoffRequiredText must be a non-empty list")
-    for key in ["releaseFiles", "releaseFileSuffixes", "handoffRequiredText"]:
+    for key in ["releaseFiles", "releaseFileSuffixes", "releaseFilePrefixes", "handoffRequiredText"]:
         if any(not isinstance(value, str) or not value for value in policy[key]):
             raise AssertionError(f"{key} must contain only non-empty strings")
     return policy
@@ -245,6 +248,10 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(["versionSignal", "releaseFiles"], policy["handoffTriggers"])
         self.assertIn(".claude/skills/release/SKILL.md", policy["releaseFiles"])
         self.assertIn("/Cargo.toml", policy["releaseFileSuffixes"])
+        # A change's changelog entry is a file under changelog.d/ since
+        # #1048: it asks for a handoff as an edit to CHANGELOG.md did.
+        self.assertIn("policy.releaseFilePrefixes.some", workflow)
+        self.assertIn("changelog.d/", policy["releaseFilePrefixes"])
 
     def test_workflows_use_published_checkout_major(self):
         workflow_dir = ROOT / ".github/workflows"
