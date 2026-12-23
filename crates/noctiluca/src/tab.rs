@@ -3580,7 +3580,10 @@ impl StillRecovery {
 
 /// How long after a capture of an `<img>` came out one flat colour its
 /// pixels are taken again, each time it does: then it shows nothing.
-const BLANK_AGAIN: [Duration; 2] = [Duration::from_millis(400), Duration::from_millis(1500)];
+/// Once: taken in the viewport, a picture is seldom not painted yet, and
+/// one that is flat for good (a slide out of its carousel's box) costs
+/// one capture more, not many.
+const BLANK_AGAIN: [Duration; 1] = [Duration::from_millis(600)];
 
 /// The most times a picture's pixels are taken again because its box
 /// had moved by the next reading.
@@ -4059,13 +4062,7 @@ fn run_with_source(
             && !worker.pixels
             && (worker.stills_pending || worker.still_retry_due(Instant::now()))
         {
-            // A reading is out because the page changed, or may still be
-            // moving: Chrome's pixels taken now, by the boxes of the
-            // model it replaces, could be of another layout (a picture's
-            // place holding the white of the page and a line of text).
-            // The files the page loaded are read meanwhile; the pixels
-            // are taken from the new reading.
-            worker.capture_stills_with(Instant::now(), worker.aside.out.is_none());
+            worker.capture_stills_with(Instant::now(), true);
         }
         // A picture in view that the page has not loaded: the browser is
         // shown its place. Not with a reading out (it would read the page

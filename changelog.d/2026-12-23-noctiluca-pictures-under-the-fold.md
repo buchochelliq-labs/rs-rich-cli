@@ -50,13 +50,13 @@ textured) and against a live Chrome.
   a picture it has only just loaded when it first paints it: one flat
   colour was read as a load that ended empty, and the picture's box was
   dropped for good. A flat capture of an `<img>` that has its picture is
-  taken again after 0.4 s and 1.5 s; flat three times, it shows nothing,
-  as before.
-- **No pixels from a model a reading is replacing.** While a reading was
-  out on the reader's thread (the page had changed), stills were still
-  cut by the old model's boxes. Chrome's pixels now wait for the new
-  reading (the files the page loaded are read meanwhile), and a still
-  whose box has moved by the next reading is taken again, twice at most.
+  taken again once, 0.6 s later; flat twice, it shows nothing, as
+  before.
+- **A still whose box moved is taken again.** Pixels cut by a reading's
+  boxes while the page was moving can be of the layout before or after:
+  a still whose box is somewhere else by the next reading is taken
+  again where the box is, twice at most; the picture shown stays until
+  the new one is decoded.
 
 Cost, measured on the live page (debug build, a shared 4-core machine):
 a peek 75 to 90 ms, a scrolled capture about the same; both happen only
