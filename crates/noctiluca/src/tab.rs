@@ -721,6 +721,8 @@ struct Worker<'a> {
     /// Where Chrome's scroll was last seen before a still's capture, and
     /// since when it has been there.
     scroll_seen: Option<(f64, Instant)>,
+    /// When the page was last sent a scroll of ours.
+    scrolled_at: Option<Instant>,
     /// The pictures in view with none yet, and the browser's looks at them.
     peek: Peeks,
     /// How long a turn may spend starting stills.
@@ -2333,7 +2335,7 @@ impl Worker<'_> {
                 _ => now,
             };
             self.scroll_seen = Some((m.scroll_y, since));
-            now >= since + PEEK_REST && self.peek.rest.is_none_or(|rest| now >= rest)
+            now >= since + PEEK_REST && self.scrolled_at.is_none_or(|at| now >= at + PEEK_REST)
         });
         let page = self.page.clone();
         while let Some(first) = shots.next() {
@@ -2646,6 +2648,7 @@ impl Worker<'_> {
         self.peek.rest = Some(Instant::now() + PEEK_REST);
         self.peek.steady = None;
         self.scroll_seen = None;
+        self.scrolled_at = Some(Instant::now());
         if let Ok(metrics) = self.engine.metrics(TabId(0)) {
             let read = self.page.as_ref().map_or(0.0, |p| p.height);
             if metrics.content_height > read + 1.0 {
@@ -3935,6 +3938,7 @@ fn run_with_source(
         shot_outside: None,
         readings: 0,
         scroll_seen: None,
+        scrolled_at: None,
         turn,
         pixel_scale: 1.0,
         screen_last: None,
@@ -4208,6 +4212,7 @@ mod tests {
             shot_outside: None,
             readings: 0,
             scroll_seen: None,
+            scrolled_at: None,
             // No limit with no video cast: what a turn of these tests
             // starts does not depend on the clock.
             turn: StillsTurn {
@@ -5568,6 +5573,7 @@ mod tests {
         state.lock().unwrap().scroll_y = 0.0;
         worker.capture_stills_at(now + 2 * PEEK_REST);
         assert_eq!(state.lock().unwrap().shown.len(), 1, "seen there only now");
+        worker.run_command(Command::Pictures(vec![-1])).unwrap();
         // A scroll of ours starts the rest again.
         worker.run_command(Command::Wheel(0.0)).unwrap();
         worker.capture_stills_at(now + 3 * PEEK_REST);
@@ -5576,6 +5582,9 @@ mod tests {
             1,
             "a wheel turn was just sent"
         );
+        // (Pictures waiting for a peek, looked at every rest, hold no
+        // capture back.)
+        worker.peek_pictures(now + 4 * PEEK_REST);
         worker.capture_stills_at(now + 4 * PEEK_REST);
         // Those the viewport holds, in one capture where the page is;
         // each of the others with the page scrolled to it, in the
@@ -6404,6 +6413,7 @@ mod tests {
             shot_outside: None,
             readings: 0,
             scroll_seen: None,
+            scrolled_at: None,
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -6676,6 +6686,7 @@ mod tests {
                 shot_outside: None,
                 readings: 0,
                 scroll_seen: None,
+                scrolled_at: None,
                 turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
@@ -7101,6 +7112,7 @@ mod tests {
             shot_outside: None,
             readings: 0,
             scroll_seen: None,
+            scrolled_at: None,
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -7212,6 +7224,7 @@ mod tests {
                 shot_outside: None,
                 readings: 0,
                 scroll_seen: None,
+                scrolled_at: None,
                 turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
@@ -7362,6 +7375,7 @@ mod tests {
             shot_outside: None,
             readings: 0,
             scroll_seen: None,
+            scrolled_at: None,
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -7628,6 +7642,7 @@ mod tests {
             shot_outside: None,
             readings: 0,
             scroll_seen: None,
+            scrolled_at: None,
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
