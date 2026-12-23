@@ -2744,13 +2744,25 @@ fn control_error(error: &rich_acp::Error) -> String {
 /// method Cornacai can use, the user is told how to sign in instead.
 fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
     let session = retry.session();
+    let turn = match &retry {
+        Retry::Prompt(_, turn, _) => Some(*turn),
+        Retry::Open(..) => None,
+    };
     // Not signed in: the session is idle again, and a turn waiting on it
-    // has ended, unsent.
-    let give_up = move |notice: String| {
+    // has ended, unsent: the host is told `why`.
+    let give_up = |notice: String, why: String| {
+        let (hub, proxy) = (hub.clone(), proxy.clone());
         move || {
+            let ended = turn.is_some_and(|turn| {
+                session.turn_id.get_untracked() == turn
+                    && session.turn.get_untracked() != Turn::Idle
+            });
             session.busy.set(false);
             session.turn.set(Turn::Idle);
             session.notice(notice);
+            if ended {
+                host_turn_end(&hub, &proxy, session, Ended::Failed(why));
+            }
         }
     };
     let methods = hub
@@ -2774,7 +2786,8 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
     };
     if usable.is_empty() {
         let how = how_to_sign_in(hub, &methods);
-        on_current(hub, proxy, generation, give_up(how));
+        let why = "the agent needs a sign-in, and offers none Cornacai can run".to_string();
+        on_current(hub, proxy, generation, give_up(how, why));
         return;
     }
     let (tx, rx) = std::sync::mpsc::channel();
@@ -2785,7 +2798,8 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
     }
     let Ok(Some(method)) = rx.recv() else {
         let notice = "[warning]Not signed in.[/] Ctrl+N asks again.".to_string();
-        on_current(hub, proxy, generation, give_up(notice));
+        let why = "the agent needs a sign-in, and the person did not sign in".to_string();
+        on_current(hub, proxy, generation, give_up(notice, why));
         return;
     };
     let name = markup(&clean(&method.name));
@@ -2824,7 +2838,8 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
                 let notice = format!(
                     "[error]Signing in with {name} failed:[/] `{shown}`: {why}. Ctrl+N tries again."
                 );
-                on_current(hub, proxy, generation, give_up(notice));
+                let why = "the agent needs a sign-in, and signing in failed".to_string();
+                on_current(hub, proxy, generation, give_up(notice, why));
             }
             Err(_) => {}
         }
@@ -2839,7 +2854,11 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
         Err(e) => {
             let message = markup(&control_error(&e));
             let notice = format!("[error]Signing in with {name} failed:[/] {message}");
-            on_current(hub, proxy, generation, give_up(notice));
+            let why = format!(
+                "the agent needs a sign-in, and signing in failed: {}",
+                control_error(&e)
+            );
+            on_current(hub, proxy, generation, give_up(notice, why));
         }
     }
 }
@@ -3228,6 +3247,7 @@ fn close_tab(
             // would otherwise send the next one from a tab that is gone,
             // with nowhere to show its answer.
             s.queue.update(Vec::clear);
+            s.closed.set(true);
             if let Some(id) = s.id.get_untracked() {
                 if s.turn.get_untracked() != Turn::Idle {
                     let _ = hub.cancel_turn(&id, s.turn_id.get_untracked());
@@ -4230,8 +4250,10 @@ fn end_turn(
             markup(&e.to_string())
         )),
     }
+    // The host's first prompt may still wait: the person's turn was running
+    // when the starting mode was set.
     if host_turn_end(hub, proxy, s, ended) {
-        dispatch_next(hub, proxy, s);
+        host_first(hub, proxy, s);
     }
 }
 
@@ -4322,7 +4344,10 @@ fn host_block(hub: &Hub, why: Option<(Session, String)>) {
 /// Sends the host's first prompt in `s`, the first tab, if it has not
 /// gone yet; else what was queued.
 fn host_first(hub: &Arc<Hub>, proxy: &Proxy, s: Session) {
-    let ready = s.key == HOST_TAB && !s.busy.get_untracked() && hub.current().is_some();
+    let ready = s.key == HOST_TAB
+        && !s.busy.get_untracked()
+        && !s.closed.get_untracked()
+        && hub.current().is_some();
     let first = match s.id.get_untracked() {
         Some(id) if ready => {
             let mut host = hub.host.lock().unwrap_or_else(|e| e.into_inner());
@@ -4403,6 +4428,8 @@ fn host_turn_end(hub: &Arc<Hub>, proxy: &Proxy, s: Session, ended: Ended) -> boo
         "the agent is not connected"
     } else if blocked {
         "its starting mode is not set"
+    } else if s.closed.get_untracked() {
+        "its tab was closed"
     } else if s.busy.get_untracked() {
         "the session is busy"
     } else {

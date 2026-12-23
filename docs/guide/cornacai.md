@@ -792,7 +792,7 @@ app.run()?;
 - **`on_turn_end(|turn| …)`** runs on the app's thread when a turn ends,
   in any tab. `turn.ended` is `Ended::Stopped(reason)` with the agent's
   stop reason (`end_turn`, `cancelled`, `max_tokens`, …),
-  `Ended::Failed(why)` for a prompt that failed, or
+  `Ended::Failed(why)` for a prompt that failed or whose sign-in did, or
   `Ended::AgentGone(why)` when the agent exited or was restarted during
   the turn. `turn.last_message` is the agent's last message of the turn,
   as it sent it (untrusted text: make it inert before printing it), and
@@ -800,7 +800,7 @@ app.run()?;
 - It answers with **`Next`**: `Wait` leaves the person to go on,
   `Prompt(text)` sends a follow-up to the same session, and `Quit` closes
   the app. A follow-up is not sent, and the person is told why, when the
-  agent is not connected.
+  agent is not connected. Nor is one sent to a tab the person has closed.
 
 The host cannot answer for the person. Permission prompts, write reviews,
 command prompts and sign-ins are asked as always, and a turn has not ended
