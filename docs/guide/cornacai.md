@@ -757,6 +757,23 @@ A program that already knows what it wants from an agent can use Cornacai
 as the screen for that one job: a planning tool, say, that hands an
 approved brief to a coding agent and then checks the result itself.
 
+Here the example [`plan_host`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/cornacai/examples/plan_host.rs)
+hands a plan to a scripted agent. The person reviews each edit. The agent
+says the plan is carried out; the host looks for itself, asks for the step
+that was left out, and closes the app once its own check passes.
+
+<div class="tape-player" data-cast="../../media/tapes/cornacai-host/cornacai-host.cast" data-poster="npt:0:6">
+  <img src="../media/tapes/cornacai-host/cornacai-host.gif" alt="A host program's job in Cornacai: its prompt goes by itself, an edit is reviewed and written, the host asks for the README that was left out, that edit is reviewed too, and the host closes the app">
+</div>
+
+| The person reviews | The host asks for what is missing | The host's check passes |
+|---|---|---|
+| ![The agent's edit of src/main.rs as a diff, over a conversation that starts with the host program's prompt](../media/tapes/cornacai-host/review.png) | ![The agent says the plan is carried out; under it, from the host program: I checked, README.md does not have the command](../media/tapes/cornacai-host/follow-up.png) | ![Back at the shell, the host says that README.md has the command](../media/tapes/cornacai-host/done.png) |
+
+[Tape](../tapes/cornacai-host.tape) · [Cast](../media/tapes/cornacai-host/cornacai-host.cast) · [GIF](../media/tapes/cornacai-host/cornacai-host.gif)
+
+The code of such a program, in short:
+
 ```rust
 use cornacai::{Ended, Launch, Next, Options, app};
 

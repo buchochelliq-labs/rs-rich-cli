@@ -705,6 +705,48 @@ video fps=None kitty=false repeat=None audio=false
 15: Wait { pattern: Pattern::text("merge.rs: 2 conflicts (1 with a base)"), timeout: None }
 16: Sleep(1.5s)
 17: Screenshot("conflicts")
+== cornacai-host.tape
+size 110x34
+title Some("Cornacai · a host program's job")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 14 }
+mask Mask { pattern: "\\d+\\.\\d s", replacement: "0.0 s", line: 15 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(30ms)
+13: Timeout(40s)
+16: Hide
+17: Exec("sh $REPO/docs/tapes/fixtures/cornacai/scripted.sh $REPO")
+18: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/plan_host\" bin/plan_host")
+19: Type("export HOME=$PWD XDG_CONFIG_HOME=$PWD/config XDG_STATE_HOME=$PWD/state PATH=$PWD/bin:$PATH; cd project; clear")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+22: Show
+23: Type("cat PLAN.md")
+24: Key { key: Enter, count: 1 }
+25: Sleep(800ms)
+26: Type("plan_host PLAN.md README.md 'cargo run -- Ada' --mode ask -- python3 ../agent.py")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("From the host program:"), timeout: None }
+29: Wait { pattern: Pattern::regex("Review the edit"), timeout: None }
+30: Sleep(1.5s)
+31: Screenshot("review")
+32: Type("a")
+33: Sleep(400ms)
+34: Type("y")
+35: Wait { pattern: Pattern::regex("I left out the README"), timeout: None }
+36: Sleep(1s)
+37: Screenshot("follow-up")
+38: Wait { pattern: Pattern::regex("wants to change README.md"), timeout: None }
+39: Sleep(1.5s)
+40: Type("a")
+41: Sleep(400ms)
+42: Type("y")
+43: Wait { pattern: Pattern::regex("Done: README.md has"), timeout: None }
+44: Sleep(1.5s)
+45: Screenshot("done")
 == cornacai-prompts.tape
 size 120x40
 title Some("Cornacai · one prompt for every question")

@@ -67,6 +67,8 @@
 //! follow-up prompt, or closing the app. The host cannot answer a
 //! permission prompt, a review or a sign-in: those stay the person's.
 //! With none of them set, nothing is sent until the person sends it.
+//! [`examples/plan_host.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/cornacai-v0.1.2/crates/cornacai/examples/plan_host.rs)
+//! is such a program.
 //!
 //! # What is promised
 //!
