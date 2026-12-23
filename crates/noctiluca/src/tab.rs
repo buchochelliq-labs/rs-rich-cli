@@ -714,6 +714,10 @@ struct Worker<'a> {
     /// The `<img>`s whose put-off fetch was asked for, so each is asked
     /// once ([`Engine::wake_image`]).
     woken: HashSet<NodeId>,
+    /// When Chrome's pixels were last taken outside its viewport.
+    shot_outside: Option<Instant>,
+    /// The readings finished, counted.
+    readings: u64,
     /// The pictures in view with none yet, and the browser's looks at them.
     peek: Peeks,
     /// How long a turn may spend starting stills.
@@ -759,6 +763,8 @@ struct Peeks {
     /// No peek before this: the view rests first, and two peeks are a
     /// moment apart.
     rest: Option<Instant>,
+    /// Where the browser's scroll was when a peek was last considered.
+    steady: Option<f64>,
 }
 
 /// The most times the browser is shown one picture's place: a picture
@@ -1389,6 +1395,42 @@ impl Worker<'_> {
         }
     }
 
+    /// Take Chrome's pixels again of each `<img>` whose box, in this
+    /// reading, is not where it was when they were taken from the reading
+    /// before. The page was moving: the pixels may be of the layout it
+    /// had before or after, and a box's old place may by then have held
+    /// something else (while a page loads, the white of its first paint
+    /// and a line of text). The picture shown stays until the new one is
+    /// decoded. [`RETAKES`] times a picture at most.
+    fn retake_moved(&mut self, page: &Page, now: Instant) {
+        for media in &page.media {
+            if media.kind != MediaKind::Image {
+                continue;
+            }
+            let Some(state) = self.recovery.get_mut(&key_of(media)) else {
+                continue;
+            };
+            let Some((rect, reading)) = state.shot else {
+                continue;
+            };
+            if reading + 1 != self.readings {
+                continue;
+            }
+            let place = media.painted_rect();
+            let moved = (place.x - rect.x).abs() > 1.0 || (place.y - rect.y).abs() > 1.0;
+            if moved && state.retakes < RETAKES {
+                state.retakes += 1;
+                state.shot = None;
+                state.screenshot_due = Some(now);
+                self.stills_pending = true;
+                crate::trace::event(
+                    "still_moved",
+                    serde_json::json!({"node": media.node, "again": state.retakes}),
+                );
+            }
+        }
+    }
+
     /// What a reading does once its page is built, on the tab's thread:
     /// the page dressed (Chrome's error page, live logs, pictures, media
     /// state, unless the reader's thread read it: `aside`), its document's
@@ -1418,6 +1460,8 @@ impl Worker<'_> {
         }
         let live: HashMap<_, _> = page.media.iter().map(|m| (key_of(m), m.kind)).collect();
         self.adopt_stills(&live, Instant::now());
+        self.readings += 1;
+        self.retake_moved(&page, Instant::now());
         self.recovery
             .retain(|key, state| live.get(key) == Some(&state.kind));
         self.stills.retain(|key, _| self.recovery.contains_key(key));
@@ -1972,6 +2016,7 @@ impl Worker<'_> {
                 // Where Chrome paints it, not where the projection
                 // draws it (a side column stacked under the page).
                 let scroll = self.metrics.map_or(page.scroll_y, |m| m.scroll_y);
+                state.shot = Some((media.painted_rect(), self.readings));
                 shots.push((key, state, painted_now(&page, media, scroll)));
                 continue;
             }
@@ -2075,6 +2120,14 @@ impl Worker<'_> {
         if height <= 0.0 {
             return false;
         }
+        // Only from a scroll at rest: a wheel turn is animated, and a
+        // peek in the middle of one would put the page back half way,
+        // short of where the view is. Seen in the same place twice, a
+        // rest apart, it is at rest.
+        if self.peek.steady != Some(top) {
+            self.peek.steady = Some(top);
+            return false;
+        }
         let place = |m: &Media| painted_now(&page, m, top);
         // What the browser's viewport holds, the page has seen already.
         waiting.retain(|m| {
@@ -2116,10 +2169,16 @@ impl Worker<'_> {
                 *tried = (tried.0.saturating_add(1), now);
             }
         }
+        let at = crate::trace::start();
+        let peeked = self.engine.peek(TabId(0), to);
         if crate::trace::on() {
-            crate::trace::event("peek", serde_json::json!({"from": top, "to": to}));
+            crate::trace::event(
+                "peek",
+                serde_json::json!({"from": top, "to": to, "ms": crate::trace::ms(at),
+                    "ok": peeked.is_ok()}),
+            );
         }
-        if self.engine.peek(TabId(0), to).is_err() {
+        if peeked.is_err() {
             return false;
         }
         // What loaded is captured when the page says it changed; what was
@@ -2224,6 +2283,31 @@ impl Worker<'_> {
             state.screenshot_due = Some(now);
             out.push((key, state, None));
         };
+        // Chrome's viewport, when it is known: a capture outside it
+        // resizes the page for a moment, and a page can lay itself out
+        // again for that. The next such capture would then be of boxes
+        // that have moved (a card's place, by then the white of the page
+        // and a line of text), so it waits until the page has had time
+        // to say it changed: one a turn, [`SHOT_SETTLE`] apart.
+        let view = self
+            .metrics
+            .filter(|m| m.viewport_height > 0.0)
+            .map(|m| (m.scroll_y, m.scroll_y + m.viewport_height));
+        let outside =
+            |rect: &Rect| view.is_some_and(|(top, end)| rect.y < top || rect.bottom() > end);
+        let mut settled = self.shot_outside.is_none_or(|at| now >= at + SHOT_SETTLE);
+        // Better still, no capture is outside the viewport: the page is
+        // scrolled to the boxes for the capture and put back
+        // ([`Engine::capture_shown`]), which changes no size, so the page
+        // draws there what it drew when it was read. Not while frames of
+        // the viewport are drawn (a video cast, the pixel view). The
+        // boxes of one capture then fit in the viewport with room to
+        // spare, for the bars a page keeps at its edges.
+        let scrolls = self.metrics.filter(|m| {
+            m.viewport_height > 0.0 && !self.frames.on && !self.pixels && self.theatre.is_none()
+        });
+        let band_most = scrolls.map_or(SHOT_BAND, |m| SHOT_BAND.min(0.7 * m.viewport_height));
+        let page = self.page.clone();
         while let Some(first) = shots.next() {
             if captured_any && over() {
                 self.stills_pending = true;
@@ -2240,14 +2324,42 @@ impl Worker<'_> {
             let mut group = vec![first];
             while let Some(next) = shots.peek() {
                 let union = union_of(&band, &next.2);
-                if union.height > SHOT_BAND || union.width > 4000.0 {
+                if union.height > band_most || union.width > 4000.0 {
                     break;
                 }
                 band = union;
                 group.extend(shots.next());
             }
-            let captured =
-                (group.len() > 1).then(|| self.engine.capture_model(TabId(0), band, Format::Png));
+            // Where the page is scrolled for this capture, if it is.
+            let shown = scrolls
+                .and_then(|m| scroll_to_show(&m, &band))
+                .filter(|to| {
+                    // Scrolled, a fixed or sticky layer is painted
+                    // elsewhere: over a box, or with the box in it.
+                    let stays = scrolls.is_some_and(|m| (m.scroll_y - to).abs() < 1.0);
+                    stays
+                        || page.as_ref().is_some_and(|page| {
+                            group.iter().all(|(key, _, rect)| {
+                                !under_a_layer(page, *to, key.0, rect)
+                                    && page.media.iter().find(|m| m.node == key.0).is_none_or(|m| {
+                                        on_page(&painted_now(page, m, *to)) == Some(*rect)
+                                    })
+                            })
+                        })
+                });
+            if shown.is_none() && outside(&band) {
+                if !settled {
+                    let last = self.shot_outside.unwrap_or(now);
+                    for (key, mut state, _) in group {
+                        state.screenshot_due = Some(last + SHOT_SETTLE);
+                        out.push((key, state, None));
+                    }
+                    continue;
+                }
+                settled = false;
+                self.shot_outside = Some(now);
+            }
+            let captured = (group.len() > 1).then(|| self.capture_still(band, shown));
             let banded = captured.is_some();
             // A capture Chrome refused is tried again later, for each.
             if matches!(captured, Some(Err(_))) {
@@ -2281,7 +2393,7 @@ impl Worker<'_> {
                     }
                     None => {
                         own += 1;
-                        self.screenshot_bytes(rect, &mut state, now)
+                        self.screenshot_bytes(rect, &mut state, now, shown)
                             .map(|(bytes, _)| bytes)
                     }
                 };
@@ -2291,11 +2403,33 @@ impl Worker<'_> {
         out
     }
 
+    /// Chrome's pixels of `region` for a still: with the page scrolled to
+    /// `shown` for the capture when it is given
+    /// ([`Engine::capture_shown`]), else wherever the page is, which
+    /// lays it out for a larger window when the viewport does not hold
+    /// the region. A backend that cannot take it scrolled takes it so.
+    fn capture_still(
+        &mut self,
+        region: Rect,
+        shown: Option<f64>,
+    ) -> std::io::Result<crate::engine::Frame> {
+        let Some(to) = shown else {
+            return self.engine.capture_model(TabId(0), region, Format::Png);
+        };
+        match self.engine.capture_shown(TabId(0), region, to, Format::Png) {
+            Err(error) if error.kind() == std::io::ErrorKind::Unsupported => {
+                self.engine.capture_model(TabId(0), region, Format::Png)
+            }
+            taken => taken,
+        }
+    }
+
     fn screenshot_bytes(
         &mut self,
         rect: Rect,
         state: &mut StillRecovery,
         now: Instant,
+        shown: Option<f64>,
     ) -> Option<(Vec<u8>, StillOrigin)> {
         state.screenshot_due = None;
         let region = Rect::new(
@@ -2304,7 +2438,7 @@ impl Worker<'_> {
             rect.width.min(4000.0),
             rect.height.min(4000.0),
         );
-        match self.engine.capture_model(TabId(0), region, Format::Png) {
+        match self.capture_still(region, shown) {
             Ok(frame) => Some((frame.bytes, StillOrigin::Screenshot)),
             Err(_) => {
                 state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
@@ -2458,6 +2592,9 @@ impl Worker<'_> {
         }
         // Pictures near the new view, loaded already, are captured first.
         self.stills_pending = true;
+        // And no place is shown while the scroll is on its way.
+        self.peek.rest = Some(Instant::now() + PEEK_REST);
+        self.peek.steady = None;
         if let Ok(metrics) = self.engine.metrics(TabId(0)) {
             let read = self.page.as_ref().map_or(0.0, |p| p.height);
             if metrics.content_height > read + 1.0 {
@@ -3374,6 +3511,12 @@ struct StillRecovery {
     /// The captures of it that were one flat colour and were taken
     /// again ([`BLANK_AGAIN`]).
     blanks: usize,
+    /// Where its box was when Chrome's pixels of it were last taken, and
+    /// the reading the box was from.
+    shot: Option<(Rect, u64)>,
+    /// The times its pixels were taken again because its box had moved
+    /// by the next reading ([`RETAKES`]).
+    retakes: u8,
     /// Its load ended with nothing to show ([`Media::empty`]).
     empty: bool,
     /// Where the picture shown came from ([`Media::captured`]).
@@ -3405,6 +3548,8 @@ impl StillRecovery {
             original_failures: 0,
             screenshot_failures: 0,
             blanks: 0,
+            shot: None,
+            retakes: 0,
             empty: false,
             shown: None,
         }
@@ -3420,6 +3565,16 @@ impl StillRecovery {
 /// How long after a capture of an `<img>` came out one flat colour its
 /// pixels are taken again, each time it does: then it shows nothing.
 const BLANK_AGAIN: [Duration; 2] = [Duration::from_millis(400), Duration::from_millis(1500)];
+
+/// The most times a picture's pixels are taken again because its box
+/// had moved by the next reading.
+const RETAKES: u8 = 2;
+
+/// How long after Chrome's pixels were taken outside its viewport the
+/// next such capture waits: a page that lays itself out again for the
+/// capture says it changed within this (its ping is 50 ms late), and the
+/// stills then wait for its reading.
+const SHOT_SETTLE: Duration = Duration::from_millis(150);
 
 /// How far from the view's top, in CSS pixels, a picture the browser put
 /// off is asked for: about three views.
@@ -3509,6 +3664,26 @@ fn painted_now(page: &Page, media: &Media, scroll: f64) -> Rect {
         }
         None => rect,
     }
+}
+
+/// Where the page is scrolled so its viewport holds all of `band` for a
+/// capture: where it is, when it holds it already; else with the band in
+/// the viewport's middle, as far as the document's ends allow. `None`
+/// when no scroll shows all of it (a band taller than the viewport, or
+/// past the document's end).
+fn scroll_to_show(metrics: &Metrics, band: &Rect) -> Option<f64> {
+    let (top, height) = (metrics.scroll_y, metrics.viewport_height);
+    if band.height > height {
+        return None;
+    }
+    if band.y >= top && band.bottom() <= top + height {
+        return Some(top);
+    }
+    let last = (metrics.content_height - height).max(0.0);
+    let to = (band.y + band.height / 2.0 - height / 2.0)
+        .clamp(0.0, last)
+        .round();
+    (band.y >= to && band.bottom() <= to + height).then_some(to)
 }
 
 /// The part of `rect` on the page, right of and below its origin, where
@@ -3703,6 +3878,8 @@ fn run_with_source(
         originals_pending: false,
         woken: HashSet::new(),
         peek: Peeks::default(),
+        shot_outside: None,
+        readings: 0,
         turn,
         pixel_scale: 1.0,
         screen_last: None,
@@ -3866,7 +4043,13 @@ fn run_with_source(
             && !worker.pixels
             && (worker.stills_pending || worker.still_retry_due(Instant::now()))
         {
-            worker.capture_stills();
+            // A reading is out because the page changed, or may still be
+            // moving: Chrome's pixels taken now, by the boxes of the
+            // model it replaces, could be of another layout (a picture's
+            // place holding the white of the page and a line of text).
+            // The files the page loaded are read meanwhile; the pixels
+            // are taken from the new reading.
+            worker.capture_stills_with(Instant::now(), worker.aside.out.is_none());
         }
         // A picture in view that the page has not loaded: the browser is
         // shown its place. Not with a reading out (it would read the page
@@ -3973,6 +4156,8 @@ mod tests {
             originals_pending: false,
             woken: HashSet::new(),
             peek: Peeks::default(),
+            shot_outside: None,
+            readings: 0,
             // No limit with no video cast: what a turn of these tests
             // starts does not depend on the clock.
             turn: StillsTurn {
@@ -5023,6 +5208,8 @@ mod tests {
         );
         updates.borrow_mut().clear();
         let rested = Instant::now() + PEEK_REST;
+        assert!(!worker.peek_pictures(rested), "the scroll is seen at rest");
+        let rested = rested + PEEK_REST;
         assert!(worker.peek_pictures(rested));
         // The browser was shown its place and put back: the reading
         // position is where it was, and the app heard of no scroll.
@@ -5140,6 +5327,27 @@ mod tests {
         assert!(scrolls(&state).is_empty());
     }
 
+    #[test]
+    fn no_place_is_shown_while_the_browsers_scroll_is_on_its_way() {
+        let update = |_: Update| {};
+        let (mut worker, state, _jobs, nodes) = peek_worker(&[2900.0], &update);
+        state.lock().unwrap().not_loaded.insert(nodes[0]);
+        worker.run_command(Command::Pictures(nodes)).unwrap();
+        // A wheel turn is animated: the scroll is somewhere new at each
+        // look. A peek from there would put it back half way.
+        let mut now = Instant::now();
+        for y in [100.0, 200.0, 300.0] {
+            now += PEEK_REST;
+            state.lock().unwrap().scroll_y = y;
+            assert!(!worker.peek_pictures(now), "at {y}");
+        }
+        assert!(scrolls(&state).is_empty());
+        // At rest where it was last seen: shown, and put back there.
+        now += PEEK_REST;
+        assert!(worker.peek_pictures(now));
+        assert_eq!(scrolls(&state), [2750.0, 300.0]);
+    }
+
     /// A capture that is one flat colour, as Chrome's pixels of a picture
     /// it has not painted yet.
     fn blank_capture() -> Vec<u8> {
@@ -5244,6 +5452,142 @@ mod tests {
         // The first capture and one for each of BLANK_AGAIN, no more.
         assert_eq!(state.lock().unwrap().captures.len(), 1 + BLANK_AGAIN.len());
         assert!(worker.page.as_ref().unwrap().media[0].empty);
+    }
+
+    #[test]
+    fn captures_outside_the_browsers_viewport_come_one_at_a_time() {
+        let update = |_: Update| {};
+        // One in the browser's viewport (600 tall), two under its fold,
+        // too far apart for one capture.
+        let (mut worker, state, jobs, _done) = captured_worker(&[100.0, 2000.0, 5000.0], &update);
+        worker.metrics = Some(Metrics {
+            scroll_y: 0.0,
+            content_height: 12000.0,
+            viewport_height: 600.0,
+        });
+        // A video is cast: its frames are of the viewport, so the page
+        // is not scrolled for a still.
+        worker.frames.on = true;
+        worker.turn = StillsTurn {
+            cast: None,
+            idle: None,
+        };
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        // The one in view, and the nearest under the fold: a capture
+        // there can make the page lay itself out again, so the next
+        // waits for the page to say so.
+        let taken = |state: &Arc<Mutex<crate::testing::FakeState>>| -> Vec<f64> {
+            state.lock().unwrap().captures.iter().map(|r| r.y).collect()
+        };
+        assert_eq!(taken(&state), [100.0, 2000.0]);
+        worker.capture_stills_at(now + SHOT_SETTLE - Duration::from_millis(1));
+        assert_eq!(taken(&state).len(), 2, "not before the page had its time");
+        worker.capture_stills_at(now + SHOT_SETTLE);
+        assert_eq!(taken(&state), [100.0, 2000.0, 5000.0]);
+        assert_eq!(jobs.try_iter().count(), 3);
+    }
+
+    #[test]
+    fn a_still_outside_the_browsers_viewport_is_taken_with_the_page_scrolled_to_it() {
+        let update = |_: Update| {};
+        // Two in the browser's viewport (600 tall), two under its fold.
+        let (mut worker, state, jobs, _done) =
+            captured_worker(&[100.0, 300.0, 2000.0, 5000.0], &update);
+        worker.metrics = Some(Metrics {
+            scroll_y: 0.0,
+            content_height: 12000.0,
+            viewport_height: 600.0,
+        });
+        worker.capture_stills_at(Instant::now());
+        // Those the viewport holds, in one capture where the page is;
+        // each of the others with the page scrolled to it, in the
+        // viewport's middle: no capture of what the viewport does not
+        // hold, for which the page is laid out for a larger window.
+        let shown: Vec<(f64, f64, f64)> = state
+            .lock()
+            .unwrap()
+            .shown
+            .iter()
+            .map(|(region, to)| (region.y, region.height, *to))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (100.0, 290.0, 0.0),
+                (2000.0, 90.0, 1745.0),
+                (5000.0, 90.0, 4745.0)
+            ]
+        );
+        assert_eq!(state.lock().unwrap().captures.len(), 3);
+        assert_eq!(jobs.try_iter().count(), 4);
+        // A picture taller than the viewport cannot be shown whole: it
+        // is taken as before.
+        assert_eq!(
+            scroll_to_show(
+                &worker.metrics.unwrap(),
+                &Rect::new(0.0, 2000.0, 160.0, 700.0)
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn a_still_whose_box_moved_by_the_next_reading_is_taken_again() {
+        use crate::testing::PageBuilder;
+        let update = |_: Update| {};
+        let (mut worker, state, jobs, done) = captured_worker(&[100.0], &update);
+        let mut now = Instant::now();
+        worker.capture_stills_at(now);
+        complete_recovery(&jobs, &done);
+        worker.take_decoded_at(now);
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
+        // The page was moving when its pixels were taken: by the next
+        // reading the picture's box is somewhere else, so what was taken
+        // may not be the picture. It is taken again where the box is.
+        let moved_to = |y: f64| {
+            let mut builder =
+                PageBuilder::new("https://example.test/shelf", "shelf", 400.0, 12000.0);
+            builder.image(
+                builder.body(),
+                "https://example.test/0.avif",
+                "image",
+                Rect::new(0.0, y, 160.0, 90.0),
+            );
+            state
+                .lock()
+                .unwrap()
+                .pages
+                .insert("shelf".into(), builder.snapshot());
+        };
+        for (n, y) in [160.0, 220.0].into_iter().enumerate() {
+            moved_to(y);
+            worker.read().unwrap();
+            // The picture shown stays until the new one comes.
+            assert!(worker.page.as_ref().unwrap().media[0].picture.is_some());
+            now += Duration::from_secs(1);
+            worker.capture_stills_at(now);
+            complete_recovery(&jobs, &done);
+            worker.take_decoded_at(now);
+            let captures = state.lock().unwrap().captures.clone();
+            assert_eq!(captures.len(), n + 2);
+            assert_eq!(captures[n + 1].y, y);
+        }
+        // Twice at most: a picture that moves at every reading (a
+        // carousel) is not taken for ever.
+        moved_to(280.0);
+        worker.read().unwrap();
+        worker.capture_stills_at(now + Duration::from_secs(1));
+        assert!(jobs.try_recv().is_err());
+        // And one that stays where it was taken is not taken again.
+        let (mut worker, state, jobs, done) = captured_worker(&[100.0], &update);
+        worker.capture_stills_at(now);
+        complete_recovery(&jobs, &done);
+        worker.take_decoded_at(now);
+        worker.read().unwrap();
+        worker.capture_stills_at(now + Duration::from_secs(1));
+        assert!(jobs.try_recv().is_err());
+        assert_eq!(state.lock().unwrap().captures.len(), 1);
     }
 
     #[test]
@@ -5919,6 +6263,8 @@ mod tests {
             originals_pending: false,
             woken: HashSet::new(),
             peek: Peeks::default(),
+            shot_outside: None,
+            readings: 0,
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -6188,6 +6534,8 @@ mod tests {
                 originals_pending: false,
                 woken: HashSet::new(),
                 peek: Peeks::default(),
+                shot_outside: None,
+                readings: 0,
                 turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
@@ -6610,6 +6958,8 @@ mod tests {
             originals_pending: false,
             woken: HashSet::new(),
             peek: Peeks::default(),
+            shot_outside: None,
+            readings: 0,
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -6718,6 +7068,8 @@ mod tests {
                 originals_pending: false,
                 woken: HashSet::new(),
                 peek: Peeks::default(),
+                shot_outside: None,
+                readings: 0,
                 turn: StillsTurn::default(),
                 pixel_scale: 1.0,
                 screen_last: None,
@@ -6865,6 +7217,8 @@ mod tests {
             originals_pending: false,
             woken: HashSet::new(),
             peek: Peeks::default(),
+            shot_outside: None,
+            readings: 0,
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,
@@ -7128,6 +7482,8 @@ mod tests {
             originals_pending: false,
             woken: HashSet::new(),
             peek: Peeks::default(),
+            shot_outside: None,
+            readings: 0,
             turn: StillsTurn::default(),
             pixel_scale: 1.0,
             screen_last: None,

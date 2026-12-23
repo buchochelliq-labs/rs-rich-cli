@@ -669,13 +669,20 @@ impl ChromeBackend {
     }
 
     fn capture_region(&self, region: Rect, format: Format) -> io::Result<Frame> {
+        self.capture_clip(region, format, true)
+    }
+
+    /// Pixels of `region` of the document; `beyond`: also where the
+    /// viewport does not hold it, for which the browser lays the page out
+    /// for a larger window for a moment.
+    fn capture_clip(&self, region: Rect, format: Format, beyond: bool) -> io::Result<Frame> {
         let result = self.call(
             "Page.captureScreenshot",
             json!({
                 "format": match format { Format::Png => "png", Format::Jpeg => "jpeg" },
                 "clip": {"x": region.x, "y": region.y, "width": region.width,
                          "height": region.height, "scale": 1},
-                "captureBeyondViewport": true,
+                "captureBeyondViewport": beyond,
             }),
         )?;
         let bytes = result["data"]
@@ -683,6 +690,49 @@ impl ChromeBackend {
             .and_then(base64_decode)
             .ok_or_else(|| io::Error::other("a capture that is not base64"))?;
         Ok(Frame { format, bytes })
+    }
+
+    /// [`Engine::capture_shown`]: scroll, wait for the page to paint
+    /// there (as [`Engine::peek`] does), take the viewport's own pixels of
+    /// `region`, and scroll back, whatever the capture came to.
+    fn capture_scrolled(&self, region: Rect, to: f64, format: Format) -> io::Result<Frame> {
+        let context = self.world()?;
+        let expression = format!(
+            "(async () => {{ const back = window.scrollY; \
+               if (Math.abs(back - {to}) >= 1) {{ \
+                 window.scrollTo({{top: {to}, behavior: 'instant'}}); \
+                 await new Promise(done => {{ \
+                   requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, {PEEK_AFTER}))); \
+                   setTimeout(done, {PEEK_MOST}); }}); }} \
+               return [back, window.scrollY, window.innerHeight]; }})()"
+        );
+        let scrolled = self.call(
+            "Runtime.evaluate",
+            json!({"expression": expression, "contextId": context,
+                   "awaitPromise": true, "returnByValue": true}),
+        )?;
+        let at = |n: usize| scrolled["result"]["value"][n].as_f64();
+        let (Some(back), Some(top), Some(height)) = (at(0), at(1), at(2)) else {
+            return Err(io::Error::other("the page did not say where it is"));
+        };
+        // The viewport's own pixels: no larger window, so no new layout.
+        let held = region.y >= top - 0.5 && region.bottom() <= top + height + 0.5;
+        let result = if held {
+            self.capture_clip(region, format, false)
+        } else {
+            Err(io::Error::new(
+                ErrorKind::Unsupported,
+                "the viewport does not hold the region",
+            ))
+        };
+        if (top - back).abs() >= 1.0 {
+            let _ = self.call(
+                "Runtime.evaluate",
+                json!({"expression": format!("window.scrollTo({{top: {back}, behavior: 'instant'}})"),
+                       "contextId": context}),
+            );
+        }
+        result
     }
 
     fn call(&self, method: &str, params: Value) -> io::Result<Value> {
@@ -1303,6 +1353,24 @@ impl Engine for ChromeBackend {
                     .is_some_and(|scope| self.engine.screencast_scope_is_current(scope))
             },
             || self.capture_region(region, format),
+        )
+    }
+
+    fn capture_shown(
+        &mut self,
+        _tab: TabId,
+        region: Rect,
+        to: f64,
+        format: Format,
+    ) -> io::Result<Frame> {
+        let _wait = self.waiting(PERIODIC);
+        capture_when_current(
+            || {
+                self.model_scope
+                    .as_ref()
+                    .is_some_and(|scope| self.engine.screencast_scope_is_current(scope))
+            },
+            || self.capture_scrolled(region, to, format),
         )
     }
 

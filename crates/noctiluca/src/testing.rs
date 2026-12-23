@@ -134,6 +134,10 @@ pub struct FakeState {
     pub textured: bool,
     /// The regions captured of Chrome's pixels, in order.
     pub captures: Vec<Rect>,
+    /// The regions captured with the page scrolled for the capture
+    /// ([`Engine::capture_shown`]), each with where it was scrolled to;
+    /// they are in [`captures`](Self::captures) too.
+    pub shown: Vec<(Rect, f64)>,
     /// The `<img>`s whose put-off fetch was asked for, in order.
     pub woken: Vec<i64>,
     /// Scripted capture bytes or failures, consumed before the default paint.
@@ -1131,6 +1135,17 @@ impl Engine for FakeEngine {
             )
             .map_err(io::Error::other)?;
         Ok(Frame { format, bytes })
+    }
+
+    fn capture_shown(
+        &mut self,
+        tab: TabId,
+        region: Rect,
+        to: f64,
+        format: Format,
+    ) -> io::Result<Frame> {
+        self.lock().shown.push((region, to));
+        self.capture_model(tab, region, format)
     }
 
     fn act(&mut self, _tab: TabId, action: &PageAction) -> io::Result<()> {
