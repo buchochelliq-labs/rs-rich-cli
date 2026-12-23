@@ -44,6 +44,7 @@ cornacai -- claude-agent-acp  # the agent's command after --
 cornacai --agents             # the agents Cornacai knows, and which are installed
 cornacai --sessions           # the sessions kept to reopen
 cornacai --resume ID          # reopen one (session/load)
+cornacai --prompt-file FILE   # send FILE's text as the first prompt
 cornacai --pty                # the agent's commands on a terminal
 ```
 
@@ -717,7 +718,8 @@ a minor release.
 
 Cornacai is a binary first: the library is the small part a program uses
 to run it inside its own intuiTUIve setup, or against a recorded agent:
-`cornacai::{app, Options, Launch, Handle}`. `app(Options)` returns the
+`cornacai::{app, Options, Launch, Handle}`, and `TurnEnd`, `Ended` and
+`Next` for a host program (below). `app(Options)` returns the
 intuiTUIve `App` (run it with `.run()`, or drive it) and a `Handle`.
 `Launch::command(argv)` starts an agent; `Launch::replay(transcript,
 timeout)` has rs-rich-acp's fake agent play a recorded transcript, which is
@@ -743,10 +745,67 @@ driver.settle();
 
 `Options` is built with by-value setters (`read_files`, `write_files`,
 `terminals`, `pty`, `cancel_grace`, `session_file`, `resume`,
-`sign_in_command`, `shell_command`, `shell_pane`). The rest of the crate is
+`sign_in_command`, `shell_command`, `shell_pane`, and the host's
+`first_prompt`, `start_mode` and `on_turn_end`). The rest of the crate is
 its own; the API, what it promises, and the public dependencies (intuiTUIve,
 rs-rich-acp and rs-rich-embed, whose majors are Cornacai's) are on
 [docs.rs](https://docs.rs/cornacai).
+
+### A host program
+
+A program that already knows what it wants from an agent can use Cornacai
+as the screen for that one job: a planning tool, say, that hands an
+approved brief to a coding agent and then checks the result itself.
+
+```rust
+use cornacai::{Ended, Launch, Next, Options, app};
+
+let options = Options::new(Launch::command(["claude-agent-acp"]), "/path/to/workspace")
+    .start_mode("default")
+    .first_prompt("Carry out the plan in PLAN.md.")
+    .on_turn_end(|turn| match &turn.ended {
+        Ended::Stopped(reason) if reason == "end_turn" && turn.from_host => {
+            // The host's own check of the work goes here.
+            if turn.last_message.contains("All tests pass") {
+                Next::Quit
+            } else {
+                Next::Prompt("The tests do not pass yet. Go on.".to_string())
+            }
+        }
+        _ => Next::Wait,
+    });
+let (app, _handle) = app(options);
+app.run()?;
+```
+
+- **`first_prompt(text)`** is sent once, as soon as the first session is
+  open. The conversation shows it under "From the host program:". It goes
+  as plain text: an `@` in it names no file. A sign-in first does not lose
+  it, nor does a restart (Ctrl+R) before it went; once it has gone, it is
+  never sent again. On the command line: `--prompt-file FILE`.
+- **`start_mode(id)`** puts the first session in that mode of the agent's
+  before anything of the host's goes, whatever mode the agent's own
+  settings open it in, and again when a restart reopens it. If the agent
+  does not offer the mode or refuses it, the person is told why, and
+  neither the first prompt nor a follow-up is sent; Ctrl+R tries again.
+  The person can still change the mode after.
+- **`on_turn_end(|turn| …)`** runs on the app's thread when a turn ends,
+  in any tab. `turn.ended` is `Ended::Stopped(reason)` with the agent's
+  stop reason (`end_turn`, `cancelled`, `max_tokens`, …),
+  `Ended::Failed(why)` for a prompt that failed, or
+  `Ended::AgentGone(why)` when the agent exited or was restarted during
+  the turn. `turn.last_message` is the agent's last message of the turn,
+  as it sent it (untrusted text: make it inert before printing it), and
+  `turn.from_host` says whether the prompt was the host's.
+- It answers with **`Next`**: `Wait` leaves the person to go on,
+  `Prompt(text)` sends a follow-up to the same session, and `Quit` closes
+  the app. A follow-up is not sent, and the person is told why, when the
+  agent is not connected.
+
+The host cannot answer for the person. Permission prompts, write reviews,
+command prompts and sign-ins are asked as always, and a turn has not ended
+while one is open. With none of these options set, nothing is sent until
+the person sends it.
 
 ## What is not there yet
 
