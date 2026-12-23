@@ -9,6 +9,9 @@
   "releaseFileSuffixes": [
     "/Cargo.toml"
   ],
+  "releaseFilePrefixes": [
+    "changelog.d/"
+  ],
   "handoffTriggers": [
     "versionSignal",
     "releaseFiles"
