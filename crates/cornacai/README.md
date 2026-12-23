@@ -32,6 +32,10 @@ cornacai --agent "gemini --experimental-acp"
   tab shows a cancel the agent ignores; when the agent exits every tab
   says so, and Ctrl+R restarts it, keeping every conversation and draft
   and sending nothing again.
+- **A host program can run one job in it** (the library's
+  `first_prompt`, `start_mode` and `on_turn_end`; `--prompt-file FILE`):
+  its prompt goes once the session opens, and it learns how each turn
+  ended. It cannot answer a permission prompt for you.
 - **A shell pane** (Ctrl+T), your own: nothing in it reaches the agent.
   With `--pty`, the agent's commands run on a terminal of their own too.
 - **Agents from the marketplace:** `rich plugin install` records an

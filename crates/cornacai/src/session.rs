@@ -40,6 +40,9 @@ pub(crate) enum Entry {
         text: String,
         /// The `@` mentions sent as resource links.
         mentions: Vec<String>,
+        /// Whether the host program sent it, not the person
+        /// (`Options::first_prompt`, a follow-up from `on_turn_end`).
+        host: bool,
     },
     /// The agent's answer (Markdown), growing as chunks arrive.
     Agent {
@@ -145,6 +148,9 @@ pub(crate) struct Session {
     /// after a restart: the conversation is on screen already, so what
     /// arrives is not shown again.
     pub(crate) restoring: Signal<bool>,
+    /// Whether its tab was closed: nothing more is sent from it, as there
+    /// is nowhere to show an answer.
+    pub(crate) closed: Signal<bool>,
     /// The prompt being written.
     pub prompt: Signal<String>,
     /// Terminal output by terminal id, as the agent last read it.
@@ -227,6 +233,7 @@ impl Session {
             turn_id: signal(0),
             previous: signal(None),
             restoring: signal(false),
+            closed: signal(false),
             prompt: signal(String::new()),
             terminals: signal(HashMap::new()),
             cut: signal(HashSet::new()),
@@ -310,6 +317,7 @@ impl Session {
                     self.push(Entry::User {
                         text,
                         mentions: Vec::new(),
+                        host: false,
                     });
                 }
             }
