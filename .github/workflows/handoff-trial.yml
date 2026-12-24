@@ -32,14 +32,15 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
+  actions: read   # which checks a newer run of their workflow replaced
   contents: read
   checks: read
   pull-requests: read
 
 env:
-  # verlato-core main after #64. No release has `verlato handoff` yet; when one
+  # verlato-core main after #65. No release has `verlato handoff` yet; when one
   # does, install that instead.
-  VERLATO_REV: 3716c98350e45f1e93a9823a16f7c4a810385fe4
+  VERLATO_REV: 84e0788f6ab4014d067d300c5cf6a880fdaa6ab4
 
 jobs:
   note:
