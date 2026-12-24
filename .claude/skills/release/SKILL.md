@@ -162,8 +162,10 @@ just inline threads: a bot finding written in a review body is not a thread, so
 the readiness job's unresolved-thread count does not see it. Verify each such
 finding and record its disposition on the PR.
 
-Post a release handoff note on the PR before stopping. Use the centralized
-policy in `.github/release-readiness.json`; CI requires these field labels:
+`handoff.yml` posts a release handoff note on every push (Verlato drafts it); re-run
+its `release handoff note` job once CI is done. For the release PR also post one by
+hand before stopping, as Verlato names each package's tag and not the release's. Use
+the centralized policy in `.github/release-readiness.json`; CI requires these field labels:
 `Head SHA:`, `Mergeable:`, `Merge state:`, `Review decision:`,
 `Selected publish tag`, `Publish target:`,
 `Validation summary:`, `Unresolved review threads:`, and
@@ -172,10 +174,9 @@ policy in `.github/release-readiness.json`; CI requires these field labels:
 --dry-run` on `main`, or the rehearsal before the merge).
 
 The same policy file owns the handoff triggers and
-`handoffCommentWaitSeconds`. Post the current-SHA handoff as soon as possible
-after pushing; the readiness job waits briefly for the comment to appear, but
-the wait is only a race cushion, not a substitute for a real handoff. If the
-head changes after the handoff, post a fresh handoff and wait for CI again.
+`handoffCommentWaitSeconds`: the readiness job waits that long for a note that names
+the current head, and takes the latest one that does. If the head changes after a
+handoff posted by hand, post a fresh one and wait for CI again.
 
 On Windows, do not run Cargo commands that build the same binary in parallel
 against the same `target` directory; a concurrent process can hold
