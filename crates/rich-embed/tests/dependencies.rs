@@ -81,7 +81,7 @@ fn declared(name: &str) -> String {
 /// release fails here until someone reads it and moves `REVIEWED` on.
 #[test]
 fn command_fds_takes_reviewed_patch_releases_only() {
-    const REVIEWED: &str = "0.3.3";
+    const REVIEWED: &str = "0.3.4";
     let line = declared("command-fds");
     assert!(line.contains("\"~0.3.3\""), "{line}");
     assert!(!line.contains("\"="), "an exact pin: {line}");
