@@ -69,7 +69,7 @@ ureq = { workspace = true, optional = true }
 # capability kinds a host passes) agrees with the loaders.
 rich-plugin-api.workspace = true
 # Signs the fixture marketplace with the test keys in tests/fixtures/keys.
-minisign = "0.10"
+minisign = "0.10.1"
 # The TLS server in tests/https_trust.rs: the rustls ureq already builds on
 # (ring), so the tree gains nothing.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
