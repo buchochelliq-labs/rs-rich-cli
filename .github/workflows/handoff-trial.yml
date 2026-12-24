@@ -38,9 +38,9 @@ permissions:
   pull-requests: read
 
 env:
-  # verlato-core main after #65. No release has `verlato handoff` yet; when one
+  # verlato-core main after #66. No release has `verlato handoff` yet; when one
   # does, install that instead.
-  VERLATO_REV: 84e0788f6ab4014d067d300c5cf6a880fdaa6ab4
+  VERLATO_REV: 61e40a23ab4370a9bbdf85fd088a714e741f8b2a
 
 jobs:
   note:
