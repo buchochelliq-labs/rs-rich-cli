@@ -33,7 +33,9 @@ fn generate_test_keys() {
     let dir = keys_dir();
     fs::create_dir_all(&dir).unwrap();
     for name in KEY_NAMES {
-        let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        // Ed25519, as the published index's keys are; minisign's default is another.
+        let pair = minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519)
+            .unwrap();
         let public = pair.pk.to_box().unwrap().into_string();
         let secret = pair
             .sk
