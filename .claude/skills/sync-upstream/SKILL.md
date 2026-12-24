@@ -77,7 +77,8 @@ cargo test
 - Confirm `rich-ext` still compiles and its tests pass unchanged. If it required
   edits, that signals coupling that was too tight — prefer widening a core trait
   over patching `rich-ext`.
-- Add a `CHANGELOG.md` entry: `Synced rich to <version>` plus any notable deltas.
+- Add a changelog entry as a file under `changelog.d/` (see its README):
+  `Synced rich to <version>` plus any notable deltas.
 - Update statuses in `docs/PORTING.md` if coverage changed.
 
 

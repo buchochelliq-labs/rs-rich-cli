@@ -47,7 +47,7 @@
 
 - [ ] `cargo fmt --all --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all` all pass
 - [ ] Golden fixtures regenerate byte-identically (`python scripts/capture_golden.py` leaves `git diff` clean), or the change to them is explained above
-- [ ] Docs updated where the change makes them wrong (README / AGENTS.md / docs/*.md / CHANGELOG.md)
+- [ ] Docs updated where the change makes them wrong (README / AGENTS.md / docs/*.md), and a changelog entry added as a file under `changelog.d/`, not in `CHANGELOG.md`
 - [ ] Public API changes are intentional and noted above
 - [ ] **This PR targets `main`** — or, if it is stacked on another PR's branch, that is stated above *and* the base will be retargeted to `main` before merge
 

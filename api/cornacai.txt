@@ -1,4 +1,23 @@
 pub mod cornacai
+#[non_exhaustive] pub enum cornacai::Ended
+pub cornacai::Ended::AgentGone(alloc::string::String)
+pub cornacai::Ended::Failed(alloc::string::String)
+pub cornacai::Ended::Stopped(alloc::string::String)
+impl core::clone::Clone for cornacai::Ended
+pub fn cornacai::Ended::clone(&self) -> cornacai::Ended
+impl core::cmp::Eq for cornacai::Ended
+impl core::cmp::PartialEq for cornacai::Ended
+pub fn cornacai::Ended::eq(&self, &cornacai::Ended) -> bool
+impl core::fmt::Debug for cornacai::Ended
+pub fn cornacai::Ended::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for cornacai::Ended
+impl core::marker::Freeze for cornacai::Ended
+impl core::marker::Send for cornacai::Ended
+impl core::marker::Sync for cornacai::Ended
+impl core::marker::Unpin for cornacai::Ended
+impl core::marker::UnsafeUnpin for cornacai::Ended
+impl core::panic::unwind_safe::RefUnwindSafe for cornacai::Ended
+impl core::panic::unwind_safe::UnwindSafe for cornacai::Ended
 #[non_exhaustive] pub enum cornacai::Launch
 pub cornacai::Launch::Command(alloc::vec::Vec<alloc::string::String>)
 #[non_exhaustive] pub cornacai::Launch::Replay
@@ -16,6 +35,25 @@ impl core::marker::Unpin for cornacai::Launch
 impl core::marker::UnsafeUnpin for cornacai::Launch
 impl core::panic::unwind_safe::RefUnwindSafe for cornacai::Launch
 impl core::panic::unwind_safe::UnwindSafe for cornacai::Launch
+#[non_exhaustive] pub enum cornacai::Next
+pub cornacai::Next::Prompt(alloc::string::String)
+pub cornacai::Next::Quit
+pub cornacai::Next::Wait
+impl core::clone::Clone for cornacai::Next
+pub fn cornacai::Next::clone(&self) -> cornacai::Next
+impl core::cmp::Eq for cornacai::Next
+impl core::cmp::PartialEq for cornacai::Next
+pub fn cornacai::Next::eq(&self, &cornacai::Next) -> bool
+impl core::fmt::Debug for cornacai::Next
+pub fn cornacai::Next::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for cornacai::Next
+impl core::marker::Freeze for cornacai::Next
+impl core::marker::Send for cornacai::Next
+impl core::marker::Sync for cornacai::Next
+impl core::marker::Unpin for cornacai::Next
+impl core::marker::UnsafeUnpin for cornacai::Next
+impl core::panic::unwind_safe::RefUnwindSafe for cornacai::Next
+impl core::panic::unwind_safe::UnwindSafe for cornacai::Next
 pub struct cornacai::Handle
 impl core::clone::Clone for cornacai::Handle
 pub fn cornacai::Handle::clone(&self) -> cornacai::Handle
@@ -31,8 +69,10 @@ impl core::panic::unwind_safe::UnwindSafe for cornacai::Handle
 pub struct cornacai::Options
 impl cornacai::Options
 pub fn cornacai::Options::cancel_grace(self, core::time::Duration) -> cornacai::Options
+pub fn cornacai::Options::first_prompt(self, impl core::convert::Into<alloc::string::String>) -> cornacai::Options
 pub fn cornacai::Options::keep_conversations(self, bool) -> cornacai::Options
 pub fn cornacai::Options::new(cornacai::Launch, impl core::convert::Into<std::path::PathBuf>) -> cornacai::Options
+pub fn cornacai::Options::on_turn_end(self, impl core::ops::function::FnMut(&cornacai::TurnEnd) -> cornacai::Next + core::marker::Send + 'static) -> cornacai::Options
 pub fn cornacai::Options::pty(self, bool) -> cornacai::Options
 pub fn cornacai::Options::read_files(self, bool) -> cornacai::Options
 pub fn cornacai::Options::resume(self, impl core::convert::Into<alloc::string::String>) -> cornacai::Options
@@ -40,6 +80,7 @@ pub fn cornacai::Options::session_file(self, impl core::convert::Into<std::path:
 pub fn cornacai::Options::shell_command(self, alloc::vec::Vec<alloc::string::String>) -> cornacai::Options
 pub fn cornacai::Options::shell_pane(self, impl core::ops::function::FnOnce() -> rich_embed::pane::TerminalPane + 'static) -> cornacai::Options
 pub fn cornacai::Options::sign_in_command(self, core::option::Option<alloc::vec::Vec<alloc::string::String>>) -> cornacai::Options
+pub fn cornacai::Options::start_mode(self, impl core::convert::Into<alloc::string::String>) -> cornacai::Options
 pub fn cornacai::Options::terminals(self, bool) -> cornacai::Options
 pub fn cornacai::Options::then_replay(self, rich_acp::replay::Transcript) -> cornacai::Options
 pub fn cornacai::Options::write_files(self, bool) -> cornacai::Options
@@ -52,4 +93,20 @@ impl core::marker::Unpin for cornacai::Options
 impl core::marker::UnsafeUnpin for cornacai::Options
 impl !core::panic::unwind_safe::RefUnwindSafe for cornacai::Options
 impl !core::panic::unwind_safe::UnwindSafe for cornacai::Options
+#[non_exhaustive] pub struct cornacai::TurnEnd
+pub cornacai::TurnEnd::ended: cornacai::Ended
+pub cornacai::TurnEnd::from_host: bool
+pub cornacai::TurnEnd::last_message: alloc::string::String
+pub cornacai::TurnEnd::session_id: alloc::string::String
+impl core::clone::Clone for cornacai::TurnEnd
+pub fn cornacai::TurnEnd::clone(&self) -> cornacai::TurnEnd
+impl core::fmt::Debug for cornacai::TurnEnd
+pub fn cornacai::TurnEnd::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for cornacai::TurnEnd
+impl core::marker::Send for cornacai::TurnEnd
+impl core::marker::Sync for cornacai::TurnEnd
+impl core::marker::Unpin for cornacai::TurnEnd
+impl core::marker::UnsafeUnpin for cornacai::TurnEnd
+impl core::panic::unwind_safe::RefUnwindSafe for cornacai::TurnEnd
+impl core::panic::unwind_safe::UnwindSafe for cornacai::TurnEnd
 pub fn cornacai::app(cornacai::Options) -> (intuituive::app::App, cornacai::Handle)

@@ -95,8 +95,10 @@ pub enum Rule {
     WrapActionLabels,
     /// A picture of at most three cells in front of a line's text, whose
     /// alt text needs more (a chat's badge before the author: two cells
-    /// for `moderator`), reads as that text, dimmed. Off, it is drawn as
-    /// the picture, like an emote among the words.
+    /// for `moderator`), reads as that text, dimmed. So does a small
+    /// drawing with a short name, standing alone (an icon in a rail or a
+    /// bar: [`icon_of_name`]). Off, each is drawn as the picture, like an
+    /// emote among the words.
     BadgeText,
     /// A top or bottom bar Chrome draws as one row (a cookie banner, a
     /// toolbar) stays one row: its text takes the cells it needs, pushing
@@ -471,6 +473,43 @@ pub fn picture_of_text(media: &Media, cell_height: f64) -> bool {
                 && media.rect.height <= 3.0 * cell_height))
 }
 
+/// Whether `media` is an icon that reads as its name: a small drawing
+/// (an inline SVG, or an image whose source is one; at most
+/// [`WORD_ICON_PX`] a side: four cells by two) with a short name (at most
+/// [`ICON_NAME_CELLS`]), where pictures are drawn in cells (`graphics`
+/// off). A handful of cells cannot show a house or a bell, only a smear
+/// of its ink; its name, or the name of the link that wraps it alone,
+/// says what it is. With a graphics protocol the icon is drawn. A photo
+/// (a raster image: an avatar) keeps its cells, as does a picture whose
+/// name the text beside it already says, or whose name is a sentence.
+pub fn icon_of_name(media: &Media, graphics: bool) -> bool {
+    use crate::model::MediaKind;
+    let drawing = match media.kind {
+        MediaKind::Svg => true,
+        MediaKind::Image => {
+            let src = media.src.trim_start().to_ascii_lowercase();
+            src.starts_with("data:image/svg")
+                || src
+                    .split(['?', '#'])
+                    .next()
+                    .is_some_and(|path| path.ends_with(".svg"))
+        }
+        _ => false,
+    };
+    let name = media.alt.trim();
+    !graphics
+        && drawing
+        && !name.is_empty()
+        && rich::cells::cell_len(name) <= ICON_NAME_CELLS
+        && !media.captioned
+        && media.rect.width <= WORD_ICON_PX
+        && media.rect.height <= WORD_ICON_PX
+}
+
+/// The most cells of a name an icon reads as: `Subscriptions`, not a
+/// sentence.
+pub const ICON_NAME_CELLS: usize = 14;
+
 /// How many rows a picture of `rect` takes, `cell_height` CSS pixels a
 /// row, and how many columns of its `columns`: capped, it keeps its
 /// aspect ratio, narrower.
@@ -666,6 +705,33 @@ pub fn raw_color(css: &str, background: Background) -> Option<String> {
         g.round() as u8,
         b.round() as u8
     ))
+}
+
+/// The least chroma (OKLab) a [tint] is drawn with.
+const TINT_CHROMA: f64 = 0.06;
+
+/// A tint the page paints under a cell (a diff's added or removed line)
+/// for the terminal's `background`, by the [page colours](Rule::PageColors)
+/// rule: its hue and chroma kept, its lightness (OKLab) put on the
+/// terminal's side, a dark tint on a dark terminal, a pale one on a light
+/// one, so the terminal's own text reads on it. A pale green on a white
+/// page is a dark green on black; a dark page's dark red stays dark.
+pub fn tint(rgb: [u8; 3], background: Background) -> [u8; 3] {
+    let (l, a, b) = oklab(f64::from(rgb[0]), f64::from(rgb[1]), f64::from(rgb[2]));
+    let l = match background {
+        Background::Dark => l.min(1.0 - l).clamp(0.28, 0.34),
+        Background::Light => l.max(1.0 - l).clamp(0.88, 0.94),
+    };
+    // A pale tint's little colour, at the other lightness, would be grey:
+    // its hue is given chroma enough to show.
+    let chroma = a.hypot(b);
+    let (a, b) = if chroma > 0.005 && chroma < TINT_CHROMA {
+        (a * TINT_CHROMA / chroma, b * TINT_CHROMA / chroma)
+    } else {
+        (a, b)
+    };
+    let (r, g, bb) = from_oklab(l, a, b);
+    [r, g, bb].map(|c| c.round().clamp(0.0, 255.0) as u8)
 }
 
 /// The background drawn behind the projected page with the page colours
@@ -911,5 +977,17 @@ mod tests {
             (MAX_PICTURE_ROWS, 25)
         );
         assert_eq!(picture_cells(rect, 50, 18.0, Adapt::none(), 200), (28, 50));
+    }
+
+    #[test]
+    fn a_tint_is_put_on_the_terminals_side_with_its_hue() {
+        // A light page's pale green, and a dark page's dark red.
+        let green = tint([221, 255, 221], Background::Dark);
+        assert!(
+            green[1] > green[0] && green[1] > green[2] && green[1] < 90,
+            "{green:?}"
+        );
+        let red = tint([40, 18, 20], Background::Light);
+        assert!(red[0] > red[1] && red[1] > 180, "{red:?}");
     }
 }

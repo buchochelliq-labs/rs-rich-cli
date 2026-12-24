@@ -6,6 +6,55 @@ terminal for. The phases and their tests are in
 0.0.22 to 0.0.27 releases have, what 0.1.0 and 0.1.1 add, and what comes
 next.
 
+## In 0.1.2 (in progress): faults carried from 0.1.1
+
+From [0.1.1's known limits](../../releases/0.1.1.md#known-limits), checked
+on live pages and on hand-written fixtures.
+
+| Works | Notes |
+|---|---|
+| Question-and-answer threads | The next answer and its vote column start under the last answer's comments, never on the same rows, whether the avatars drew or failed to load; each comment's avatar is beside its own comment; a code block's toolbar stays on its code. Done (`qa-thread.html`) |
+| Floated pictures | A picture floated left or right (a docs page's mascot) is a float: the text and lists after it run beside it, with no blank rows held open under it. Done (`float-list.html`) |
+| Bars' pictures | A sticky header's logo and icons are taken where the header is painted, so they are not lost once the page is scrolled; a small icon is its ink on the bar's colour, not a grey box, on the bar's row. Done (`small-icons.html`) |
+| Code hosts' diffs | Added and removed lines are on their green and red tints across the whole row, translucent ones laid over the table's ground, darkened on a dark terminal; each line is on the row under the line before it, with no blank row after every third, and keeps its indent, whether or not it has a `+` or `-`; a line too long for its row continues under its own text. Done (`diff-table.html`, `diff-rows.html`; checked on a live commit page) |
+| Card titles | Badges at the right of a card's title are on the title's row, not a row above or under it. Done (`card-badges.html`) |
+| Lists | Items Chrome sets 24 px apart are on consecutive rows, with no blank row every third item; so are an evenly spaced list's items set up to most of a row apart (a contents list's links 28 or 32 px apart); product grids and cards built of list items unchanged. Done (`list-24.html`, `contents-list.html`; seen on a live reference page) |
+| Small icons | In cells, a small drawing standing alone with a short name reads as that name, its own or the link's or label's that wraps it alone: a guide rail collapsed to its icons reads `Home`, `Shorts`, `Subscri…`, a code host's logo `Homepage`, a tick after a channel `Verified`. Nothing around it moves. Graphics protocols draw the icon. Done (`guide-rail.html`, `small-icons.html`; seen on a live video site and code host) |
+| Counts | A count's icon reads as the word its link is named with: `forks 277 • stars 768` on a repository list, `comments 173` on a byline, where the link's name starts with the number it shows; a row grown longer than its card wraps under the card's left edge, not out to the left of it. Done (`count-icons.html`, `count-row-card.html`; seen on a live repository list) |
+| Consent boxes | A non-modal box fixed in a corner at the view's bottom (a cookie box) floats over the page, which keeps its adaptations: no rows of blank between a question's text and its code while the box is up. Done (`corner-box.html`; seen on a live question page) |
+| Code toolbars | A code block's toolbar stays on the row over its code when the page's sidebar folds away and the article moves. Done (`code-toolbar.html`) |
+| Pictures under Chrome's fold | A page that gives a picture its source only near the browser's viewport (a results page's thumbnails, a shelf further down) no longer leaves grey boxes on a screen that reaches under that viewport's fold: Chrome is shown the place for a moment and put back, the picture loads, and the reading position does not move. A picture whose load fails ends as its name, one the page never gives a source as its box, each after two looks at most. Chrome's pixels of a picture are taken with the page scrolled to it, not from a larger window: a shelf the page lays out for its window keeps its columns (a thumbnail was parts of two cards and the page's white) and is not rebuilt and captured without end. Not with pictures off. Done (`lazy-shelf.html`; seen on a live video site) |
+
+### Known limits in 0.1.2 so far
+
+- **Small pictures in cells:** an icon with no name anywhere (its own,
+  or a link's or label's round it alone), or a small photo, is still a
+  partial block in its ink: too few pixels to draw it. An icon's name
+  longer than the cells free after it is cut (`Subscri…`). Kitty, iTerm2
+  and Sixel draw them.
+- **A video site, seen live this time** (no bot check): the guide rail's
+  entries read as their names; a "4K" badge under a result's description
+  is on a row of its own because the page puts it there. Not yet done: a
+  shelf's menu buttons, icon buttons named in words (`[More actions]`),
+  stand over the next card's title (drawn as their glyph wherever a box
+  is close after them, a bar's `[Settings]` became `[⚙]` too: dropped).
+- **Pictures loaded late:** a picture under Chrome's fold comes a moment
+  after its text (the view rests a third of a second first, then the
+  page fetches it). One whose placeholder is itself a picture (a blurred
+  preview), or a background picture set by a script, is not known to be
+  waiting and still loads only when the page is scrolled to it. None
+  are asked for while a video plays in view or in the pixel view; a
+  picture taken from Chrome's pixels under its fold then is still taken
+  from a larger window, and can be the wrong part of a page that
+  arranges itself by its window. The page sees these looks as scrolls
+  down and back: one that counts how far it was read counts them.
+- **A wrapped row of counts:** its last separator stands apart, and a
+  date after it takes a row of its own.
+- **Still as in 0.1.1:** a sticky ad slot over a picture's capture;
+  link and heading underlines and table captions in block cells; an
+  article's video with no poster; a video drawn pixelated on its watch
+  page.
+
 ## In 0.1.1 (Noctiluca 0.1.1): the projection overhaul
 
 From an audit of 0.1.0 on real sites. Checked on snapshots of the live

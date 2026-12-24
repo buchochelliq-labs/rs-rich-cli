@@ -234,8 +234,13 @@ impl Cells {
         };
         let bound = self.presentation.map(|policy| policy.picture(picture));
         let picture = bound.as_ref().unwrap_or(picture);
-        let lines =
-            Rc::new(picture.lines_with_metrics(console, view, cols as u16, rows as u16, cell));
+        // (A picture in a line of text keeps its one row of half blocks.)
+        let tiny = (pixels == Pixels::Cells && tiny(cols, rows))
+            .then(|| tiny_cells(picture, cols, rows, self.quadrants && rows > 1))
+            .flatten();
+        let lines = Rc::new(tiny.unwrap_or_else(|| {
+            picture.lines_with_metrics(console, view, cols as u16, rows as u16, cell)
+        }));
         let mut made = self.made.borrow_mut();
         // Old frames go; what is on screen is made again at once.
         if made.len() > 512 {
@@ -244,6 +249,139 @@ impl Cells {
         made.insert(key, lines.clone());
         lines
     }
+}
+
+/// The most cells across and rows down a [tiny](tiny) picture has.
+const TINY_COLS: usize = 6;
+const TINY_ROWS: usize = 2;
+
+/// Whether a picture of `cols` x `rows` cells is tiny: an icon or a small
+/// logo, a few pixels a side in block characters.
+pub fn tiny(cols: usize, rows: usize) -> bool {
+    cols <= TINY_COLS && rows <= TINY_ROWS
+}
+
+/// A [tiny](tiny) picture's cells, in its own colours and shape: its
+/// ground (the colour round its edge: the bar it was captured on) and its
+/// ink (what differs from it), each of the cells' pixels ink where half
+/// of what it covers is, so a stroke too thin for its cells is a partial
+/// block, not a box. Averaged as a larger picture is, an
+/// icon's thin white strokes on a bar became a grey or pale box; kept
+/// apart, they stay white marks on the bar's colour. A picture with no
+/// one ground round its edge (a photograph, an emote) is `None`: drawn as
+/// any picture is. In quadrants (two by two pixels a cell) where
+/// `quadrants`, else half blocks.
+pub fn tiny_cells(
+    picture: &Picture,
+    cols: usize,
+    rows: usize,
+    quadrants: bool,
+) -> Option<Vec<Vec<Segment>>> {
+    use rich_art::cells::{CellGlyphs, color_cells};
+    let glyphs = if quadrants {
+        CellGlyphs::Quadrants
+    } else {
+        CellGlyphs::Half
+    };
+    let (across, down) = glyphs.pixels();
+    let (width, height) = (cols.max(1) * across, rows.max(1) * down);
+    let frame = inked(picture.image(), width, height)?;
+    let rgb = |c: [u8; 3]| rich::color::Color::from_rgb(c[0], c[1], c[2]);
+    let cells = color_cells(&frame, cols, rows, glyphs)
+        .into_iter()
+        .map(|line| {
+            line.into_iter()
+                .map(|cell| {
+                    let style = rich::Style::default()
+                        .with_color(rgb(cell.fg))
+                        .with_bgcolor(rgb(cell.bg));
+                    Segment::new(cell.glyph.to_string(), Some(style))
+                })
+                .collect()
+        })
+        .collect();
+    Some(cells)
+}
+
+/// How far apart (the largest difference of a channel) two colours are
+/// to be ink and ground.
+const INK_APART: i32 = 64;
+
+/// `image` as `width` x `height` pixels of two kinds: ground, and ink
+/// where at least half of the pixels a pixel covers is ink (their
+/// mean), or as much as any pixel has when none has half; `None` when its
+/// edge is not one ground, or it has no ink. Transparent pixels are
+/// over black, as the cells take them.
+fn inked(image: &rich_art::Raster, width: usize, height: usize) -> Option<rich_art::Raster> {
+    let (sw, sh) = image.dimensions();
+    let (sw, sh) = (sw as usize, sh as usize);
+    if sw < 2 || sh < 2 {
+        return None;
+    }
+    let rgba = image.rgba();
+    let pixel = |x: usize, y: usize| -> [i32; 3] {
+        let at = (y * sw + x) * 4;
+        let alpha = i32::from(rgba[at + 3]);
+        [0, 1, 2].map(|c| i32::from(rgba[at + c]) * alpha / 255)
+    };
+    let apart = |a: [i32; 3], b: [i32; 3]| (0..3).map(|c| (a[c] - b[c]).abs()).max().unwrap_or(0);
+    // The ground: the commonest colour round the edge, if most of it is.
+    let edge: Vec<[i32; 3]> = (0..sw)
+        .flat_map(|x| [pixel(x, 0), pixel(x, sh - 1)])
+        .chain((1..sh - 1).flat_map(|y| [pixel(0, y), pixel(sw - 1, y)]))
+        .collect();
+    let near = |c: [i32; 3]| {
+        edge.iter()
+            .filter(|&&e| apart(e, c) < INK_APART / 2)
+            .count()
+    };
+    let ground = *edge.iter().max_by_key(|&&c| near(c))?;
+    if near(ground) * 10 < edge.len() * 7 {
+        return None;
+    }
+    // Each pixel's ink: its mean colour, and the share of what it covers.
+    let mut inks = Vec::with_capacity(width * height);
+    for y in 0..height {
+        let (y0, y1) = (
+            y * sh / height,
+            ((y + 1) * sh / height).max(y * sh / height + 1),
+        );
+        for x in 0..width {
+            let (x0, x1) = (
+                x * sw / width,
+                ((x + 1) * sw / width).max(x * sw / width + 1),
+            );
+            let (mut ink, mut count) = ([0i32; 3], 0usize);
+            for sy in y0..y1.min(sh) {
+                for sx in x0..x1.min(sw) {
+                    let p = pixel(sx, sy);
+                    if apart(p, ground) >= INK_APART {
+                        count += 1;
+                        for c in 0..3 {
+                            ink[c] += p[c];
+                        }
+                    }
+                }
+            }
+            let all = ((y1.min(sh) - y0) * (x1.min(sw) - x0)).max(1);
+            let color = ink.map(|c| c / count.max(1) as i32);
+            inks.push((color, count as f64 / all as f64));
+        }
+    }
+    // Ink where half of a pixel is, or where the most is when none is
+    // half ink: a mark thinner than every pixel still shows.
+    let most = inks.iter().map(|&(_, share)| share).fold(0.0, f64::max);
+    if most == 0.0 {
+        return None;
+    }
+    let at = most.min(0.5);
+    let mut out = Vec::with_capacity(width * height * 4);
+    for (color, share) in inks {
+        let color = if share >= at { color } else { ground };
+        out.extend(color.map(|c| c.clamp(0, 255) as u8));
+        out.push(255);
+    }
+    rich_art::Raster::from_rgba(width as u32, height as u32, out)
 }
 
 /// Row `row` of the projection drawn: `line` (the row's text as segments,
@@ -1330,5 +1468,37 @@ mod tests {
             Some((picture.clone(), Pixels::Cells))
         });
         assert!(out.iter().any(|s| s.text.contains('░')));
+    }
+
+    #[test]
+    fn a_tiny_icon_keeps_its_ink_not_the_mean() {
+        // Three white bars 3 px high on a blue bar, 20 px square, in two
+        // cells of half blocks: averaged, two pale boxes; as marks, white
+        // on the bar's blue.
+        let image = rich_art::Raster::from_fn(20, 20, |_, y| {
+            if matches!(y, 3..=5 | 9..=11 | 15..=17) {
+                [255, 255, 255, 255]
+            } else {
+                [28, 95, 191, 255]
+            }
+        });
+        let picture = Picture::new(image);
+        assert!(tiny(2, 1) && !tiny(7, 1) && !tiny(2, 3));
+        let lines = tiny_cells(&picture, 2, 1, false).unwrap();
+        let rgb = |c: Option<&rich::color::Color>| {
+            c.and_then(rich::color::Color::get_truecolor)
+                .map(|t| [t.red, t.green, t.blue])
+        };
+        let cells: Vec<_> = lines[0]
+            .iter()
+            .filter_map(|s| s.style.as_ref())
+            .map(|style| (rgb(style.color()), rgb(style.bgcolor())))
+            .collect();
+        assert_eq!(cells.len(), 2);
+        assert!(
+            cells.iter().any(|(fg, _)| *fg == Some([255; 3]))
+                && cells.iter().all(|(_, bg)| *bg == Some([28, 95, 191])),
+            "{cells:?}"
+        );
     }
 }

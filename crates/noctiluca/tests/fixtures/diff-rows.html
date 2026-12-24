@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Tide change, files - Fixture Code Host</title>
+<!-- Written for Noctiluca's corpus: a code host's diff as its review pages
+     lay one out: a table of rows 24 px tall, a row for each line of code;
+     the code cell's text keeps its spaces (`white-space: pre-wrap`), its
+     indent a text node of spaces before the coloured spans; an added or
+     removed line's `+` or `-` is a box of its own in the cell's padding,
+     left of the code. Rows 24 px apart round to a blank row after every
+     third line, and an indent collapsed like a paragraph's spaces leaves
+     every line at the left edge. The last line is too long for its row:
+     it wraps, and the row it continues on should hang under its text. -->
+<style>
+  body { font: 14px/20px sans-serif; margin: 24px; }
+  table.diff { border-collapse: collapse; table-layout: fixed; width: 680px;
+               font: 12px/24px monospace; }
+  td { padding: 0; height: 24px; vertical-align: top; }
+  td.num { width: 48px; text-align: right; padding-right: 8px; color: #777; }
+  td.code { position: relative; padding-left: 24px; }
+  td.code .mark { position: absolute; left: 8px; }
+  td.code .text { white-space: pre-wrap; }
+  .add { background: #dfd; } .del { background: #fdd; }
+  .k { color: #a11; } .f { color: #617; }
+</style>
+<h1>tide.rs</h1>
+<table class="diff">
+  <tr><td class="num">3</td><td class="num">3</td><td class="code"><code><div class="text"><span class="k">fn</span> <span class="f">tide</span>(hour: u32) {</div></code></td></tr>
+  <tr><td class="num">4</td><td class="num">4</td><td class="code"><code><div class="text">    <span class="k">let</span> moon = phase(hour);</div></code></td></tr>
+  <tr><td class="num del">5</td><td class="num del"></td><td class="code del"><code><span class="mark">-</span><div class="text">    <span class="k">if</span> moon.full() {</div></code></td></tr>
+  <tr><td class="num del">6</td><td class="num del"></td><td class="code del"><code><span class="mark">-</span><div class="text">        <span class="f">rise</span>(2);</div></code></td></tr>
+  <tr><td class="num add"></td><td class="num add">5</td><td class="code add"><code><span class="mark">+</span><div class="text">    <span class="k">if</span> moon.full() || moon.new() {</div></code></td></tr>
+  <tr><td class="num add"></td><td class="num add">6</td><td class="code add"><code><span class="mark">+</span><div class="text">        <span class="f">rise</span>(3);</div></code></td></tr>
+  <tr><td class="num add"></td><td class="num add">7</td><td class="code add"><code><span class="mark">+</span><div class="text">        <span class="f">glow</span>();</div></code></td></tr>
+  <tr><td class="num">7</td><td class="num">8</td><td class="code"><code><div class="text">    } <span class="k">else</span> {</div></code></td></tr>
+  <tr><td class="num">8</td><td class="num">9</td><td class="code"><code><div class="text">        <span class="f">fall</span>(1);</div></code></td></tr>
+  <tr><td class="num">9</td><td class="num">10</td><td class="code"><code><div class="text">    }</div></code></td></tr>
+  <tr><td class="num">10</td><td class="num">11</td><td class="code"><code><div class="text">}</div></code></td></tr>
+  <tr><td class="num add"></td><td class="num add">12</td><td class="code add"><code><span class="mark">+</span><div class="text">    <span class="k">// The spring tide comes a day or two after the full moon and after the new moon, never on the day.</span></div></code></td></tr>
+</table>
+<p>Twelve lines of one file.</p>
+</html>

@@ -95,3 +95,35 @@ fn a_relative_state_directory_is_not_used() {
     assert!(!dir.join("state").exists());
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// `--prompt-file` is read before anything starts: a file that is not
+/// there, or holds nothing, fails with exit code 1 and says which file; a
+/// missing value is a usage error.
+#[test]
+fn a_prompt_file_that_cannot_be_used_fails_before_anything_starts() {
+    let dir = scratch("prompt-file");
+    let run = |file: &std::path::Path| {
+        cornacai()
+            .args(["--cwd", &dir.display().to_string(), "--prompt-file"])
+            .arg(file)
+            .args(["--", "true"])
+            .env("XDG_CONFIG_HOME", &dir)
+            .env("XDG_STATE_HOME", &dir)
+            .output()
+            .unwrap()
+    };
+    let missing = run(&dir.join("missing.md"));
+    assert_eq!(missing.status.code(), Some(1));
+    let said = String::from_utf8_lossy(&missing.stderr).to_string();
+    assert!(said.contains("--prompt-file"), "{said}");
+    assert!(said.contains("missing.md"), "{said}");
+    let empty = dir.join("empty.md");
+    std::fs::write(&empty, " \n").unwrap();
+    let nothing = run(&empty);
+    assert_eq!(nothing.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&nothing.stderr).contains("the file is empty"));
+    let usage = cornacai().arg("--prompt-file").output().unwrap();
+    assert_eq!(usage.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&usage.stderr).contains("--prompt-file needs a value"));
+    std::fs::remove_dir_all(&dir).ok();
+}

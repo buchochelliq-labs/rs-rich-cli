@@ -356,6 +356,26 @@ pub trait Engine: Send + sealed::Sealed {
     fn capture_model(&mut self, tab: TabId, region: Rect, format: Format) -> io::Result<Frame> {
         self.capture(tab, region, format)
     }
+    /// [`capture_model`](Self::capture_model) with the page scrolled `to`
+    /// CSS pixels down for the capture, where its viewport holds all of
+    /// `region`, and put back after it. A capture of what the viewport
+    /// does not hold has the browser lay the page out for a larger window
+    /// for a moment, and a page that follows its window's size then draws
+    /// something else there (a shelf with other columns: a picture's
+    /// place holds parts of two cards) and may build its elements anew. A
+    /// scroll changes no size. `to` where the page is scrolled already
+    /// scrolls nothing. Backends that cannot scroll capture as
+    /// [`capture_model`](Self::capture_model) does.
+    #[doc(hidden)]
+    fn capture_shown(
+        &mut self,
+        tab: TabId,
+        region: Rect,
+        _to: f64,
+        format: Format,
+    ) -> io::Result<Frame> {
+        self.capture_model(tab, region, format)
+    }
 
     #[doc(hidden)]
     fn act(&mut self, tab: TabId, action: &PageAction) -> io::Result<()>;
@@ -477,6 +497,22 @@ pub trait Engine: Send + sealed::Sealed {
     #[doc(hidden)]
     fn wake_image(&mut self, _tab: TabId, _node: NodeId) -> io::Result<()> {
         Ok(())
+    }
+    /// Show the page the part of itself that starts `y` CSS pixels down,
+    /// for a moment, then put its scroll back where it was: a page that
+    /// gives a picture its source only once the picture is near the
+    /// browser's viewport (an IntersectionObserver's lazy loading) then
+    /// loads the pictures there, as a scroll down and back up would have
+    /// it. The view shows the page further down than the browser's
+    /// viewport reaches, so a picture in view may never have been near
+    /// it. The scroll position after is the one before: the caller's
+    /// model of where the browser is stays right. Backends that cannot
+    /// scroll leave the page alone.
+    #[doc(hidden)]
+    fn peek(&mut self, tab: TabId, y: f64) -> io::Result<()> {
+        let back = self.metrics(tab)?.scroll_y;
+        self.act(tab, &PageAction::ScrollTo(y))?;
+        self.act(tab, &PageAction::ScrollTo(back))
     }
     /// Where `query` is in the page's text as the browser laid it out:
     /// each place's box in CSS pixels of the document, and the words

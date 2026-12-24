@@ -386,6 +386,21 @@ fn inherited(rel: &SourceRelations, allocations: &[Allocation], node: usize, rec
         .find(|a| rel.contains(a.root, node))
         .map_or(rect, |&a| mapped(rect, a))
 }
+/// Whether `node` is in a box taken out of the flow (`position:
+/// absolute`, a code block's toolbar), itself or an ancestor.
+pub(super) fn positioned(source: &Context<'_>, mut node: usize) -> bool {
+    let rel = source.relations;
+    loop {
+        let n = &rel.nodes[node];
+        if n.position == SourcePosition::Positioned && n.rect.is_some() {
+            return true;
+        }
+        let Some(parent) = n.parent else {
+            return false;
+        };
+        node = parent;
+    }
+}
 fn ordinary_path(rel: &SourceRelations, root: usize, mut node: usize) -> bool {
     loop {
         let n = &rel.nodes[node];
@@ -657,6 +672,42 @@ pub(super) fn allocate(
                 .rev()
                 .find(|a| rel.contains(a.root, node) && ordinary_path(rel, a.root, node))
             else {
+                // A positioned box in an item (a code block's sticky
+                // toolbar) goes down with the item, where Chrome put it
+                // in it: left behind, it stood among the next item's rows.
+                // It moves across with it too, keeping its width (a
+                // toolbar at the code's right edge stays at it): left at
+                // its old columns when the item moved left (a sidebar
+                // folded away), it stood at the screen's edge, away from
+                // its code, and packed up beside the rows above.
+                if let Some(a) = allocations
+                    .iter()
+                    .rev()
+                    .find(|a| rel.contains(a.root, node))
+                {
+                    let dy = a.target.y - a.original.y;
+                    item.top += dy;
+                    item.bottom += dy;
+                    if a.target.x != a.original.x || a.target.width < a.original.width {
+                        let start = ((a.target.x / cw).round() as usize).min(columns - 1);
+                        let end =
+                            ((a.target.right() / cw).round() as usize).clamp(start + 1, columns);
+                        let width = (item.source_x.1 - item.source_x.0).clamp(1, end - start);
+                        // Its right edge's distance from the item's right
+                        // edge, or its left edge's from the left, kept.
+                        let from_right = a.original.right() - (item.source_x.1 as f64 * cw);
+                        let from_left = item.source_x.0 as f64 * cw - a.original.x;
+                        let x0 = if from_right < from_left {
+                            ((a.target.right() - from_right.max(0.0)) / cw).round() as usize
+                        } else {
+                            ((a.target.x + from_left.max(0.0)) / cw).round() as usize + width
+                        }
+                        .saturating_sub(width)
+                        .clamp(start, end - width);
+                        item.x0 = x0;
+                        item.x1 = x0 + width;
+                    }
+                }
                 continue;
             };
             let rect = Rect::new(
@@ -757,6 +808,7 @@ pub(super) fn stack_grids(
     roots: &[(usize, f64, usize)],
     columns: usize,
     cell: (f64, f64),
+    stacking: Option<&Stacking>,
 ) {
     let rel = source.relations;
     for &(root, old_bottom, fit) in roots.iter().rev() {
@@ -782,7 +834,7 @@ pub(super) fn stack_grids(
                     .copied()
                     .filter(|&i| items[i].source.is_some_and(|n| rel.contains(unit, n)))
                     .collect();
-                measure_grid(items, &unit, columns, cell.1)
+                measure_grid(items, &unit, columns, cell.1, stacking.map(|s| (s, source)))
             })
             .collect();
         let fit = fit.max(1);
@@ -954,7 +1006,7 @@ pub(super) fn stack_figures(
             .iter()
             .map(|(key, unit)| {
                 if matches!(key, Unit::Grid(_)) {
-                    measure_grid(items, unit, columns, cell.1)
+                    measure_grid(items, unit, columns, cell.1, None)
                 } else {
                     (
                         unit.iter().map(|&i| (i, 0)).collect(),
@@ -1050,6 +1102,7 @@ fn measure_grid(
     unit: &[usize],
     columns: usize,
     ch: f64,
+    stacking: Option<(&Stacking, &Context<'_>)>,
 ) -> (Vec<(usize, usize)>, usize) {
     let top = unit
         .iter()
@@ -1065,6 +1118,7 @@ fn measure_grid(
     let mut skyline = vec![0usize; columns];
     let mut rows = HashMap::new();
     let mut placed = Vec::new();
+    let mut ends = HashMap::new();
     // An item's columns, within the screen (a box widened for its longest
     // word may end past it).
     let span = |item: &Item| {
@@ -1094,8 +1148,31 @@ fn measure_grid(
                 .unwrap_or(0)
                 .max(desired),
         };
+        // Under what a block Chrome stacked above its own took (the next
+        // comment under the last, its avatar too), as on the page.
+        let y = match stacking {
+            Some((stacking, source)) => {
+                let floor = stacking.lowest_above(source, item.source, &ends);
+                if floor.is_finite() {
+                    y.max(floor as usize)
+                } else {
+                    y
+                }
+            }
+            None => y,
+        };
         for slot in &mut skyline[x0..x1] {
             *slot = y + item.lines.len();
+        }
+        if let Some((stacking, source)) = stacking {
+            let anchor = item.anchor.unwrap_or(item.top);
+            stacking.extend(
+                source,
+                item.source,
+                anchor,
+                (y + item.lines.len()) as f64,
+                &mut ends,
+            );
         }
         placed.push((i, y));
     }
@@ -1111,4 +1188,194 @@ fn union_rect(a: Rect, b: Rect) -> Rect {
         a.right().max(b.right()) - x,
         a.bottom().max(b.bottom()) - y,
     )
+}
+
+/// Block flow's order: a box starts under every box of an earlier sibling
+/// that Chrome stacked above one of its ancestors (an answer's comments,
+/// then the next answer, its vote column too). Moved by columns alone, a
+/// narrow column beside a text that grew or a picture that gave its rows
+/// back (a vote count beside comments) came up over the rows above it.
+pub(super) struct Stacking {
+    /// Each node's nearest earlier sibling stacked above it in the flow.
+    prev: Vec<Option<usize>>,
+    /// The page's floats, as source nodes: beside the flow, not in it.
+    floats: HashSet<usize>,
+}
+
+/// How many earlier siblings are looked through for one stacked above.
+const STACK_LOOKBACK: usize = 8;
+
+impl Stacking {
+    pub(super) fn new(source: &Context<'_>) -> Self {
+        let rel = source.relations;
+        let mut prev = vec![None; rel.nodes.len()];
+        let mut children: HashMap<usize, Vec<usize>> = HashMap::new();
+        // A float is beside the flow, not in its stack.
+        let floats: HashSet<usize> = source
+            .page
+            .floats
+            .iter()
+            .filter_map(|f| source.node_index(f.node))
+            .collect();
+        for (i, node) in rel.nodes.iter().enumerate() {
+            let (Some(parent), Some(rect)) = (node.parent, node.rect) else {
+                continue;
+            };
+            if floats.contains(&i) {
+                continue;
+            }
+            let siblings = children.entry(parent).or_default();
+            if node.position == SourcePosition::Flow {
+                prev[i] = siblings
+                    .iter()
+                    .rev()
+                    .take(STACK_LOOKBACK)
+                    .copied()
+                    .find(|&s| {
+                        let Some(r) = rel.nodes[s].rect else {
+                            return false;
+                        };
+                        rel.nodes[s].position == SourcePosition::Flow
+                            && r.height > 0.0
+                            && r.bottom() <= rect.y + 1.0
+                            && r.x < rect.right() - 1.0
+                            && rect.x < r.right() - 1.0
+                    });
+            }
+            siblings.push(i);
+        }
+        Self { prev, floats }
+    }
+}
+
+/// Before the boxes are placed: block flow's order kept in pixels. Rows
+/// given back above (a picture that loaded empty, a box that shrank) move
+/// what is under them up by columns, and a grid stacked again moves what
+/// follows it in its own container down: an answer's vote column, beside
+/// the last answer's comments rather than under them, came up over them
+/// while the comments went down. Every box of a block then starts no
+/// higher than the lowest box of an earlier sibling Chrome stacked above
+/// it; the block moves whole.
+pub(super) fn keep_flow_order(source: &Context<'_>, stacking: &Stacking, items: &mut [Item]) {
+    let rel = source.relations;
+    // The boxes each node moves (those in its flow, and a positioned box
+    // or a float in its box, a code block's toolbar; not one hung out of
+    // it, a menu), and those in its flow that start in its box, its extent.
+    let mut inside: Vec<Vec<usize>> = vec![Vec::new(); rel.nodes.len()];
+    let mut extent: Vec<Vec<usize>> = vec![Vec::new(); rel.nodes.len()];
+    for (i, item) in items.iter().enumerate() {
+        let anchor = item.anchor.unwrap_or(item.top);
+        let mut at = item.source;
+        let mut flow = true;
+        while let Some(c) = at {
+            let within = rel.nodes[c]
+                .rect
+                .is_some_and(|r| anchor >= r.y - 1.0 && anchor < r.bottom() + 1.0);
+            if flow || within {
+                inside[c].push(i);
+            }
+            if flow && within {
+                extent[c].push(i);
+            }
+            // (Nor a float's, past the float: it hangs beside what follows
+            // its block, out of the block's extent, though it moves with it.)
+            flow &= (rel.nodes[c].rect.is_none() || rel.nodes[c].position == SourcePosition::Flow)
+                && !stacking.floats.contains(&c);
+            at = rel.nodes[c].parent;
+        }
+    }
+    for c in 0..rel.nodes.len() {
+        if inside[c].is_empty() {
+            continue;
+        }
+        if rel.nodes[c].rect.is_none() {
+            continue;
+        }
+        let mut sibling = stacking.prev[c];
+        let mut above = None;
+        for _ in 0..STACK_LOOKBACK {
+            let Some(s) = sibling else { break };
+            if !extent[s].is_empty() {
+                above = Some(s);
+                break;
+            }
+            sibling = stacking.prev[s];
+        }
+        let Some(s) = above else { continue };
+        let floor = extent[s]
+            .iter()
+            .map(|&i| items[i].bottom)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let top = extent[c]
+            .iter()
+            .map(|&i| items[i].top)
+            .fold(f64::INFINITY, f64::min);
+        if !top.is_finite() {
+            continue;
+        }
+        let by = floor - top;
+        if by > 0.5 {
+            for &i in &inside[c] {
+                items[i].top += by;
+                items[i].bottom += by;
+            }
+        }
+    }
+}
+
+impl Stacking {
+    /// Counts a box shown from `node`, which Chrome started at `anchor`,
+    /// as ending at `end` for the nodes whose box it starts in.
+    pub(super) fn extend(
+        &self,
+        source: &Context<'_>,
+        node: Option<usize>,
+        anchor: f64,
+        end: f64,
+        ends: &mut HashMap<usize, f64>,
+    ) {
+        let rel = source.relations;
+        let mut at = node;
+        while let Some(c) = at {
+            if let Some(r) = rel.nodes[c].rect
+                && anchor >= r.y - 1.0
+                && anchor < r.bottom() + 1.0
+            {
+                let slot = ends.entry(c).or_insert(f64::NEG_INFINITY);
+                *slot = slot.max(end);
+            }
+            // A float's boxes end the float, not the blocks it is in: what
+            // follows them runs beside it.
+            if self.floats.contains(&c) {
+                break;
+            }
+            at = rel.nodes[c].parent;
+        }
+    }
+
+    /// The lowest end counted in `ends` of the blocks Chrome stacked above
+    /// one of `node`'s.
+    pub(super) fn lowest_above(
+        &self,
+        source: &Context<'_>,
+        node: Option<usize>,
+        ends: &HashMap<usize, f64>,
+    ) -> f64 {
+        let rel = source.relations;
+        let mut lowest = f64::NEG_INFINITY;
+        let mut at = node;
+        while let Some(c) = at {
+            let mut sibling = self.prev[c];
+            for _ in 0..STACK_LOOKBACK {
+                let Some(s) = sibling else { break };
+                if let Some(&end) = ends.get(&s) {
+                    lowest = lowest.max(end);
+                    break;
+                }
+                sibling = self.prev[s];
+            }
+            at = rel.nodes[c].parent;
+        }
+        lowest
+    }
 }

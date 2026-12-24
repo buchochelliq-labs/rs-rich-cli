@@ -199,7 +199,8 @@ jobs:
             const versionSignal = new RegExp(policy.versionPattern).test(text);
             const releaseFiles = changed.some(({ filename }) =>
               policy.releaseFiles.includes(filename) ||
-              policy.releaseFileSuffixes.some((suffix) => filename.endsWith(suffix))
+              policy.releaseFileSuffixes.some((suffix) => filename.endsWith(suffix)) ||
+              policy.releaseFilePrefixes.some((prefix) => filename.startsWith(prefix))
             );
             const triggerChecks = { versionSignal, releaseFiles };
             const needsHandoff = policy.handoffTriggers.some((trigger) => {
@@ -218,7 +219,10 @@ jobs:
                   const body = (comment.body || '').replace(/^\uFEFF/, '');
                   return /^\s*## Release handoff:/m.test(body);
                 });
-                return handoffs.at(-1);
+                // handoff.yml updates its comment in place, so the newest comment is
+                // not always the current one: take the latest that names the head.
+                return handoffs.findLast((comment) => comment.body.includes(pr.head.sha))
+                  ?? handoffs.at(-1);
               }
 
               const deadline = Date.now() + (policy.handoffCommentWaitSeconds * 1000);

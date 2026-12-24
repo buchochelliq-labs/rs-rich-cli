@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Code with a toolbar</title>
+<!-- Written for Noctiluca's corpus: a docs page in a grid, a narrow
+     sidebar of links beside the article, and in the article a code block
+     whose toolbar (its language and a copy button) is positioned over the
+     block's top right corner, as docs sites draw it. -->
+<style>
+  body { font: 16px/24px sans-serif; margin: 0; }
+  .page { display: grid; grid-template-columns: 220px 1fr; gap: 16px; padding: 16px; }
+  nav a { display: block; }
+  .code { position: relative; margin: 16px 0; }
+  .code pre { background: #f4f4f4; padding: 32px 12px 12px; margin: 0; font: 14px/20px monospace; overflow-x: auto; }
+  .toolbar { position: absolute; top: 4px; right: 8px; display: flex; gap: 8px; font-size: 13px; }
+  .toolbar button { font: inherit; }
+</style>
+<div class="page">
+  <nav aria-label="Guide">
+    <a href="#a">Introduction</a><a href="#b">Installing</a><a href="#c">The lantern</a>
+    <a href="#d">Trimming the wick</a><a href="#e">Filling with oil</a><a href="#f">Lighting it</a>
+    <a href="#g">Cleaning the glass</a><a href="#h">Storing it</a><a href="#i">Questions</a>
+  </nav>
+  <article>
+    <h1>Lighting the lantern</h1>
+    <p>Fill the lamp, trim the wick, then light it with the command below.</p>
+    <div class="code">
+      <div class="toolbar"><span>shell</span><button>Copy</button></div>
+      <pre><code>lantern light --wick 3mm
+lantern status</code></pre>
+    </div>
+    <p>The flame should be steady within a minute.</p>
+  </article>
+</div>
+</html>

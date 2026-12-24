@@ -207,6 +207,21 @@ fn kitty_plays_the_gif_itself_and_a_freeze_sends_its_still() {
     assert!(!frozen.contains("s=3"), "still animated");
 }
 
+/// A block character a picture's cells are drawn with.
+fn is_block(c: char) -> bool {
+    ('\u{2580}'..='\u{259f}').contains(&c)
+}
+
+/// Whether a badge is drawn as a picture in front of its author: a block
+/// character in the two cells before ` ada` (a cell of its ground alone
+/// is a space).
+fn badge_drawn(screen: &str) -> bool {
+    screen.lines().any(|l| {
+        l.match_indices(" ada")
+            .any(|(at, _)| l[..at].chars().rev().take(2).any(is_block))
+    })
+}
+
 #[test]
 fn small_pictures_in_a_logs_lines_are_drawn_in_their_cells() {
     // The stream page's log: each message's emotes are small pictures in
@@ -217,7 +232,14 @@ fn small_pictures_in_a_logs_lines_are_drawn_in_their_cells() {
         // Two emotes in one message's line, each in its two cells. (Not
         // any half block on a message's row of the screen: the video's
         // picture is on the same rows.)
-        screen.lines().any(|l| l.contains("bea: ▀▀ ▀▀"))
+        screen.lines().any(|l| {
+            l.split("bea: ").nth(1).is_some_and(|after| {
+                let cells: Vec<char> = after.chars().take(5).collect();
+                cells.len() == 5
+                    && cells[2] == ' '
+                    && [0, 1, 3, 4].iter().all(|&k| is_block(cells[k]))
+            })
+        })
     });
     let text = screen(&driver);
     assert!(drawn, "no small picture drawn:\n{text}");
@@ -226,10 +248,7 @@ fn small_pictures_in_a_logs_lines_are_drawn_in_their_cells() {
         text.lines().any(|l| l.contains("moderator ada")),
         "no badge as text:\n{text}"
     );
-    assert!(
-        !text.contains("▀ ada"),
-        "a badge drawn as a picture:\n{text}"
-    );
+    assert!(!badge_drawn(&text), "a badge drawn as a picture:\n{text}");
     assert!(!text.contains(":glow:"), "an emote left as text:\n{text}");
 }
 
@@ -247,7 +266,7 @@ fn with_badge_text_off_a_badge_is_drawn_as_its_picture() {
     let options = options_with("stream-with-log.html", Images::Ansi, config);
     let mut driver = app(Box::new(engine), options).driver(120, 40);
     let (_, drawn) = run_until(&mut driver, Duration::from_secs(20), |_, screen| {
-        screen.lines().any(|l| l.contains("▀ ada"))
+        badge_drawn(screen)
     });
     let text = screen(&driver);
     assert!(drawn, "no badge drawn as a picture:\n{text}");
@@ -508,4 +527,136 @@ fn a_site_without_pictures_reads_its_badges_as_text_in_a_graphics_terminal() {
     });
     let text = screen(&driver);
     assert!(read, "the badge not read as text:\n{text}");
+}
+
+/// A sparse page nine browser viewports long over the scripted engine,
+/// whose second picture, under the browser's fold, loads only once the
+/// browser's viewport reaches it (a script's lazy loading): the driver,
+/// the engine's state and that picture's node.
+fn lazy_page(
+    images: Images,
+) -> (
+    Driver,
+    std::sync::Arc<std::sync::Mutex<noctiluca::__private::testing::FakeState>>,
+    i64,
+) {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let url = "https://example.test/lazy-shelf.html";
+    let mut p = PageBuilder::new(url, "Lazy shelf", 640.0, 9000.0);
+    p.view(0.0, 486.0);
+    let picture = |p: &mut PageBuilder, name: &str, y: f64| {
+        p.image(
+            p.body(),
+            &format!("https://example.test/{name}.png"),
+            name,
+            Rect::new(8.0, y, 160.0, 90.0),
+        );
+    };
+    picture(&mut p, "first", 40.0);
+    // Air between the lines, as a page of cards has: the projection
+    // packs it away, so a screen of it reaches under the browser's fold.
+    for n in 0..55 {
+        let y = 160.0 + 160.0 * f64::from(n);
+        if n == 6 {
+            picture(&mut p, "second", y - 110.0);
+        }
+        let row = p.element(
+            p.body(),
+            "P",
+            &[],
+            &[],
+            Some(Rect::new(8.0, y, 600.0, 18.0)),
+        );
+        p.text(
+            row,
+            &format!("Clip {n} of the shelf"),
+            Rect::new(8.0, y, 600.0, 18.0),
+        );
+    }
+    let snapshot = p.snapshot();
+    let second = noctiluca::model::build(&snapshot, &mut noctiluca::model::Revisions::new())
+        .media
+        .iter()
+        .find(|m| m.src.ends_with("second.png"))
+        .expect("the second picture")
+        .node;
+    let engine = FakeEngine::from_dir(&snapshots()).unwrap();
+    let state = engine.state.clone();
+    {
+        let mut state = state.lock().unwrap();
+        let png =
+            std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/glow.png"))
+                .unwrap();
+        for name in ["first", "second"] {
+            state
+                .resources
+                .insert(format!("https://example.test/{name}.png"), png.clone());
+        }
+        state.pages.insert("lazy-shelf".into(), snapshot);
+        state.not_loaded.insert(second);
+        state.lazy.insert(second, 1010.0);
+    }
+    let driver = app(Box::new(engine), options(url, images)).driver(80, 30);
+    (driver, state, second)
+}
+
+/// The engine's scrolls so far.
+fn scrolls(
+    state: &std::sync::Mutex<noctiluca::__private::testing::FakeState>,
+) -> Vec<noctiluca::__private::engine::PageAction> {
+    use noctiluca::__private::engine::PageAction;
+    state
+        .lock()
+        .unwrap()
+        .actions
+        .iter()
+        .filter(|a| matches!(a, PageAction::ScrollTo(_) | PageAction::Wheel(_)))
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn a_picture_in_view_under_the_browsers_fold_loads_and_the_view_stays() {
+    for images in [Images::Ansi, Images::Kitty] {
+        let (mut driver, state, second) = lazy_page(images);
+        // The view shows the second picture's place on its first screen,
+        // well under the browser's fold (486 CSS pixels).
+        let (_, ready) = run_until(&mut driver, Duration::from_secs(20), |_, screen| {
+            screen.contains("Clip 6 of the shelf")
+        });
+        assert!(ready, "{}", screen(&driver));
+        // The browser is shown the place, the page loads the picture,
+        // and the tab captures it.
+        let (_, loaded) = run_until(&mut driver, Duration::from_secs(20), |_, _| {
+            !state.lock().unwrap().not_loaded.contains(&second)
+        });
+        assert!(
+            loaded,
+            "{images:?}: the picture under the fold never loaded"
+        );
+        run_until(&mut driver, Duration::from_millis(800), |_, _| false);
+        // The reading position did not move, in the view or the browser.
+        let shown = screen(&driver);
+        assert!(shown.contains("row 1/"), "{shown}");
+        assert!(shown.contains("Clip 0 of the shelf"), "{shown}");
+        assert_eq!(state.lock().unwrap().scroll_y, 0.0);
+        // One look, there and back, and no more once it has loaded.
+        let looks = scrolls(&state);
+        assert_eq!(looks.len(), 2, "{looks:?}");
+        run_until(&mut driver, Duration::from_millis(1500), |_, _| false);
+        assert_eq!(scrolls(&state).len(), 2);
+    }
+}
+
+#[test]
+fn with_pictures_off_the_browser_is_shown_no_place() {
+    let (mut driver, state, second) = lazy_page(Images::None);
+    let (_, ready) = run_until(&mut driver, Duration::from_secs(20), |_, screen| {
+        screen.contains("Clip 6 of the shelf")
+    });
+    assert!(ready, "{}", screen(&driver));
+    run_until(&mut driver, Duration::from_secs(2), |_, _| false);
+    assert!(scrolls(&state).is_empty(), "{:?}", scrolls(&state));
+    assert!(state.lock().unwrap().not_loaded.contains(&second));
 }

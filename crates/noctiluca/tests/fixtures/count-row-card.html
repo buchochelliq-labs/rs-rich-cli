@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>A card's row of counts</title>
+<!-- Written for Noctiluca's corpus: a list of projects beside a sidebar
+     of filters, as a code host's organisation page. Each card has a
+     name, a description, and a row of items on one line: a language, a
+     licence after its sign, four counts (a link round a small unnamed drawing and a
+     number, the link named for both) and a date. In Chrome the row fits
+     its card. In cells each icon reads as a word, the row is longer than
+     the card, and it must go onto a second row under the card's left
+     edge: moved left to fit, it stood out of its card, in the gutter
+     before the sidebar. -->
+<style>
+  body { font: 14px/20px sans-serif; margin: 16px; }
+  #page { display: flex; }
+  #filters { width: 160px; flex: none; }
+  #filters a { display: block; margin-bottom: 12px; color: #333; text-decoration: none; }
+  #cards { margin-left: 24px; width: 600px; }
+  .card { margin-bottom: 20px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card p { margin: 0 0 6px; }
+  .row { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+  .row a { display: inline-flex; align-items: center; gap: 4px; color: #555; text-decoration: none; }
+  .row svg { width: 16px; height: 16px; }
+  .lang { font-size: 11px; }
+</style>
+<div id="page">
+  <div id="filters">
+    <a href="#all">All</a><a href="#public">Public</a>
+  </div>
+  <div id="cards">
+    <div class="card">
+      <h3><a href="#lamp">lamp-oil</a></h3>
+      <p>Keeps a lantern lit through the night, and says when to trim it.</p>
+      <div class="row">
+        <span class="lang">Rust</span><span>•</span>
+        <svg viewBox="0 0 16 16"><path d="M8 1v14M3 5l5-2 5 2M1 9h4M11 9h4"/></svg><span>Harbour Licence 2.0</span><span>•</span>
+        <a href="#f" aria-label="16k forks in harbour/lamp-oil"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v4c0 2 6 2 6 0V3M8 9v4"/></svg>16k</a><span>•</span>
+        <a href="#s" aria-label="122k stars in harbour/lamp-oil"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z"/></svg>122k</a><span>•</span>
+        <a href="#i" aria-label="11k issues in harbour/lamp-oil"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg>11k</a><span>•</span>
+        <a href="#p" aria-label="1.6k pull requests in harbour/lamp-oil"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M4 6v8M12 10V6H8"/></svg>1.6k</a><span>•</span>
+        <span>Updated 6 minutes ago</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3><a href="#wick">wick</a></h3>
+      <p>A small tool that trims a wick level.</p>
+      <div class="row">
+        <span>Tcl</span><span>•</span>
+        <a href="#f2" aria-label="2 forks in harbour/wick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v4c0 2 6 2 6 0V3M8 9v4"/></svg>2</a><span>•</span>
+        <span>Updated now</span>
+      </div>
+    </div>
+  </div>
+</div>
+</html>

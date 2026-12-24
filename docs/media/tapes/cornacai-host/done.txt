@@ -1,0 +1,34 @@
+❯ cat PLAN.md
+# Plan
+
+1. Greet by the name given on the command line.
+2. Say how to run it in README.md.
+❯ plan_host PLAN.md README.md 'cargo run -- Ada' --mode ask -- python3 ../agent.py
+Done: README.md has `cargo run -- Ada`.
+❯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -946,3 +946,68 @@ fn source_review_expanding_figure_keeps_all_internal_units_before_outside_siblin
         anchor=Some(key);
     }
 }
+
+fn qa_thread_lines(width: u16, empty: bool) -> Vec<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/qa-thread.json");
+    let mut source = build_source(
+        &crate::testing::snapshot_file(&path).unwrap(),
+        &mut Revisions::new(),
+    );
+    // The avatars loaded empty: their rows are given back.
+    for media in &mut Arc::make_mut(&mut source.page).media {
+        media.empty = empty;
+    }
+    crate::layout::project_source(&source, width, (8.0, 18.0), &crate::layout::Marks::default())
+        .lines
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn the_next_answer_and_its_vote_column_start_under_the_last_answers_comments() {
+    // qa-thread.html: each answer a grid of a narrow vote column and the
+    // answer's text, the first answer's comments in small type that wraps
+    // to more rows than Chrome's pixels, each with an avatar. The second
+    // answer's score and buttons come after the last comment, whether the
+    // avatars drew or gave their rows back, never beside or over it.
+    for width in [60, 80, 120] {
+        for empty in [false, true] {
+            let lines = qa_thread_lines(width, empty);
+            let text = lines.join("\n");
+            let at = |words: &str| {
+                lines
+                    .iter()
+                    .position(|l| l.contains(words))
+                    .unwrap_or_else(|| panic!("{width} {empty}: {words}:\n{text}"))
+            };
+            let last = lines
+                .iter()
+                .rposition(|l| l.contains("lantern light") || l.contains("light."))
+                .unwrap_or_else(|| panic!("{width} {empty}:\n{text}"));
+            assert!(at("87") > last, "{width} {empty}:\n{text}");
+            let second = lines.iter().rposition(|l| l.contains("[Up vote]")).unwrap();
+            assert!(second > last, "{width} {empty}:\n{text}");
+            assert!(at("Second answer") > last, "{width} {empty}:\n{text}");
+            // Each avatar beside its own comment's first line, not beside
+            // the comment before, which wrapped longer than Chrome's pixels.
+            if !empty {
+                for words in ["One comment", "Another comment", "A third comment", "The last comment"] {
+                    let line = &lines[at(words)];
+                    assert!(
+                        line.starts_with('░') || line.starts_with("Ava"),
+                        "{width}: {words}:\n{text}"
+                    );
+                }
+            }
+            // Each comment keeps the column its list has, to a cell's
+            // rounding: none drawn from the vote column's edge, under a button
+            // whose name is wider than its box.
+            for words in ["One comment", "Another comment", "A third comment"] {
+                let column = lines[at(words)].find(words).unwrap();
+                let other = lines[at("The last comment")].find("The last comment").unwrap();
+                assert!(column.abs_diff(other) <= 1, "{width} {empty}: {words}:\n{text}");
+            }
+        }
+    }
+}

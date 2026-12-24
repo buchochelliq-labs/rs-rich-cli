@@ -405,9 +405,10 @@ impl rich_acp::Client for Bridge {
         let why = hub.with_agent_said(ended);
         let (ui, generation, weak) = (self.ui, self.generation, self.hub.clone());
         drop(hub);
+        let proxy = self.proxy.clone();
         self.proxy.run(move || {
             if let Some(hub) = weak.upgrade() {
-                ui.lost(&hub, generation, why);
+                ui.lost(&hub, &proxy, generation, why);
             }
         });
     }

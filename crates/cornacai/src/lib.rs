@@ -57,6 +57,19 @@
 //! A real agent is [`Launch::command`]; the returned `App` runs with
 //! `app.run()`, as the binary does.
 //!
+//! # A host program
+//!
+//! A program that already knows what it wants from an agent can use
+//! Cornacai as the screen for that one job. [`Options::first_prompt`]
+//! sends its prompt once the session is open, [`Options::start_mode`]
+//! chooses the mode first, and [`Options::on_turn_end`] tells it how each
+//! turn ended, with the agent's last message; it answers with [`Next`]: a
+//! follow-up prompt, or closing the app. The host cannot answer a
+//! permission prompt, a review or a sign-in: those stay the person's.
+//! With none of them set, nothing is sent until the person sends it.
+//! [`examples/plan_host.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/cornacai-v0.1.2/crates/cornacai/examples/plan_host.rs)
+//! is such a program.
+//!
 //! # What is promised
 //!
 //! For 1.x (new things come in minors; nothing listed is removed or
@@ -96,7 +109,8 @@
 //! The library's promise is what this documentation shows. [`Launch`] is
 //! `#[non_exhaustive]`, made with [`Launch::command`] and
 //! [`Launch::replay`]; [`Options`] has private fields and by-value
-//! setters. `#[doc(hidden)]` items, the `__private` module and the
+//! setters. [`TurnEnd`], [`Ended`] and [`Next`] are `#[non_exhaustive]`
+//! too: a host program reads a [`TurnEnd`], and never builds one. `#[doc(hidden)]` items, the `__private` module and the
 //! `__fake-agent` feature are for this crate's own binary and tests,
 //! outside SemVer.
 //!
@@ -203,7 +217,7 @@ mod store;
 mod terminals;
 mod welcome;
 
-pub use app::{Handle, Launch, Options, app};
+pub use app::{Ended, Handle, Launch, Next, Options, TurnEnd, app};
 
 /// The `cornacai` command line: what the binary runs. Outside SemVer;
 /// the command line itself is the promise.

@@ -42,6 +42,7 @@ def release_policy():
         "versionPattern",
         "releaseFiles",
         "releaseFileSuffixes",
+        "releaseFilePrefixes",
         "handoffTriggers",
         "handoffCommentWaitSeconds",
         "handoffRequiredText",
@@ -56,6 +57,8 @@ def release_policy():
         raise AssertionError("releaseFiles must be a non-empty list")
     if not isinstance(policy["releaseFileSuffixes"], list) or not policy["releaseFileSuffixes"]:
         raise AssertionError("releaseFileSuffixes must be a non-empty list")
+    if not isinstance(policy["releaseFilePrefixes"], list) or not policy["releaseFilePrefixes"]:
+        raise AssertionError("releaseFilePrefixes must be a non-empty list")
     if not isinstance(policy["handoffTriggers"], list) or not policy["handoffTriggers"]:
         raise AssertionError("handoffTriggers must be a non-empty list")
     if not set(policy["handoffTriggers"]).issubset(ALLOWED_HANDOFF_TRIGGERS):
@@ -64,7 +67,7 @@ def release_policy():
         raise AssertionError("handoffCommentWaitSeconds must be a non-negative integer")
     if not isinstance(policy["handoffRequiredText"], list) or not policy["handoffRequiredText"]:
         raise AssertionError("handoffRequiredText must be a non-empty list")
-    for key in ["releaseFiles", "releaseFileSuffixes", "handoffRequiredText"]:
+    for key in ["releaseFiles", "releaseFileSuffixes", "releaseFilePrefixes", "handoffRequiredText"]:
         if any(not isinstance(value, str) or not value for value in policy[key]):
             raise AssertionError(f"{key} must contain only non-empty strings")
     return policy
@@ -245,6 +248,10 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(["versionSignal", "releaseFiles"], policy["handoffTriggers"])
         self.assertIn(".claude/skills/release/SKILL.md", policy["releaseFiles"])
         self.assertIn("/Cargo.toml", policy["releaseFileSuffixes"])
+        # A change's changelog entry is a file under changelog.d/ since
+        # #1048: it asks for a handoff as an edit to CHANGELOG.md did.
+        self.assertIn("policy.releaseFilePrefixes.some", workflow)
+        self.assertIn("changelog.d/", policy["releaseFilePrefixes"])
 
     def test_workflows_use_published_checkout_major(self):
         workflow_dir = ROOT / ".github/workflows"
@@ -295,8 +302,23 @@ class ReadinessTests(unittest.TestCase):
         self.assertIn(".filter((thread) => !thread.isResolved)", workflow)
         self.assertIn("unresolved review thread(s)", workflow)
         self.assertIn("body.includes(pr.head.sha)", workflow)
+        # The latest note that names the head counts, not just the newest comment:
+        # handoff.yml updates its comment in place.
+        self.assertIn("handoffs.findLast(", workflow)
         self.assertIn("policy.handoffRequiredText", workflow)
         self.assertGreaterEqual(len(policy["handoffRequiredText"]), 1)
+
+    def test_handoff_workflow_posts_what_the_gate_reads(self):
+        workflow = (ROOT / ".github/workflows/handoff.yml").read_text()
+        config = json.loads((ROOT / "verlato.json").read_text())
+        self.assertEqual("Release handoff:", config["handoff"]["title"])
+        self.assertIn('policy["handoffRequiredText"]', workflow)
+        # Nothing of the pull request is there while Verlato is restored or built.
+        self.assertLess(workflow.index("cargo install"), workflow.index("actions/checkout@"))
+        # No trigger gives a pull request's code main's token or cache.
+        triggers = workflow[workflow.index("\non:"):workflow.index("\nconcurrency:")]
+        for trigger in ["pull_request_target:", "workflow_run:", "workflow_dispatch:"]:
+            self.assertNotIn(trigger, triggers)
 
     def test_release_readiness_policy_schema_is_explicit(self):
         policy = release_policy()

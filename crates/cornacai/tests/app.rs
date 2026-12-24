@@ -2376,3 +2376,529 @@ fn an_answers_last_words_are_on_screen_when_its_turn_ends() {
         }
     }
 }
+
+// A host program: the first prompt, how turns end, a follow-up, the
+// starting mode (#1045).
+
+/// What a host was told, turn by turn.
+type Told = std::sync::Arc<std::sync::Mutex<Vec<cornacai::TurnEnd>>>;
+
+/// `options` with an `on_turn_end` that records each turn and answers the
+/// `n`th with `answers[n]` (waiting once they run out).
+fn recording(options: Options, answers: Vec<cornacai::Next>) -> (Options, Told) {
+    let told = Told::default();
+    let record = told.clone();
+    let mut answers = answers.into_iter();
+    let options = options.on_turn_end(move |turn| {
+        record.lock().unwrap().push(turn.clone());
+        answers.next().unwrap_or(cornacai::Next::Wait)
+    });
+    (options, told)
+}
+
+/// How each turn the host was told of ended.
+fn ends(told: &Told) -> Vec<cornacai::Ended> {
+    told.lock()
+        .unwrap()
+        .iter()
+        .map(|t| t.ended.clone())
+        .collect()
+}
+
+/// A transcript of `lines` after `initialize`.
+fn after_initialize(lines: &[&str]) -> Transcript {
+    let mut all = vec![
+        r#"{"client": {"method": "initialize"}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#,
+    ];
+    all.extend(lines);
+    Transcript::parse(&all.join("\n")).unwrap()
+}
+
+const NEW_S: [&str; 2] = [
+    r#"{"client": {"method": "session/new"}}"#,
+    r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}}}"#,
+];
+
+/// `session/new` answered with two modes, the session opening in `auto`.
+const NEW_WITH_MODES: [&str; 2] = [
+    r#"{"client": {"method": "session/new"}}"#,
+    r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s", "modes": {"currentModeId": "auto", "availableModes": [{"id": "auto", "name": "Auto"}, {"id": "ask", "name": "Ask first"}]}}}}"#,
+];
+
+/// The client's prompt `text` in session `s`.
+fn prompt_of(text: &str) -> String {
+    serde_json::json!({"client": {"method": "session/prompt", "params": {"sessionId": "s",
+        "prompt": [{"type": "text", "text": text}]}}})
+    .to_string()
+}
+
+/// The agent says `text`.
+fn says(text: &str) -> String {
+    update(serde_json::json!({"sessionUpdate": "agent_message_chunk",
+        "content": {"type": "text", "text": text}}))
+}
+
+/// The agent ends request `id` with `reason`.
+fn stops(id: u64, reason: &str) -> String {
+    serde_json::json!({"agent": {"jsonrpc": "2.0", "id": id, "result": {"stopReason": reason}}})
+        .to_string()
+}
+
+/// With no host option set, nothing is sent until the person sends it:
+/// the transcript's quiet step fails on any prompt.
+#[test]
+fn with_no_host_nothing_is_sent_until_the_person_sends_it() {
+    let dir = workspace("host-none");
+    let transcript = after_initialize(&[NEW_S[0], NEW_S[1], r#"{"quiet": 400}"#]);
+    let (mut driver, handle) =
+        start_with(Options::new(Launch::replay(transcript, Some(WAIT)), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    finish(&mut driver, &handle);
+    assert!(!screen(&driver).contains("host program"));
+}
+
+/// The first prompt goes once the session opens, and the conversation
+/// shows it as the host's. The agent's permission request still asks the
+/// person: the host is told nothing, and can answer nothing, until the
+/// turn has ended.
+#[test]
+fn a_hosts_first_prompt_is_sent_when_the_session_opens_and_permissions_stay_the_persons() {
+    let dir = workspace("host-first");
+    std::fs::write(dir.join("config.json"), "{\n  \"debug\": false\n}\n").unwrap();
+    let (options, told) = recording(
+        replay("permission.jsonl", &dir).first_prompt("Fix the config"),
+        vec![],
+    );
+    let (mut driver, handle) = start_with(options);
+    // Nothing typed: the prompt is the host's.
+    wait_for(&mut driver, "The agent wants to edit a file", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("From the host program:"), "{text}");
+    assert!(text.contains("❯ Fix the config"), "{text}");
+    // The permission waits for the person, however long: the host has not
+    // been asked anything.
+    driver.advance(Duration::from_secs(5));
+    driver.settle();
+    assert!(screen(&driver).contains("y  Allow once"));
+    assert!(told.lock().unwrap().is_empty());
+    answer(&mut driver, "2");
+    wait_for(&mut driver, "The config is fixed.", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    let told = told.lock().unwrap();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].session_id, "sess_p");
+    assert_eq!(told[0].ended, cornacai::Ended::Stopped("end_turn".into()));
+    assert_eq!(told[0].last_message, "The config is fixed.");
+    assert!(told[0].from_host);
+    // Sent once: the conversation holds it once.
+    assert_eq!(screen(&driver).matches("❯ Fix the config").count(), 1);
+}
+
+/// A sign-in before the session opens does not lose the first prompt, and
+/// a sign-in the prompt itself needs sends it again once, as the agent
+/// never took it: the transcript fails on any other prompt.
+#[test]
+fn a_sign_in_neither_loses_a_hosts_first_prompt_nor_sends_it_twice() {
+    let dir = workspace("host-signin");
+    let (options, told) = recording(replay("signin.jsonl", &dir).first_prompt("Hello"), vec![]);
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "The agent asks you to sign in", WAIT);
+    // Not sent while there is no session.
+    assert!(!screen(&driver).contains("❯ Hello"));
+    answer(&mut driver, "2");
+    wait_for(&mut driver, "Signed in with Use an API key.", WAIT);
+    // It goes by itself, fails for want of a sign-in, and goes again.
+    wait_for(&mut driver, "The agent asks you to sign in", WAIT);
+    answer(&mut driver, "1");
+    wait_for(&mut driver, "Hello, signed-in user.", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    let text = screen(&driver);
+    assert_eq!(text.matches("❯ Hello").count(), 1, "{text}");
+    let told = told.lock().unwrap();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].last_message, "Hello, signed-in user.");
+}
+
+/// A restart before the first prompt could go does not lose it: the
+/// session did not open under the first agent, and it goes under the
+/// second.
+#[test]
+fn a_restart_before_a_hosts_first_prompt_went_does_not_lose_it() {
+    let dir = workspace("host-restart-before");
+    let first = after_initialize(&[
+        NEW_S[0],
+        r#"{"agent": {"jsonrpc": "2.0", "id": 1, "error": {"code": -32603, "message": "No room"}}}"#,
+        r#"{"quiet": 300}"#,
+    ]);
+    let second = after_initialize(&[
+        NEW_S[0],
+        NEW_S[1],
+        &prompt_of("Do the job"),
+        &says("Job done."),
+        &stops(2, "end_turn"),
+    ]);
+    let (options, told) = recording(
+        Options::new(Launch::replay(first, Some(WAIT)), &dir)
+            .then_replay(second)
+            .first_prompt("Do the job"),
+        vec![],
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "The session did not open", WAIT);
+    assert!(!screen(&driver).contains("❯ Do the job"));
+    driver.press("ctrl+r");
+    wait_for(&mut driver, "Restart the agent?", WAIT);
+    answer(&mut driver, "y");
+    wait_for(&mut driver, "Job done.", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    assert_eq!(screen(&driver).matches("❯ Do the job").count(), 1);
+    assert_eq!(ends(&told), [cornacai::Ended::Stopped("end_turn".into())]);
+}
+
+/// The agent exits during the host's turn: the host is told, with what
+/// the agent had said. A restart then sends nothing again: the second
+/// transcript's quiet step fails on a prompt. A prompt the host answers
+/// with while the agent is away is not sent, and the person is told.
+#[test]
+fn an_agent_that_exits_is_told_to_the_host_and_a_restart_sends_nothing_again() {
+    let dir = workspace("host-exit");
+    let first = after_initialize(&[
+        NEW_S[0],
+        NEW_S[1],
+        &prompt_of("Do the job"),
+        &says("Half way"),
+        r#"{"quiet": 200}"#,
+        r#"{"close": "output"}"#,
+    ]);
+    let second = after_initialize(&[NEW_S[0], NEW_S[1], r#"{"quiet": 500}"#]);
+    let (options, told) = recording(
+        Options::new(Launch::replay(first, Some(WAIT)), &dir)
+            .then_replay(second)
+            .first_prompt("Do the job"),
+        vec![cornacai::Next::Prompt("Go on".into())],
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "The agent disconnected during this turn", WAIT);
+    wait_for(&mut driver, "The host program's prompt was not sent", WAIT);
+    assert!(screen(&driver).contains("the agent is not connected"));
+    {
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 1);
+        assert!(
+            matches!(&told[0].ended, cornacai::Ended::AgentGone(why) if !why.is_empty()),
+            "{:?}",
+            told[0].ended
+        );
+        assert_eq!(told[0].last_message, "Half way");
+        assert!(told[0].from_host);
+    }
+    // Once gone, Ctrl+R restarts at once.
+    driver.press("ctrl+r");
+    wait_for(&mut driver, "Reconnected in a new session", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    let text = screen(&driver);
+    assert_eq!(text.matches("❯ Do the job").count(), 1, "{text}");
+    assert!(!text.contains("❯ Go on"), "{text}");
+    assert_eq!(told.lock().unwrap().len(), 1);
+}
+
+/// The host answers the first turn with a follow-up, sent to the same
+/// session and shown as the host's, and the second by closing the app.
+#[test]
+fn a_host_answers_a_turn_with_a_follow_up_then_closes_the_app() {
+    let dir = workspace("host-follow-up");
+    let transcript = after_initialize(&[
+        NEW_S[0],
+        NEW_S[1],
+        &prompt_of("Do the job"),
+        &says("Half done."),
+        &stops(2, "end_turn"),
+        &prompt_of("Not finished: the tests fail."),
+        &says("Done now."),
+        &stops(3, "end_turn"),
+    ]);
+    let (options, told) = recording(
+        Options::new(Launch::replay(transcript, Some(WAIT)), &dir).first_prompt("Do the job"),
+        vec![
+            cornacai::Next::Prompt("Not finished: the tests fail.".into()),
+            cornacai::Next::Quit,
+        ],
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Done now.", WAIT);
+    let text = screen(&driver);
+    assert_eq!(text.matches("From the host program:").count(), 2, "{text}");
+    assert!(text.contains("❯ Not finished: the tests fail."), "{text}");
+    finish(&mut driver, &handle);
+    let start = std::time::Instant::now();
+    while !driver.is_done() && start.elapsed() < WAIT {
+        driver.settle();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(driver.is_done(), "the host closed the app");
+    let told = told.lock().unwrap();
+    let messages: Vec<&str> = told.iter().map(|t| t.last_message.as_str()).collect();
+    assert_eq!(messages, ["Half done.", "Done now."]);
+    assert!(told.iter().all(|t| t.from_host && t.session_id == "s"));
+}
+
+/// The host is told of the person's turns too: one cancelled, with what
+/// the agent had said, and not as the host's own.
+#[test]
+fn a_cancelled_turn_of_the_persons_is_told_to_the_host() {
+    let dir = workspace("host-cancel");
+    let (options, told) = recording(replay("cancel.jsonl", &dir), vec![]);
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Do it");
+    wait_for(&mut driver, "Working on it", WAIT);
+    driver.press("escape");
+    wait_for(&mut driver, "The turn was cancelled.", WAIT);
+    finish(&mut driver, &handle);
+    let told = told.lock().unwrap();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].ended, cornacai::Ended::Stopped("cancelled".into()));
+    assert_eq!(told[0].last_message, "Working on it");
+    assert!(!told[0].from_host);
+    assert_eq!(told[0].session_id, "sess_c");
+}
+
+/// A prompt the agent refuses with an error is told as failed, with the
+/// agent's words, and with no message.
+#[test]
+fn a_failed_turn_is_told_to_the_host_with_why() {
+    let dir = workspace("host-failed");
+    let transcript = after_initialize(&[
+        NEW_S[0],
+        NEW_S[1],
+        &prompt_of("Do the job"),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "error": {"code": -32603, "message": "Out of credit"}}}"#,
+    ]);
+    let (options, told) = recording(
+        Options::new(Launch::replay(transcript, Some(WAIT)), &dir).first_prompt("Do the job"),
+        vec![],
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "The prompt failed", WAIT);
+    finish(&mut driver, &handle);
+    let told = told.lock().unwrap();
+    assert_eq!(told.len(), 1);
+    assert!(
+        matches!(&told[0].ended, cornacai::Ended::Failed(why) if why.contains("Out of credit")),
+        "{:?}",
+        told[0].ended
+    );
+    assert_eq!(told[0].last_message, "");
+}
+
+/// The starting mode is set before the first prompt goes: the transcript
+/// takes `session/set_mode` first, then the prompt.
+#[test]
+fn a_hosts_starting_mode_is_set_before_its_first_prompt_goes() {
+    let dir = workspace("host-mode");
+    let transcript = after_initialize(&[
+        NEW_WITH_MODES[0],
+        NEW_WITH_MODES[1],
+        r#"{"client": {"method": "session/set_mode", "params": {"sessionId": "s", "modeId": "ask"}}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {}}}"#,
+        &prompt_of("Do the job"),
+        &says("Job done."),
+        &stops(3, "end_turn"),
+    ]);
+    let options = Options::new(Launch::replay(transcript, Some(WAIT)), &dir)
+        .start_mode("ask")
+        .first_prompt("Do the job");
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Job done.", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    let text = screen(&driver);
+    assert!(
+        text.contains("The host program started this session in Ask first mode."),
+        "{text}"
+    );
+    assert!(text.contains("mode Ask first"), "{text}");
+}
+
+/// The agent refuses the starting mode: the first prompt is not sent (the
+/// quiet step fails on one), the person is told why, and the session
+/// stays in the agent's mode for the person to use.
+#[test]
+fn a_starting_mode_the_agent_refuses_keeps_the_hosts_prompt_back() {
+    let dir = workspace("host-mode-refused");
+    let transcript = after_initialize(&[
+        NEW_WITH_MODES[0],
+        NEW_WITH_MODES[1],
+        r#"{"client": {"method": "session/set_mode", "params": {"sessionId": "s", "modeId": "ask"}}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "error": {"code": -32603, "message": "Ask mode is switched off"}}}"#,
+        r#"{"quiet": 400}"#,
+    ]);
+    let (options, told) = recording(
+        Options::new(Launch::replay(transcript, Some(WAIT)), &dir)
+            .start_mode("ask")
+            .first_prompt("Do the job"),
+        vec![],
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(
+        &mut driver,
+        "The host program's starting mode could not be set",
+        WAIT,
+    );
+    finish(&mut driver, &handle);
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("Ask mode is switched off"), "{text}");
+    assert!(text.contains("Its prompt was not sent."), "{text}");
+    assert!(!text.contains("❯ Do the job"), "{text}");
+    assert!(text.contains("mode Auto"), "{text}");
+    assert!(told.lock().unwrap().is_empty());
+}
+
+/// A starting mode the agent does not offer is not asked for at all: the
+/// quiet step fails on a `session/set_mode` as on a prompt.
+#[test]
+fn a_starting_mode_the_agent_does_not_offer_keeps_the_hosts_prompt_back() {
+    let dir = workspace("host-mode-missing");
+    let transcript = after_initialize(&[NEW_WITH_MODES[0], NEW_WITH_MODES[1], r#"{"quiet": 400}"#]);
+    let options = Options::new(Launch::replay(transcript, Some(WAIT)), &dir)
+        .start_mode("careful")
+        .first_prompt("Do the job");
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "this agent does not offer a mode", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("`careful`"), "{text}");
+    assert!(!text.contains("❯ Do the job"), "{text}");
+}
+
+/// The person sends a prompt while the starting mode is still being set:
+/// the host's first prompt waits for that turn, then goes.
+#[test]
+fn a_hosts_first_prompt_goes_after_a_turn_the_person_started_meanwhile() {
+    let dir = workspace("host-mode-meanwhile");
+    let transcript = after_initialize(&[
+        NEW_WITH_MODES[0],
+        NEW_WITH_MODES[1],
+        r#"{"client": {"method": "session/set_mode", "params": {"sessionId": "s", "modeId": "ask"}}}"#,
+        &prompt_of("Mine first"),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {}}}"#,
+        r#"{"quiet": 300}"#,
+        &says("Yours is done."),
+        &stops(3, "end_turn"),
+        &prompt_of("Do the job"),
+        &says("Job done."),
+        &stops(4, "end_turn"),
+    ]);
+    let (options, told) = recording(
+        Options::new(Launch::replay(transcript, Some(WAIT)), &dir)
+            .start_mode("ask")
+            .first_prompt("Do the job"),
+        vec![],
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "mode Auto", WAIT);
+    send(&mut driver, "Mine first");
+    wait_for(&mut driver, "Job done.", WAIT);
+    finish(&mut driver, &handle);
+    driver.settle();
+    let told = told.lock().unwrap();
+    let from_host: Vec<bool> = told.iter().map(|t| t.from_host).collect();
+    assert_eq!(from_host, [false, true]);
+}
+
+/// A tab closed during its turn gets no follow-up of the host's: its
+/// answer could not be shown. The host is still told how the turn ended,
+/// and the transcript's quiet step fails on a prompt.
+#[test]
+fn a_host_sends_no_follow_up_to_a_tab_that_was_closed() {
+    let dir = workspace("host-closed-tab");
+    let transcript = after_initialize(&[
+        NEW_S[0],
+        r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "first"}}}"#,
+        NEW_S[0],
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"sessionId": "s"}}}"#,
+        &prompt_of("Long job"),
+        r#"{"client": {"method": "session/cancel"}}"#,
+        &stops(3, "cancelled"),
+        r#"{"quiet": 400}"#,
+    ]);
+    let (options, told) = recording(
+        Options::new(Launch::replay(transcript, Some(WAIT)), &dir),
+        vec![cornacai::Next::Prompt("Go on".into())],
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "2 Session 2", WAIT);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Long job");
+    wait_for(&mut driver, "the agent is working", WAIT);
+    driver.press("alt+w");
+    wait_for(&mut driver, "Close this tab?", WAIT);
+    answer(&mut driver, "y");
+    finish(&mut driver, &handle);
+    driver.settle();
+    assert_eq!(ends(&told), [cornacai::Ended::Stopped("cancelled".into())]);
+}
+
+/// A prompt that needs a sign-in the agent offers no way to do, or the
+/// person declines, has failed: the host is told so, once.
+#[test]
+fn a_sign_in_that_does_not_happen_is_told_to_the_host() {
+    for (name, methods, declines) in [
+        ("none", "[]", false),
+        (
+            "declined",
+            r#"[{"id": "key", "name": "Use an API key"}]"#,
+            true,
+        ),
+    ] {
+        let dir = workspace(&format!("host-signin-{name}"));
+        let init = format!(
+            r#"{{"agent": {{"jsonrpc": "2.0", "id": 0, "result": {{"protocolVersion": 1, "authMethods": {methods}}}}}}}"#
+        );
+        let transcript = Transcript::parse(
+            &[
+                r#"{"client": {"method": "initialize"}}"#,
+                &init,
+                NEW_S[0],
+                NEW_S[1],
+                &prompt_of("Do the job"),
+                r#"{"agent": {"jsonrpc": "2.0", "id": 2, "error": {"code": -32000, "message": "Authentication required"}}}"#,
+                r#"{"quiet": 300}"#,
+            ]
+            .join("\n"),
+        )
+        .unwrap();
+        let (options, told) = recording(
+            Options::new(Launch::replay(transcript, Some(WAIT)), &dir).first_prompt("Do the job"),
+            vec![],
+        );
+        let (mut driver, handle) = start_with(options);
+        if declines {
+            wait_for(&mut driver, "The agent asks you to sign in", WAIT);
+            assert!(told.lock().unwrap().is_empty(), "the turn has not ended");
+            answer(&mut driver, "esc");
+            wait_for(&mut driver, "Not signed in.", WAIT);
+        } else {
+            wait_for(&mut driver, "The agent needs you to sign in first.", WAIT);
+        }
+        finish(&mut driver, &handle);
+        driver.settle();
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 1, "{name}");
+        assert!(told[0].from_host);
+        assert!(
+            matches!(&told[0].ended, cornacai::Ended::Failed(why) if why.contains("sign-in")),
+            "{name}: {:?}",
+            told[0].ended
+        );
+    }
+}

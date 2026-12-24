@@ -246,6 +246,9 @@ pub struct Browser {
     /// The regions on screen and the pacing's intervals, as last told to
     /// the tab.
     regions_sent: Signal<RegionsSent>,
+    /// The pictures in view with no pixels yet, as the tab last heard
+    /// ([`Command::Pictures`]).
+    pictures_sent: Signal<Vec<NodeId>>,
     /// The terminal adaptations configured.
     pub adapt: Signal<Adapt>,
     /// Whether the faithful projection is shown: no adaptation at all.
@@ -582,10 +585,22 @@ fn lay_out_pair(
                 ) && l.rect.x <= f64::from(CELL.0)
                     && l.rect.width >= 0.75 * view
             };
-            let covering = page
-                .overlays
-                .iter()
-                .any(|o| o.modal || !page.layers.get(o.layer).is_some_and(bar));
+            // Nor does a small box fixed at the view's bottom (a consent
+            // box in a corner, a chat bubble): it floats over the page,
+            // whose rows under it are a few of a screen.
+            let corner = |l: &crate::model::Layer| {
+                l.fixed
+                    && page.view_height > 0.0
+                    && l.rect.bottom() - page.scroll_y >= page.view_height - 2.0 * f64::from(CELL.1)
+                    && l.rect.width * l.rect.height <= CORNER_BOX * view * page.view_height
+            };
+            let covering = page.overlays.iter().any(|o| {
+                o.modal
+                    || !page
+                        .layers
+                        .get(o.layer)
+                        .is_some_and(|l| bar(l) || corner(l))
+            });
             if covering {
                 underlay.adapt = crate::adapt::Adapt::none()
                     .with(
@@ -620,6 +635,10 @@ fn lay_out_pair(
         }
     }
 }
+
+/// The most of the view a non-modal box fixed at its bottom may take and
+/// still leave the page its adaptations: a quarter.
+const CORNER_BOX: f64 = 0.25;
 
 /// Where find's matches are: (row, nth on the row).
 fn find_rows(b: Browser) -> Rc<Vec<(usize, usize)>> {
@@ -1464,6 +1483,74 @@ fn regions_on_screen(b: Browser) -> Vec<NodeId> {
             })
             .unwrap_or_default()
     })
+}
+
+/// The pictures on the rows in view, and on the screen under it, that
+/// have no pixels yet (or one flat colour, a placeholder's): what the tab
+/// shows the browser, so a page that loads a picture only near the
+/// browser's viewport loads them ([`Command::Pictures`]). The projection
+/// packs more of the page into a screen than that viewport holds. None
+/// while pictures are off or the pixel view is shown, which draws the
+/// browser's own viewport.
+fn pictures_waiting(b: Browser) -> Vec<NodeId> {
+    if b.images.get() == Images::None || b.view.get() == View::Pixels {
+        return Vec::new();
+    }
+    let rows = b.viewport.get().1 as usize;
+    let first = b.scroll.get() as usize;
+    let last = first.saturating_add(2 * rows);
+    let (top, bottom, placed, shown) = b.layout.with(|l| {
+        let top = if first == 0 { 0.0 } else { l.y_of(first) };
+        let bottom = if last >= l.lines.len() {
+            f64::MAX
+        } else {
+            l.y_of(last)
+        };
+        let strips = [l.pinned.as_deref(), l.docked.as_deref()];
+        let strips = || strips.iter().flatten().flat_map(|s| s.regions.iter());
+        let placed: HashSet<usize> = l.regions.iter().chain(strips()).map(|r| r.media).collect();
+        let shown: HashSet<usize> = l
+            .regions
+            .iter()
+            .filter(|r| r.row < last && r.row + r.rows > first)
+            .chain(strips())
+            .map(|r| r.media)
+            .collect();
+        (top, bottom, placed, shown)
+    });
+    b.page.with(|p| {
+        let Some(page) = p.as_ref() else {
+            return Vec::new();
+        };
+        let mut waiting: Vec<NodeId> = page
+            .media
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.kind == MediaKind::Image && (m.picture.is_none() || m.empty))
+            .filter(|(i, m)| {
+                if placed.contains(i) {
+                    shown.contains(i)
+                } else {
+                    // One the projection drew no box for (its load ended
+                    // empty): by where the page has it.
+                    m.rect.bottom() > top && m.rect.y < bottom
+                }
+            })
+            .map(|(_, m)| m.node)
+            .collect();
+        waiting.sort_unstable();
+        waiting.dedup();
+        waiting
+    })
+}
+
+/// Tell the tab which pictures in view have no pixels yet, when that
+/// changed.
+fn send_pictures(b: Browser, waiting: Vec<NodeId>) {
+    if b.pictures_sent.with_untracked(|sent| *sent != waiting) {
+        b.pictures_sent.set(waiting.clone());
+        b.send(Command::Pictures(waiting));
+    }
 }
 
 /// `interval` as a whole number of frames a second, rounded down (whole
@@ -4717,6 +4804,7 @@ pub fn app_with_presentation(
             encoder: signal(Rc::new(encoder)),
             prepared: signal(prepared.clone()),
             regions_sent: signal((Vec::new(), Vec::new(), 1.0)),
+            pictures_sent: signal(Vec::new()),
             start: signal(false),
             tunnel: signal(None),
             tunnel_now: signal(false),
@@ -4824,6 +4912,9 @@ pub fn app_with_presentation(
         // The tab hears which video regions the view shows, so only those
         // get frames.
         watch(move || regions_on_screen(b), move |_, _| send_regions(b));
+        // And which pictures in view have none yet, so the browser is
+        // shown the ones under its own viewport's fold.
+        watch(move || pictures_waiting(b), move |waiting, _| send_pictures(b, waiting));
         // Chrome's scroll follows ours, so the page's lazy loading and
         // infinite feeds see the reader scroll.
         watch(
@@ -6526,6 +6617,7 @@ mod update_measurements {
                     p.layers.push(crate::model::Layer {
                         node: log.node,
                         fixed: true,
+                        sticky: false,
                         rect: log.rect,
                         top: 0.0,
                         place,

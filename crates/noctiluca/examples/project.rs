@@ -3,7 +3,7 @@
 //! SNAPSHOT.json [COLUMNS] [projection|faithful|reader|plain|blocks]` (100 columns and
 //! the projection by default; `ADAPT=-snap-grids` in the environment
 //! switches rules as `--adapt` does; `STYLES=1` prints each span with its
-//! style, `[text|style]`). The snapshot is one `capture` saved, laid
+//! style, `[text|style]`; `STRIPS=1` the pinned and docked strips too). The snapshot is one `capture` saved, laid
 //! out by Chrome at the same width. For work on the layout: a change is
 //! read as a diff of this output, page by page.
 
@@ -69,6 +69,9 @@ fn main() -> std::io::Result<()> {
         for float in &page.floats {
             println!("float {float:?}");
         }
+        for layer in &page.layers {
+            println!("layer {layer:?}");
+        }
         println!("grounds {:?}", page.grounds);
         println!("article {:?} of {} blocks", page.article, page.blocks.len());
         return Ok(());
@@ -95,8 +98,21 @@ fn main() -> std::io::Result<()> {
         projection(&page, columns, (8.0, 18.0), &marks)
     } else {
         // As the app lays a page out: with them.
+        // (`STRIPS=1` prints the pinned and docked strips after it.)
         let source = build_source(&snapshot, &mut Revisions::new());
-        project_source(&source, columns, (8.0, 18.0), &marks).lines
+        let projected = project_source(&source, columns, (8.0, 18.0), &marks);
+        let mut lines = projected.lines;
+        if std::env::var("STRIPS").is_ok() {
+            for (name, strip) in [("pinned", &projected.pinned), ("docked", &projected.docked)] {
+                if let Some(strip) = strip {
+                    lines.push(Line {
+                        spans: vec![Span::new(format!("-- {name} --"), "")],
+                    });
+                    lines.extend(strip.lines.iter().cloned());
+                }
+            }
+        }
+        lines
     };
     for line in lines {
         if std::env::var("STYLES").is_ok() {

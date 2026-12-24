@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Counts with icons</title>
+<!-- Written for Noctiluca's corpus: a list of projects as code hosts and
+     news sites show one: under each name a row of counts, each a link
+     round a small drawing and a number. The drawing has no name and is
+     hidden from assistive technology; the link is named for both, in
+     three ways: an `aria-label`, an `aria-labelledby` pointing at a
+     tooltip that is not laid out, and a `title`. Read without the icons
+     the row is numbers that say nothing: `12 • 340 • 7`. The last link's
+     name does not start with what it shows, so its icon says nothing. -->
+<style>
+  body { font: 14px/20px sans-serif; margin: 16px; }
+  h3 { margin: 0 0 4px; font-size: 16px; }
+  .counts { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .counts a { display: inline-flex; align-items: center; gap: 4px; color: #555; text-decoration: none; }
+  .counts svg { width: 16px; height: 16px; }
+  .tip { display: none; }
+</style>
+<h3><a href="#lamp">lamp-oil</a></h3>
+<div class="counts">
+  <span>Rust</span><span>•</span>
+  <a href="#forks" aria-label="12 forks in harbour/lamp-oil"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v4c0 2 6 2 6 0V3M8 9v4"/></svg>12</a>
+  <span>•</span>
+  <a href="#stars" aria-labelledby="tip-stars"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z"/></svg>340</a>
+  <span class="tip" id="tip-stars">340 stars in harbour/lamp-oil</span>
+  <span>•</span>
+  <a href="#pulls" title="7 pull requests in harbour/lamp-oil"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M4 6v8M12 10V6H8"/></svg>7</a>
+  <span>•</span>
+  <span>Updated 3 days ago</span>
+</div>
+<h3><a href="#story">The tide report</a></h3>
+<div class="counts">
+  <span>By the harbour desk</span><span>|</span>
+  <a href="#comments" aria-label="58 comments"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v9H8l-4 3v-3H2z"/></svg>58</a>
+  <span>|</span>
+  <a href="#share" aria-label="Share this story"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 5l4-4 4 4M2 10v4h12v-4"/></svg>2</a>
+</div>
+</html>

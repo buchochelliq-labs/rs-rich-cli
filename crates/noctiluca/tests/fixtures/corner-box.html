@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Corner box</title>
+<!-- Written for Noctiluca's corpus: a page of two paragraphs with a tall
+     gap between them, and a consent box fixed in the bottom left corner:
+     a non-modal `role=dialog`, a third of the view wide and a few lines
+     tall. It floats over a corner of the page and covers little of it.
+     With every adaptation switched off under any dialog that is not a
+     bar, the whole page was drawn at Chrome's pixels while the box was
+     up: here, ten blank rows between the paragraphs. -->
+<style>
+  body { font: 16px/24px sans-serif; margin: 24px; }
+  .gap { height: 200px; }
+  .consent { position: fixed; left: 16px; bottom: 16px; width: 280px; padding: 12px;
+             background: #fff; border: 1px solid #888; }
+  .consent button { margin-right: 8px; }
+</style>
+<h1>Tide tables</h1>
+<p>The first paragraph, at the top of the page.</p>
+<div class="gap"></div>
+<p>The second paragraph, far under the first in pixels.</p>
+<p style="height: 1200px">The end.</p>
+<div class="consent" role="dialog" aria-label="Cookie consent">
+  <p>We keep a cookie for your settings.</p>
+  <button>Accept</button><button>Decline</button>
+</div>
+</html>

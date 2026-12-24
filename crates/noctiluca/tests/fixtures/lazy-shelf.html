@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lazy shelf fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.4 sans-serif; background: #101418; color: #e8e8e8; }
+  h1 { margin: 16px 24px; font-size: 22px; }
+  h2 { margin: 16px 24px 8px; font-size: 18px; }
+  /* Tall, sparse rows: the page is several browser viewports long, and
+     the projection packs their air away, so a screen of it reaches well
+     under the browser's fold. */
+  .shelf { display: flex; gap: 24px; margin: 0 24px 360px; }
+  .card { width: 200px; }
+  .card img { display: block; width: 200px; height: 120px; background: #30343a; }
+  .card h3 { margin: 8px 0 2px; font-size: 16px; }
+  .card p { margin: 0; color: #a0a0a0; }
+</style>
+</head>
+<body>
+<h1>Tide pool clips</h1>
+
+<h2>Today</h2>
+<div class="shelf">
+  <div class="card"><img src="media/thumb-1.jpg" alt="Anemone at low tide"><h3>Anemone at low tide</h3><p>12 views</p></div>
+  <div class="card"><img src="media/thumb-2.jpg" alt="Crab under a ledge"><h3>Crab under a ledge</h3><p>40 views</p></div>
+</div>
+
+<!-- From here down the page gives a picture its source only when the
+     browser's viewport reaches it. -->
+<h2>This week</h2>
+<div class="shelf">
+  <div class="card"><img id="week-1" data-src="media/thumb-3.jpg" alt="Limpets on basalt"><h3>Limpets on basalt</h3><p>7 views</p></div>
+  <div class="card"><img id="week-2" data-src="media/thumb-4.jpg" alt="Kelp in the swell"><h3>Kelp in the swell</h3><p>19 views</p></div>
+  <div class="card"><img id="week-3" data-src="media/thumb-5.jpg" alt="A blenny looks out"><h3>A blenny looks out</h3><p>3 views</p></div>
+</div>
+
+<h2>This month</h2>
+<div class="shelf">
+  <div class="card"><img id="month-1" data-src="media/thumb-6.jpg" alt="Starfish, five arms"><h3>Starfish, five arms</h3><p>88 views</p></div>
+  <!-- Its file is not there: the load fails. -->
+  <div class="card"><img id="month-2" data-src="media/no-such-picture.jpg" alt="Urchin spines"><h3>Urchin spines</h3><p>5 views</p></div>
+  <!-- The page never gives it a source. -->
+  <div class="card"><img id="month-3" alt="Sea hare grazing"><h3>Sea hare grazing</h3><p>2 views</p></div>
+</div>
+
+<h2>Older</h2>
+<div class="shelf">
+  <div class="card"><img id="older-1" data-src="media/harbour.jpg" alt="The harbour wall"><h3>The harbour wall</h3><p>230 views</p></div>
+  <div class="card"><img id="older-2" data-src="media/market.jpg" alt="Fish market, dawn"><h3>Fish market, dawn</h3><p>51 views</p></div>
+</div>
+<p style="margin: 24px">The end.</p>
+
+<script>
+// A script's lazy loading, with no margin round the viewport: what the
+// viewport holds gets its source, once.
+window.sourcesGiven = 0;
+const seen = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    entry.target.src = entry.target.dataset.src;
+    window.sourcesGiven += 1;
+    seen.unobserve(entry.target);
+  }
+});
+for (const img of document.querySelectorAll('img[data-src]')) seen.observe(img);
+</script>
+</body>
+</html>

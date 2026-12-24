@@ -38,6 +38,9 @@ Options:
                     keep each conversation and the prompts typed on disk,
                     beside the session file (else as configured; off)
   --resume ID       reopen session ID (session/load) instead of a new one
+  --prompt-file FILE
+                    send FILE's text as the first prompt, once the session
+                    is open (for a program that starts Cornacai for one job)
   --sessions        list the sessions kept to reopen, newest first
   --agents          list the agents Cornacai knows, and which are installed
   -h, --help        this help
@@ -70,6 +73,7 @@ struct Args {
     keep_conversations: bool,
     pty: bool,
     resume: Option<String>,
+    prompt_file: Option<PathBuf>,
 }
 
 enum Run {
@@ -97,6 +101,7 @@ fn parse(args: &[String]) -> Result<Run, String> {
             "--sessions" => return Ok(Run::Sessions),
             "--pty" => parsed.pty = true,
             "--resume" => parsed.resume = Some(value("--resume")?),
+            "--prompt-file" => parsed.prompt_file = Some(PathBuf::from(value("--prompt-file")?)),
             "--agent" => parsed.agent = Some(words(&value("--agent")?)),
             "--cwd" => parsed.cwd = Some(PathBuf::from(value("--cwd")?)),
             "--shell" => parsed.shell = Some(words(&value("--shell")?)),
@@ -266,6 +271,21 @@ fn start(args: Args) -> Result<(), String> {
     let cwd = cwd
         .canonicalize()
         .map_err(|e| format!("{}: {e}", cwd.display()))?;
+    // Read before anything starts: a prompt that cannot be read stops here.
+    let first_prompt = match &args.prompt_file {
+        Some(file) => {
+            let text = std::fs::read_to_string(file)
+                .map_err(|e| format!("--prompt-file {}: {e}", file.display()))?;
+            if text.trim().is_empty() {
+                return Err(format!(
+                    "--prompt-file {}: the file is empty",
+                    file.display()
+                ));
+            }
+            Some(text.trim_end().to_string())
+        }
+        None => None,
+    };
     let (launch, restarts) = match fake_agent()? {
         Some(fake) => fake,
         None => (
@@ -303,6 +323,9 @@ fn start(args: Args) -> Result<(), String> {
     }
     if let Some(id) = args.resume {
         options = options.resume(id);
+    }
+    if let Some(text) = first_prompt {
+        options = options.first_prompt(text);
     }
     let (app, _handle) = app(options.notices(notices));
     // A keys file beside the configuration remaps the bindings by id.

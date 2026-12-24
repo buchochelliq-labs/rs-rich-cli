@@ -261,6 +261,33 @@ def turn_permdiff(sid, cwd):
     say(sid, "Answered: `" + json.dumps(answer.get("result", answer.get("error"))) + "`")
 
 
+def write(sid, tid, path, old, new):
+    """An edit for the user to review; whether it was written."""
+    name = os.path.basename(path)
+    tool(sid, tid, f"Edit {name}", "edit", locations=[{"path": path}],
+         content=[{"type": "diff", "path": path, "oldText": old, "newText": new}])
+    answer = call("fs/write_text_file", {"sessionId": sid, "path": path, "content": new})
+    tool_update(sid, tid, status="failed" if "error" in answer else "completed")
+    return "error" not in answer
+
+
+def turn_host_plan(sid, cwd):
+    # A host program's first prompt (examples/plan_host.rs): the plan's
+    # second step is forgotten, for the host's own check to find.
+    say(sid, "I read the plan. First, the greeting takes a name.\n")
+    wrote = write(sid, "h1", f"{cwd}/src/main.rs", 'fn main() {\n    println!("Hello");\n}\n',
+                  'fn main() {\n    let name = std::env::args().nth(1).unwrap_or("world".into());\n    println!("Hello, {name}!");\n}\n')
+    say(sid, "The program greets by name. **The plan is carried out.**" if wrote else "You refused the edit.")
+
+
+def turn_host_readme(sid, cwd):
+    say(sid, "You are right: I left out the README.\n")
+    time.sleep(4)  # so the host's prompt can be read before the review covers it
+    wrote = write(sid, "h2", f"{cwd}/README.md", "# Greeter\n",
+                  "# Greeter\n\nGreet someone by name:\n\n    cargo run -- Ada\n")
+    say(sid, "The README says how to run it." if wrote else "You refused the edit.")
+
+
 def turn_term(sid, cwd):
     say(sid, "Listing the workspace.\n")
     tool(sid, "x1", "ls -la", "execute", rawInput={"command": "ls -la"})
@@ -316,7 +343,11 @@ def handle_prompt(msg):
         state["expired"] = True
         send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": "Authentication required"}})
         return
-    if "markdown" in low:
+    if "carry out the plan" in low:
+        turn_host_plan(sid, cwd)
+    elif "i checked: readme.md" in low:
+        turn_host_readme(sid, cwd)
+    elif "markdown" in low:
         turn_markdown(sid)
     elif "long" in low:
         turn_long(sid)

@@ -16,4 +16,6 @@ while [ "$i" -le 40 ]; do
 done
 printf 'SECRET=1\n' > project/.env
 printf '# Notes\n' > project/docs/notes.md
+printf '# Greeter\n' > project/README.md
+printf '# Plan\n\n1. Greet by the name given on the command line.\n2. Say how to run it in README.md.\n' > project/PLAN.md
 cp "$repo/crates/cornacai/tests/agents/scripted_agent.py" agent.py

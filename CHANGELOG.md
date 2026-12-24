@@ -34,6 +34,27 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   it. Tests in Cornacai (four endings, at 80 to 160 columns and 24 and 40
   rows) and intuiTUIve.
 
+### Noctiluca: question-and-answer threads and floated pictures (0.1.2)
+
+- **The next answer no longer overlaps the last one's comments.** On a
+  question-and-answer page, an answer's vote column could be drawn beside
+  or over the previous answer's comments: rows given back by avatars that
+  failed to load moved boxes up by columns, and a stacked grid moved the
+  comments down, so the narrow vote column came up over them. Block flow's
+  order is now kept before boxes are placed: a box never moves above the
+  lowest box of a block Chrome stacked above its own, a grid's measure
+  stacks sibling blocks the same way (each avatar beside its own comment),
+  a sticky box counts as in the flow, and a positioned box in a grid item
+  moves with the item (a code block's toolbar stays on its code). A
+  paragraph a wide button face runs into moves under it only when Chrome
+  had the two on one line, and keeps its column. Fixture `qa-thread.html`
+  and a test.
+- **A floated picture is a float.** A picture, drawing or frame floated
+  left or right was only a media region, so the text after it ran across
+  its columns or waited under it with blank rows. It now registers as a
+  float, and text and lists wrap beside it. Fixture `float-list.html` and
+  a test.
+
 ### Noctiluca: video on Windows, in Windows Terminal and VS Code (0.1.2)
 
 - **Pictures were made for the wrong cell size on Windows.** The window's
@@ -63,6 +84,61 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `terminal.integrated.enableImages` (and, on Windows,
   `terminal.integrated.windowsUseConptyDll` if images still do not come):
   pictures were half blocks there because nothing turned them on.
+
+### Noctiluca: bars' pictures, small icons, diffs, cards and lists (0.1.2)
+
+- **A sticky or fixed bar keeps its pictures.** A picture's pixels were
+  taken where the page was read, but Chrome paints a sticky header or a
+  fixed bar where the screen is now: scrolled, what was under the icon's
+  old place was the page's ground, one flat colour, so the header's logo
+  and icons were lost. A picture in a fixed or sticky layer is now taken
+  where its layer is painted at Chrome's scroll. A test in the tab.
+- **A small icon is drawn in its own colours, not as a grey box.** In
+  cells, an icon or logo of a few cells (at most six across and two
+  down) was the mean of its pixels: thin white strokes on a dark bar came
+  out a grey or pale box. Such a picture is now split into its ground
+  (the colour round its edge, the bar it sits on) and its ink, each of
+  its cells' pixels ink where half of it is (or as much as any is), so a
+  menu icon is a white mark on the bar's colour; a picture with no one
+  ground (a photograph, an emote) is drawn as before. An icon with no
+  name of its own takes the `aria-label` or `title` of the element that
+  wraps it alone (`<label aria-label="Menu">`). A one-row picture in a
+  top bar sits on the bar's row and moves along after an icon button's
+  face, not onto a row of its own under the bar. Fixture
+  `small-icons.html` and tests.
+- **A diff's added and removed lines keep their tints.** Code hosts tint
+  a diff's lines with backgrounds on its table cells (translucent ones on
+  dark pages), and table cells carried no background: the lines were
+  plain. A cell now has a ground where its own background or its row's
+  differs from the table's, translucent ones laid over what is under the
+  table, and its text is drawn on that tint, its hue kept and its
+  lightness put on the terminal's side (a pale green on a white page is a
+  dark green on a dark terminal). The tint fills the row's cells' boxes,
+  the blank cells between the line numbers and the code and to the row's
+  end included, as the page paints it. Tests on `diff-table.html` and a
+  dark page's translucent tints.
+- **A card's badges stay on its title's row.** A title row that puts
+  short badges at the right of a taller title, centred on it, had the
+  badges' tops round a row under the title's, and the projection could
+  then lift them a row above it, beside the card before. A short one-line
+  box whose middle is a taller line's box's middle to its left takes that
+  box's row. Fixture `card-badges.html` and a test.
+- **No blank rows between list items 24 px apart.** Items a row and a
+  third apart rounded to rows that drifted, a blank row before every
+  third item. A list item Chrome put on the line under the item above
+  it (less than half a row between their text) starts on the next row.
+  Only list items under list items: product grids, cards and paragraphs
+  keep their rows (every fixture checked at 80 and 120 columns; the
+  float fixtures' list beside its picture loses its blank rows too).
+  Fixture `list-24.html` and a test.
+- **A code block's toolbar stays over its code when the page moves it.**
+  Where a sidebar folds away and the article moves left and up, a toolbar
+  positioned at the code's top right moved down with its block but not
+  across: it stood at the screen's edge, and packing lifted it up its
+  free columns to the heading's row. It now moves across with its block,
+  keeping its width and its distance from the block's edge, and a box
+  taken out of the flow is not lifted over the box Chrome put right above
+  it at its left. Fixture `code-toolbar.html` and a test.
 
 ## 0.1.1 — published 2026-12-22
 

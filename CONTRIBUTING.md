@@ -120,6 +120,13 @@ cargo test
 CI runs the same three. PRs that change a module should also update its row in
 [docs/PORTING.md](docs/PORTING.md) and tick the relevant roadmap issue.
 
+### The changelog entry
+
+A change's changelog entry is a file of its own under `changelog.d/`, not
+an edit to `CHANGELOG.md`, so that two open pull requests do not conflict
+there. See [changelog.d/README.md](changelog.d/README.md);
+`python3 scripts/changelog.py check` is what CI runs.
+
 ### The minimum Rust version
 
 Every crate builds on the MSRV, Rust 1.90 (the
@@ -135,7 +142,7 @@ cargo +1.90 check --locked --workspace --all-targets --exclude rs-rich-lumis
 A new crate inherits the value (`rust-version.workspace = true`);
 `python3 scripts/check_msrv.py` fails otherwise. A dependency that needs a
 newer Rust waits for an MSRV raise, a minor release with a
-`### Minimum Rust` line in the CHANGELOG, unless it is only in a 0.x crate on
+`### Minimum Rust` line in the changelog, unless it is only in a 0.x crate on
 the policy's allowlist.
 
 ### When you change a public API

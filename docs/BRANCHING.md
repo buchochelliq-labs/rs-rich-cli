@@ -242,7 +242,10 @@ appended for candidates.
 The full procedure lives in the **`release` skill** (`.claude/skills/release/`).
 In outline:
 
-1. `main` is green and `CHANGELOG.md` has content under `## [Unreleased]`.
+1. `main` is green and there is something to release: content under
+   `CHANGELOG.md`'s `## [Unreleased]`, or fragments under `changelog.d/`
+   (`python3 scripts/changelog.py collect` moves them there, in the
+   release's version commit).
 2. Cut `rc/X.Y.Z-rc.1`, make the single version+changelog commit, PR it, merge.
 3. Tag `vX.Y.Z-rc.N` on the merge commit **on `main`**; the release workflow
    publishes it.
@@ -272,7 +275,16 @@ clean, and the PR's `headRefOid`, `mergeable`, `mergeStateStatus`, and
 requirement remains, or state that maintainer review/merge is the only visible
 blocker.
 
-Post a release handoff note on the PR before stopping. It must include these
+`.github/workflows/handoff.yml` posts the release handoff note: Verlato
+(`verlato handoff`) drafts it, and the workflow keeps it as one comment, updated
+on every push. A push's note counts the checks that are still running; re-run
+the job (`release handoff note`) once CI is done, so that the note shows the
+final state. `verlato.json` sets the heading the readiness job looks for.
+
+Post a note by hand as well when the workflow cannot (a pull request from a
+fork: its note is in the job's summary), or for a release PR, to name the
+`release-X.Y.Z` tag: Verlato names each package's own tag. The readiness job
+takes the latest note that names the current head. A note must include these
 field labels exactly so CI can enforce the final snapshot:
 `Head SHA:`, `Mergeable:`, `Merge state:`, `Review decision:`,
 `Selected publish tag`, `Publish target:`,
@@ -287,11 +299,14 @@ using those fields rather than adding another release-file, trigger, or
 handoff-field list. The policy owns:
 
 - `versionPattern`: text that marks a PR as release-related.
-- `releaseFiles` / `releaseFileSuffixes`: changed files that require a release
-  handoff even if no version appears in the title, body, or branch.
+- `releaseFiles` / `releaseFileSuffixes` / `releaseFilePrefixes`: changed
+  files that require a release handoff even if no version appears in the
+  title, body, or branch. `changelog.d/` is a prefix there: a change's
+  changelog fragment asks for a handoff, as an edit to `CHANGELOG.md` did.
 - `handoffTriggers`: the allowed trigger checks the workflow may combine.
-- `handoffCommentWaitSeconds`: the bounded wait that lets CI observe a
-  just-posted current-SHA handoff comment before failing as stale.
+- `handoffCommentWaitSeconds`: the bounded wait that lets CI observe the
+  current head's handoff comment before failing as stale. It covers a run of
+  `handoff.yml` that has to build Verlato (about two minutes).
 - `handoffRequiredText`: the exact handoff labels CI requires.
 
 Update `scripts/test_release_readiness.py` with any policy-shape change so the
