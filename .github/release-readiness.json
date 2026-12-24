@@ -16,7 +16,7 @@
     "versionSignal",
     "releaseFiles"
   ],
-  "handoffCommentWaitSeconds": 120,
+  "handoffCommentWaitSeconds": 300,
   "handoffRequiredText": [
     "Head SHA:",
     "Mergeable:",

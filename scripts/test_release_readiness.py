@@ -302,8 +302,23 @@ class ReadinessTests(unittest.TestCase):
         self.assertIn(".filter((thread) => !thread.isResolved)", workflow)
         self.assertIn("unresolved review thread(s)", workflow)
         self.assertIn("body.includes(pr.head.sha)", workflow)
+        # The latest note that names the head counts, not just the newest comment:
+        # handoff.yml updates its comment in place.
+        self.assertIn("handoffs.findLast(", workflow)
         self.assertIn("policy.handoffRequiredText", workflow)
         self.assertGreaterEqual(len(policy["handoffRequiredText"]), 1)
+
+    def test_handoff_workflow_posts_what_the_gate_reads(self):
+        workflow = (ROOT / ".github/workflows/handoff.yml").read_text()
+        config = json.loads((ROOT / "verlato.json").read_text())
+        self.assertEqual("Release handoff:", config["handoff"]["title"])
+        self.assertIn('policy["handoffRequiredText"]', workflow)
+        # Nothing of the pull request is there while Verlato is restored or built.
+        self.assertLess(workflow.index("cargo install"), workflow.index("actions/checkout@"))
+        # No trigger gives a pull request's code main's token or cache.
+        triggers = workflow[workflow.index("\non:"):workflow.index("\nconcurrency:")]
+        for trigger in ["pull_request_target:", "workflow_run:", "workflow_dispatch:"]:
+            self.assertNotIn(trigger, triggers)
 
     def test_release_readiness_policy_schema_is_explicit(self):
         policy = release_policy()
