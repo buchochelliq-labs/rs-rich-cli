@@ -757,6 +757,20 @@ The minimum supported Rust version (MSRV) is `rust-version` in the root
 - **CI checks it:** the `minimum supported Rust version` job builds on
   exactly the declared versions.
 
+Everything else in CI, and the release, builds with **one named Rust version**,
+not `stable`. A new Rust release brings new clippy lints, and as CI denies
+warnings, following `stable` failed `main` and every open pull request on the
+day 1.101 came out. To upgrade, in a pull request of its own:
+
+```bash
+python3 scripts/ci_rust.py                 # the version, and that every workflow agrees
+python3 scripts/ci_rust.py --set 1.102.0   # write a new one, then fix what its clippy finds
+```
+
+`marketplace-live.yml` follows `stable` on purpose: it builds with what users
+have, weekly, and blocks nothing. The wheels' build (rab's `rab-build.yml`)
+follows it too, being the kit's file.
+
 ## What is enforced, and what is merely written down
 
 Documented discipline decays; these are the mechanisms.
