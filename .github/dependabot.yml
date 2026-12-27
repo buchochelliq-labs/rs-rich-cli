@@ -48,5 +48,8 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
     ignore:
+      # Its version is the Rust CI uses, moved by scripts/ci_rust.py. It has
+      # branches for Rusts not released yet, and Dependabot takes the highest.
+      - dependency-name: "dtolnay/rust-toolchain"
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
