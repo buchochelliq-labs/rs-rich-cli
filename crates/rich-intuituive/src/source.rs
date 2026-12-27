@@ -149,7 +149,7 @@ impl<T: TableSource + ?Sized> TableSource for Arc<T> {
 /// Rows in hand as a source: every row, exact.
 impl TableSource for Vec<Vec<String>> {
     fn len(&self) -> RowCount {
-        RowCount::Exact(self.as_slice().len())
+        RowCount::Exact(self.len())
     }
 
     fn row(&self, i: usize) -> Vec<String> {

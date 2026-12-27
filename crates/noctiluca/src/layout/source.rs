@@ -314,7 +314,7 @@ fn groups_at(
                         _ => false,
                     }
             };
-            let joins = groups.last().is_some_and(&continues);
+            let joins = groups.last().is_some_and(continues);
             if joins
                 && groups
                     .last()
