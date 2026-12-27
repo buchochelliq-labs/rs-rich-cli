@@ -10,7 +10,8 @@
 #             needs no approval; with `dry_run` (the default) it is all that runs.
 #   release   only with `dry_run` off, and only once a reviewer of the
 #             `release` environment has approved it, with the plan to read:
-#             tags the same commit and waits for release.yml.
+#             plans again, stops if the plan is no longer the approved one,
+#             then tags that commit and waits for release.yml.
 #
 # The tags are pushed with the release App's token, because a tag pushed with
 # the job's own token starts no workflow. The token is minted after the
@@ -49,6 +50,7 @@ jobs:
       actions: read   # how an earlier run of the release ended
     outputs:
       due: ${{ steps.plan.outputs.due }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,6 +77,8 @@ jobs:
             cat "$RUNNER_TEMP/plan.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          # What the reviewer approves: the release job compares its own.
+          echo "plan=$(base64 -w0 "$RUNNER_TEMP/plan.txt")" >> "$GITHUB_OUTPUT"
           # The kit's last line when something is due.
           if grep -qx 'Dry run: nothing was tagged.' "$RUNNER_TEMP/plan.txt"; then
             echo "due=true" >> "$GITHUB_OUTPUT"
@@ -110,6 +114,22 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 -m pip install --quiet pyyaml
+      - name: Check the plan is still the approved one
+        shell: bash   # with pipefail
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          APPROVED: ${{ needs.plan.outputs.plan }}
+        # Main and the tags can move while the approval is pending, and with
+        # `release` set the kit picks the commit from main's history.
+        run: |
+          args=(tag --dry-run)
+          if [ -n "$RELEASE" ]; then args+=(--release "$RELEASE"); fi
+          python3 .github/rab/scripts/release.py "${args[@]}" > "$RUNNER_TEMP/plan.txt"
+          if ! diff <(base64 -d <<< "$APPROVED") "$RUNNER_TEMP/plan.txt"; then
+            echo "::error::The plan changed since it was approved; nothing was tagged. Run start release again."
+            exit 1
+          fi
       - name: Tag the release and wait for it
         env:
           GH_TOKEN: ${{ github.token }}

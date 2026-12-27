@@ -5,8 +5,11 @@ from pathlib import Path
 import contextlib
 import io
 import json
+import os
 import re
+import subprocess
 import tempfile
+import textwrap
 import tomllib
 import unittest
 
@@ -228,6 +231,33 @@ class StartRelease(unittest.TestCase):
         self.assertIn("!inputs.dry_run && needs.plan.outputs.due == 'true'", self.RELEASE)
         self.assertIn("environment: release\n", self.RELEASE)
         self.assertEqual(re.findall(r"permission-(\S+): (\S+)", self.RELEASE), [("contents", "write")])
+
+    def test_a_plan_that_changed_since_its_approval_tags_nothing(self):
+        # The steps themselves, against a stand-in for the kit's release.py.
+        self.assertIn("APPROVED: ${{ needs.plan.outputs.plan }}", self.RELEASE)
+        check, tag = self.RELEASE.split("      - name: Check the plan is still the approved one\n")[1].split(
+            "      - name: Tag the release and wait for it\n")
+        self.assertIn("release.py", tag)
+        plan, check = (textwrap.dedent(text.split("        run: |\n")[-1]) for text in (self.PLAN, check))
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            script = folder / ".github/rab/scripts/release.py"
+            script.parent.mkdir(parents=True)
+
+            def run(step, sha, **env):
+                script.write_text(f"print('Release 1.2.3 from {sha}')\nprint('Dry run: nothing was tagged.')\n")
+                return subprocess.run(["bash", "-eo", "pipefail", "-c", step], cwd=folder, capture_output=True, text=True,
+                                      env={**os.environ, "RUNNER_TEMP": str(folder), "RELEASE": "1.2.3",
+                                           "GITHUB_OUTPUT": str(folder / "output"),
+                                           "GITHUB_STEP_SUMMARY": str(folder / "summary"), **env})
+
+            self.assertEqual(run(plan, "a" * 40).returncode, 0)
+            output = dict(line.split("=", 1) for line in (folder / "output").read_text().splitlines())
+            self.assertEqual(output["due"], "true")
+            self.assertEqual(run(check, "a" * 40, APPROVED=output["plan"]).returncode, 0)
+            moved = run(check, "b" * 40, APPROVED=output["plan"])
+            self.assertEqual(moved.returncode, 1)
+            self.assertIn("nothing was tagged", moved.stdout)
 
     def test_the_kit_still_ends_a_plan_with_the_line_it_looks_for(self):
         kit = (ROOT / ".github/rab/scripts/release.py").read_text()
