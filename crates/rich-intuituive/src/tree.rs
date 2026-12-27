@@ -860,46 +860,6 @@ impl Node {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rows_follow_the_expanded_items() {
-        let items = vec![
-            TreeItem::new("a").children([TreeItem::new("a0"), TreeItem::new("a1")]),
-            TreeItem::new("b"),
-        ];
-        let paths = |expanded: HashSet<Vec<usize>>| -> Vec<Vec<usize>> {
-            flatten(&items, &|path, _| expanded.contains(path))
-                .into_iter()
-                .map(|r| r.path)
-                .collect()
-        };
-        assert_eq!(paths(HashSet::new()), [vec![0], vec![1]]);
-        assert_eq!(
-            paths(HashSet::from([vec![0]])),
-            [vec![0], vec![0, 0], vec![0, 1], vec![1]]
-        );
-        let rows = flatten(&items, &|_, _| false);
-        // A hidden selection shows on its nearest shown ancestor.
-        assert_eq!(index_of(&rows, &[0, 1]), 0);
-        assert_eq!(index_of(&rows, &[1]), 1);
-        assert_eq!(index_of(&rows, &[7]), 0);
-    }
-
-    #[test]
-    fn a_key_is_found_at_any_depth() {
-        let items = vec![
-            TreeItem::keyed("a", "a").child(TreeItem::keyed("a/b", "b")),
-            TreeItem::keyed("c", "c"),
-        ];
-        assert_eq!(path_of(&items, "a/b"), Some(vec![0, 0]));
-        assert_eq!(path_of(&items, "c"), Some(vec![1]));
-        assert_eq!(path_of(&items, "z"), None);
-    }
-}
-
 /// An item of a [`tree_lazy`]: what it shows, the key its children are
 /// loaded by (a path, an id), and whether it has children to load.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1186,4 +1146,44 @@ pub fn tree_lazy_with<E: std::fmt::Display>(
         loaded.with_untracked(|loaded| loaded.values().any(|load| matches!(load, Load::Loading)))
     };
     tree_with(items, path, expanded).busy_when(loading)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_follow_the_expanded_items() {
+        let items = vec![
+            TreeItem::new("a").children([TreeItem::new("a0"), TreeItem::new("a1")]),
+            TreeItem::new("b"),
+        ];
+        let paths = |expanded: HashSet<Vec<usize>>| -> Vec<Vec<usize>> {
+            flatten(&items, &|path, _| expanded.contains(path))
+                .into_iter()
+                .map(|r| r.path)
+                .collect()
+        };
+        assert_eq!(paths(HashSet::new()), [vec![0], vec![1]]);
+        assert_eq!(
+            paths(HashSet::from([vec![0]])),
+            [vec![0], vec![0, 0], vec![0, 1], vec![1]]
+        );
+        let rows = flatten(&items, &|_, _| false);
+        // A hidden selection shows on its nearest shown ancestor.
+        assert_eq!(index_of(&rows, &[0, 1]), 0);
+        assert_eq!(index_of(&rows, &[1]), 1);
+        assert_eq!(index_of(&rows, &[7]), 0);
+    }
+
+    #[test]
+    fn a_key_is_found_at_any_depth() {
+        let items = vec![
+            TreeItem::keyed("a", "a").child(TreeItem::keyed("a/b", "b")),
+            TreeItem::keyed("c", "c"),
+        ];
+        assert_eq!(path_of(&items, "a/b"), Some(vec![0, 0]));
+        assert_eq!(path_of(&items, "c"), Some(vec![1]));
+        assert_eq!(path_of(&items, "z"), None);
+    }
 }
