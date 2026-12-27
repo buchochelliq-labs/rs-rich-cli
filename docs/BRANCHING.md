@@ -445,11 +445,30 @@ scripts, or bump the packages still due.
 
 #### How to release
 
-From an up-to-date `main` (`git switch main && git pull --ff-only`), with
-authorization to publish, and once someone has walked Noctiluca's
+With authorization to publish, and once someone has walked Noctiluca's
 [real-site checklist](guide/noctiluca/status.md#checking-on-real-sites)
 (a news site, a video watch page, a live stream with chat, a docs site and
-a forum) and put what they saw in the release notes:
+a forum) and put what they saw in the release notes, start it from GitHub:
+
+1. **Actions → start release → Run workflow**, on `main`, with `dry_run` on
+   (the default). The run's summary shows what would be tagged, and nothing is.
+2. Run it again with `dry_run` off. It plans once more, then waits for a
+   reviewer of the `release` environment. Read the plan, then approve: it tags
+   that commit and waits for the release run.
+
+`start-release.yml` runs `release.py tag`, described below, so running it again
+finishes a release that stopped, as [re-running](#re-running-a-release) says.
+It pushes the tags as a GitHub App, since a tag pushed with a workflow's own
+token starts no workflow. Set up once:
+
+- a GitHub App owned by the organization, installed on this repository, with
+  **Contents: read and write** and no webhook (IntentumDiff's release App will
+  do, once installed here too);
+- a `release` environment with a required reviewer, limited to `main`, holding
+  the App's `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY` as secrets.
+
+Or run the same command on your own machine, from an up-to-date `main`
+(`git switch main && git pull --ff-only`):
 
 ```bash
 python3 .github/rab/scripts/release.py status

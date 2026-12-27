@@ -193,7 +193,10 @@ target unless there is a specific reason not to.
 
 ## 3. Land on main, then tag
 
-After the release PR merges, check out `main` at the exact intended commit
+After the release PR merges, the maintainer starts the release from GitHub:
+Actions → start release on `main`, first with `dry_run` on, then off, approving
+the plan in the `release` environment (`docs/BRANCHING.md`, "How to release").
+It runs the command below. By hand instead, check out `main` at the exact intended commit
 (`git switch main && git pull --ff-only`). `tag` releases the local checkout
 (or a release already tagged and unfinished), and the commit must be on
 `origin/main` as last fetched. Only with authorization to publish:
