@@ -1071,7 +1071,7 @@ pub fn tree_lazy_with<E: std::fmt::Display>(
                 })),
             Some(Load::Ready(_)) => node.child(TreeItem::new("")),
             Some(Load::Failed(error)) => node.child(TreeItem::new(format!(
-                "[red]{}[/]",
+                "[error]{}[/]",
                 rich::markup::escape(error)
             ))),
             // Loading, or not asked for yet: a row to show it has children.
