@@ -6,7 +6,8 @@
 # repository's file.
 #
 # `python3 .github/rab/scripts/release.py tag`, on main after the
-# release pull request merges, pushes one annotated record tag per package of
+# release pull request merges (Actions → start release runs it, or a
+# maintainer does), pushes one annotated record tag per package of
 # rab.yml (they start nothing) and then `release-X.Y.Z`, which starts
 # this run: the gate checks the tag once, CI runs once on the tagged commit,
 # the wheels are built and tested, and every package not yet on crates.io or

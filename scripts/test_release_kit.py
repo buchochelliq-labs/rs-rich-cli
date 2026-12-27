@@ -206,6 +206,46 @@ class Workflow(unittest.TestCase):
         self.assertIn("group: release\n  cancel-in-progress: false", WORKFLOW)
 
 
+class StartRelease(unittest.TestCase):
+    """start-release.yml: `release.py tag` from the Actions tab."""
+
+    TEXT = (ROOT / ".github/workflows/start-release.yml").read_text()
+    PLAN, RELEASE = TEXT[TEXT.index("\n  plan:\n"):].split("\n  release:\n")
+
+    def test_only_the_button_on_main_starts_it_and_it_plans_by_default(self):
+        on = self.TEXT[self.TEXT.index("\non:"):self.TEXT.index("\npermissions:")]
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", on), ["workflow_dispatch"])
+        self.assertIn("type: boolean\n        default: true", on)
+        self.assertIn("if: github.ref == 'refs/heads/main'", self.PLAN)
+
+    def test_the_plan_has_no_credential_and_tags_nothing(self):
+        self.assertNotIn("secrets.", self.PLAN)
+        self.assertNotIn("write", self.PLAN)
+        self.assertIn("args=(tag --dry-run)", self.PLAN)
+
+    def test_a_release_needs_the_plan_and_an_approval(self):
+        self.assertIn("needs: plan", self.RELEASE)
+        self.assertIn("!inputs.dry_run && needs.plan.outputs.due == 'true'", self.RELEASE)
+        self.assertIn("environment: release\n", self.RELEASE)
+        self.assertEqual(re.findall(r"permission-(\S+): (\S+)", self.RELEASE), [("contents", "write")])
+
+    def test_the_kit_still_ends_a_plan_with_the_line_it_looks_for(self):
+        kit = (ROOT / ".github/rab/scripts/release.py").read_text()
+        self.assertIn('print("Dry run: nothing was tagged.")', kit)
+        self.assertIn("grep -qx 'Dry run: nothing was tagged.'", self.PLAN)
+
+    def test_it_does_not_wait_in_the_release_runs_own_queue(self):
+        # release.yml holds the group `release`; waiting for it from inside
+        # that group would keep it from ever starting.
+        self.assertIn("group: start-release\n", self.TEXT)
+        self.assertIn("group: release\n", WORKFLOW)
+
+    def test_actions_are_pinned_to_commits(self):
+        for line in self.TEXT.splitlines():
+            if "uses:" in line:
+                self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # \S+")
+
+
 class Rehearsal(unittest.TestCase):
     def test_the_full_selection_has_the_gates_shape(self):
         selection = json.loads(release_rehearsal.full_selection(KIT, KIT.files_on_disk(ROOT)))
