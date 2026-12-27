@@ -454,7 +454,8 @@ a forum) and put what they saw in the release notes, start it from GitHub:
    (the default). The run's summary shows what would be tagged, and nothing is.
 2. Run it again with `dry_run` off. It plans once more, then waits for a
    reviewer of the `release` environment. Read the plan, then approve: it tags
-   that commit and waits for the release run.
+   that commit and waits for the release run. If `main` or the tags moved so
+   that the plan is no longer the approved one, it stops and tags nothing.
 
 `start-release.yml` runs `release.py tag`, described below, so running it again
 finishes a release that stopped, as [re-running](#re-running-a-release) says.

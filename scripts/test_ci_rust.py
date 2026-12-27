@@ -30,6 +30,13 @@ class CiRust(unittest.TestCase):
         self.assertEqual(ci_rust.problems(ci_rust.ROOT), [])
         self.assertIn("release.yml", {name for name, _, _ in ci_rust.sites(ci_rust.ROOT)})
 
+    def test_dependabot_leaves_the_version_to_this_script(self):
+        # The action has branches for Rusts not released yet: Dependabot
+        # proposed 1.120.0 while 1.101.0 was the newest.
+        text = (ci_rust.ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
+        actions = text[text.index('package-ecosystem: "github-actions"'):]
+        self.assertRegex(actions, r'- dependency-name: "dtolnay/rust-toolchain"\n(?!\s+update-types)')
+
     def test_one_version_in_both_spellings_passes_and_other_toolchains_are_left_out(self):
         self.write("ci.yml", PINNED + BY_COMMIT + OTHERS)
         self.assertEqual([v for _, _, v in ci_rust.sites(self.root)], ["1.101.0", "1.101.0"])
