@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.101.0
+      - uses: dtolnay/rust-toolchain@1.120.0
         with:
           components: rustfmt, clippy
       - uses: actions/setup-python@v7
@@ -150,7 +150,7 @@ jobs:
           - { os: windows-latest, python: "3.15", stubs: false }
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.101.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -195,7 +195,7 @@ jobs:
       PYTHON_GIL: "0"
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.101.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14t"
@@ -329,7 +329,7 @@ jobs:
           - { name: windows-x86_64, os: windows-latest }
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.101.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -347,7 +347,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.101.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
