@@ -117,7 +117,8 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-CI runs the same three. PRs that change a module should also update its row in
+CI runs the same three, with the Rust version `python3 scripts/ci_rust.py`
+prints; a newer or older clippy can find other things. PRs that change a module should also update its row in
 [docs/PORTING.md](docs/PORTING.md) and tick the relevant roadmap issue.
 
 ### The changelog entry

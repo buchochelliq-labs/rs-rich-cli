@@ -92,7 +92,8 @@ cargo install --locked rs-rich-cli
   its tests, examples and benches with every feature
   (`cargo test --no-run`). Doctests are compiled and run on it too:
   rustdoc has no stable way to compile edition 2024 doctests without running
-  them. The rest of the test suite runs on stable only. `rs-rich-lumis`, and
+  them. The rest of the test suite runs only on the version CI names
+  (`scripts/ci_rust.py` prints it). `rs-rich-lumis`, and
   the CLI with every feature, are checked on lumis's value.
 - **`scripts/check_msrv.py`** (the `release-tests` job) fails when a crate's
   `rust-version`, `rs-rich-py`'s included, differs from the workspace's,
