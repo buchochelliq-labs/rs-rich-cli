@@ -250,7 +250,7 @@ impl PieChart {
             .sum();
         self.slices
             .iter()
-            .map(|s| (Self::counts(s.value) && largest > 0.0).then(|| s.value / largest / scaled))
+            .map(|s| (Self::counts(s.value) && largest > 0.0).then_some(s.value / largest / scaled))
             .collect()
     }
 

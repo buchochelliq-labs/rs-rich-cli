@@ -161,3 +161,28 @@ fn a_reloaded_lazy_level_shows_what_it_holds_now() {
     driver.press("r");
     assert_eq!(plain(&driver), ["▾ d", "    b.txt", ""]);
 }
+
+/// A level that failed to load says why in the theme's `error` style.
+#[test]
+fn a_failed_lazy_level_is_in_the_themes_error_style() {
+    use intuituive::design::Role;
+    use intuituive::widgets::{LazyItem, tree_lazy};
+
+    for theme in [Theme::dark(), Theme::tide_dark()] {
+        let error = theme.role(Role::Error).color().cloned().expect("an ink");
+        let app = App::new(|| {
+            tree_lazy(
+                || vec![LazyItem::branch("/d", "d")],
+                |_: String| Err::<Vec<LazyItem>, _>("no [b] access"),
+                signal(None),
+            )
+        })
+        .theme(theme);
+        let mut driver = app.wait_for_tasks(true).driver(24, 2);
+        driver.press("right");
+        assert!(plain(&driver)[1].ends_with("no [b] access"));
+        let drawn = intuituive::testing::styled(&driver);
+        let failed = drawn.lines().nth(1).expect("the failed level's row");
+        assert!(failed.contains(error.name.as_str()), "{failed}");
+    }
+}
