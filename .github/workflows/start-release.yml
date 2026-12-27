@@ -1,0 +1,122 @@
+# Start a release from the Actions tab: Actions → start release → Run workflow.
+#
+# It runs what a maintainer otherwise runs by hand on an up-to-date main,
+# `python3 .github/rab/scripts/release.py tag` (docs/BRANCHING.md, "How to
+# release"): it tags the release, and the `release-X.Y.Z` tag starts
+# release.yml, which gates, tests and publishes. Nothing is built or uploaded
+# here.
+#
+#   plan      what would be tagged, in the job summary. It writes nothing and
+#             needs no approval; with `dry_run` (the default) it is all that runs.
+#   release   only with `dry_run` off, and only once a reviewer of the
+#             `release` environment has approved it, with the plan to read:
+#             tags the same commit and waits for release.yml.
+#
+# The tags are pushed with the release App's token, because a tag pushed with
+# the job's own token starts no workflow. The token is minted after the
+# approval, for this repository's contents only, and does nothing but push:
+# reading the run uses the job's own token, which outlives the App's hour.
+name: start release
+run-name: ${{ inputs.dry_run && 'Plan a release' || 'Start a release' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Plan only: show what would be tagged, and tag nothing"
+        type: boolean
+        default: true
+      release:
+        description: "Finish this release (X.Y.Z); empty: the one main names, or an unfinished one"
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  # Not release.yml's group `release`: this run waits for that one.
+  group: start-release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # main's own workflow and scripts, whatever branch the button was used on.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read   # how an earlier run of the release ended
+    outputs:
+      due: ${{ steps.plan.outputs.due }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --quiet pyyaml
+      - name: Plan the release
+        id: plan
+        shell: bash   # with pipefail
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          python3 .github/rab/scripts/release.py vendored
+          args=(tag --dry-run)
+          if [ -n "$RELEASE" ]; then args+=(--release "$RELEASE"); fi
+          python3 .github/rab/scripts/release.py "${args[@]}" | tee "$RUNNER_TEMP/plan.txt"
+          {
+            echo '### Release plan'
+            echo '```text'
+            cat "$RUNNER_TEMP/plan.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # The kit's last line when something is due.
+          if grep -qx 'Dry run: nothing was tagged.' "$RUNNER_TEMP/plan.txt"; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "due=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: plan
+    if: ${{ !inputs.dry_run && needs.plan.outputs.due == 'true' }}
+    runs-on: ubuntu-24.04
+    # Its required reviewer approves every release, after reading the plan.
+    environment: release
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read   # wait for release.yml
+    steps:
+      - name: Mint the release App's token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      # The commit the plan was made for, even if main has moved since. The
+      # checkout keeps the App's token for `git push`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --quiet pyyaml
+      - name: Tag the release and wait for it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          args=(tag --timeout 19800)
+          if [ -n "$RELEASE" ]; then args+=(--release "$RELEASE"); fi
+          python3 .github/rab/scripts/release.py "${args[@]}"
