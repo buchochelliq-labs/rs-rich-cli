@@ -121,6 +121,8 @@ jobs:
       - api/docs-exceptions.toml
       - scripts/check_msrv.py
       - scripts/test_check_msrv.py
+      - scripts/ci_rust.py
+      - scripts/test_ci_rust.py
       - scripts/validate_marketplace.py
       - scripts/test_validate_marketplace.py
       - scripts/check_packages.py
