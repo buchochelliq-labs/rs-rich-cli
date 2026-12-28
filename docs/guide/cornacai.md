@@ -300,10 +300,19 @@ ends the request unanswered.
 
 **Prompts take no typed-ahead keys.** You can type while the agent works,
 so a prompt may pop up under your fingers. Every prompt takes no key for
-half a second after it opens, nor before it is drawn: what you were
+half a second after it opens, nor before it is drawn, nor for half a
+second after a prompt that covered it closes: what you were
 typing for the prompt editor is dropped, not taken as an answer. Its key
 row reads *Keys in a moment* until it takes them. The screen behind a
 prompt is dimmed.
+
+**All of it can be read first.** A question taller than the screen (a long
+command, a change to many files) scrolls: Page Down, Page Up, Home, End
+and the mouse wheel move it, while its warnings, the options and how many
+more lines there are (*▼ 23 more lines below*) stay on screen. The options
+that allow take no answer until the end was shown; refusing always works.
+A question of 4,000 lines or more cannot be shown whole, and can only be
+refused.
 
 | A permission prompt | A change to accept or reject | A secret-looking file | A command |
 |---|---|---|---|
@@ -317,7 +326,11 @@ prompt is dimmed.
   in this turn before the tool call (or, when it wrote nothing, a
   `description` its tool's input carries). Then, dimmed, the technical
   detail: the agent's title for the call and the files (a link's target
-  after `→`, and *outside the workspace* for a path that is). Then the
+  after `→`, and *outside the workspace* for a path that is), and
+  whatever else the call's input holds that the prompt does not already
+  show, as JSON. A command given as a program and its arguments is shown
+  with each argument quoted; one the agent does not spell out is said to
+  be so, whatever the call's title. Then the
   agent's options, each with what it means: once (it asks again next
   time), always (it stops asking for this; the agent keeps the choice,
   usually for the session), or refuse.
@@ -330,7 +343,9 @@ prompt is dimmed.
   and `[` step through its hunks. A permission is all or nothing; an edit
   the agent writes through Cornacai (below) is reviewed hunk by hunk. For
   a file in the workspace the diff is made against the file as it is on
-  disk, not the agent's copy of it, and says so when the two differ.
+  disk, not the agent's copy of it, and says so when the two differ. A
+  change to files that control what runs (hooks, editor and agent
+  settings) says so beside the options, and names them.
 - **Changes made without asking.** In a mode that accepts edits, or once
   you chose an "always" option, the agent asks nothing and its change
   shows only in the conversation. Its card then says so: "applied
@@ -679,6 +694,14 @@ terminal: on Unix in a session of its own, so neither it nor anything it
 runs can open `/dev/tty`, draw over Cornacai or read your keys; on Windows
 with no console window. Its commands on pipes start the same way.
 
+The agent also reads its own settings, and many agents read them from the
+workspace too: `.claude/`, `.codex/`, `.gemini/`, `.mcp.json`, `AGENTS.md`
+and the like can name hooks, servers to start, or permissions already
+given. Cornacai does not see what the agent loads. In a repository you have
+just cloned and do not trust, look at those files before you start an
+agent there; the agent's own documentation says which it reads, and
+whether it asks first.
+
 ## Privacy
 
 Promised for 1.x:
@@ -705,11 +728,11 @@ a minor release.
 |---|---|
 | an answer's or a thought's text | 8 MiB, then cut, with a note |
 | a tab's title from the agent | 120 characters |
-| updates for a session not open yet | 1,000, then dropped, with a log line |
+| updates for a session not open yet | 1,000 or 4 MiB, then dropped, with a log line |
 | a command's output | 16 MiB, whatever the agent asks for |
 | commands at once | 32 |
 | the agent's requests at once (prompts open among them) | 64 |
-| a message from the agent | 64 MiB |
+| a message from the agent | 16 MiB; a longer one is dropped, with a log line |
 | a write reviewed line by line | 4 MiB of old or new text; a larger one is taken or left whole |
 | the agent log | 500 lines |
 | sessions kept | 200 |

@@ -13,9 +13,11 @@ A browser profile holds cookies, site storage, the cache and history.
 (only your user can read it) in your system's temporary directory, named
 `rich-embed-chrome-…`. It is removed when Noctiluca ends: when you quit,
 on `Ctrl+C`, on SIGTERM, SIGHUP or SIGQUIT (closing the terminal, say),
-and when Noctiluca panics. So each run starts signed out of
-everything, and leaves nothing behind. Only a process that cannot clean
-up (killed with SIGKILL, or a machine that loses power) leaves its folder
+and when Noctiluca panics; a `--dump` stopped by one of these removes it
+too. So each run starts signed out of everything, and leaves none of the
+browser's cookies, storage or cache behind. (Noctiluca's own
+[history and session](#what-noctiluca-keeps) are kept.) Only a process
+that cannot clean up (killed with SIGKILL, or a machine that loses power) leaves its folder
 in the temporary directory, readable only by you, for you or the system
 to delete.
 
@@ -31,6 +33,40 @@ A kept profile is only ever kept there. When there is no data directory
 containers), `--profile` is refused rather than placed in a shared
 directory. An existing profile folder that is not your user's, or that
 other users can enter, is refused too.
+
+## What Noctiluca keeps
+
+Apart from the browser's profile, Noctiluca keeps three files in its data
+directory (`~/.local/share/noctiluca` on Linux):
+
+| File | What is in it | When it is written |
+|---|---|---|
+| `history.tsv` | The address, title and time of each page you open, the newest 5,000 and at most 8 MiB | On every page you open. **On by default** |
+| `session.tsv` | The addresses and titles of your open tabs, and of the last 25 closed | When a tab changes. **On by default** |
+| `bookmarks.toml` | The addresses and titles you bookmark | When you add or remove one |
+
+`history = false` under [`[startup]`](config.md#startup) keeps neither the
+history nor the session: nothing is read and nothing is written. What was
+kept before stays until you delete the files. A kept profile does not
+change this, nor does a temporary one: they hold Chrome's data, not
+Noctiluca's. `--dump` adds nothing to them.
+
+On Linux and macOS the three files can be read by your user only (mode
+0600), and so can the directory (0700). Files and a data directory that
+an earlier version made with wider permissions are tightened the next
+time Noctiluca opens a page. If you made the data directory a link to
+one of your own, its permissions are yours to set.
+
+## Dialogs and new windows
+
+A page's `alert`, `confirm` or `prompt` is dismissed as it opens, so the
+page goes on, and the status bar says what it said, shortened and cleaned
+like any page text. (The question some pages ask before you leave them is
+answered yes: you asked to leave.)
+
+A window or tab a page opens, from a script or a link that asks for a new
+one, is not opened: the status bar says so with its address, which you can
+open yourself.
 
 ## Downloads
 
@@ -74,12 +110,18 @@ bookmarks file. Before any of it reaches your terminal, Noctiluca strips:
 - invisible format characters, as a browser hides them: zero-width
   spaces, word joiners, invisible operators, the byte order mark, soft
   hyphens, and tag characters (which a person cannot see but a language
-  model reads). The joiners emoji and scripts need stay, and a
-  subdivision flag keeps its tags.
+  model reads);
+- letters that are drawn as nothing or as a blank, such as the Hangul
+  filler.
+
+What emoji and some scripts need stays, one at a time: a joiner between
+characters, a variation selector after a character that has such forms,
+the tags of a subdivision flag. A run of them, which could carry a
+message nobody sees, does not.
 
 What leaves the screen (a control socket reply, `Ctrl+G`'s line) shows
-any format character still in it as `\u{…}`, so an agent reads nothing you
-could not see.
+any format character still in it as `\u{…}`, and any variation selector
+other than an emoji's, so an agent reads nothing you could not see.
 
 Square brackets in page text are shown as they are, never read as rich
 markup, so a page cannot style itself in your terminal either.
@@ -94,7 +136,8 @@ To know when to read again, one small script of Noctiluca's runs in an
 **isolated world**: the page cannot see it or its globals. It only says
 "something changed", at most every 50 ms, and never what. It also notices
 a field's value changing with no event, by comparing the values every
-half second inside Chrome; password fields are left out.
+half second inside Chrome; password fields are left out. `/` searches
+from there too, so a page does not learn what you look for in it.
 
 **Password fields** are never read at all. Their values never reach the
 screen, the model or `--dump`.
@@ -122,9 +165,10 @@ refuses it, use another browser for that site.
   does not read as an address or a keyword is searched. Change it with
   `[search] url`.
 - **Keywords** open the address their template makes, and nothing else.
-- **Your config and bookmarks** stay on your machine. Noctiluca writes
-  the config only when you bind or remove a site key, and bookmarks only
-  when you add or remove one, each in one atomic step.
+- **Your config, bookmarks, history and session** stay on your machine:
+  see [what Noctiluca keeps](#what-noctiluca-keeps). Noctiluca writes the
+  config only when you bind or remove a site key. Each file is written in
+  one atomic step.
 - **Sound** plays on the machine Chrome runs on.
 - **With `--control` or `--read-only`**, a socket of your own user takes
   requests from your scripts and agents, and nothing else listens: no

@@ -144,9 +144,11 @@ An empty address bar opens the home page. More on keywords in
 ## Quitting
 
 Press `q` (or `Ctrl+Q` with the `plain` keys), or `Ctrl+C`. Chrome stops
-with Noctiluca, and the run's temporary profile is removed, so nothing of
-the session is left on disk unless you asked for a
-[kept profile](privacy.md#the-browser-profile).
+with Noctiluca, and the run's temporary profile is removed, so no cookie,
+site storage or cache is left on disk unless you asked for a
+[kept profile](privacy.md#the-browser-profile). Your history and open tabs
+are kept, readable by you only: see
+[what Noctiluca keeps](privacy.md#what-noctiluca-keeps).
 
 ## The command line is a promise
 

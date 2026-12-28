@@ -91,7 +91,7 @@ with it. It depends on nothing of ours (serde and serde_json only) and has
   withdrew it (`$/cancel_request`) or the app cancelled the turn. A typed
   handler added after 1.0 forwards to `ext_method` by default. A panic in
   a callback is contained.
-- **Bounds** (#960 item 8): `ConnectionOptions` caps a message (64 MiB), a
+- **Bounds** (#960 item 8): `ConnectionOptions` caps a message (64 MiB; 16 MiB in Cornacai), a
   log line (64 KiB) and the requests handled at once (64, one past it
   answered "too many requests"); `fs::FsOptions` a read (16 MiB);
   `TerminalOptions` the terminals (32) and their output (16 MiB). A
@@ -176,10 +176,12 @@ ACP's trust model is that the agent runs with whatever its process is
 allowed; the protocol does not sandbox it. Cornacai can only guard what the
 agent asks the *client* to do, and be honest about the rest.
 
-1. **Capabilities are opt-in.** `ClientCapabilities::default()` offers
-   nothing: no file reads, no writes, no terminals. The app turns each on
-   from the user's settings (for the first run: reads on, writes and
-   terminals asking). rs-rich-acp refuses, with "method not found"
+1. **Capabilities are opt-in for a client, and offered by Cornacai.**
+   rs-rich-acp's `ClientCapabilities::default()` offers nothing: no file
+   reads, no writes, no terminals. Cornacai offers all three unless the
+   user turns one off (`--no-read`, `--no-write`, `--no-terminal`,
+   `[capabilities]`): reads are answered and shown, every write is
+   reviewed and every command is asked about. rs-rich-acp refuses, with "method not found"
    (`-32601`), any `fs/*` or `terminal/*` request that the client did not
    advertise in `initialize`, before the app's code sees it, so a
    capability turned off cannot be reached by a misbehaving agent.
@@ -189,19 +191,32 @@ agent asks the *client* to do, and be honest about the rest.
    the nearest existing ancestor), compares by component, and fails closed:
    a path outside the roots is refused with "invalid params". The same
    check applies to `terminal/create`'s `cwd`, and a missing `cwd` means
-   the session's. The check guards against mistakes and a confused or
-   misled agent, not against the agent's process: it is not a sandbox, and
-   a path swapped for a link between the check and the write by a process
-   of the agent's lands where the link leads (#960).
+   the session's. On Windows a path on a network share or a device no root
+   is on is refused before it is resolved, which would contact the machine
+   it names. What the user was asked about is what is used: after the
+   answer, the resolved path is checked again and must still be itself, so
+   a folder replaced by a link while a write was reviewed (or a read or a
+   command asked about) ends in a refusal, not in a write where the link
+   leads. The check guards against mistakes and a confused or misled agent,
+   not against the agent's process: it is not a sandbox, and a path swapped
+   between that last check and the use of it, a moment later, is still
+   followed (#960).
 3. **Permission prompts, no auto-approve by default.** Every
    `session/request_permission` is shown to the user. The prompt describes
    the operation in words from the tool call's `kind`, `locations`, content
    and raw input (the change and its size, the command and its directory),
    quotes the agent's last message of the turn as its reason, says what
-   each option's kind means, shows commands and paths in full, and marks
-   the title, reason and option names as the agent's own words. A request
-   carrying a diff shows it; a permission is all or nothing, so it is
-   accepted or rejected whole. A change completed with no prompt says in
+   each option's kind means, and marks the title, reason and option names as
+   the agent's own words. A command is shown in full, a line or a list of
+   arguments alike, also when the call carries a diff; a call that names
+   none is not described by its title, and any of the raw input the prompt
+   does not show otherwise is shown as JSON (but for a command's
+   `description`, and what a diff or the paths already show). A question
+   taller than the screen scrolls: the warnings, the options and how many
+   lines are out of view stay on screen, and nothing can be allowed before
+   its last line was. A change to files that control what runs is warned of
+   beside the options. A request carrying a diff shows it; a permission is
+   all or nothing, so it is accepted or rejected whole. A change completed with no prompt says in
    its card that it was applied without asking, and why when Cornacai can
    tell: the session's mode, or an "always" chosen earlier. "Always" choices are the agent's to remember, per the
    spec; Cornacai keeps no allow-list of its own in phase 3. An auto-approve
@@ -226,7 +241,8 @@ agent asks the *client* to do, and be honest about the rest.
 7. **The agent is identified by its launch command,** never by its
    self-reported `agentInfo`.
 8. **A yes means what it says** (#962). Prompts take no keys for half a
-   second after they open, so what was being typed does not answer them;
+   second after they open, or after a prompt over them closes, so what was
+   being typed does not answer them;
    a write is written on `y`, not on its last hunk's decision. Command
    prompts show the whole argv quoted, the environment and the output
    kept; diffs mark cut lines, reveal hidden characters, compare with the

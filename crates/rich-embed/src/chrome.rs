@@ -671,6 +671,16 @@ impl DevTools {
     /// (`Page` is always on). The channel ends when the browser goes; drop
     /// the receiver to stop listening.
     ///
+    /// **Script dialogs and windows.** The engine shows neither, and a
+    /// dialog stops its page until it is answered. So a dialog is
+    /// dismissed (a `beforeunload` question is answered yes), and
+    /// `"RichEmbed.dialogAnswered"`, an event of the engine's own, has its
+    /// `type`, its `message`, whether it was `accepted` and whether its
+    /// page is the one in `front`. A window a page opens is closed;
+    /// `"Page.windowOpen"` has its address. To answer the front page's
+    /// dialogs yourself, listen for `"Page.javascriptDialogOpening"`; to
+    /// keep the windows, listen for `"Target.targetCreated"`.
+    ///
     /// The channel holds up to 4,096 events unread: while it is full, newer
     /// events are dropped, and counted in
     /// [`dropped_events`](Self::dropped_events). A listener that may fall
@@ -695,7 +705,9 @@ impl DevTools {
 
 /// Send `event` to every listener that asked for its method, and forget
 /// the listeners that have gone. A full listener loses the event, counted.
-fn deliver(listeners: &Listeners, method: &str, params: &Value) {
+/// Whether any listener has it now.
+fn deliver(listeners: &Listeners, method: &str, params: &Value) -> bool {
+    let mut delivered = false;
     let mut list = listeners
         .listeners
         .lock()
@@ -708,7 +720,10 @@ fn deliver(listeners: &Listeners, method: &str, params: &Value) {
             method: method.to_string(),
             params: params.clone(),
         }) {
-            Ok(()) => true,
+            Ok(()) => {
+                delivered = true;
+                true
+            }
             Err(mpsc::TrySendError::Full(_)) => {
                 listeners.dropped.fetch_add(1, Ordering::Relaxed);
                 true
@@ -716,6 +731,7 @@ fn deliver(listeners: &Listeners, method: &str, params: &Value) {
             Err(mpsc::TrySendError::Disconnected(_)) => false,
         }
     });
+    delivered
 }
 
 fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
@@ -2529,6 +2545,14 @@ enum Pending {
     Other,
 }
 
+/// The engine's own event, for [`DevTools::listen`]: it answered a script
+/// dialog.
+const DIALOG_ANSWERED: &str = "RichEmbed.dialogAnswered";
+
+/// How long after a page asks for a window (`Page.windowOpen`) a new page
+/// target is taken for it.
+const POPUP_WINDOW: Duration = Duration::from_secs(5);
+
 /// The DevTools connection, on the engine's thread.
 struct Session {
     transport: Transport,
@@ -2596,6 +2620,9 @@ struct Session {
     silent_starts: u32,
     /// Whether [`retry`](Self::retry) is for a frame that has not come.
     silent: bool,
+    /// Until when a page target the engine did not make is taken for the
+    /// window a page asked for ([`POPUP_WINDOW`]).
+    popup_until: Option<Instant>,
     /// The pages in the background, by id: each keeps its target, so its
     /// document, its scroll position and what it plays stay as they are.
     parked: Vec<(u64, Parked)>,
@@ -2677,6 +2704,7 @@ impl Session {
             retry_wait: RETRY,
             silent_starts: 0,
             silent: false,
+            popup_until: None,
             parked: Vec::new(),
             front: wiring.front,
             wanted: Arc::clone(&wiring.wanted),
@@ -3158,6 +3186,13 @@ impl Session {
                     // Its events (a crashed renderer, a detach) are not
                     // promised to a session that has not enabled it.
                     self.page("Inspector.enable", json!({}))?;
+                    // The pages a page opens are announced, to be closed.
+                    self.send(
+                        "Target.setDiscoverTargets",
+                        json!({"discover": true, "filter": [{"type": "page"}]}),
+                        Pending::Other,
+                        false,
+                    )?;
                     self.screencast()?;
                     for command in std::mem::take(&mut self.waiting) {
                         self.route(command, shared)?;
@@ -3246,6 +3281,9 @@ impl Session {
         }
         let params = &message["params"];
         let method = message["method"].as_str().unwrap_or_default();
+        if self.dialog_or_window(&message, method, params)? {
+            return Ok(());
+        }
         // The page's session's events and the browser's own; never another
         // target's.
         let ours = match message.get("sessionId").and_then(Value::as_str) {
@@ -3415,6 +3453,86 @@ impl Session {
             _ => {}
         }
         Ok(())
+    }
+
+    /// What a page, in front or not, opens outside itself: no view of the
+    /// engine's shows it.
+    ///
+    /// - A script dialog stops the page until it is answered, so it is
+    ///   dismissed; a `beforeunload` question is answered yes, as the app
+    ///   asked for the navigation. Then [`DIALOG_ANSWERED`] says so. In the
+    ///   page in front it is left to a listener that has been given
+    ///   `Page.javascriptDialogOpening`, which answers it itself; one that
+    ///   has gone, or whose channel is full, answers nothing.
+    /// - A window (`window.open`, a `target=_blank` link) would run unseen,
+    ///   so it is closed, unless a listener that has been given
+    ///   `Target.targetCreated` looks after the browser's targets itself.
+    ///
+    /// Whether the event has been dealt with, its listeners told.
+    fn dialog_or_window(
+        &mut self,
+        message: &Value,
+        method: &str,
+        params: &Value,
+    ) -> io::Result<bool> {
+        match method {
+            "Page.javascriptDialogOpening" => {
+                let session = message["sessionId"].as_str();
+                let front = session == self.session.as_deref()
+                    && self.wanted.load(Ordering::SeqCst) == self.front;
+                if front && deliver(&self.listeners, method, params) {
+                    return Ok(true);
+                }
+                self.next += 1;
+                let accept = params["type"] == "beforeunload";
+                let text = command(
+                    self.next,
+                    "Page.handleJavaScriptDialog",
+                    json!({"accept": accept}),
+                    session,
+                );
+                self.pending.push((self.next, Pending::Other));
+                self.transport.send(&text)?;
+                deliver(
+                    &self.listeners,
+                    DIALOG_ANSWERED,
+                    &json!({"type": params["type"], "message": params["message"],
+                            "accepted": accept, "front": front}),
+                );
+                Ok(true)
+            }
+            "Page.windowOpen" => {
+                self.popup_until = Some(Instant::now() + POPUP_WINDOW);
+                Ok(false)
+            }
+            "Target.targetCreated" => {
+                let info = &params["targetInfo"];
+                let id = info["targetId"].as_str();
+                let own = id == self.target.as_deref()
+                    || self
+                        .parked
+                        .iter()
+                        .any(|(_, page)| page.target.as_deref() == id)
+                    // The engine's own next page, not named yet.
+                    || self
+                        .pending
+                        .iter()
+                        .any(|(_, kind)| matches!(kind, Pending::CreateTarget));
+                let asked = self.popup_until.is_some_and(|until| Instant::now() < until);
+                let taken = deliver(&self.listeners, method, params);
+                if info["type"] != "page" || own || !asked || taken {
+                    return Ok(true);
+                }
+                self.send(
+                    "Target.closeTarget",
+                    json!({"targetId": id}),
+                    Pending::Other,
+                    false,
+                )?;
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
     }
 
     /// The page's renderer crashed. The browser lives; the page answers
@@ -4452,6 +4570,7 @@ mod tests {
             retry_wait: RETRY,
             silent_starts: 0,
             silent: false,
+            popup_until: None,
             parked: Vec::new(),
             front: 0,
             wanted: Arc::clone(&engine.wanted),
@@ -5408,6 +5527,178 @@ mod tests {
             return;
         }
         assert!(download_with(Downloads::Deny).is_none());
+    }
+
+    /// Every message a scripted session sent with `method`.
+    fn sent_as(session: &Session, method: &str) -> Vec<Value> {
+        let Transport::Script(sent) = &session.transport else {
+            panic!("a scripted session");
+        };
+        sent.iter()
+            .map(|text| serde_json::from_str::<Value>(text).unwrap())
+            .filter(|message| message["method"] == method)
+            .collect()
+    }
+
+    /// The listeners of a scripted session, as its app has them.
+    fn devtools_of(session: &Session) -> DevTools {
+        DevTools {
+            calls: Arc::default(),
+            listeners: Arc::clone(&session.listeners),
+            front: Arc::default(),
+        }
+    }
+
+    #[test]
+    fn a_script_dialog_is_dismissed_unless_the_app_answers_it() {
+        let (mut session, shared, _) = scripted();
+        let devtools = devtools_of(&session);
+        let answered = devtools.listen(&["RichEmbed.dialogAnswered"]);
+        let open = |session: &mut Session, page: &str, kind: &str| {
+            session
+                .message(
+                    &json!({"sessionId": page, "method": "Page.javascriptDialogOpening",
+                            "params": {"type": kind, "message": "Hello"}})
+                    .to_string(),
+                    &shared,
+                )
+                .unwrap();
+        };
+        open(&mut session, "S0", "alert");
+        // One in the background, and the question before leaving a page.
+        open(&mut session, "S9", "confirm");
+        open(&mut session, "S0", "beforeunload");
+        let sent = sent_as(&session, "Page.handleJavaScriptDialog");
+        let of: Vec<(&Value, &Value)> = sent
+            .iter()
+            .map(|m| (&m["sessionId"], &m["params"]["accept"]))
+            .collect();
+        assert_eq!(
+            of,
+            [
+                (&json!("S0"), &json!(false)),
+                (&json!("S9"), &json!(false)),
+                (&json!("S0"), &json!(true)),
+            ]
+        );
+        let told: Vec<Value> = answered.try_iter().map(|event| event.params).collect();
+        assert_eq!(told.len(), 3);
+        assert_eq!(
+            told[0],
+            json!({"type": "alert", "message": "Hello", "accepted": false, "front": true})
+        );
+        assert_eq!(told[1]["front"], false);
+        // An app that listens for them answers the front page's itself;
+        // those of the background, which it does not hear of, still go.
+        let own = devtools.listen(&["Page.javascriptDialogOpening"]);
+        open(&mut session, "S0", "alert");
+        open(&mut session, "S9", "alert");
+        assert_eq!(sent_as(&session, "Page.handleJavaScriptDialog").len(), 4);
+        assert_eq!(own.try_iter().count(), 1);
+        // One whose channel is full does not hear of it, so it is dismissed.
+        for _ in 0..LISTEN_CAPACITY {
+            deliver(
+                &devtools.listeners,
+                "Page.javascriptDialogOpening",
+                &json!({}),
+            );
+        }
+        open(&mut session, "S0", "alert");
+        assert_eq!(sent_as(&session, "Page.handleJavaScriptDialog").len(), 5);
+        // As it is once the app has stopped listening.
+        drop(own);
+        open(&mut session, "S0", "alert");
+        assert_eq!(sent_as(&session, "Page.handleJavaScriptDialog").len(), 6);
+    }
+
+    #[test]
+    fn a_window_a_page_opens_is_closed_and_the_engines_own_pages_are_not() {
+        let (mut session, shared, _) = scripted();
+        assert_eq!(sent_as(&session, "Target.setDiscoverTargets").len(), 1);
+        let created = |session: &mut Session, id: &str| {
+            session
+                .message(
+                    &json!({"method": "Target.targetCreated",
+                            "params": {"targetInfo": {"targetId": id, "type": "page"}}})
+                    .to_string(),
+                    &shared,
+                )
+                .unwrap();
+        };
+        // Pages there when none was asked for are left alone.
+        created(&mut session, "other");
+        assert!(sent_as(&session, "Target.closeTarget").is_empty());
+        session
+            .message(
+                &json!({"sessionId": "S0", "method": "Page.windowOpen",
+                        "params": {"url": "https://x.example/"}})
+                .to_string(),
+                &shared,
+            )
+            .unwrap();
+        created(&mut session, "T0");
+        assert!(sent_as(&session, "Target.closeTarget").is_empty());
+        created(&mut session, "window");
+        let closed = sent_as(&session, "Target.closeTarget");
+        assert_eq!(closed.len(), 1);
+        assert_eq!(closed[0]["params"]["targetId"], "window");
+        // An app that looks after the targets keeps them.
+        let own = devtools_of(&session).listen(&["Target.targetCreated"]);
+        created(&mut session, "kept");
+        assert_eq!(sent_as(&session, "Target.closeTarget").len(), 1);
+        assert_eq!(own.try_iter().count(), 1);
+        // Until it stops listening.
+        drop(own);
+        created(&mut session, "after");
+        assert_eq!(sent_as(&session, "Target.closeTarget").len(), 2);
+    }
+
+    /// Through a real Chrome: a page that opens an alert goes on, and a
+    /// window it opens does not stay.
+    #[test]
+    fn chrome_goes_on_after_an_alert_and_keeps_no_window() {
+        if std::env::var_os("RICH_EMBED_CHROME").is_none() {
+            eprintln!("skipped: set RICH_EMBED_CHROME to a Chrome or Chromium binary to run");
+            return;
+        }
+        let mut engine = ChromeEngine::new();
+        engine.open("data:text/html,<p>page</p>").unwrap();
+        let devtools = engine.devtools().unwrap();
+        let events = devtools.listen(&["Page.windowOpen", "RichEmbed.dialogAnswered"]);
+        let wait = Duration::from_secs(20);
+        let run = |script: &str| {
+            devtools
+                .call(
+                    "Runtime.evaluate",
+                    json!({"expression": script, "userGesture": true, "returnByValue": true}),
+                    wait,
+                )
+                .unwrap()["result"]["value"]
+                .clone()
+        };
+        assert_eq!(run("alert('one'); confirm('two')"), false);
+        for text in ["one", "two"] {
+            assert_eq!(events.recv_timeout(wait).unwrap().params["message"], text);
+        }
+        run("open('about:blank'), 0");
+        assert_eq!(events.recv_timeout(wait).unwrap().method, "Page.windowOpen");
+        let end = Instant::now() + wait;
+        loop {
+            let targets = devtools.call("Target.getTargets", json!({}), wait).unwrap();
+            // Chrome's own first page and the engine's.
+            let windows = targets["targetInfos"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|t| t["type"] == "page" && !t["openerId"].is_null())
+                .count();
+            if windows == 0 {
+                break;
+            }
+            assert!(Instant::now() < end, "the window stayed: {targets}");
+            thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(run("1"), 1);
     }
 
     /// One message from the browser to `session`, as JSON.

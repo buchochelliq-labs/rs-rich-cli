@@ -196,7 +196,7 @@ fn write(path: Option<&Path>, items: &[Bookmark]) -> io::Result<()> {
             MAX_FILE >> 20
         )));
     }
-    rich_intuituive::state::write_atomic(path, text.as_bytes())
+    crate::own_files::write(path, text.as_bytes())
 }
 
 /// `items` as a `bookmarks.toml`.
@@ -244,6 +244,20 @@ mod tests {
         assert!(marks.remove("https://docs.rs/serde").unwrap());
         assert!(Bookmarks::load(&path).unwrap().items.is_empty());
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn the_file_is_the_owners_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("noctiluca-marks-dir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("bookmarks.toml");
+        let mut marks = Bookmarks::load(&path).unwrap();
+        marks.add(mark(1)).unwrap();
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(&path), mode(&dir)), (0o600, 0o700));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn mark(n: usize) -> Bookmark {

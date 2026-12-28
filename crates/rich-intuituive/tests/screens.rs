@@ -269,3 +269,38 @@ fn a_panel_title_keeps_its_emoji_when_the_focus_moves() {
     assert!(rows[0].contains("👨‍👩‍👧 team"), "{rows:?}");
     assert!(rows[0].contains("╮╭"), "the border is whole: {rows:?}");
 }
+
+/// A box with an input guard waits again when the box over it closes: the
+/// second of two quick keys does not answer it as well.
+#[test]
+fn an_input_guard_waits_again_once_uncovered() {
+    use intuituive::{Driver, ModalOptions};
+
+    const GUARD: Duration = Duration::from_millis(500);
+    fn ask(cx: &mut Ctx, left: u32, answers: Signal<u32>) {
+        let look = ModalOptions::new().input_guard(GUARD);
+        cx.modal_with(Size::Fixed(12), Size::Fixed(3), look, move || {
+            label("sure?").panel("").on_key("y", move |cx| {
+                answers.update(|n| *n += 1);
+                cx.pop();
+            })
+        });
+        if left > 1 {
+            ask(cx, left - 1, answers);
+        }
+    }
+    let app = App::new(|| {
+        let answers = signal(0);
+        text(move || format!("{} answered", answers.get()))
+            .on_key("o", move |cx| ask(cx, 2, answers))
+    });
+    let mut driver = app.driver(20, 5);
+    let answered = |driver: &Driver| driver.screen().plain()[0].trim_end().to_string();
+    driver.press("o");
+    driver.advance(GUARD);
+    driver.press("y y");
+    assert_eq!(answered(&driver), "1 answered");
+    driver.advance(GUARD);
+    driver.press("y");
+    assert_eq!(answered(&driver), "2 answered");
+}

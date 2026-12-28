@@ -18,6 +18,8 @@ exclude_docs: |
   marketplace-repo/
   # A fixture for the plugin-search tape and the Marketplace page's checks.
   tapes/fixtures/marketplace/
+  # The made-up project the jump tape searches.
+  tapes/fixtures/jump/
   assets/noctiluca/ICONOGRAPHY.md
 
 theme:
