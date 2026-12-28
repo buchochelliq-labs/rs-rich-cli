@@ -2499,6 +2499,12 @@ pub(crate) fn read_message(read: &mut impl BufRead, cap: usize) -> io::Result<Op
     }
 }
 
+/// How long after Chrome refuses the screencast's start it is asked again:
+/// a navigation's swap of renderers takes a few milliseconds. Each refusal
+/// in a row doubles it, up to [`RETRY_MAX`].
+const RETRY: Duration = Duration::from_millis(50);
+const RETRY_MAX: Duration = Duration::from_secs(1);
+
 /// What a pending command's answer is for.
 enum Pending {
     CreateTarget,
@@ -2508,6 +2514,8 @@ enum Pending {
     /// The screencast started again after its area changed (the restart's
     /// number): frames before its answer were painted before the change.
     Restarted(u64),
+    /// The screencast started.
+    Started,
     /// An app's, through [`DevTools`]: the answer goes back to it.
     Call(Sender<Answer>),
     Other,
@@ -2566,6 +2574,15 @@ struct Session {
     /// the wrong place, so it is dropped.
     restarts: u64,
     restarting: Option<u64>,
+    /// The number of the last command that started the screencast: a
+    /// refusal of an earlier one no longer matters.
+    start: u64,
+    /// When to start the screencast again, as Chrome refused it: it does
+    /// while a navigation swaps the page's renderer, after it has taken
+    /// the `Page.stopScreencast` before, so no frame would ever come.
+    retry: Option<Instant>,
+    /// How long the next retry waits.
+    retry_wait: Duration,
     /// The pages in the background, by id: each keeps its target, so its
     /// document, its scroll position and what it plays stay as they are.
     parked: Vec<(u64, Parked)>,
@@ -2642,6 +2659,9 @@ impl Session {
             area: wiring.area,
             restarts: 0,
             restarting: None,
+            start: 0,
+            retry: None,
+            retry_wait: RETRY,
             parked: Vec::new(),
             front: wiring.front,
             wanted: Arc::clone(&wiring.wanted),
@@ -2741,6 +2761,7 @@ impl Session {
     }
 
     fn screencast(&mut self) -> io::Result<()> {
+        self.retry = None;
         let (width, height) = viewport(self.size.0, self.size.1, self.cell);
         self.send(
             "Emulation.setDeviceMetricsOverride",
@@ -2761,15 +2782,28 @@ impl Session {
             json!({"format": "jpeg", "quality": 70, "maxWidth": max_width,
                    "maxHeight": max_height, "everyNthFrame": 1})
         };
-        match self.restarting {
-            Some(restart) => self.send(
-                "Page.startScreencast",
-                params,
-                Pending::Restarted(restart),
-                true,
-            ),
-            None => self.page("Page.startScreencast", params),
+        let kind = self.restarting.map_or(Pending::Started, Pending::Restarted);
+        self.send("Page.startScreencast", params, kind, true)?;
+        self.start = self.next;
+        Ok(())
+    }
+
+    /// Chrome refused the screencast's start, command `id`: ask again
+    /// soon, unless another was sent since.
+    fn screencast_refused(&mut self, id: u64) {
+        if id == self.start && self.screencast {
+            self.retry = Some(Instant::now() + self.retry_wait);
+            self.retry_wait = (self.retry_wait * 2).min(RETRY_MAX);
         }
+    }
+
+    /// Start a refused screencast again when it is time. A crashed page
+    /// refuses everything: its retry waits for it to come back.
+    fn retry_screencast(&mut self, now: Instant) -> io::Result<()> {
+        if self.retry.is_some_and(|at| at <= now) && !self.crashed {
+            self.screencast()?;
+        }
+        Ok(())
     }
 
     fn ensure_viewport(&mut self, shared: &Mutex<Shared>) -> io::Result<()> {
@@ -2804,11 +2838,13 @@ impl Session {
         for (_, pending) in &mut self.pending {
             if matches!(
                 pending,
-                Pending::History | Pending::Viewport(_) | Pending::Restarted(_)
+                Pending::History | Pending::Viewport(_) | Pending::Restarted(_) | Pending::Started
             ) {
                 *pending = Pending::Other;
             }
         }
+        self.retry = None;
+        self.retry_wait = RETRY;
         if let Some(restart) = self.restarting.take() {
             let mut state = lock(shared);
             state.restarts_answered = state.restarts_answered.max(restart);
@@ -3026,7 +3062,11 @@ impl Session {
                 .position(|(n, _)| *n == id)
                 .map(|at| self.pending.remove(at).1)
                 .unwrap_or(Pending::Other);
+            let started = matches!(kind, Pending::Started | Pending::Restarted(_));
             if let Some(error) = message.get("error") {
+                if started {
+                    self.screencast_refused(id);
+                }
                 // A restart Chrome refused is answered all the same: else
                 // every frame after it is dropped as painted before it.
                 if let Pending::Restarted(restart) = kind {
@@ -3046,7 +3086,8 @@ impl Session {
                     Pending::Other
                     | Pending::History
                     | Pending::Viewport(_)
-                    | Pending::Restarted(_) => Ok(()),
+                    | Pending::Restarted(_)
+                    | Pending::Started => Ok(()),
                     // An app's call failing fails only that call.
                     Pending::Call(answer) => {
                         let _ = answer.send(Err(DevToolsError::protocol(error)));
@@ -3054,6 +3095,9 @@ impl Session {
                     }
                     _ => Err(io::Error::other(error.to_string())),
                 };
+            }
+            if started {
+                self.retry_wait = RETRY;
             }
             let result = &message["result"];
             match kind {
@@ -3155,7 +3199,7 @@ impl Session {
                     let mut state = lock(shared);
                     state.restarts_answered = state.restarts_answered.max(restart);
                 }
-                Pending::Other => {}
+                Pending::Started | Pending::Other => {}
             }
             return Ok(());
         }
@@ -3449,6 +3493,7 @@ fn run(
             answered = true;
             session.message(&text, shared)?;
         }
+        session.retry_screencast(Instant::now())?;
         if session.session.is_none() && Instant::now() > deadline {
             if answered && !renewed {
                 renewed = true;
@@ -4069,6 +4114,76 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_screencast_is_started_again() {
+        // Chrome takes the stop and refuses the start that follows when a
+        // navigation swaps the renderer between the two: without another
+        // start no frame ever comes, and the view stays as it was.
+        let (mut session, shared, _wanted) = scripted();
+        let starts = |session: &Session| {
+            let Transport::Script(sent) = &session.transport else {
+                panic!("a scripted session");
+            };
+            let is_start = |text: &&String| text.contains("Page.startScreencast");
+            sent.iter().filter(is_start).count()
+        };
+        let refuse = |session: &mut Session, id: u64| {
+            let error = json!({"code": -32000, "message": "Not attached to an active page"});
+            session
+                .message(&json!({"id": id, "error": error}).to_string(), &shared)
+                .unwrap();
+        };
+        let later = |ms: u64| Instant::now() + Duration::from_millis(ms);
+        let first = session.start;
+        session.apply(Request::ScreencastScale(0.5)).unwrap();
+        let sent = starts(&session);
+        // An earlier start's refusal does not matter: another was sent.
+        refuse(&mut session, first);
+        session.retry_screencast(later(10_000)).unwrap();
+        assert_eq!(starts(&session), sent);
+        // The last one's is retried, but not at once.
+        let last = session.start;
+        refuse(&mut session, last);
+        session.retry_screencast(Instant::now()).unwrap();
+        assert_eq!(starts(&session), sent);
+        session.retry_screencast(later(60)).unwrap();
+        assert_eq!(starts(&session), sent + 1);
+        // Once: it waits for the answer.
+        session.retry_screencast(later(10_000)).unwrap();
+        assert_eq!(starts(&session), sent + 1);
+        // Refused again it waits longer; a crashed page's waits for it.
+        let last = session.start;
+        refuse(&mut session, last);
+        session.retry_screencast(later(60)).unwrap();
+        assert_eq!(starts(&session), sent + 1);
+        session.crashed = true;
+        session.retry_screencast(later(10_000)).unwrap();
+        assert_eq!(starts(&session), sent + 1);
+        session.crashed = false;
+        session.retry_screencast(later(110)).unwrap();
+        assert_eq!(starts(&session), sent + 2);
+        // Taken, nothing more is sent.
+        let last = session.start;
+        session
+            .message(&json!({"id": last, "result": {}}).to_string(), &shared)
+            .unwrap();
+        session.retry_screencast(later(10_000)).unwrap();
+        assert_eq!(starts(&session), sent + 2);
+        // A page left behind is not retried for.
+        session.apply(Request::ScreencastScale(1.0)).unwrap();
+        let last = session.start;
+        refuse(&mut session, last);
+        session.park(&shared).unwrap();
+        assert!(session.retry.is_none());
+        // Nor is a screencast the app has turned off.
+        let (mut session, shared, _wanted) = scripted();
+        let last = session.start;
+        session.apply(Request::Screencast(false)).unwrap();
+        let error = json!({"id": last, "error": {"code": -32000, "message": "no"}});
+        session.message(&error.to_string(), &shared).unwrap();
+        assert!(session.retry.is_none());
+    }
+
+    #[test]
     fn a_viewport_answer_of_the_page_left_is_not_the_new_fronts() {
         // The engine has asked for another page in front and cleared the
         // applied viewport; the page left then answers a viewport change
@@ -4206,6 +4321,9 @@ mod tests {
             area: None,
             restarts: 0,
             restarting: None,
+            start: 0,
+            retry: None,
+            retry_wait: RETRY,
             parked: Vec::new(),
             front: 0,
             wanted: Arc::clone(&engine.wanted),
