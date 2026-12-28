@@ -750,6 +750,15 @@ fn require_dir(options: &Options) -> Outcome<PathBuf> {
     })
 }
 
+/// The last index accepted under a trust root, and the id of the main key
+/// that signed it: the memory counts only until that key is revoked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct RootMemory {
+    index: AcceptedIndex,
+    /// `None` when a release before 0.1.2 wrote it.
+    key: Option<String>,
+}
+
 /// What one marketplace served last.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct MarketState {
@@ -779,7 +788,7 @@ pub(crate) struct State {
     disabled: Vec<String>,
     /// The last index accepted under each trust root, by the root's main
     /// key id, whatever location served it: the rollback memory.
-    accepted: BTreeMap<String, AcceptedIndex>,
+    accepted: BTreeMap<String, RootMemory>,
     /// The last index accepted from each location, as releases before 0.1.0
     /// kept it: read, used once when its location is next opened (moved to
     /// its root then), and written back until it is.
@@ -886,9 +895,12 @@ impl State {
                 ) {
                     state.accepted.insert(
                         root.clone(),
-                        AcceptedIndex {
-                            serial,
-                            sha256: sha256.to_string(),
+                        RootMemory {
+                            index: AcceptedIndex {
+                                serial,
+                                sha256: sha256.to_string(),
+                            },
+                            key: index.get("key").and_then(Value::as_str).map(str::to_string),
                         },
                     );
                 }
@@ -970,11 +982,12 @@ impl State {
         let accepted: serde_json::Map<String, Value> = self
             .accepted
             .iter()
-            .map(|(root, index)| {
-                (
-                    root.clone(),
-                    json!({"serial": index.serial, "sha256": index.sha256}),
-                )
+            .map(|(root, RootMemory { index, key })| {
+                let mut entry = json!({"serial": index.serial, "sha256": index.sha256});
+                if let Some(key) = key {
+                    entry["key"] = json!(key);
+                }
+                (root.clone(), entry)
             })
             .collect();
         let mut value = json!({
@@ -1379,7 +1392,8 @@ pub(crate) struct Market {
 
 /// Open the marketplace: walk its key chain from the trust root (or the
 /// newest generation already verified), then verify `index.json` against
-/// the last index accepted from it, and remember both.
+/// the last index accepted from it, and remember both. Each generation is
+/// remembered as soon as it verifies, whatever is wrong with what follows.
 pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<Market> {
     let location = location(options)?;
     let key = location.key();
@@ -1388,9 +1402,19 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
     // The last index accepted under this root, from any location. A
     // location's own memory from before 0.1.0 is taken into account once,
     // the higher serial winning, and then moved to the root.
-    let legacy = state.markets.get(&key).and_then(|m| m.accepted.clone());
-    let last = match (state.accepted.get(&root_id).cloned(), legacy) {
-        (Some(root_last), Some(location_last)) if location_last.serial > root_last.serial => {
+    let legacy = state
+        .markets
+        .get(&key)
+        .and_then(|m| m.accepted.clone())
+        .map(|index| RootMemory {
+            index,
+            // Before 0.1.0 the marketplace had only its first main key.
+            key: Some(root_id.clone()),
+        });
+    let mut last = match (state.accepted.get(&root_id).cloned(), legacy) {
+        (Some(root_last), Some(location_last))
+            if location_last.index.serial > root_last.index.serial =>
+        {
             Some(location_last)
         }
         (Some(root_last), _) => Some(root_last),
@@ -1413,7 +1437,14 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             (root.clone(), Vec::new())
         }
     };
-    let mut notices = Vec::new();
+    // 0.1.1 and before saved the memory with the chain whose newest main
+    // key had signed the index, and did not name that key.
+    if let Some(memory) = &mut last {
+        memory
+            .key
+            .get_or_insert_with(|| keys.main().id().to_string());
+    }
+    let mut save_failed = false;
     for _ in 0..MAX_ROTATIONS {
         let next = keys.generation() + 1;
         let name = format!("keys/keys-{next}.json");
@@ -1430,7 +1461,7 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             .rotate(Rotation::new(&keys_json, &backup).main_signature(main.as_deref()))
             .map_err(keys_failure)?;
         if let RotationKind::MainKeyReplaced { revoked } = kind {
-            notices.push(format!(
+            crate::report::warn(format!(
                 "the marketplace's main key {revoked} was revoked and replaced (keys generation \
                  {next})"
             ));
@@ -1444,8 +1475,27 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
                 main_signature: main,
                 backup_signature: backup,
             });
+            // Saved now, so what this generation revokes stays revoked
+            // whatever the rest of the walk and the index turn out to be.
+            state.chains.insert(root_id.clone(), chain.clone());
+            if let Some(memory) = &last {
+                state.accepted.insert(root_id.clone(), memory.clone());
+                state.markets.remove(&key);
+            }
+            if let Err(failure) = state.save(dir)
+                && !std::mem::replace(&mut save_failed, true)
+            {
+                crate::report::warn(failure.message);
+            }
         }
     }
+    // The serial a since revoked key signed does not bind the key after it.
+    let last = last.filter(|memory| {
+        !keys
+            .revoked()
+            .iter()
+            .any(|id| memory.key.as_ref() == Some(&id.to_string()))
+    });
 
     let index = location
         .fetch("index.json", MAX_INDEX_BYTES)?
@@ -1464,9 +1514,16 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             ))
         })?;
     let signature = String::from_utf8_lossy(&signature);
-    let verified = verify_index(&keys, &index, &signature, last.as_ref(), SystemTime::now())
+    let last = last.as_ref().map(|memory| &memory.index);
+    let verified = verify_index(&keys, &index, &signature, last, SystemTime::now())
         .map_err(|error| stale_keys_hint(error, &keys, &location))?;
-    state.accepted.insert(root_id.clone(), verified.accepted());
+    state.accepted.insert(
+        root_id.clone(),
+        RootMemory {
+            index: verified.accepted(),
+            key: Some(verified.key_id().to_string()),
+        },
+    );
     state.markets.remove(&key);
     if chain.is_empty() {
         // Nothing past the root (or a cached chain that did not verify).
@@ -1476,11 +1533,10 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
     }
     // Without this, a rollback could not be noticed next time; a directory
     // that cannot be written is still searched.
-    if let Err(failure) = state.save(dir) {
+    if let Err(failure) = state.save(dir)
+        && !save_failed
+    {
         crate::report::warn(failure.message);
-    }
-    for notice in notices {
-        crate::report::warn(notice);
     }
     Ok(Market {
         location,
@@ -3190,9 +3246,12 @@ mod tests {
         );
         state.accepted.insert(
             "057D5BF5EBC4B734".into(),
-            AcceptedIndex {
-                serial: 7,
-                sha256: "1".repeat(64),
+            RootMemory {
+                index: AcceptedIndex {
+                    serial: 7,
+                    sha256: "1".repeat(64),
+                },
+                key: Some("057D5BF5EBC4B734".into()),
             },
         );
         state
