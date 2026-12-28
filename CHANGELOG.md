@@ -9,18 +9,24 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Versions: 0.1.2 opened
+## 0.1.2 — to be published
 
-- Every package moves to 0.1.2 after 0.1.1's publication, for stage 4's
-  hardening ([the plan](docs/plans/1.0.0.md), about 13 January 2027): the
-  internal requirements are written `"0.1.2"` (Cargo's caret holds them to
-  `>=0.1.2, <0.2.0`), with rs-rich-macros's and rs-rich-marketplace's
-  exact (`=0.1.2`), and `rs-rich` on PyPI is 0.1.2. `rab.yml` names the
-  release 0.1.2. A 0.1.2 is compatible with 0.1.1 under Cargo's rules, so
-  nothing breaking may merge for it: CI's `public API and SemVer` job
-  checks each crate against 0.1.1 on crates.io, and
-  `api/semver-breaks.toml` is empty. 0.1.1's docs are built from
-  `0e4fd80a` (#1039's merge, its publication notes).
+Every crate at 0.1.2 (core / macros / plugin API / art / diagram / mermaid /
+lumis / ext / micro / record / interact / ratatui / intuituive / embed / web /
+data / marketplace / acp / noctiluca / cornacai / CLI), and `rs-rich` 0.1.2 on
+PyPI. Stage 4 of [the plan to 1.0.0](docs/plans/1.0.0.md#stage-4-hardening-01x):
+the security review against [the threat model](docs/design/threat-model.md) and
+its fixes (#1069 to #1074), what the nightly fuzzing found (#1067), blank pages
+(#1068, #1075), Noctiluca's faults on real sites (#1044, #1046, #1047, #1049,
+#1050) and Cornacai for a host program (#1052, #1053). The core still tracks
+upstream `rich` 15.0.0 and the CLI `rich-cli` 1.8.1 (`UPSTREAM.toml`); no golden
+fixture changed. Every package moved to 0.1.2 after 0.1.1's publication: the
+internal requirements are written `"0.1.2"` (Cargo's caret holds them to
+`>=0.1.2, <0.2.0`), with rs-rich-macros's and rs-rich-marketplace's exact
+(`=0.1.2`). 0.1.2 is compatible with 0.1.1 under Cargo's rules: CI's
+`public API and SemVer` job checks each crate against 0.1.1 on crates.io, and
+`api/semver-breaks.toml` is empty. See
+[the release notes](docs/releases/0.1.2.md).
 
 ### Cornacai: an answer's last row is shown (0.1.2)
 
@@ -139,6 +145,495 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   keeping its width and its distance from the block's edge, and a box
   taken out of the flow is not lifted over the box Chrome put right above
   it at its left. Fixture `code-toolbar.html` and a test.
+
+### Infrastructure: one changelog file per change (0.1.2)
+
+- **A change's changelog entry is a file under `changelog.d/`**, not an
+  edit to `CHANGELOG.md`. Every pull request wrote at the same place, the
+  top of `## [Unreleased]`, so two open pull requests conflicted there
+  almost every time (three times on 2026-12-22). `scripts/changelog.py
+  check` (in CI) keeps the fragments well formed, and `collect` moves them
+  into `## [Unreleased]` when a release is prepared. See
+  [changelog.d/README.md](changelog.d/README.md).
+- **Tapes are re-recorded from the latest `main`.** AGENTS.md now says to
+  merge `main` before recording, and, when both sides of a merge recorded
+  the same tape, to take `main`'s files and record again.
+
+### Noctiluca: faults from a third look at real sites (0.1.2)
+
+- **A diff's lines are on consecutive rows.** A code host's diff is a
+  table whose rows are 24 px apart, a row and a third: rounded from
+  Chrome's pixels, a blank row followed every third line (seen on a live
+  commit page). A row of a table of code (most of the table's text is
+  code) starts on the row under the row before it. Tables of prose keep
+  their rows; a table row's cells stay on one row when its first cell is
+  moved down to stay level with a box beside the table. Fixture
+  `diff-rows.html` and a test.
+- **A diff's lines keep their indent.** A code cell's text keeps its
+  spaces (`white-space: pre-wrap`), but a table cell's runs were
+  collapsed like a paragraph's: every line of a diff started at the left
+  edge. Text that keeps its spaces holds its indent (and, in code, runs
+  of two or more spaces) as no-break spaces; a table cell with such text
+  is a line of code, its first text as far from the cell's edge as Chrome
+  put it, so a line whose `+` or `-` is set in the cell's padding (a box
+  of its own, or generated content) and a line with none stay level.
+  Checked on both of a code host's diff layouts. Fixtures `diff-rows.html`
+  and `diff-table.html` and a test.
+- **A wrapped line of code hangs under its text.** A diff's line too
+  long for its row continued at the cell's left edge, with no sign and
+  no indent: it read as a new line. A line that keeps its indent (held
+  spaces, and a diff's `+` or `-` after them) continues under its own
+  first word, by at most half the row's width. Any wrapped text with a
+  held indent, not only a diff's. Fixture `diff-rows.html` and a test.
+- **A consent box in a corner leaves the page its adaptations.** Under
+  any dialog that was not a bar across the view, the page was laid out
+  with every adaptation off, at Chrome's pixels: a question-and-answer
+  page with a cookie box in its bottom left corner had six blank rows
+  between a question's first paragraph and its code, for as long as the
+  box was up. A non-modal box fixed at the view's bottom that takes at
+  most a quarter of the view floats over the page as a bar does; modal
+  dialogs and popups elsewhere are unchanged. Fixture `corner-box.html`
+  and a test.
+- **A small icon reads as its name in cells.** An icon of two or three
+  cells was a smear of its ink: a video site's guide rail was four
+  partial blocks, a code host's logo two. Where pictures are drawn in
+  cells, a small drawing standing alone (an SVG, or an image whose
+  source is one, at most 32 px a side) with a name of at most 14 cells
+  reads as that name: its own, or the `aria-label` or `title` of the
+  link or label that wraps it alone (up to six ancestors, none showing
+  words of its own; a label the page keeps but does not lay out is not
+  beside the icon). In a bar what follows moves along; in the page the
+  name keeps the icon's own box, so nothing around it moves, and runs on
+  over the free cells after it, cut with `…` a cell before the next box
+  (`Subscri…` in a rail six cells wide). Avatars and other photos keep
+  their cells, as do names that are sentences. In Kitty, Sixel and
+  iTerm2 graphics the icon is drawn. Part of the `badge-text`
+  adaptation: `--adapt=-badge-text` draws the cells. Fixtures
+  `guide-rail.html` and `small-icons.html` and a test.
+- **An evenly spaced list's items are on consecutive rows.** A reference
+  page's contents list sets its links 12 px apart, 28 or 32 px from one
+  to the next: more than the half row the 24 px rule covers, less than a
+  blank row, so the rows rounded to a blank row at some gaps and none at
+  others. A list item under the item before it, at its left edge, as
+  tall a line, and as far from it as its neighbour is from its own,
+  starts on the next row. A card built as a list item, its lines of
+  several sizes set unevenly apart, keeps its rows (a marketplace's
+  cards, checked). Fixture `contents-list.html` and a test.
+- **A count's icon reads as its word.** A row of counts, each a link
+  round an unnamed drawing and a number, read `277 • 768 • 2 • 0`: the
+  icons were dropped as decoration beside the link's words, and the
+  numbers said nothing. Where the link (or a box up to six ancestors up)
+  shows a short text and is named for more than it shows, by its
+  `aria-label`, the text its `aria-labelledby` points at (a tooltip not
+  laid out) or its `title`, and the name starts with the shown text, the
+  icon reads as the one or two words after it: `forks 277 • stars 768 •
+  issues 2 • pull requests 0` on a code host's repository list, `|
+  comments 173` on a news site's bylines. Fixture `count-icons.html` and
+  a test.
+- **A row too long for its card wraps under the card's edge.** A line
+  of boxes longer in cells than in Chrome's pixels (a card's row of
+  counts, each icon now a word) moved left to fit on one row, into any
+  cells free on that row: out of its card, into the gutter before the
+  sidebar. It no longer moves left of the box it is under, the text
+  that ends right above it and starts at most three cells left of it;
+  what does not fit goes onto the next row from that edge. A bar at the
+  top of a page, with nothing above it, still moves left. Fixture
+  `count-row-card.html` and a test.
+- **An icon's name is its link's face.** The name an icon reads as
+  carries the control of the link (or label) the icon is in, in a bar
+  and in the page: a click on it and its hint are the link's, as the
+  icon's cells were (an image link's name was painted with no control,
+  and could not be clicked). A character with no width in the name (an
+  accent written apart from its letter, a variation selector, a joiner)
+  stays with the one before it; the painting stopped at it. Fixture
+  `icon-names.html` and a test.
+
+### Cornacai: a host program gives the first prompt and learns how turns end (0.1.2)
+
+Issue #1045. A program that already knows what it wants from an agent can now use
+Cornacai as the screen for that one job. All of it is opt-in: with none of
+the options set, nothing is sent until the person sends it. Tests over
+`Launch::replay` in `crates/cornacai/tests/app.rs`.
+
+- **`Options::first_prompt(text)`** sends the host's prompt once, as soon
+  as the first session is open, shown in the conversation as the host's.
+  A sign-in or a restart (Ctrl+R) before it went does not lose it; once
+  gone it is never sent again. On the command line: `--prompt-file FILE`,
+  read before anything starts.
+- **`Options::on_turn_end(|turn| …)`** tells the host how each turn ended
+  (`TurnEnd`: the session, `Ended::Stopped(reason)`, `Ended::Failed(why)`
+  or `Ended::AgentGone(why)`, the agent's last message, and whether the
+  prompt was the host's). It answers with `Next::Wait`,
+  `Next::Prompt(text)` for a follow-up in the same session, or
+  `Next::Quit` to close the app.
+- **`Options::start_mode(id)`** sets the first session's mode before
+  anything of the host's goes. If the agent does not offer it or refuses
+  it, the person is told why and nothing of the host's is sent.
+- **The permission model is unchanged.** The host cannot answer a
+  permission prompt, a review, a command prompt or a sign-in.
+- **An example and its recording:** `crates/cornacai/examples/plan_host.rs`
+  hands over a plan and checks the result itself; the tape is
+  `docs/tapes/cornacai-host.tape`.
+
+### Infrastructure: a changelog fragment asks for a release handoff (0.1.2)
+
+- A pull request that adds a file under `changelog.d/` needs a current
+  release handoff note, as one that edited `CHANGELOG.md` did before
+  fragments (#1048). `.github/release-readiness.json` gains
+  `releaseFilePrefixes`, read by the `release readiness` check.
+
+### Noctiluca: pictures under Chrome's fold load, and are the right pixels (0.1.2)
+
+Seen on a live video site's results: a shelf's thumbnails were grey
+boxes, or the wrong part of the page, and stayed so. Five causes, each
+with its rule; fixture `lazy-shelf.html`, tests over the scripted engine
+(which now models a script's lazy loading, and captures that are
+textured) and against a live Chrome.
+
+- **A picture the view shows is fetched even when Chrome has not come
+  near it.** A screen of the projection holds more of the page than
+  Chrome's viewport, and a page that gives a picture its source only
+  near that viewport (an IntersectionObserver's lazy loading) left the
+  pictures under Chrome's fold with none. The app tells the tab which
+  pictures on screen, or on the screen under it, have no pixels
+  (`Command::Pictures`); the tab asks the element itself, and shows
+  Chrome the place of the first that is waiting (`Engine::peek`: scroll
+  there, two animation frames, scroll back, in one call), with the
+  others that fit in the same viewport. The page loads them and they are
+  captured as any picture. The reading position does not move, in the
+  view or in Chrome, and the app hears of no scroll. Bounded: one peek a
+  turn, a third of a second apart, only once the view and Chrome's own
+  scroll are at rest; a picture's place is shown twice at most, so one
+  whose load fails ends as its alt text and one the page never gives a
+  source as its box, as before; at most eight pictures are asked about
+  for a peek. Nothing is sent with pictures off, and no place is shown
+  while a video is cast or in the pixel view, whose frames are of
+  Chrome's viewport. A browser-deferred `loading=lazy` picture on screen
+  is also asked for however far it is from Chrome's view.
+- **Chrome's pixels of a picture are taken inside its viewport.** A
+  capture of what the viewport does not hold has Chrome lay the page out
+  for a larger window for a moment. A page that follows its window then
+  drew its shelf with other columns: a thumbnail's place held parts of
+  two cards and the white of the page; and it built the shelf's elements
+  anew, so the pictures just captured were new pictures, captured in
+  turn, without end (a reading and a capture every two seconds, the
+  shelf grey all the while; 450 nodes added after each such capture on
+  the live page, none after one inside the viewport). The page is now
+  scrolled to the boxes for the capture and put back
+  (`Engine::capture_shown`), which changes no size; boxes are grouped so
+  each capture fits in the viewport with room for the bars at its edges.
+  A capture that scrolls waits, like a peek, until Chrome's own scroll
+  has been at rest for a third of a second: a wheel turn is animated,
+  and the page would be put back where the turn had got to.
+  Where the page cannot be scrolled (a video cast, the pixel view, a
+  picture taller than the viewport, a fixed layer over the place),
+  captures outside the viewport come one at a time, 150 ms apart, so the
+  page can say it changed.
+- **A picture whose element the page replaces with a twin keeps its
+  pixels.** An `<img>` that is gone hands its still, and what was tried
+  for it, to a new one with the same source at the same size: a list
+  rendered again costs no new read or capture. One whose file was at
+  the decoder at that moment is read again at once.
+- **A blank capture of a loaded picture is taken again.** Chrome decodes
+  a picture it has only just loaded when it first paints it: one flat
+  colour was read as a load that ended empty, and the picture's box was
+  dropped for good. A flat capture of an `<img>` that has its picture is
+  taken again once, 0.6 s later; flat twice, it shows nothing, as
+  before.
+- **A still whose box moved is taken again.** Pixels cut by a reading's
+  boxes while the page was moving can be of the layout before or after:
+  a still whose box is somewhere else by the next reading is taken
+  again where the box is, twice at most; the picture shown stays until
+  the new one is decoded.
+
+Cost, measured on the live page (debug build, a shared 4-core machine):
+a peek 75 to 90 ms, a scrolled capture about the same; both happen only
+for pictures on screen that need them, and the capture loop that ran
+for ever before ends after its first turns.
+
+### Infrastructure: Verlato writes the release handoff note (0.1.2)
+
+- **The `handoff` workflow** posts each pull request's release handoff note
+  as one comment, updated on every push. `verlato handoff`, built from a
+  pinned commit, drafts it from the pull request's commits and its state on
+  GitHub, and the workflow fails if a field of
+  `.github/release-readiness.json` is missing. A note posted by hand still
+  counts: the readiness check takes the latest one that names the current
+  head.
+
+### Infrastructure: CI names its Rust version (0.1.2)
+
+- **CI builds, lints and publishes with Rust 1.101.0**, written out, rather
+  than whatever `stable` is: a new Rust release's lints no longer fail every
+  open pull request. `scripts/ci_rust.py --set X.Y.Z` upgrades it, in a pull
+  request of its own. The minimum supported Rust is unchanged.
+
+### intuiTUIve: a lazy tree's failed level follows the theme (0.1.2)
+
+- **A `tree_lazy` level that failed to load** says why in the theme's
+  `error` style; it was plain red in every theme. The test that keeps
+  colours out of component code had not read that far into the file.
+
+### Infrastructure: a release tags only the plan that was approved (0.1.2)
+
+- **Actions → start release** plans again after the approval and stops,
+  tagging nothing, if `main` or the tags moved and the plan is no longer the
+  approved one.
+- **Dependabot leaves CI's Rust version alone.** The toolchain action has
+  branches for versions not released yet, and Dependabot proposed one;
+  `scripts/ci_rust.py --set X.Y.Z` is how it moves.
+
+### Infrastructure: a release starts from the Actions tab (0.1.2)
+
+- **The `start release` workflow** plans a release and, once a reviewer of
+  the `release` environment approves the plan, tags it and waits for
+  `release.yml` to publish it. `release.py tag` on a maintainer's machine
+  still works.
+
+### rs-rich-acp: ending an agent that does not read is bounded (0.1.2)
+
+- **`Connection::shutdown` and dropping a connection no longer wait for a
+  message being written.** An agent that stopped reading its input held
+  them for as long as it ran. The input now closes when that write ends,
+  and the agent is ended after the grace as documented.
+- **`Workspace::check` refuses a network share or a device no root is on
+  before resolving it** (Windows), so naming one contacts no other machine.
+- **`controls_execution` lists more files:** a worktree's `.git` file,
+  `.husky`, `.devcontainer`, `.cargo`, `.windsurf`, `.clinerules`,
+  `.opencode`, `.circleci`, `.gitlab-ci.yml`, `.pre-commit-config.yml`,
+  `.devcontainer.json`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`,
+  `.cursorrules`, `.windsurfrules` and `CLAUDE.local.md`.
+
+### rs-rich-cli: `rich console` cleans records, and a project's config sets less (0.1.2)
+
+- **`rich console` cleans a record before it is matched and shown.** Control
+  and bidirectional characters in every string, field names included, are made
+  visible, as in `rich log`. A line over 1 MiB is left out with a note on
+  standard error, and a line that is not UTF-8 no longer ends the connection.
+- **`rich log` shows bidirectional controls in a record's fields too**, not
+  only in lines that are no record.
+- **A project's `./rich.toml` no longer sets `overwrite = true`,
+  `collision = "overwrite"` or `batch_name_template`.** They are ignored with a warning, as `export_html`
+  and `export_svg` are; set them in your own config or on the command line.
+- **An unknown `highlighter` or `code_theme` in a project's `./rich.toml` is
+  ignored with a warning** and your own applies; it used to stop `rich` with
+  exit code 2. In your own config it still does, and `rich config validate`
+  still refuses it.
+
+### Cornacai: a prompt shows all it asks before it can be allowed (0.1.2)
+
+- **A long question scrolls.** A command or a change taller than the screen
+  used to push the warnings and the options off it. Now what is asked
+  scrolls (Page Down, Page Up, Home, End, the wheel), and the warnings, the
+  options and the number of lines out of view stay on screen. The options
+  that allow take no answer until the end was shown; refusing always works.
+  Short prompts look and answer as before.
+- **A call's input is shown whatever its shape.** A command given as a list
+  of arguments is shown quoted, a command beside a diff is shown too, and
+  input the prompt does not show otherwise appears as JSON. A call's title
+  is no longer shown as the command it runs.
+- **Permission prompts warn of files that control what runs,** beside the
+  options, as the review of a write does.
+- **A prompt uncovered by an answer waits half a second** before it takes
+  keys, as one that just opened does.
+- **Writes, reads and commands go where you were asked about.** When a
+  folder on the path was replaced by a link meanwhile, nothing is done, and
+  the agent is told.
+- **An agent that stops reading no longer holds the app.** Esc returns at
+  once, and a restart or quitting ends the agent.
+- **Lower limits:** a message from the agent is at most 16 MiB (it was
+  64 MiB), and updates waiting for a session to open 4 MiB in all.
+
+### rs-rich-embed: a page's dialogs and windows no longer wait unseen (0.1.2)
+
+- **A script dialog is dismissed.** `alert`, `confirm` and `prompt` stop
+  their page until they are answered, and the engine shows none of them,
+  so every DevTools call to the page waited out its time. They are now
+  dismissed as they open, in the page in front and in those behind it; a
+  `beforeunload` question is answered yes, since the app asked to leave.
+  A listener for `RichEmbed.dialogAnswered` is told, and an app that
+  listens for `Page.javascriptDialogOpening` answers the front page's
+  dialogs itself, as before.
+- **A window a page opens is closed.** `window.open`, or a link with
+  `target=_blank`, made a page that ran on with nothing showing it. Its
+  address is in `Page.windowOpen`; an app that listens for
+  `Target.targetCreated` keeps the windows.
+
+### rs-rich-embed: a pane's memory stays bounded, and what a program started ends with it (0.1.2)
+
+- **A pane keeps at most 4,096 styles made.** It kept one for each pair of
+  colours the program had ever drawn, so a program that kept changing
+  24-bit colours grew the app for as long as it ran.
+- **What a program started goes with it.** When a program that was hung up
+  on (`kill`, a pane that leaves the tree) ended within a second, what it
+  had started in its process group and ignores `SIGHUP` was left running.
+  The rest of the group is now killed 200 ms after the program ends, and
+  the program's exit is reported then. A program that ends on its own
+  leaves its group alone, as before.
+
+### rs-rich-record: the emulator's work is bounded by the screen (0.1.2)
+
+- **Counts larger than the screen cost no more than its size.** Inserting
+  characters or lines, or scrolling down, with a very large count took a
+  second or more for each sequence, so a few bytes of a program's output
+  could hold up a recording, or an app with a terminal pane. The result on
+  the screen is the same.
+- **An inline image keeps only the cells on the screen,** whatever size it
+  is given. A very large size could take all of the memory and end the
+  program.
+- **A Sixel image without a declared size is decoded in linear time.**
+
+### rs-rich-intuituive: an uncovered box waits again before it takes keys (0.1.2)
+
+- **`ModalOptions::input_guard` starts again when a box over it closes.**
+  The keys answering the box on top are not for the one under it: two quick
+  presses used to answer both.
+
+### rs-rich-cli: `rich plugin` and marketplace key rotations (0.1.2)
+
+- **A key generation is remembered as soon as it verifies.** It was saved
+  only once the index after it was accepted, so a revocation read from a
+  marketplace whose index was not signed again yet was forgotten, and the
+  revoked key was trusted again elsewhere.
+- **A revoked key's serials no longer count.** The state file names the key
+  that signed the last accepted index, and once that key is revoked, an
+  index by the next key is accepted at any serial. State files written by
+  0.1.1 are read as before.
+- **`rich plugin install` shows an agent's listing before recording it:**
+  its tier, publisher, permissions and launch command, on standard error.
+  It still asks nothing, as nothing is downloaded or run.
+
+### rs-rich-marketplace: ids that name the client's own files (0.1.2)
+
+- **A package whose id is `marketplace.lock.json`, `marketplace.state.json`
+  or `agents.json` does not install.** Its directory would take the file's
+  place. `scripts/validate_marketplace.py` and the marketplace's listing
+  check refuse the same ids.
+
+### rs-rich: deeply nested markup parameters are an error (0.1.2)
+
+- **More than 200 brackets open at once in a `[@handler(…)]` tag's parameters
+  are a markup error**, "too many nested parentheses", as in Python `rich`.
+  Tens of thousands of them used to end the program.
+
+### Noctiluca: what it keeps is yours alone, and nothing is left behind (0.1.2)
+
+- **The history, the session and the bookmarks can be read by their owner
+  only** (0600, in a directory that is 0700). They were written with the
+  umask's permissions, which on most systems let other users read them.
+  Files and a data directory made earlier are tightened when Noctiluca
+  next opens a page. The privacy guide now names the three files, says
+  that the history and the session are kept by default and how to turn
+  them off.
+- **A `--dump` stopped by `Ctrl+C`, SIGTERM or SIGHUP removes its temporary
+  profile** and ends its browser, as a session does, and still ends with
+  that signal's status. So does any run stopped before its session starts.
+- **What you search for in a page stays out of its reach.** `/` ran among
+  the page's own scripts, which could see the words and change what was
+  found; it now runs in the isolated world.
+- **Fewer invisible characters reach the screen or an agent.** Variation
+  selectors and joiners stay one at a time, where an emoji or a script
+  needs them, so a run of them cannot carry a hidden message; letters
+  drawn as a blank, such as the Hangul filler, are dropped.
+- **A page's value in a field's conflict line is plain text.** Square
+  brackets in it were read as markup.
+- **A page's dialogs no longer stop it, and its windows are said.** An
+  `alert`, `confirm` or `prompt` made the page seem to hang; it is now
+  dismissed, and the status bar says what it asked. A window the page
+  opens is not opened, and the status bar has its address. It used to run
+  on unseen.
+- **A long history is read back.** One that grew past 8 MiB was not read
+  at the next start, and was then overwritten; the oldest visits now go
+  first.
+- **`--ssh` watches its port.** Noctiluca checks whose program listens on
+  the tunnel's port for as long as it runs, not only at the start, and
+  holds the port itself while ssh is down.
+- **`--raster` uses the kept profile** and the browser `RICH_EMBED_CHROME`
+  names, and refuses `--no-js`, `--control`
+  and `--read-only`, which it passed over in silence.
+
+### rs-rich-ext: runtime plugin output is bounded and cleaned further (0.1.2)
+
+- **`sanitize_ansi_for_decoder` takes linear time.** Many operating system
+  command introducers with no terminator on one line made it look through the
+  rest of the line for each; it now looks once. The output is the same.
+- **`fence-markup` output has tag limits.** Markup of more than 10,000 tags,
+  with more than 100 open at once, or with more than 100 parentheses in an
+  `[@handler=…]` tag, is shown as plain text. The time to render markup grows
+  with the first two multiplied.
+- **Bidirectional controls are shown.** Runtime plugin output of every kind,
+  and `log_stream::Record::sanitize`, now write them as `\u{202E}`, as the
+  other untrusted text does.
+
+### Infrastructure: rab v2.4.7 (0.1.2)
+
+- **Releases run on rab v2.4.7**, which asks a registry again when its reply
+  stops halfway, and whose PyPI publishing tools take docutils 0.23.1, which
+  fixes two security advisories.
+
+### rs-rich-embed: a page's pictures no longer stop when it changes at the wrong moment (0.1.2)
+
+- **A screencast Chrome refuses to start is started again.** A resize or
+  a change of the shown area stops the screencast and starts it anew.
+  When a navigation swapped the page's renderer between the two, Chrome
+  took the stop and refused the start ("Not attached to an active page"),
+  and nothing asked again: the view stayed blank, or as it was, until the
+  next resize. The engine now asks again after 50 ms, then more slowly
+  while it is still refused. Found by a live test that failed about once
+  in a hundred runs.
+
+### rs-rich-embed: a page that sends no picture is asked again (0.1.2)
+
+- **A screencast that starts and sends nothing is started again.** Chrome
+  sends a page's first frame once, and a page that does not change sends no
+  other. If that frame was lost around a navigation, the view stayed blank
+  until the next resize. The engine now starts the screencast again when no
+  frame has come a second after the start or a navigation, up to four times,
+  waiting longer each time.
+
+### rs-rich-record: a character wider than the screen, and bytes after an invalid one (0.1.2)
+
+Found by the nightly fuzzing of the terminal emulator (2026-12-26).
+
+- **A character wider than the whole screen shows as `?`.** On a
+  two-column screen U+17D8 (three cells), and on a one-column screen any
+  wide character, made vt100 panic. The panic was caught, but the screen
+  was lost: `Terminal::process` failed from then on.
+- **The byte after an invalid one is read as any other.** After a stray
+  byte in a program's output, the character or escape that followed was
+  passed on unread: an emoji sequence was split into its parts, and a
+  query (such as the cursor's position) got no answer.
+
+### rs-rich-web: a paste is always text, and a closed tab always ends its session (0.1.2)
+
+- **A paste is text, never keys.** Both pages (xterm.js and the DOM
+  renderer) take every control character but tab, line feed and carriage
+  return out of a paste, as rs-rich-embed's panes do, so a bracketed paste
+  cannot end early and have the rest of it read as typed. The server does
+  the same with a message that is one bracketed paste.
+- **A tab closed while its program was not reading ends its session.**
+  With more than 1 MiB of input held, the server had stopped reading the
+  page and did not see it go: the program ran on, and its place among
+  `max_sessions` stayed taken. The server now pings the page each second
+  meanwhile, and the session ends a few seconds after the page goes.
+- **An app whose colours keep changing no longer grows the DOM page.** Past
+  4,096 styles the server sends every line again with `"reset":true`, and
+  the page drops the rules it had. Protocol version 1 still: a page that
+  passes over the field draws the same.
+- **A session's process group is killed before its leader is reaped**, so
+  its id cannot name another group by then.
+
+### Workflows: downloads checked by hash, listings by main's scripts
+
+- **The release workflows install PyYAML by SHA-256,** and binaryen's
+  archive is checked against its SHA-256 before it is unpacked, there and in
+  the docs build. No workflow script has an input or a branch name written
+  into its text; they come from the environment.
+- **The marketplace's `check-listings` workflow (kept in
+  `docs/marketplace-repo/`) runs from its `main`** and takes only a pull
+  request's listings and artifacts; a new `check-scripts` tests a pull
+  request's own scripts. `check_artifacts.py --mirror` writes only inside
+  its directory, and `jsonschema` is installed by hash.
 
 ## 0.1.1 — published 2026-12-22
 

@@ -3,10 +3,10 @@
 Noctiluca grows in phases, each unlocked by what people use a browser in a
 terminal for. The phases and their tests are in
 [the design note](../../design/browser.md#phases). This page says what the
-0.0.22 to 0.0.27 releases have, what 0.1.0 and 0.1.1 add, and what comes
-next.
+0.0.22 to 0.0.27 releases have, what 0.1.0, 0.1.1 and 0.1.2 add, and what
+comes next.
 
-## In 0.1.2 (in progress): faults carried from 0.1.1
+## In 0.1.2: faults carried from 0.1.1
 
 From [0.1.1's known limits](../../releases/0.1.1.md#known-limits), checked
 on live pages and on hand-written fixtures.
@@ -25,7 +25,7 @@ on live pages and on hand-written fixtures.
 | Code toolbars | A code block's toolbar stays on the row over its code when the page's sidebar folds away and the article moves. Done (`code-toolbar.html`) |
 | Pictures under Chrome's fold | A page that gives a picture its source only near the browser's viewport (a results page's thumbnails, a shelf further down) no longer leaves grey boxes on a screen that reaches under that viewport's fold: Chrome is shown the place for a moment and put back, the picture loads, and the reading position does not move. A picture whose load fails ends as its name, one the page never gives a source as its box, each after two looks at most. Chrome's pixels of a picture are taken with the page scrolled to it, not from a larger window: a shelf the page lays out for its window keeps its columns (a thumbnail was parts of two cards and the page's white) and is not rebuilt and captured without end. Not with pictures off. Done (`lazy-shelf.html`; seen on a live video site) |
 
-### Known limits in 0.1.2 so far
+### Known limits in 0.1.2
 
 - **Small pictures in cells:** an icon with no name anywhere (its own,
   or a link's or label's round it alone), or a small photo, is still a

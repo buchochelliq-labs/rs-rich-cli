@@ -53,24 +53,24 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 [Getting started](docs/getting-started.md) has a complete program; the
 [tutorial](docs/tutorial/index.md) builds up from there.
 
-## New in 0.1.1
+## New in 0.1.2
 
-Published on 2026-12-22
-([release notes](docs/releases/0.1.1.md)): the overhaul of Noctiluca and
-Cornacai, the flagship apps built on intuiTUIve. Compatible with 0.1.0.
+To be published ([release notes](docs/releases/0.1.2.md)): the security review
+and its fixes, and Noctiluca's faults on real sites. Compatible with 0.1.1, and
+upgrading is recommended.
 
-- **Tide, intuiTUIve's design language and default theme:** roles in
-  place of colours, a selection bar in place of reverse video, levels with
-  shadows, forms for 256 and 16 colours, and the page painted under every
-  cell. [Migration](docs/releases/0.1.1.md#migration) says how to keep
-  0.1.0's look.
-- **Noctiluca:** a projection that holds up on real sites, a pixel view
-  first where the terminal can show it (Kitty, Sixel, iTerm2 or block
-  characters, asked of the terminal), tabs, history and the session.
-- **Cornacai:** one prompt for every question with the safe choice
-  focused, a review of each hunk, help, a status bar and one-line tool
-  calls.
-- **Both apps on the theme**, with `--theme` and `--stylesheet`.
+- **A security review** of everything that runs other code, reads what others
+  wrote or serves a network, against
+  [the threat model](docs/design/threat-model.md).
+- **Noctiluca:** question-and-answer threads, code hosts' diffs, small icons,
+  pictures that never loaded, and video on Windows.
+- **Cornacai:** prompts that show all they ask before they can be allowed, and
+  a host program that gives the first prompt.
+- [Migration](docs/releases/0.1.2.md#migration) lists what is stricter.
+
+0.1.1, published on 2026-12-22 ([release notes](docs/releases/0.1.1.md)), was
+the overhaul of Noctiluca and Cornacai, with Tide, intuiTUIve's design language
+and default theme.
 
 0.1.0, published on 2026-12-09 ([release notes](docs/releases/0.1.0.md)),
 was the API review of the stable set: 0.1.x releases are compatible with

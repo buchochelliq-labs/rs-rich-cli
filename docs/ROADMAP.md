@@ -3,9 +3,8 @@
 What each release delivered, and where this goes next: the
 [plan to 1.0.0](plans/1.0.0.md), after 0.1.1 (published 2026-12-22),
 [the overhaul of Noctiluca and Cornacai](plans/1.0.0.md#the-flagship-apps-overhaul-011),
-which followed 0.1.0's API review. Next: 0.1.2,
-[stage 4](plans/1.0.0.md#stage-4-hardening-01x)'s hardening (about 13
-January 2027); `1.0.0-rc.1` (about 20 January); and 1.0.0 (about 3
+which followed 0.1.0's API review. Next: 0.1.2, in release, the security
+review of [stage 4](plans/1.0.0.md#stage-4-hardening-01x); `1.0.0-rc.1` (about 20 January); and 1.0.0 (about 3
 February 2027). The maintainer moved these dates on 2026-12-20, from an rc about
 23 December and 1.0.0 about 6 January, to overhaul the two flagship apps
 built on intuiTUIve before 1.0.
@@ -221,6 +220,15 @@ and #499). Delivered:
   and `capture` commands;
 - Atkinson dithering, OKLab distance, Sixel/GIF colour modes, alpha backgrounds
   (#498) and `--theme-file` (#499).
+
+## 0.1.2 — the security review, and Noctiluca on real sites (to be published)
+
+The first part of [stage 4](plans/1.0.0.md#stage-4-hardening-01x): the review
+against [the threat model](design/threat-model.md) and its fixes (#1069 to
+#1074); Noctiluca's faults on real sites and video on Windows (#1044, #1046,
+#1047, #1049, #1050); Cornacai for a host program (#1052, #1053). Compatible
+with 0.1.1; rendered output of the core is unchanged (see the
+[release notes](releases/0.1.2.md)). The rest of stage 4 comes before 1.0.0.
 
 ## 0.1.1 — the overhaul of Noctiluca and Cornacai (published 2026-12-22)
 
