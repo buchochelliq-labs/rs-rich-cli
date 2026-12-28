@@ -113,7 +113,9 @@ drive it headless in a test with intuiTUIve's `Driver`
 ## The way out
 
 A `ChromeBackend` owns its Chrome: dropping it ends the browser and
-removes its temporary profile. `read_page` and the app run the engine on a
+removes its temporary profile, on a short-lived thread that can outlive
+the drop: a program that drops one and exits at once calls `stop_all`
+first, or the folder can stay. `read_page` and the app run the engine on a
 thread of their own, which drops it when it ends. While the app runs,
 SIGTERM, SIGHUP and SIGQUIT stop its tab and end its browser before the
 process ends (intuiTUIve's handlers, installed only while a session is

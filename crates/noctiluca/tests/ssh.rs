@@ -209,6 +209,41 @@ fn unix() -> bool {
     false
 }
 
+/// While ssh is down Chrome goes on asking the port: nothing else can take
+/// it, and what connects gets no proxy.
+#[test]
+fn a_dropped_tunnel_s_port_is_held_until_ssh_is_started_again() {
+    if !unix() {
+        return;
+    }
+    let mut options = SshOptions::new("me@devbox");
+    options.program = fake_ssh_program(dev_server());
+    options.args = vec!["-o".into(), "FakeExitAfter=1".into()];
+    let mut tunnel = Tunnel::open(options, Duration::from_secs(20)).unwrap();
+    let address = SocketAddrV4::new(Ipv4Addr::LOCALHOST, tunnel.port());
+    let end = Instant::now() + Duration::from_secs(20);
+    while !matches!(tunnel.check(), TunnelState::Down(_)) {
+        assert!(Instant::now() < end, "ssh did not go down");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(TcpListener::bind(address).is_err(), "the port was free");
+    let mut client = TcpStream::connect(address).unwrap();
+    tunnel.check();
+    client
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let mut answer = [0u8; 1];
+    assert!(matches!(client.read(&mut answer), Ok(0) | Err(_)));
+    // It is let go for ssh, which takes it again.
+    tunnel.reconnect().unwrap();
+    let mut state = tunnel.check();
+    while state == TunnelState::Connecting && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(20));
+        state = tunnel.check();
+    }
+    assert_eq!(state, TunnelState::Up);
+}
+
 #[test]
 fn the_far_side_s_localhost_is_reached_through_the_tunnel() {
     if !unix() {

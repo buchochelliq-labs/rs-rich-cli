@@ -415,6 +415,9 @@ pub enum Update {
         /// Where the file was saved, in the quarantine.
         path: String,
     },
+    /// What the page asked for outside itself and did not get (a script
+    /// dialog, a window), as the status bar says it: plain text.
+    Notice(String),
     /// A new frame of a playing region.
     Frame(Arc<VideoFrame>),
     /// The region stopped moving: paused, ended, gone or off screen.
@@ -438,6 +441,44 @@ pub enum Update {
         /// The browser's name and version.
         product: String,
     },
+}
+
+/// The most characters of a dialog's text, or of a window's address, in
+/// an [`Update::Notice`].
+const NOTICE_TEXT: usize = 100;
+
+/// What is said of a script dialog that was dismissed.
+fn dialog_notice(kind: &str, text: &str, front: bool) -> String {
+    let who = if front {
+        "The page"
+    } else {
+        "A page in the background"
+    };
+    let text = crate::clean::clean(text);
+    let text = if text.is_empty() {
+        "(nothing)".to_string()
+    } else {
+        format!(
+            "\u{201c}{}\u{201d}",
+            crate::clean::truncate(&text, NOTICE_TEXT)
+        )
+    };
+    match kind {
+        "alert" => format!("{who} says: {text}"),
+        _ => format!("{who} asks (dismissed): {text}"),
+    }
+}
+
+/// What is said of a window that was not opened.
+fn window_notice(url: &str) -> String {
+    let url = crate::clean::clean(url);
+    if url.is_empty() {
+        return "The page tried to open a window: not opened".into();
+    }
+    format!(
+        "The page tried to open a window: not opened · {}",
+        crate::clean::truncate(&url, NOTICE_TEXT)
+    )
 }
 
 /// The owner's end of a tab.
@@ -1042,6 +1083,10 @@ impl Worker<'_> {
                 EngineEvent::DownloadDone { guid, path } => {
                     (self.update)(Update::DownloadDone { guid, path })
                 }
+                EngineEvent::Dialog { kind, text, front } => {
+                    (self.update)(Update::Notice(dialog_notice(&kind, &text, front)))
+                }
+                EngineEvent::Window(url) => (self.update)(Update::Notice(window_notice(&url))),
             }
         }
     }
