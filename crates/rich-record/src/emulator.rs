@@ -562,6 +562,8 @@ pub struct Terminal {
     broken: Option<String>,
     /// The CSI sequence being read, after `ESC [`.
     csi: Vec<u8>,
+    /// That sequence's first parameter, read whole however long it is.
+    count: Count,
     /// Answers to the program's queries, not yet sent to it.
     replies: Vec<u8>,
     /// The string sequence being read: its introducer (`]`, `P`, `_`,
@@ -589,6 +591,33 @@ impl fmt::Debug for Terminal {
             .field("images", &self.images)
             .field("error", &self.broken)
             .finish_non_exhaustive()
+    }
+}
+
+/// The first parameter of a CSI sequence, followed as its bytes arrive.
+#[derive(Clone, Copy, Debug, Default)]
+struct Count {
+    value: u32,
+    /// Another parameter has begun.
+    ended: bool,
+    /// A private or intermediate byte makes it another sequence.
+    other: bool,
+}
+
+impl Count {
+    fn read(&mut self, byte: u8) {
+        match byte {
+            b'0'..=b'9' if !self.ended => {
+                self.value = self
+                    .value
+                    .saturating_mul(10)
+                    .saturating_add(u32::from(byte - b'0'));
+            }
+            b';' | b':' => self.ended = true,
+            0x20..=0x2f | 0x3c..=0x3f => self.other = true,
+            // Controls inside the sequence are no part of it.
+            _ => {}
+        }
     }
 }
 
@@ -621,6 +650,7 @@ impl Terminal {
             capacity: MARKERS,
             broken: None,
             csi: Vec::new(),
+            count: Count::default(),
             replies: Vec::new(),
             string: Vec::new(),
             string_kind: 0,
@@ -730,6 +760,7 @@ impl Terminal {
                     self.mode = match byte {
                         b'[' => {
                             self.csi.clear();
+                            self.count = Count::default();
                             Mode::Csi
                         }
                         b']' | b'P' | b'X' | b'^' | b'_' => {
@@ -770,6 +801,7 @@ impl Terminal {
                     self.out.push(byte);
                 }
                 Mode::Csi => {
+                    self.count.read(byte);
                     match byte {
                         0x40..=0x7e => {
                             self.mode = Mode::Ground;
@@ -890,28 +922,11 @@ impl Terminal {
             b'L' | b'T' => rows,
             _ => return,
         };
-        // A private or intermediate byte makes it another sequence; other
-        // controls run inside it and are no part of it.
-        if self
-            .csi
-            .iter()
-            .any(|b| matches!(b, 0x20..=0x2f | 0x3c..=0x3f))
-        {
-            return;
-        }
-        let count = self
-            .csi
-            .iter()
-            .filter(|b| !b.is_ascii_control())
-            .take_while(|b| b.is_ascii_digit())
-            .fold(0u32, |n, b| {
-                n.saturating_mul(10).saturating_add(u32::from(b - b'0'))
-            });
-        // One as long as what is kept may go on: its count is not known.
-        if count > u32::from(most) || self.csi.len() == MAX_CSI {
+        let Count { value, other, .. } = self.count;
+        if !other && value > u32::from(most) {
             self.out.push(0x18);
             self.out
-                .extend_from_slice(format!("\x1b[{}", count.clamp(1, most.into())).as_bytes());
+                .extend_from_slice(format!("\x1b[{most}").as_bytes());
         }
     }
 
@@ -1609,6 +1624,11 @@ mod tests {
         terminal
             .process(b"abcdef\x1b[1G\x1b[2@\x1b[99 @\x1b[?99T")
             .unwrap();
+        assert_eq!(terminal.contents(), "  abcdef");
+        // However many digits a count is written with.
+        let mut terminal = Terminal::new(2, 8);
+        let long = format!("abcdef\x1b[1G\x1b[{}2@", "0".repeat(40));
+        terminal.process(long.as_bytes()).unwrap();
         assert_eq!(terminal.contents(), "  abcdef");
     }
 
