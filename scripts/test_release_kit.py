@@ -276,6 +276,51 @@ class StartRelease(unittest.TestCase):
                 self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # \S+")
 
 
+class WorkflowInputs(unittest.TestCase):
+    """What the workflows download, and what they are given."""
+
+    @staticmethod
+    def runs(name):
+        """The lines of a workflow's `run:` scripts."""
+        out, indent = [], None
+        for line in (ROOT / ".github/workflows" / name).read_text().splitlines():
+            depth = len(line) - len(line.lstrip())
+            if indent is not None and line.strip() and depth <= indent:
+                indent = None
+            if indent is not None:
+                out.append(line)
+            elif found := re.match(r"(\s*(?:- )?)run: (.*)", line):
+                out.append(found.group(2))
+                indent = len(found.group(1))
+        return out
+
+    def test_the_release_installs_python_packages_by_hash(self):
+        for name in ["release.yml", "start-release.yml"]:
+            text = (ROOT / ".github/workflows" / name).read_text()
+            pin = r"\n  PYYAML: >-\n    pyyaml==[\d.]+\n(    --hash=sha256:[0-9a-f]{64}\n)+"
+            self.assertTrue(re.search(pin, text), name)
+            installs = [line for line in self.runs(name) if "pip install" in line]
+            self.assertTrue(installs, name)
+            for line in installs:
+                self.assertIn("--require-hashes", line, name)
+                self.assertTrue(line.endswith('-r /dev/stdin <<< "$PYYAML"'), line)
+
+    def test_binaryen_is_checked_before_it_is_unpacked(self):
+        for name in ["release.yml", "docs.yml"]:
+            script = "\n".join(self.runs(name))
+            self.assertEqual(script.count("releases/download/version_"), 1, name)
+            check = re.search(r'echo "[0-9a-f]{64}  \$archive" \| sha256sum --check --strict', script)
+            self.assertTrue(check, name)
+            self.assertLess(script.index("releases/download/version_"), check.start(), name)
+            self.assertLess(check.start(), script.index('tar -xzf "$archive"'), name)
+
+    def test_scripts_read_events_and_inputs_from_the_environment(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            for line in self.runs(path.name):
+                self.assertNotRegex(line, r"\$\{\{[^}]*\b(inputs|github\.(event|head_ref|ref_name|ref))\b",
+                                    path.name)
+
+
 class Rehearsal(unittest.TestCase):
     def test_the_full_selection_has_the_gates_shape(self):
         selection = json.loads(release_rehearsal.full_selection(KIT, KIT.files_on_disk(ROOT)))

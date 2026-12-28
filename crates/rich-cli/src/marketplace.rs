@@ -750,6 +750,33 @@ fn require_dir(options: &Options) -> Outcome<PathBuf> {
     })
 }
 
+/// The last index accepted under a trust root, and the id of the main key
+/// that signed it: the memory counts only until that key is revoked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct RootMemory {
+    index: AcceptedIndex,
+    /// `None` when a release before 0.1.2 wrote it.
+    key: Option<String>,
+}
+
+/// The one of `memories` that holds under `keys`: of those whose key is not
+/// revoked, the highest serial, the last one on a tie. When every one's key
+/// is, one of them, which [`is_revoked`] says.
+fn newest(memories: &[RootMemory], keys: &KeySet) -> Option<RootMemory> {
+    memories
+        .iter()
+        .max_by_key(|memory| (!is_revoked(memory, keys), memory.index.serial))
+        .cloned()
+}
+
+/// Whether the key that signed `memory`'s index has been revoked since: its
+/// serial does not bind the key after it.
+fn is_revoked(memory: &RootMemory, keys: &KeySet) -> bool {
+    keys.revoked()
+        .iter()
+        .any(|id| memory.key.as_ref() == Some(&id.to_string()))
+}
+
 /// What one marketplace served last.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct MarketState {
@@ -779,7 +806,7 @@ pub(crate) struct State {
     disabled: Vec<String>,
     /// The last index accepted under each trust root, by the root's main
     /// key id, whatever location served it: the rollback memory.
-    accepted: BTreeMap<String, AcceptedIndex>,
+    accepted: BTreeMap<String, RootMemory>,
     /// The last index accepted from each location, as releases before 0.1.0
     /// kept it: read, used once when its location is next opened (moved to
     /// its root then), and written back until it is.
@@ -886,9 +913,12 @@ impl State {
                 ) {
                     state.accepted.insert(
                         root.clone(),
-                        AcceptedIndex {
-                            serial,
-                            sha256: sha256.to_string(),
+                        RootMemory {
+                            index: AcceptedIndex {
+                                serial,
+                                sha256: sha256.to_string(),
+                            },
+                            key: index.get("key").and_then(Value::as_str).map(str::to_string),
                         },
                     );
                 }
@@ -970,11 +1000,12 @@ impl State {
         let accepted: serde_json::Map<String, Value> = self
             .accepted
             .iter()
-            .map(|(root, index)| {
-                (
-                    root.clone(),
-                    json!({"serial": index.serial, "sha256": index.sha256}),
-                )
+            .map(|(root, RootMemory { index, key })| {
+                let mut entry = json!({"serial": index.serial, "sha256": index.sha256});
+                if let Some(key) = key {
+                    entry["key"] = json!(key);
+                }
+                (root.clone(), entry)
             })
             .collect();
         let mut value = json!({
@@ -1379,23 +1410,29 @@ pub(crate) struct Market {
 
 /// Open the marketplace: walk its key chain from the trust root (or the
 /// newest generation already verified), then verify `index.json` against
-/// the last index accepted from it, and remember both.
+/// the last index accepted from it, and remember both. Each generation is
+/// remembered as soon as it verifies, whatever is wrong with what follows.
 pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<Market> {
     let location = location(options)?;
     let key = location.key();
     let root = trust_root(options)?;
     let root_id = root.main().id().to_string();
     // The last index accepted under this root, from any location. A
-    // location's own memory from before 0.1.0 is taken into account once,
-    // the higher serial winning, and then moved to the root.
-    let legacy = state.markets.get(&key).and_then(|m| m.accepted.clone());
-    let last = match (state.accepted.get(&root_id).cloned(), legacy) {
-        (Some(root_last), Some(location_last)) if location_last.serial > root_last.serial => {
-            Some(location_last)
-        }
-        (Some(root_last), _) => Some(root_last),
-        (None, location_last) => location_last,
-    };
+    // location's own memory from before 0.1.0 is taken into account once
+    // (`newest`), and then moved to the root.
+    let legacy = state
+        .markets
+        .get(&key)
+        .and_then(|m| m.accepted.clone())
+        .map(|index| RootMemory {
+            index,
+            // Before 0.1.0 the marketplace had only its first main key.
+            key: Some(root_id.clone()),
+        });
+    let mut memories: Vec<RootMemory> = legacy
+        .into_iter()
+        .chain(state.accepted.get(&root_id).cloned())
+        .collect();
     // The generations already accepted after this root, from any location,
     // verified again from the root: the state file can only take the walk
     // back to the root, never add a key.
@@ -1413,7 +1450,14 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             (root.clone(), Vec::new())
         }
     };
-    let mut notices = Vec::new();
+    // 0.1.1 and before saved the memory with the chain whose newest main
+    // key had signed the index, and did not name that key.
+    for memory in &mut memories {
+        memory
+            .key
+            .get_or_insert_with(|| keys.main().id().to_string());
+    }
+    let mut save_failed = false;
     for _ in 0..MAX_ROTATIONS {
         let next = keys.generation() + 1;
         let name = format!("keys/keys-{next}.json");
@@ -1430,7 +1474,7 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             .rotate(Rotation::new(&keys_json, &backup).main_signature(main.as_deref()))
             .map_err(keys_failure)?;
         if let RotationKind::MainKeyReplaced { revoked } = kind {
-            notices.push(format!(
+            crate::report::warn(format!(
                 "the marketplace's main key {revoked} was revoked and replaced (keys generation \
                  {next})"
             ));
@@ -1444,8 +1488,21 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
                 main_signature: main,
                 backup_signature: backup,
             });
+            // Saved now, so what this generation revokes stays revoked
+            // whatever the rest of the walk and the index turn out to be.
+            state.chains.insert(root_id.clone(), chain.clone());
+            if let Some(memory) = newest(&memories, &keys) {
+                state.accepted.insert(root_id.clone(), memory);
+                state.markets.remove(&key);
+            }
+            if let Err(failure) = state.save(dir)
+                && !std::mem::replace(&mut save_failed, true)
+            {
+                crate::report::warn(failure.message);
+            }
         }
     }
+    let last = newest(&memories, &keys).filter(|memory| !is_revoked(memory, &keys));
 
     let index = location
         .fetch("index.json", MAX_INDEX_BYTES)?
@@ -1464,9 +1521,16 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             ))
         })?;
     let signature = String::from_utf8_lossy(&signature);
-    let verified = verify_index(&keys, &index, &signature, last.as_ref(), SystemTime::now())
+    let last = last.as_ref().map(|memory| &memory.index);
+    let verified = verify_index(&keys, &index, &signature, last, SystemTime::now())
         .map_err(|error| stale_keys_hint(error, &keys, &location))?;
-    state.accepted.insert(root_id.clone(), verified.accepted());
+    state.accepted.insert(
+        root_id.clone(),
+        RootMemory {
+            index: verified.accepted(),
+            key: Some(verified.key_id().to_string()),
+        },
+    );
     state.markets.remove(&key);
     if chain.is_empty() {
         // Nothing past the root (or a cached chain that did not verify).
@@ -1476,11 +1540,10 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
     }
     // Without this, a rollback could not be noticed next time; a directory
     // that cannot be written is still searched.
-    if let Err(failure) = state.save(dir) {
+    if let Err(failure) = state.save(dir)
+        && !save_failed
+    {
         crate::report::warn(failure.message);
-    }
-    for notice in notices {
-        crate::report::warn(notice);
     }
     Ok(Market {
         location,
@@ -1997,6 +2060,7 @@ pub(crate) fn requires_text(requires: &Requires) -> String {
         Requires::PluginApi(requirement) => format!("rs-rich-plugin-api {requirement}"),
         Requires::MicroSchema(n) => format!("micro pack schema {n}"),
         Requires::ThemeFormat(n) => format!("theme format {n}"),
+        Requires::Acp(n) => format!("Agent Client Protocol {n}"),
         _ => "unknown".into(),
     }
 }
@@ -2602,7 +2666,9 @@ fn install(options: &Options) -> Outcome<Done> {
 
 /// `install` of an agent: nothing is downloaded and nothing runs; the
 /// verified launch command is recorded in `agents.json` for Cornacai, and
-/// the install hint is printed for the user to follow.
+/// the install hint is printed for the user to follow. So nothing is asked,
+/// but whose agent it is, its tier and its command are shown first, as for
+/// a package that installs.
 fn record_agent(
     options: &Options,
     dir: &Path,
@@ -2610,11 +2676,16 @@ fn record_agent(
     version: VerifiedVersion<'_>,
 ) -> Outcome<(String, Value)> {
     let mut agents = load_agents(options, dir)?;
+    let mut rows = provenance(listing, &version);
     let Some(agent) = agents.add(version).cloned() else {
         return Err(data(format!("{} lists no launch command", listing.id())));
     };
-    agents.save(dir).map_err(|e| agents_failure(dir, e))?;
     let command = agent.argv().join(" ");
+    if !options.json {
+        rows.push(("Launched as", command.clone()));
+        eprint!("{}", grid(&rows, options.no_color));
+    }
+    agents.save(dir).map_err(|e| agents_failure(dir, e))?;
     let mut text = format!(
         "Recorded agent {} {} ({}): Cornacai offers it as `{}`\n",
         agent.id(),
@@ -3190,9 +3261,12 @@ mod tests {
         );
         state.accepted.insert(
             "057D5BF5EBC4B734".into(),
-            AcceptedIndex {
-                serial: 7,
-                sha256: "1".repeat(64),
+            RootMemory {
+                index: AcceptedIndex {
+                    serial: 7,
+                    sha256: "1".repeat(64),
+                },
+                key: Some("057D5BF5EBC4B734".into()),
             },
         );
         state
