@@ -693,9 +693,8 @@ impl Terminal {
     }
 
     /// Run `f`, turning a panic in vt100 into an error. vt100 panics on some
-    /// input (a wide character in one column; a resize that cuts one at the
-    /// right edge); after one its screen cannot be trusted, so every later
-    /// call fails too.
+    /// input (a resize that cuts a wide character at the right edge); after one
+    /// its screen cannot be trusted, so every later call fails too.
     fn guard<T>(&mut self, what: &str, f: impl FnOnce(&mut Self) -> T) -> std::io::Result<T> {
         if let Some(message) = &self.broken {
             return Err(std::io::Error::other(message.clone()));
@@ -1047,10 +1046,18 @@ impl Terminal {
                 self.partial.clear();
                 self.char(c);
             }
-            Err(e) if e.error_len().is_none() && self.partial.len() < 4 => {}
-            Err(_) => {
+            Err(e) => {
+                let Some(invalid) = e.error_len() else {
+                    // A character still to be read whole.
+                    return;
+                };
                 self.cluster = None;
-                self.out.append(&mut self.partial);
+                self.out.extend(self.partial.drain(..invalid));
+                // The byte that showed the ones before it invalid starts
+                // anew: it can begin a character, or be an escape.
+                if let Some(byte) = self.partial.pop() {
+                    self.ground(byte);
+                }
             }
         }
     }
@@ -1067,6 +1074,14 @@ impl Terminal {
                 return;
             }
         }
+        // A character wider than the whole screen fits on no row, and vt100
+        // panics on it: a one-column screen's wide character, or U+17D8,
+        // three cells, on two columns. `?` stands for it.
+        let columns = usize::from(self.parser.screen().size().1);
+        let (c, width) = match width {
+            Some(cells) if cells > columns => ('?', Some(1)),
+            _ => (c, width),
+        };
         push(&mut self.out, c);
         if let Some(width) = width.filter(|&width| width > 0)
             && self.graphics.has_cell_overlays()
@@ -1817,18 +1832,74 @@ mod tests {
 
     #[test]
     fn a_vt100_panic_is_an_error() {
-        // vt100 0.16 panics on a wide character in a one-column screen, and on
-        // a resize that cuts a wide character at the right edge.
-        let mut terminal = Terminal::new(2, 1);
-        let error = terminal.process("漢".as_bytes()).unwrap_err();
+        // vt100 0.16 panics on a resize that cuts a wide character at the
+        // right edge.
+        let mut terminal = Terminal::new(2, 4);
+        terminal.process("漢漢".as_bytes()).unwrap();
+        let error = terminal
+            .set_size(2, 3)
+            .and_then(|()| terminal.process(b"x"))
+            .unwrap_err();
         assert!(error.to_string().contains("emulator failed"), "{error}");
         assert!(terminal.error().is_some());
         assert!(terminal.process(b"x").is_err());
-        let mut terminal = Terminal::new(2, 4);
-        terminal.process("漢漢".as_bytes()).unwrap();
-        let resized = terminal
-            .set_size(2, 3)
-            .and_then(|()| terminal.process(b"x"));
-        assert!(resized.is_err());
+    }
+
+    #[test]
+    fn a_character_wider_than_the_screen_is_a_question_mark() {
+        // Found by the nightly `vt` fuzz target (2026-12-26): U+17D8 is
+        // three cells, which vt100 0.16 takes to be impossible.
+        for (columns, text) in [
+            (2, "\u{17d8}"),
+            (1, "漢"),
+            (1, "\u{17d8}"),
+            (1, "👩\u{200d}👧"),
+        ] {
+            let mut terminal = Terminal::with_scrollback(3, columns, 10);
+            terminal.process(text.as_bytes()).unwrap();
+            let first = terminal.screen().row(0)[0].text();
+            assert!(first.starts_with('?'), "{text:?}: {first:?}");
+            terminal.process(b"\r\nok").unwrap();
+            assert!(terminal.contents().contains('k'), "{text:?}");
+            let _ = terminal.snapshot(&Theme::default());
+        }
+        // Where it fits, it is printed as it came.
+        for (columns, text) in [(3, "\u{17d8}"), (80, "\u{17d8}"), (2, "漢")] {
+            let mut terminal = Terminal::new(2, columns);
+            terminal.process(text.as_bytes()).unwrap();
+            assert_eq!(terminal.contents(), text);
+        }
+    }
+
+    #[test]
+    fn a_byte_after_an_invalid_one_is_read() {
+        // The same fuzz input: the bytes after a stray one went to vt100
+        // unread, so a character among them was not measured.
+        let mut terminal = Terminal::new(2, 2);
+        terminal.process(b"\xf0\xe1\x9f\x98").unwrap();
+        assert_eq!(terminal.contents(), "?");
+        // A cluster after a stray byte is one cluster.
+        let mut terminal = Terminal::new(1, 10);
+        terminal
+            .process("\u{1F469}\u{200d}\u{1F467}b".as_bytes())
+            .unwrap();
+        let plain = terminal.contents();
+        let mut terminal = Terminal::new(1, 10);
+        let mut bytes = vec![0xf0];
+        bytes.extend("\u{1F469}\u{200d}\u{1F467}b".as_bytes());
+        terminal.process(&bytes).unwrap();
+        assert_eq!(terminal.contents(), plain);
+        assert_eq!(terminal.screen().row(0)[2].text(), "b");
+        // An escape is one, so a query after a stray byte is answered.
+        let mut terminal = Terminal::new(2, 10);
+        terminal.process(b"ab\xe1\x1b[6n").unwrap();
+        assert_eq!(terminal.take_replies(), b"\x1b[1;3R");
+        // Invalid bytes show nothing, wherever they are split.
+        let mut terminal = Terminal::new(2, 10);
+        for byte in b"a\xf0\x9fb\xffc\xe1\x9f" {
+            terminal.process(&[*byte]).unwrap();
+        }
+        terminal.process(b"d").unwrap();
+        assert_eq!(terminal.contents(), "abcd");
     }
 }
