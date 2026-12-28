@@ -243,6 +243,12 @@ pub(crate) const MIN_SIZE: (u16, u16) = (50, 12);
 
 /// The most updates kept for sessions not open yet.
 const MAX_ORPHANS: usize = 1000;
+/// The most bytes they take, as JSON.
+const ORPHAN_BYTES: usize = 4 << 20;
+
+/// The largest message read from the agent: read into memory it can take
+/// many times its size.
+const MESSAGE_BYTES: usize = 16 << 20;
 
 /// The largest text, old or new, a write is reviewed hunk by hunk at;
 /// a larger write is shown as statistics, to accept or reject whole.
@@ -419,6 +425,23 @@ fn some_of(names: &[String]) -> String {
         words.push(format!("and {} more", names.len() - SHOWN));
     }
     words.join(", ")
+}
+
+/// How many bytes `value` takes as JSON, counted without writing them.
+fn json_size(value: &SessionNotification) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    let _ = serde_json::to_writer(&mut count, value);
+    count.0
 }
 
 /// "this file" or "3 files".
@@ -1021,8 +1044,9 @@ pub(crate) struct Ui {
     pub active: Signal<usize>,
     pub agent: Signal<String>,
     pub logs: Signal<Vec<String>>,
-    /// Updates for a session whose id has not come back yet.
-    pub orphans: Signal<Vec<SessionNotification>>,
+    /// Updates for a session whose id has not come back yet, each with its
+    /// size as JSON.
+    pub orphans: Signal<Vec<(usize, SessionNotification)>>,
     pub shell_open: Signal<bool>,
     /// Whether the open shell pane takes the whole screen.
     pub shell_zoom: Signal<bool>,
@@ -1074,14 +1098,21 @@ impl Ui {
         match self.session(&notification.session_id) {
             Some(session) if session.restoring.get_untracked() => {}
             Some(session) => session.apply(notification.update),
-            None if self.orphans.with_untracked(Vec::len) >= MAX_ORPHANS => {
-                self.log(format!(
-                    "dropped an update for session {}: {MAX_ORPHANS} are waiting for sessions \
-                     not open yet",
-                    clean(notification.session_id.as_str())
-                ));
+            None => {
+                let size = json_size(&notification);
+                let (waiting, bytes) = self
+                    .orphans
+                    .with_untracked(|o| (o.len(), o.iter().map(|(size, _)| size).sum::<usize>()));
+                if waiting >= MAX_ORPHANS || bytes.saturating_add(size) > ORPHAN_BYTES {
+                    self.log(format!(
+                        "dropped an update for session {}: {waiting} are waiting for sessions \
+                         not open yet",
+                        clean(notification.session_id.as_str())
+                    ));
+                } else {
+                    self.orphans.update(|o| o.push((size, notification)));
+                }
             }
-            None => self.orphans.update(|o| o.push(notification)),
         }
     }
 
@@ -1182,11 +1213,16 @@ impl Ui {
         if let Some(modes) = response.modes {
             session.set_modes(modes);
         }
-        let mine: Vec<SessionNotification> = self
-            .orphans
-            .with_untracked(|o| o.iter().filter(|n| n.session_id == id).cloned().collect());
+        let mine: Vec<SessionNotification> = self.orphans.with_untracked(|o| {
+            o.iter()
+                .map(|(_, n)| n)
+                .filter(|n| n.session_id == id)
+                .cloned()
+                .collect()
+        });
         if !mine.is_empty() {
-            self.orphans.update(|o| o.retain(|n| n.session_id != id));
+            self.orphans
+                .update(|o| o.retain(|(_, n)| n.session_id != id));
             for notification in mine {
                 session.apply(notification.update);
             }
@@ -2318,7 +2354,9 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
                     command.current_dir(&cwd);
                     // No controlling terminal: neither the agent nor what it
                     // runs can draw over the app or read the user's keys.
-                    let options = rich_acp::ConnectionOptions::default().detach(true);
+                    let options = rich_acp::ConnectionOptions::default()
+                        .max_message_bytes(MESSAGE_BYTES)
+                        .detach(true);
                     Connection::spawn_with(command, bridge, options).map_err(|e| {
                         format!("Starting `{}` failed: {e}", crate::clean::shell_line(argv))
                     })
@@ -4084,6 +4122,9 @@ fn prompt_status(link: Link, s: Session) -> String {
     }
 }
 
+/// How long the app waits to hear that a cancel was written.
+const CANCEL_WAIT: Duration = Duration::from_millis(250);
+
 impl Hub {
     /// `session/cancel` for turn `turn` of session `id`: sent now, or,
     /// while the turn's prompt is still on its way to the agent, right
@@ -4098,10 +4139,19 @@ impl Hub {
             return Ok(());
         }
         // (The lock is held: a prompt cannot slip in between.)
-        match self.current() {
-            Some((_, connection)) => connection.cancel(id),
-            None => Err(rich_acp::Error::Closed),
-        }
+        let Some((_, connection)) = self.current() else {
+            return Err(rich_acp::Error::Closed);
+        };
+        // On a thread of its own: writing to an agent that has stopped
+        // reading waits for it, and the app does not. Not written by then,
+        // it goes when the agent reads again; the turn is shown as asked to
+        // stop, and as stalled after the grace.
+        let (tx, rx) = std::sync::mpsc::channel();
+        let id = id.clone();
+        thread::spawn(move || {
+            let _ = tx.send(connection.cancel(&id));
+        });
+        rx.recv_timeout(CANCEL_WAIT).unwrap_or(Ok(()))
     }
 }
 
@@ -5409,14 +5459,8 @@ pub(crate) fn tool_verb(kind: &ToolKind) -> &'static str {
 /// "Reading src/main.rs" and "`src/main.rs`" all give `src/main.rs`),
 /// else its first file. Plain text, on one line.
 pub(crate) fn tool_target(call: &ToolCall, cwd: &Path) -> String {
-    let command = call
-        .raw_input
-        .as_ref()
-        .and_then(|input| input.get("command"))
-        .and_then(|c| c.as_str())
-        .filter(|c| !c.trim().is_empty());
-    if let (ToolKind::Execute, Some(command)) = (&call.kind, command) {
-        return reveal(&clean(command.lines().next().unwrap_or("")));
+    if let (ToolKind::Execute, Some(command)) = (&call.kind, ask::command_text(call)) {
+        return reveal(command.lines().next().unwrap_or(""));
     }
     // A change names its files itself.
     let changed: Vec<String> = call
@@ -5770,13 +5814,7 @@ fn tool_body(s: Session, call: Signal<ToolCall>) -> Node {
         .auto()
         .shown_when(move || shown().is_some()),
     );
-    if let Some(command) = call.with_untracked(|c| {
-        c.raw_input
-            .as_ref()
-            .and_then(|i| i.get("command"))
-            .and_then(|c| c.as_str())
-            .map(str::to_owned)
-    }) {
+    if let Some(command) = call.with_untracked(ask::command_text) {
         nodes.push(label(format!("[b]$[/] {}", markup(&command))).auto());
     }
     for item in content {
@@ -5903,6 +5941,29 @@ mod tests {
         for name in ["HOME", "RUST_LOG", "CI", "LANG"] {
             assert!(!changes_what_runs(name), "{name}");
         }
+    }
+
+    /// Their size is bounded too, not only their number.
+    #[test]
+    fn updates_for_unknown_sessions_are_bounded_in_bytes() {
+        let kept = Rc::new(std::cell::Cell::new(0));
+        let held = kept.clone();
+        let _app = App::new(move || {
+            let ui = Ui::new();
+            for n in 0..6 {
+                let update: SessionNotification = serde_json::from_value(serde_json::json!({
+                    "sessionId": format!("made-up-{n}"),
+                    "update": {"sessionUpdate": "agent_message_chunk",
+                        "content": {"type": "text", "text": "x".repeat(1 << 20)}}
+                }))
+                .unwrap();
+                ui.route(update);
+            }
+            held.set(ui.orphans.with_untracked(Vec::len));
+            label("")
+        });
+        // Four of 1 MiB and their envelopes are past 4 MiB.
+        assert_eq!(kept.get(), 3);
     }
 
     /// Updates for sessions not open yet are kept for when they open, up

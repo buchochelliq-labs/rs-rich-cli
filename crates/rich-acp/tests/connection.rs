@@ -264,6 +264,63 @@ fn dropping_a_spawned_agent_does_not_block() {
     });
 }
 
+/// An agent that sends and does not read: an answer larger than its pipe
+/// waits to be written, and ending the agent does not wait for that.
+#[cfg(unix)]
+#[test]
+fn ending_an_agent_that_does_not_read_is_bounded() {
+    struct Big(Mutex<bool>);
+    impl Client for Big {
+        fn request_permission(
+            &self,
+            _: &RequestContext,
+            _: RequestPermissionRequest,
+        ) -> Result<RequestPermissionResponse, RpcError> {
+            Ok(RequestPermissionResponse::cancelled())
+        }
+        fn ext_method(
+            &self,
+            _: &RequestContext,
+            _: &str,
+            _: serde_json::Value,
+        ) -> Result<serde_json::Value, RpcError> {
+            *self.0.lock().unwrap() = true;
+            Ok("x".repeat(1 << 20).into())
+        }
+    }
+    for by_drop in [false, true] {
+        let mut command = std::process::Command::new("sh");
+        command
+            .arg("-c")
+            .arg(r#"echo '{"jsonrpc": "2.0", "id": 9, "method": "_big"}'; exec sleep 30"#);
+        let client = Arc::new(Big(Mutex::new(false)));
+        let agent = Connection::spawn_with(
+            command,
+            client.clone(),
+            ConnectionOptions::default().shutdown_grace(Duration::from_millis(100)),
+        )
+        .unwrap();
+        wait_for(|| *client.0.lock().unwrap());
+        // The answer fills the pipe a moment after the handler returns.
+        thread::sleep(Duration::from_millis(200));
+        let (done, ended) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            if by_drop {
+                drop(agent);
+            } else {
+                let status = agent.shutdown(Duration::from_millis(100)).unwrap();
+                assert!(status.is_some());
+                // Nothing more is sent.
+                let late = agent.notify("_late", &serde_json::json!({}));
+                assert!(matches!(late, Err(Error::Closed | Error::Io(_))));
+            }
+            done.send(()).unwrap();
+        });
+        let bounded = ended.recv_timeout(Duration::from_secs(10));
+        assert!(bounded.is_ok(), "by drop: {by_drop}");
+    }
+}
+
 /// A standard-error line past the limit is cut and marked.
 #[cfg(unix)]
 #[test]

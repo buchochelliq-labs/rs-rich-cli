@@ -462,6 +462,9 @@ pub(crate) fn display(path: &Path, cwd: &Path) -> String {
 /// Nothing for a plain path inside it.
 pub(crate) fn where_it_is(path: &Path, cwd: &Path) -> String {
     let path = cwd.join(path);
+    if elsewhere(&path, cwd) {
+        return " [b][warning](outside the workspace)[/][/]".to_string();
+    }
     let resolved = resolve(&path);
     let mut out = String::new();
     if let Some(target) = resolved.as_deref().filter(|r| *r != path) {
@@ -477,7 +480,30 @@ pub(crate) fn where_it_is(path: &Path, cwd: &Path) -> String {
 /// by its name or by where its symbolic links lead.
 pub(crate) fn controls_what_runs(path: &Path, cwd: &Path) -> bool {
     let path = cwd.join(path);
-    controls_execution(&path) || resolve(&path).is_some_and(|real| controls_execution(&real))
+    controls_execution(&path)
+        || (!elsewhere(&path, cwd) && resolve(&path).is_some_and(|real| controls_execution(&real)))
+}
+
+/// Whether `path` is on a network share or a device the workspace is not
+/// on: not looked at, since that alone would contact the machine it names
+/// (as [`Workspace::check`] refuses it). Never on other systems than
+/// Windows.
+fn elsewhere(path: &Path, cwd: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let place = |path: &Path| match path.components().next() {
+        Some(Component::Prefix(prefix)) => match prefix.kind() {
+            Prefix::Disk(_) | Prefix::VerbatimDisk(_) => None,
+            Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+                Some([server, share].map(|s| s.to_string_lossy().to_lowercase()))
+            }
+            Prefix::DeviceNS(name) | Prefix::Verbatim(name) => {
+                Some([String::new(), name.to_string_lossy().to_lowercase()])
+            }
+        },
+        _ => None,
+    };
+    let at = place(path);
+    at.is_some() && at != place(cwd)
 }
 
 /// `path` with its symbolic links resolved, for the part of it that

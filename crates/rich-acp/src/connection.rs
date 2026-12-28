@@ -14,7 +14,7 @@ use std::panic::{self, AssertUnwindSafe};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -166,6 +166,9 @@ const ABANDONED_KEPT: usize = 256;
 
 struct Shared {
     writer: Mutex<Option<Box<dyn Write + Send>>>,
+    /// The agent's input is to be closed: by whoever holds the writer, once
+    /// it is done, when it is held.
+    ending: AtomicBool,
     pending: Mutex<HashMap<u64, Sender<Reply>>>,
     abandoned: Mutex<VecDeque<u64>>,
     next_id: AtomicU64,
@@ -183,13 +186,32 @@ impl Shared {
     fn write(&self, message: &Value) -> Result<(), Error> {
         let mut line = serde_json::to_vec(message)?;
         line.push(b'\n');
-        let mut writer = lock(&self.writer);
-        let Some(writer) = writer.as_mut() else {
-            return Err(Error::Closed);
+        let written = {
+            let mut writer = lock(&self.writer);
+            match writer.as_mut() {
+                Some(writer) if !self.ending.load(Ordering::SeqCst) => {
+                    writer.write_all(&line).and_then(|()| writer.flush())
+                }
+                _ => return Err(Error::Closed),
+            }
         };
-        writer.write_all(&line)?;
-        writer.flush()?;
-        Ok(())
+        if self.ending.load(Ordering::SeqCst) {
+            // Asked while this write held the writer.
+            self.end_input();
+        }
+        Ok(written?)
+    }
+
+    /// Closes the agent's input, or, while a message is being written to it
+    /// (an agent that does not read blocks that for as long as it likes),
+    /// has that write close it when it is done. Never waits.
+    fn end_input(&self) {
+        self.ending.store(true, Ordering::SeqCst);
+        match self.writer.try_lock() {
+            Ok(mut writer) => drop(writer.take()),
+            Err(TryLockError::Poisoned(writer)) => drop(writer.into_inner().take()),
+            Err(TryLockError::WouldBlock) => {}
+        }
     }
 
     fn respond(&self, id: Value, reply: Result<Value, RpcError>) {
@@ -386,6 +408,7 @@ impl Connection {
     ) -> Result<Connection, Error> {
         let shared = Arc::new(Shared {
             writer: Mutex::new(Some(Box::new(writer))),
+            ending: AtomicBool::new(false),
             pending: Mutex::new(HashMap::new()),
             abandoned: Mutex::new(VecDeque::new()),
             next_id: AtomicU64::new(0),
@@ -634,9 +657,11 @@ impl Connection {
     /// Closes the agent's input and waits up to `grace` for a spawned agent
     /// to exit, killing it after (the direct child: see
     /// [`pid`](Connection::pid)). Returns its exit status (`None` for a
-    /// connection over streams). It always reaps the process.
+    /// connection over streams). It always reaps the process. A message
+    /// still being written to an agent that does not read does not hold it
+    /// up: the input closes once that write ends.
     pub fn shutdown(&self, grace: Duration) -> Result<Option<ExitStatus>, Error> {
-        lock(&self.shared.writer).take();
+        self.shared.end_input();
         let Some(mut child) = lock(&self.child).take() else {
             return Ok(None);
         };
@@ -662,7 +687,7 @@ fn reap(child: &mut Child, grace: Duration) -> io::Result<ExitStatus> {
 
 impl Drop for Connection {
     fn drop(&mut self) {
-        lock(&self.shared.writer).take();
+        self.shared.end_input();
         let Some(child) = lock(&self.child).take() else {
             return;
         };
