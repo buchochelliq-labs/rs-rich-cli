@@ -23,7 +23,7 @@ use tungstenite::{Message, WebSocket};
 
 use crate::Renderer;
 use crate::dom::Dom;
-use crate::input::decode;
+use crate::input::{decode, whole_paste};
 
 /// Sent before the first frame: the alternate screen (no scrollback, so a
 /// resize never leaves the view scrolled), report the mouse (clicks, drags,
@@ -63,7 +63,10 @@ pub(crate) enum PageMessage {
 /// drawn.
 pub(crate) fn parse_message(text: &str) -> PageMessage {
     if let Some(input) = text.strip_prefix('d') {
-        return PageMessage::Input(decode(input));
+        return PageMessage::Input(match whole_paste(input) {
+            Some(text) => vec![Event::Paste(text)],
+            None => decode(input),
+        });
     }
     if let Some(size) = text.strip_prefix('r')
         && let Some((columns, rows)) = parse_size(size)
@@ -406,6 +409,15 @@ mod tests {
         assert_eq!(parse_message("a4096"), PageMessage::Shown(4096));
         assert_eq!(parse_message("a-1"), PageMessage::Unknown);
         assert_eq!(parse_message("a"), PageMessage::Unknown);
+    }
+
+    #[test]
+    fn a_message_that_is_one_paste_stays_one_paste() {
+        // An end marker in the pasted text, and a key after it: still text.
+        assert_eq!(
+            parse_message("d\x1b[200~one\x1b[201~\r\ttwo\x1b[201~"),
+            PageMessage::Input(vec![Event::Paste("one[201~\r\ttwo".into())])
+        );
     }
 
     #[test]

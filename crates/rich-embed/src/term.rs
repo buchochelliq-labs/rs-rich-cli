@@ -14,6 +14,10 @@ use crate::keys;
 /// Rows of scrollback a pane keeps at most, whatever it is asked for.
 pub(crate) const MAX_SCROLLBACK: usize = 100_000;
 
+/// Styles kept made at once: past it they are made again as they are needed,
+/// so a program that keeps changing colours costs no more.
+const MAX_STYLES: usize = 4096;
+
 /// The emulator a pane follows its program with: images off, since a pane
 /// draws cells only (an image is read and dropped, never decoded).
 fn emulator(rows: u16, columns: u16, scrollback: usize) -> Terminal {
@@ -301,6 +305,9 @@ impl TermCore {
     }
 
     fn style(&mut self, key: StyleKey) -> Style {
+        if self.styles.len() >= MAX_STYLES && !self.styles.contains_key(&key) {
+            self.styles.clear();
+        }
         self.styles
             .entry(key)
             .or_insert_with(|| make_style(key))
@@ -404,6 +411,30 @@ mod tests {
         let style = red.style.as_ref().unwrap();
         assert_eq!(style.color(), Some(&Color::from_ansi(1)));
         assert_eq!(style.attr(0), Some(true));
+    }
+
+    #[test]
+    fn styles_kept_are_bounded() {
+        let host = ReplayHost::new();
+        let handle = host.handle();
+        let mut core = TermCore::new(Box::new(host), 0);
+        core.fit(50, 10);
+        // Every cell a colour of its own, 500 new ones a frame.
+        for frame in 0..20u32 {
+            let mut output = String::from("\x1b[H");
+            for n in frame * 500..frame * 500 + 500 {
+                output.push_str(&format!("\x1b[38;2;1;{};{}mx", n >> 8, n & 255));
+            }
+            handle.feed(&output);
+            core.pump();
+            let lines = core.lines();
+            assert!(core.styles.len() <= 4096, "{} styles", core.styles.len());
+            let n = frame * 500;
+            assert_eq!(
+                lines[0][0].style.as_ref().unwrap().color(),
+                Some(&Color::from_rgb(1, (n >> 8) as u8, n as u8))
+            );
+        }
     }
 
     #[test]
