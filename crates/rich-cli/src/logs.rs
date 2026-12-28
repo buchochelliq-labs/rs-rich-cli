@@ -491,8 +491,9 @@ enum Tailed<'a> {
 
 /// The longest line `--follow` holds while it waits for the line's end: a
 /// longer one is given in pieces of this size, with a notice, so a writer
-/// that never ends its line cannot fill the memory.
-const MAX_LINE: usize = 1024 * 1024;
+/// that never ends its line cannot fill the memory. `rich console` leaves a
+/// longer one out.
+pub(crate) const MAX_LINE: usize = 1024 * 1024;
 
 /// A file being followed: its handle, where reading got to, and the start
 /// of a line not finished yet.

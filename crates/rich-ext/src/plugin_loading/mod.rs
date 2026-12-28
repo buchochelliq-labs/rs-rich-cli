@@ -8,8 +8,9 @@
 //!
 //! A runtime plugin exchanges text only (see [`rich_plugin_api::abi`]), and
 //! everything it returns is sanitized here before a console sees it:
-//! terminal controls are made visible, and only a `fence-ansi` capability
-//! keeps SGR styling, through [`sanitize_ansi_for_decoder`].
+//! terminal and bidirectional controls are made visible, and only a
+//! `fence-ansi` capability keeps SGR styling, through
+//! [`sanitize_ansi_for_decoder`].
 //!
 //! Loading is behind Cargo features, both off by default:
 //! `dylib-plugins` ([`load_native`]) and `wasm-plugins` ([`load_wasm`]).
@@ -29,7 +30,9 @@ use rich::{Console, FenceRenderer, Highlighter, Renderable, Style, StyleType, Te
 use rich_plugin_api::abi::{AbiError, CapabilityKind, PluginAbi};
 use rich_plugin_api::{Plugin, PluginError, PluginMetadata, PluginRegistrar, TextTransform};
 
-use crate::sanitize::{sanitize_ansi_for_decoder, sanitize_terminal_controls};
+use crate::sanitize::{
+    escape_bidi, sanitize_ansi_for_decoder, sanitize_terminal_and_bidi_controls,
+};
 
 #[cfg(feature = "dylib-plugins")]
 mod native;
@@ -47,6 +50,11 @@ pub use wasm::{load_wasm, load_wasm_bytes};
 pub const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 /// The most spans one highlighter call may return; the rest are dropped.
 pub const MAX_SPANS: usize = 10_000;
+/// The most tags of a `fence-markup` output open at once. The time to render
+/// is the spans times those they lie in, so [`MAX_SPANS`] alone does not
+/// bound it. Also the most parentheses in an `[@handler=…]` tag, which are
+/// read by recursion.
+const MAX_OPEN_TAGS: usize = 100;
 
 /// How a runtime plugin was loaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -448,14 +456,18 @@ impl Capability {
     }
 
     /// The output as a [`Text`], sanitized for this capability's kind; `None`
-    /// when markup does not parse.
+    /// when markup does not parse. Markup past the [tag
+    /// limits](within_tag_limits) is shown as plain text, tags and all.
     fn text(&self, output: &str) -> Option<Text> {
         let mut text = if self.kind().produces_ansi() {
-            Text::from_ansi(&sanitize_ansi_for_decoder(output), "")
-        } else if self.kind() == CapabilityKind::FenceMarkup {
-            Text::from_markup(&sanitize_terminal_controls(output)).ok()?
+            Text::from_ansi(&escape_bidi(&sanitize_ansi_for_decoder(output)), "")
         } else {
-            Text::new(sanitize_terminal_controls(output))
+            let output = sanitize_terminal_and_bidi_controls(output);
+            if self.kind() == CapabilityKind::FenceMarkup && within_tag_limits(&output) {
+                Text::from_markup(&output).ok()?
+            } else {
+                Text::new(output)
+            }
         };
         // `[link=…]` markup would print a hyperlink whose target the reader
         // cannot see, so plugin output carries no links (or click meta).
@@ -464,6 +476,32 @@ impl Capability {
         }
         Some(text)
     }
+}
+
+/// Whether `markup` has at most [`MAX_SPANS`] opening tags, and at most
+/// [`MAX_OPEN_TAGS`] open at once: counted before it is parsed, since a long
+/// run of tags takes long to parse too. An escaped tag counts as a tag.
+fn within_tag_limits(markup: &str) -> bool {
+    let (mut opened, mut open) = (0usize, 0usize);
+    // A tag is `[`, a letter, `#`, `/` or `@`, and what follows up to a `]`
+    // with no `[` between (as `rich::markup` reads it).
+    for tag in markup.split('[').skip(1) {
+        match tag.as_bytes().first() {
+            Some(b'/') if tag.contains(']') => open = open.saturating_sub(1),
+            Some(b'a'..=b'z' | b'#' | b'@') if tag.contains(']') => {
+                if tag.starts_with('@') && tag.matches('(').count() > MAX_OPEN_TAGS {
+                    return false;
+                }
+                opened += 1;
+                open += 1;
+                if opened > MAX_SPANS || open > MAX_OPEN_TAGS {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    true
 }
 
 /// Drop any link or meta from `style`. A definition (`"link https://…"`) is
@@ -484,7 +522,7 @@ impl TextTransform for Capability {
             // Errors cross the ABI as text: there is no source to keep.
             PluginError::other(format!("plugin {:?}: {message}", self.plugin.abi.name))
         })?;
-        Ok(Text::new(sanitize_terminal_controls(&output)))
+        Ok(Text::new(sanitize_terminal_and_bidi_controls(&output)))
     }
 }
 
@@ -655,6 +693,65 @@ mod tests {
                 .render_fence("big", "x", &console, &console.options())
                 .is_none()
         );
+    }
+
+    /// Answers every call with its text.
+    struct Says(String);
+
+    impl AbiBackend for Says {
+        fn call(&self, _: usize, _: &str, _: u32) -> Result<String, CallError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    /// Capability 0 of a plugin of one capability that answers `text`.
+    fn says(kind: CapabilityKind, text: impl Into<String>) -> Capability {
+        let abi = PluginAbi::new("says", "1").capability(kind, "says");
+        RuntimePlugin::new(
+            abi,
+            RuntimeKind::Wasm,
+            "says.wasm",
+            Arc::new(Says(text.into())),
+        )
+        .unwrap()
+        .capability(0)
+    }
+
+    #[test]
+    fn markup_past_the_tag_limits_is_shown_as_plain_text() {
+        let text = |markup: &str| {
+            let fence = says(CapabilityKind::FenceMarkup, markup);
+            fence.text(&fence.call("", 40).unwrap()).unwrap()
+        };
+        // At the limits it is markup still.
+        let most = "[b]x[/b]".repeat(MAX_SPANS);
+        assert_eq!(text(&most).spans().len(), MAX_SPANS);
+        let deepest = "[b]x".repeat(MAX_OPEN_TAGS);
+        assert_eq!(text(&deepest).spans().len(), MAX_OPEN_TAGS);
+        // Past either, its text as the plugin wrote it.
+        for markup in [format!("{most}[b]x"), format!("{deepest}[b]x")] {
+            let text = text(&markup);
+            assert!(text.spans().is_empty());
+            assert_eq!(text.plain(), markup);
+        }
+        let deep = "(".repeat(100_000) + "1" + &")".repeat(100_000);
+        let handler = format!("[@click={deep}]x[/]");
+        assert_eq!(text(&handler).plain(), handler);
+        // Brackets that are no tags do not count.
+        let array = "[1] ".repeat(MAX_SPANS + 1) + "[b]x[/b]";
+        assert_eq!(text(&array).spans().len(), 1);
+    }
+
+    #[test]
+    fn plugin_output_shows_bidirectional_controls() {
+        let written = "a\u{202e}b\u{2066}c\u{200f}";
+        let shown = "a\\u{202E}b\\u{2066}c\\u{200F}";
+        for kind in [CapabilityKind::FenceMarkup, CapabilityKind::FenceAnsi] {
+            assert_eq!(says(kind, written).text(written).unwrap().plain(), shown);
+        }
+        let transform = says(CapabilityKind::Transform, written);
+        let out = transform.transform(Text::new("x")).unwrap();
+        assert_eq!(out.plain(), shown);
     }
 
     #[test]
