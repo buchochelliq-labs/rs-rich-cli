@@ -162,6 +162,7 @@ jobs:
             --retry 10 --retry-connrefused --retry-all-errors --retry-delay 2 --retry-max-time 120 \
             https://github.com/WebAssembly/binaryen/releases/download/version_124/binaryen-version_124-x86_64-linux.tar.gz \
             --output "$archive"
+          echo "0290c3779fedf592b8da0ded3032ff55c41a2b7bfa2d6bf7b7bac6f0e6e28963  $archive" | sha256sum --check --strict
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/binaryen-version_124/bin" >> "$GITHUB_PATH"
 

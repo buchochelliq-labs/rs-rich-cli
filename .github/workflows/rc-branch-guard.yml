@@ -31,9 +31,10 @@ jobs:
           fetch-depth: 0        # ancestry needs full history
 
       - name: Assert the new rc branch contains main
+        env:
+          BRANCH: ${{ github.event.ref }}
         run: |
           set -euo pipefail
-          BRANCH="${{ github.event.ref }}"
           git fetch origin main --quiet
 
           echo "new branch : $BRANCH ($(git rev-parse --short HEAD))"
