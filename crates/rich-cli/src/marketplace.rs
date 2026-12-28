@@ -2053,6 +2053,7 @@ pub(crate) fn requires_text(requires: &Requires) -> String {
         Requires::PluginApi(requirement) => format!("rs-rich-plugin-api {requirement}"),
         Requires::MicroSchema(n) => format!("micro pack schema {n}"),
         Requires::ThemeFormat(n) => format!("theme format {n}"),
+        Requires::Acp(n) => format!("Agent Client Protocol {n}"),
         _ => "unknown".into(),
     }
 }

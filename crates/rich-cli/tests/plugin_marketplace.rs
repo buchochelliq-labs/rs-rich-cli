@@ -662,6 +662,7 @@ fn an_agent_is_found_by_kind_and_recorded_never_installed() {
     for said in [
         "community: ",
         "https://github.com/example/echo-agent",
+        "Agent Client Protocol 1",
         "native-code",
         "echo-agent --acp",
     ] {
