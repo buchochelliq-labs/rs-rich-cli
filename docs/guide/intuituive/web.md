@@ -218,7 +218,9 @@ Here `rich serve` runs vim, showing the xterm.js page's own script:
 
 - **Input** goes to the program as the page sent it: keys, pastes (bracketed
   when the program asked for that) and mouse reports when it turned the
-  mouse on. Resizing the window resizes the pseudo-terminal, so the program
+  mouse on. A paste is text, never keys: every control character but tab,
+  line feed and carriage return is taken out of it, so it cannot end its
+  bracketing early. Resizing the window resizes the pseudo-terminal, so the program
   gets `SIGWINCH` and redraws. Input the program has not read is held up
   to 1 MiB; past that the server stops reading the page until the program
   reads some, so a flood of pastes waits in the network, not in the
@@ -233,7 +235,8 @@ Here `rich serve` runs vim, showing the xterm.js page's own script:
   server, ends the program: it is hung up on (`SIGHUP`, as when a
   terminal closes), and one still running a second later (it ignores
   `SIGHUP`) is killed with `SIGKILL`, with everything in its process
-  group.
+  group. What is left of the group of one that ended sooner is killed
+  200 ms after it.
 - **A slow page holds the program back.** The page says when it has drawn
   each message. With half of `max_buffered` (1 MiB by default) sent and not
   yet drawn, the server stops reading the program's output, and with the
@@ -347,7 +350,8 @@ What the page carries:
   xterm sends for them (Ctrl+Shift+C and Ctrl+Shift+V stay the browser's
   copy and paste), clicks, drags, the wheel and pointer movement into SGR
   mouse reports on the cell under the pointer, and pastes into bracketed
-  pastes. Copies go to the clipboard as with xterm.js.
+  pastes, without control characters but tab, line feed and carriage
+  return. Copies go to the clipboard as with xterm.js.
 
 The page's script, `dom.js`, is the crate's own (no third-party code), a
 few hundred lines, and runs under the same content security policy.
