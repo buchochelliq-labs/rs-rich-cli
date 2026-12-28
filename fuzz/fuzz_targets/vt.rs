@@ -6,10 +6,9 @@
 //! The emulator catches a panic in vt100 and reports it as an error, but
 //! libFuzzer's panic hook aborts first, so a vt100 panic is still found.
 //! The size stays within what a tape may ask for (`tape::MIN_COLUMNS` and
-//! up): vt100 0.16 panics on a wide character in a one-column screen, a
-//! known limit recorded in docs/design/fuzzing.md and tested by the
-//! crate. The screen is not resized, for the same reason: vt100 panics on a
-//! resize that cuts a wide character.
+//! up). The screen is not resized: vt100 0.16 panics on a resize that cuts
+//! a wide character, a known limit recorded in docs/design/fuzzing.md and
+//! tested by the crate.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
