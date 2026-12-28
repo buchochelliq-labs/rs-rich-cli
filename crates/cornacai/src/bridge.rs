@@ -437,6 +437,13 @@ pub(crate) fn where_it_is(path: &Path, cwd: &Path) -> String {
     out
 }
 
+/// Whether the file at `path` decides what runs ([`controls_execution`]),
+/// by its name or by where its symbolic links lead.
+pub(crate) fn controls_what_runs(path: &Path, cwd: &Path) -> bool {
+    let path = cwd.join(path);
+    controls_execution(&path) || resolve(&path).is_some_and(|real| controls_execution(&real))
+}
+
 /// `path` with its symbolic links resolved, for the part of it that
 /// exists; `None` when nothing of it does.
 fn resolve(path: &Path) -> Option<std::path::PathBuf> {

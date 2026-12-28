@@ -37,7 +37,7 @@ use rich_intuituive::{
 };
 
 use crate::ask;
-use crate::bridge::{Bridge, Review, display, where_it_is};
+use crate::bridge::{Bridge, Review, controls_what_runs, display, where_it_is};
 use crate::clean::{clean, markup, reveal, reveal_line};
 use crate::mention::prompt_request;
 use crate::prompt::{self, Choice, Prompt};
@@ -248,6 +248,9 @@ const MAX_ORPHANS: usize = 1000;
 /// a larger write is shown as statistics, to accept or reject whole.
 const REVIEW_BYTES: usize = 4 << 20;
 
+/// The most characters of a path a review's first line shows.
+const REVIEW_PATH: usize = 240;
+
 /// A review's key row: until it takes keys, that it does not yet; then
 /// `keys` (console markup).
 fn keys_row(keys: &str) -> Node {
@@ -305,6 +308,8 @@ fn ask_nothing_accepted(cx: &mut Ctx, then: impl Fn(&mut Ctx, Unaccepted) + 'sta
         prompt::prompt(
             Prompt {
                 title: "Nothing is accepted yet".to_string(),
+                head: None,
+                foot: Vec::new(),
                 body: vec![
                     label(
                         "No hunk of this edit is accepted, so there is nothing to write. \
@@ -357,6 +362,10 @@ fn diff_rows(old: &str, new: &str) -> usize {
     (added + removed + runs * 9).min(whole + runs) + 1
 }
 
+/// The rows a permission's diff or plan keeps at the least, scrolling the
+/// rest of the prompt when there is no room for all.
+const DIFF_ROWS: u16 = 6;
+
 /// A command set apart as a block: `$` and the line, in full.
 fn command_block(line: &str) -> Node {
     label(format!("[b]$[/] [b]{}[/]", markup(line)))
@@ -370,18 +379,46 @@ fn command_of(call: &ToolCall, cwd: &Path) -> Option<(String, String)> {
     if call.kind != ToolKind::Execute {
         return None;
     }
-    let input = call.raw_input.as_ref()?;
-    let command = input
-        .get("command")?
-        .as_str()
-        .filter(|c| !c.trim().is_empty())?;
-    let dir = input
-        .get("cwd")
+    let command = ask::command_text(call)?;
+    let dir = call
+        .raw_input
+        .as_ref()
+        .and_then(|input| input.get("cwd"))
         .and_then(|d| d.as_str())
         .map(|d| display(Path::new(d), cwd))
         .filter(|d| !d.is_empty() && d != ".")
         .unwrap_or_else(|| "the workspace".to_string());
-    Some((clean(command), clean(&dir)))
+    Some((command, clean(&dir)))
+}
+
+/// `text` on one line, hidden characters revealed, its middle left out past
+/// `most` characters: its end tells a file or a variable apart as well.
+fn middle_cut(text: &str, most: usize) -> String {
+    let text = reveal(text).replace(['\n', '\t'], " ");
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= most {
+        return text;
+    }
+    let half = most / 2;
+    let start: String = chars[..half].iter().collect();
+    let end: String = chars[chars.len() - half..].iter().collect();
+    format!("{start}…{end}")
+}
+
+/// The first few of `names`, each cut short, and how many more there are:
+/// for a warning, which stays short whatever the agent sends.
+fn some_of(names: &[String]) -> String {
+    const SHOWN: usize = 4;
+    const CHARS: usize = 40;
+    let mut words: Vec<String> = names
+        .iter()
+        .take(SHOWN)
+        .map(|name| middle_cut(name, CHARS))
+        .collect();
+    if names.len() > SHOWN {
+        words.push(format!("and {} more", names.len() - SHOWN));
+    }
+    words.join(", ")
 }
 
 /// "this file" or "3 files".
@@ -1228,7 +1265,23 @@ impl Ui {
             _ => None,
         };
         let change = !changes.is_empty();
+        // The files it names that decide what runs, by the name the agent
+        // gives and by where the path leads.
+        let mut controls: Vec<String> = Vec::new();
+        if !matches!(call.kind, ToolKind::Read | ToolKind::Search) || change {
+            let named = changes.iter().map(|d| d.path.as_path());
+            for path in named.chain(call.locations.iter().map(|l| l.path.as_path())) {
+                let shown = display(path, &cwd);
+                if controls_what_runs(path, &cwd) && !controls.contains(&shown) {
+                    controls.push(shown);
+                }
+            }
+        }
         let fills = change || plan.is_some();
+        // A command is shown whatever else the call carries, and so is any
+        // of its input the rest of the prompt does not show.
+        let command = command_of(&call, &cwd);
+        let rest = ask::rest_of_input(&call, &cwd);
         let height = if change {
             // As tall as the change needs, and no taller than leaves the
             // prompt box below it clear.
@@ -1236,7 +1289,13 @@ impl Ui {
                 .iter()
                 .map(|d| diff_rows(d.old_text.as_deref().unwrap_or(""), &d.new_text) + 2)
                 .sum();
-            prompt::height(rows + options.len() + 9)
+            let text = [command.as_ref().map(|c| &c.0), rest.as_ref()];
+            let text: usize = text
+                .into_iter()
+                .flatten()
+                .map(|t| t.lines().count() + 3)
+                .sum();
+            prompt::height(rows + text + options.len() + 9)
         } else if plan.is_some() {
             prompt::height(usize::MAX)
         } else {
@@ -1283,22 +1342,19 @@ impl Ui {
                     cx.pop();
                 }
             };
-            let mut parts = vec![gone_line(gone)];
+            let mut parts = Vec::new();
             if several {
                 parts.push(label(format!("[muted]In the tab[/] {}", markup(&title))).auto());
             }
             // A command: where it runs, then the command itself, set apart
             // as a block.
-            let command = command_of(&call, &cwd).filter(|_| !change);
-            match &command {
-                Some((line, dir)) => {
-                    parts.push(label(format!("[muted]In[/] {}", markup(dir))).auto());
-                    parts.push(command_block(line));
-                }
-                None => {
-                    parts.push(label(format!("[b]{intent}[/]")).auto());
-                    parts.push(gap());
-                }
+            if let Some((line, dir)) = &command {
+                parts.push(label(format!("[muted]In[/] {}", markup(dir))).auto());
+                parts.push(command_block(line));
+            }
+            if command.is_none() || change {
+                parts.push(label(format!("[b]{intent}[/]")).auto());
+                parts.push(gap());
             }
             if let Some(reason) = &reason {
                 let quoted: Vec<String> = reason
@@ -1329,7 +1385,8 @@ impl Ui {
                 if let Some(differs) = differs {
                     parts.push(label(format!("[b][warning]{differs}[/][/]")).auto());
                 }
-                parts.push(
+                parts.push(prompt::at_least(
+                    DIFF_ROWS,
                     diff_view_with(
                         signal(old),
                         signal(diff.new_text.clone()),
@@ -1338,20 +1395,19 @@ impl Ui {
                             .cursor(signal(Some(0)))
                             .step_keys("]", "[")
                             .reveal_with(reveal_line),
-                    )
-                    .flex(1),
-                );
+                    ),
+                ));
             }
             if let Some(plan) = &plan {
                 parts.push(label("[b]The plan[/] [muted](the agent's words)[/]").auto());
-                parts.push(
+                parts.push(prompt::at_least(
+                    DIFF_ROWS,
                     scroll(
                         markdown(signal(plan.clone()))
                             .source_filter(crate::links::safe_links)
                             .auto(),
-                    )
-                    .flex(1),
-                );
+                    ),
+                ));
             }
             // The technical detail, dimmed: the agent's own title, the
             // paths and the command in full.
@@ -1375,6 +1431,20 @@ impl Ui {
             if !detail.is_empty() && !change {
                 parts.push(column(detail).auto().style("muted"));
             }
+            if let Some(rest) = &rest {
+                parts.push(label(format!("[muted]Its input:[/] {}", markup(rest))).auto());
+            }
+            // Beside the options, where a long change cannot push it away.
+            let mut foot = Vec::new();
+            if !controls.is_empty() {
+                foot.push(
+                    label(format!(
+                        "[b][error]⚠ These files control what runs (hooks, settings):[/][/] {}",
+                        markup(&some_of(&controls))
+                    ))
+                    .auto(),
+                );
+            }
             let more_keys = if change {
                 format!(
                     "{}   {}",
@@ -1386,7 +1456,12 @@ impl Ui {
             } else {
                 String::new()
             };
-            let panel = if change {
+            let panel = if change && command.is_some() {
+                format!(
+                    "The agent wants to run a command and change {}",
+                    files_word(changes.len())
+                )
+            } else if change {
                 format!("The agent wants to change {}", files_word(changes.len()))
             } else {
                 format!("The agent wants to {}", kind_word(&call.kind))
@@ -1394,7 +1469,9 @@ impl Ui {
             prompt::prompt(
                 Prompt {
                     title: panel,
+                    head: Some(gone_line(gone)),
                     body: parts,
+                    foot,
                     fills,
                     choices,
                     more_keys,
@@ -1434,9 +1511,12 @@ impl Ui {
             });
         }
         let cwd = self.cwd_of();
-        let mut shown = markup(&display(path, &cwd));
+        // Its middle left out when it is long: the warning after it, the diff
+        // and the keys stay on screen.
+        let shown = |path: &Path| markup(&middle_cut(&display(path, &cwd), REVIEW_PATH));
+        let mut shown_path = shown(path);
         if written != path {
-            shown.push_str(&format!(" [b]→[/] {}", markup(&display(written, &cwd))));
+            shown_path.push_str(&format!(" [b]→[/] {}", shown(written)));
         }
         let fresh = old.is_none();
         let old = old.unwrap_or_default();
@@ -1542,7 +1622,7 @@ impl Ui {
                  [key_hints.key]A R[/] [key_hints.desc]all[/]   [key_hints.key]y[/] \
                  [key_hints.desc]write[/]   [key_hints.key]n[/] [key_hints.desc]refuse[/]"
             };
-            let mut head = format!("[b]The agent wants to {what}[/] {shown}{place}{warning}");
+            let mut head = format!("[b]The agent wants to {what}[/] {shown_path}{place}{warning}");
             if several {
                 head.push_str(&format!(" [muted]· in the tab {}[/]", markup(&title)));
             }
@@ -1649,7 +1729,7 @@ impl Ui {
             warnings.push(format!(
                 "[b][warning]It sets variables that change which program runs or what it \
                  does:[/][/] {}",
-                markup(&crate::clean::clean(&flagged.join(", ")))
+                markup(&some_of(&flagged))
             ));
         }
         // `./build.sh`, `bin/x`: a program in the workspace the agent may
@@ -1691,20 +1771,23 @@ impl Ui {
                     cx.pop();
                 }
             };
-            let mut body = vec![gone_line(gone)];
+            let mut body = Vec::new();
             if several {
                 body.push(label(format!("[muted]In the tab[/] {}", markup(&title))).auto());
             }
             body.push(label(format!("[muted]In[/] {}", markup(&dir))).auto());
             body.push(command_block(&line));
+            let mut foot = Vec::new();
             if let Some(warning) = &warning {
-                body.push(label(warning.clone()).auto());
+                foot.push(label(warning.clone()).auto());
             }
-            body.push(label(format!("[muted]{}[/]", capitalised(&limit))).auto());
+            foot.push(label(format!("[muted]{}[/]", capitalised(&limit))).auto());
             prompt::prompt(
                 Prompt {
                     title: "The agent wants to run a command".to_string(),
+                    head: Some(gone_line(gone)),
                     body,
+                    foot,
                     fills: false,
                     choices: vec![
                         Choice::grant("y", "Run it", "this once; the agent asks again next time"),
@@ -1773,8 +1856,9 @@ impl Ui {
             prompt::prompt(
                 Prompt {
                     title: "The agent wants to read a secret-looking file".to_string(),
+                    head: Some(gone_line(gone)),
+                    foot: Vec::new(),
                     body: vec![
-                        gone_line(gone),
                         label(format!("[b]Read[/] {shown}")).auto(),
                         label(
                             "[warning]Files of this name usually hold secrets[/] (keys, tokens, \
@@ -2032,14 +2116,8 @@ fn describe(call: &ToolCall, cwd: &Path, with_command: bool) -> Option<Node> {
         }
         lines.push(line);
     }
-    if let Some(command) = call
-        .raw_input
-        .as_ref()
-        .and_then(|input| input.get("command"))
-        .and_then(|c| c.as_str())
-        .filter(|_| with_command)
-    {
-        lines.push(format!("[b]$[/] {}", markup(command)));
+    if let Some(command) = ask::command_text(call).filter(|_| with_command) {
+        lines.push(format!("[b]$[/] {}", markup(&command)));
     }
     for content in &call.content {
         if let ToolCallContent::Diff(diff) = content {
@@ -2405,6 +2483,8 @@ fn restart(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
                 prompt::prompt(
                     Prompt {
                         title: "Restart the agent?".to_string(),
+                        head: None,
+                        foot: Vec::new(),
                         body: parts,
                         fills: false,
                         choices: vec![
@@ -2959,6 +3039,8 @@ fn ask_sign_in(
         prompt::prompt(
             Prompt {
                 title: "The agent asks you to sign in".to_string(),
+                head: None,
+                foot: Vec::new(),
                 body,
                 fills: false,
                 choices,
@@ -3192,6 +3274,8 @@ fn interrupt(hub: &Arc<Hub>, ui: Ui, cx: &mut Ctx) {
         prompt::prompt(
             Prompt {
                 title: "Quit Cornacai?".to_string(),
+                head: None,
+                foot: Vec::new(),
                 body: vec![label(what).auto()],
                 fills: false,
                 choices: vec![
@@ -3271,6 +3355,8 @@ fn close_tab(
         prompt::prompt(
             Prompt {
                 title: "Close this tab?".to_string(),
+                head: None,
+                foot: Vec::new(),
                 body: vec![
                     label(
                         "[b][warning]A turn is running in it:[/][/] closing the tab asks the agent \
