@@ -16,6 +16,9 @@
 //!   symbolic link or anything but a stale socket at the path is refused,
 //!   and a connection from another user is dropped (checked by the peer's
 //!   credentials where the platform has them). It is never a TCP port.
+//! - What a record says is not trusted: its control and bidirectional
+//!   characters are made visible, as in `rich log`, and a line is held only
+//!   up to `rich log --follow`'s limit.
 //! - The default socket is intuiTUIve's: `console/console.sock` in its
 //!   state directory, duplicated here (the CLI does not depend on
 //!   intuiTUIve) and kept the same by a test.
@@ -189,6 +192,69 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
     }
 }
 
+/// The event a line from the socket holds, when it is JSON and to be shown.
+/// The record's text is cleaned first, as `rich log` cleans it: every
+/// string, the field names included, so `--exclude` sees what is shown.
+#[cfg_attr(not(any(unix, windows)), allow(dead_code))]
+fn read_event(line: &str, args: &ConsoleArgs) -> Option<rich_ext::event::StructuredEvent> {
+    use rich_ext::log_stream::{JsonParser, LineParser};
+    let mut record = JsonParser.parse(line)?;
+    record.sanitize();
+    let json = crate::structured_log::to_json(&record);
+    if !shown(&json, args) {
+        return None;
+    }
+    let event = crate::structured_log::event(&json);
+    Some(if args.verbose {
+        event.view(rich_ext::event::EventView::Expanded)
+    } else {
+        event
+    })
+}
+
+/// The next line of `reader`, without its end: `None` at the end of the
+/// stream, `Some(None)` for a line over `limit` bytes, which is read past
+/// and not kept. Bytes that are not UTF-8 show as U+FFFD.
+#[cfg_attr(not(any(unix, windows)), allow(dead_code))]
+fn read_line(
+    reader: &mut impl std::io::BufRead,
+    limit: usize,
+) -> std::io::Result<Option<Option<String>>> {
+    let mut line = Vec::new();
+    let mut any = false;
+    let mut whole = true;
+    loop {
+        let chunk = match reader.fill_buf() {
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            chunk => chunk?,
+        };
+        if chunk.is_empty() && !any {
+            return Ok(None);
+        }
+        any = true;
+        let end = chunk.iter().position(|b| *b == b'\n');
+        let part = &chunk[..end.unwrap_or(chunk.len())];
+        whole &= line.len() + part.len() <= limit;
+        if whole {
+            line.extend_from_slice(part);
+        } else {
+            line = Vec::new();
+        }
+        let ended = end.is_some() || chunk.is_empty();
+        let used = end.map_or(chunk.len(), |end| end + 1);
+        reader.consume(used);
+        if ended {
+            break;
+        }
+    }
+    if line.last() == Some(&b'\r') {
+        line.pop();
+    }
+    Ok(Some(
+        whole.then(|| String::from_utf8_lossy(&line).into_owned()),
+    ))
+}
+
 /// Whether to show an event read from the socket.
 #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
 fn shown(event: &serde_json::Value, args: &ConsoleArgs) -> bool {
@@ -292,7 +358,7 @@ fn bind(path: &std::path::Path) -> Result<rich_ext::local_socket::LocalListener,
 /// come, one connection a thread; another user's connection is dropped.
 #[cfg(any(unix, windows))]
 fn listen(path: &std::path::Path, args: &ConsoleArgs, no_color: bool) -> Result<(), String> {
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::{BufReader, Write};
     use std::sync::{Arc, Mutex};
     let listener = bind(path)?;
     eprintln!(
@@ -316,18 +382,18 @@ fn listen(path: &std::path::Path, args: &ConsoleArgs, no_color: bool) -> Result<
         }
         let (console, args) = (console.clone(), args.clone());
         std::thread::spawn(move || {
-            for line in BufReader::new(stream).lines() {
-                let Ok(line) = line else { break };
-                let Ok(json) = serde_json::from_str::<serde_json::Value>(&line) else {
+            let mut reader = BufReader::new(stream);
+            while let Ok(Some(line)) = read_line(&mut reader, crate::logs::MAX_LINE) {
+                let Some(line) = line else {
+                    eprintln!(
+                        "rich console: a line over {} was left out",
+                        crate::controls::size(crate::logs::MAX_LINE as u64)
+                    );
                     continue;
                 };
-                if !shown(&json, &args) {
+                let Some(event) = read_event(&line, &args) else {
                     continue;
-                }
-                let mut event = super::structured_log::event(&json);
-                if args.verbose {
-                    event = event.view(rich_ext::event::EventView::Expanded);
-                }
+                };
                 let console = console.lock().unwrap_or_else(|e| e.into_inner());
                 let mut out = std::io::stdout().lock();
                 let _ = out.write_all(console.render_export(&event).as_bytes());
@@ -382,6 +448,62 @@ mod tests {
         };
         assert!(shown(&event(TRACE_TARGET), &traced));
         assert!(!shown(&event("hyper::client"), &traced));
+    }
+
+    #[test]
+    fn records_are_cleaned_before_they_are_matched_and_shown() {
+        let args = ConsoleArgs {
+            exclude: vec!["ap\\u{202E}p".into()],
+            ..ConsoleArgs::default()
+        };
+        // Escapes in the JSON, a raw C1 control and a bidirectional control,
+        // in the message, the target, a key and a nested value.
+        let line = "{\"level\":\"info\",\"target\":\"db\\u001b[1m\",\
+                    \"message\":\"a\\u001b]0;t\\u001b\\\\\u{9b}2Jb\u{202e}\",\
+                    \"k\\u001b[2J\":{\"in\\u0007\":[\"v\\u001b[2J\"]}}";
+        for expanded in [false, true] {
+            let args = ConsoleArgs {
+                verbose: expanded,
+                ..ConsoleArgs::default()
+            };
+            let console = crate::console_builder().width(200).no_color(true).build();
+            let out = console.render_export(&read_event(line, &args).unwrap());
+            assert!(
+                !out.chars().any(
+                    |c| (c.is_control() && c != '\n') || rich_ext::sanitize::is_bidi_control(c)
+                ),
+                "{out:?}"
+            );
+            assert!(out.contains("a␛]0;t␛\\\\u{009B}2Jb\\u{202E}"), "{out:?}");
+            assert!(out.contains("k␛[2J"), "{out:?}");
+        }
+        // `--exclude` sees what is shown.
+        assert!(read_event("{\"target\":\"ap\u{202e}p\"}", &args).is_none());
+        assert!(read_event("not json", &args).is_none());
+        // JSON that is no object is shown as text.
+        assert!(read_event("[1, 2]", &args).is_some());
+    }
+
+    #[test]
+    fn long_and_undecodable_lines_do_not_end_a_connection() {
+        let mut input = b"one\n\xff\xfe\n".to_vec();
+        input.extend(b"0123456789\n1234567\r\n0123456789abcdef");
+        let mut reader = std::io::BufReader::with_capacity(4, &input[..]);
+        let mut lines = Vec::new();
+        while let Some(line) = read_line(&mut reader, 8).unwrap() {
+            lines.push(line);
+        }
+        let line = |text: &str| Some(text.to_string());
+        assert_eq!(
+            lines,
+            [
+                line("one"),
+                line("\u{fffd}\u{fffd}"),
+                None,
+                line("1234567"),
+                None
+            ]
+        );
     }
 
     /// The default socket is intuiTUIve's: the same state directory rules

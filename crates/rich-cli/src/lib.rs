@@ -882,15 +882,23 @@ fn code_highlighting(
     highlighter: Option<&str>,
     theme: Option<&str>,
 ) -> Result<Option<rich::CodeHighlighting>, String> {
+    if highlighter == Some("lumis") {
+        // `--highlighter lumis` (or the config's): experimental (#964).
+        report::mark_experimental();
+    }
+    check_code_highlighting(highlighter, theme)
+}
+
+/// [`code_highlighting`], for a choice that may not be the one used.
+fn check_code_highlighting(
+    highlighter: Option<&str>,
+    theme: Option<&str>,
+) -> Result<Option<rich::CodeHighlighting>, String> {
     if highlighter.is_none() && theme.is_none() {
         return Ok(None);
     }
     let mut registry = plugin_registry(MermaidBackend::Off);
     let name = highlighter.unwrap_or("syntect");
-    if name == "lumis" {
-        // `--highlighter lumis` (or the config's): experimental (#964).
-        report::mark_experimental();
-    }
     if let Err(error) = registry.set_default_code_highlighter(name, theme) {
         return Err(match error {
             rich_ext::registry::HighlighterChoiceError::UnknownHighlighter { .. }

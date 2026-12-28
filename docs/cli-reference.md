@@ -2974,7 +2974,7 @@ Settings are read from these sources, lowest precedence first; a later source ov
 1. **defaults** — Built-in defaults
 2. **environment** (`NO_COLOR`) — A non-empty value sets no_color = true. A no_color = false in ./rich.toml cannot undo it; ~/.config/rich/config.toml, --config PATH and --color can
 3. **config file** (`~/.config/rich/config.toml ($XDG_CONFIG_HOME/rich when set and absolute)`) — The user's [defaults] table. --config PATH reads that file instead of both files, and --no-config reads none
-4. **config file** (`./rich.toml`) — A project's [defaults] table, on top of the user's. It may not name files to read or write, load plugins, turn sanitizing off, start mmdc or Graphviz, trust project micro assets, or undo NO_COLOR: those keys are ignored with a warning, and the user's stay. A project file that cannot be read is ignored with a warning
+4. **config file** (`./rich.toml`) — A project's [defaults] table, on top of the user's. It may not name files to read or write or overwrite, load plugins, turn sanitizing off, start mmdc or Graphviz, trust project micro assets, or undo NO_COLOR: those keys are ignored with a warning, and the user's stay. A project file that cannot be read is ignored with a warning
 5. **profile** (`[profile.NAME]`) — The profile selected with --profile (default: default), its tables from both files (the project's on top), overrides the [defaults] tables
 6. **command line** — Explicit flags override every other source
 
