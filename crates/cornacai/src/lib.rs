@@ -183,11 +183,11 @@
 //! |---|---|
 //! | an answer's or a thought's text | 8 MiB, then cut, with a notice |
 //! | a tab's title from the agent | 120 characters |
-//! | updates for a session not open yet | 1,000, then dropped, with a log line |
+//! | updates for a session not open yet | 1,000 or 4 MiB, then dropped, with a log line |
 //! | a command's output | 16 MiB, whatever the agent asks for (rs-rich-acp's ceiling) |
 //! | commands at once | 32 |
 //! | requests handled at once (prompts open among them) | 64 (rs-rich-acp) |
-//! | a message from the agent | 64 MiB (rs-rich-acp) |
+//! | a message from the agent | 16 MiB |
 //! | a write to review | 4 MiB of old or new text; a larger one is shown as statistics, to accept or reject whole |
 //! | the agent log | 500 lines |
 //! | a command's PTY | 120 × 40 |
