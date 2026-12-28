@@ -457,9 +457,43 @@ struct Overlay {
     rows: u16,
     source: [f32; 4],
     z: i64,
-    /// Sixel and iTerm2: the cells under it as they were, row by row; it
-    /// shows through those that still are.
-    under: Option<Vec<Option<CellState>>>,
+    /// Sixel and iTerm2: the cells under it as they were; it shows through
+    /// those that still are.
+    under: Option<Under>,
+}
+
+/// The cells under an image, row by row: only those on the screen when it
+/// was placed, however large a size the program gave the image.
+#[derive(Debug)]
+struct Under {
+    columns: u16,
+    rows: u16,
+    cells: Vec<Option<CellState>>,
+}
+
+impl Under {
+    /// The cells of `screen` from (`column`, `row`), at most `columns` x
+    /// `rows`.
+    fn of(screen: &vt100::Screen, (column, row): (u16, u16), (columns, rows): (u16, u16)) -> Under {
+        let (screen_rows, screen_columns) = screen.size();
+        let columns = columns.min(screen_columns.saturating_sub(column));
+        let rows = rows.min(screen_rows.saturating_sub(row));
+        let cells = (row..row + rows)
+            .flat_map(|y| (column..column + columns).map(move |x| (y, x)))
+            .map(|(y, x)| screen.cell(y, x).map(CellState::of))
+            .collect();
+        Under {
+            columns,
+            rows,
+            cells,
+        }
+    }
+
+    /// Where the cell `column` across and `row` down the image is kept.
+    fn index(&self, column: u16, row: u16) -> Option<usize> {
+        (column < self.columns && row < self.rows)
+            .then(|| usize::from(row) * usize::from(self.columns) + usize::from(column))
+    }
 }
 
 impl Overlay {
@@ -479,14 +513,10 @@ impl Overlay {
         }
         match &self.under {
             None => true,
-            Some(under) => {
-                let index = usize::from(row - self.row) * usize::from(self.columns)
-                    + usize::from(column - self.column);
-                under
-                    .get(index)
-                    .and_then(Option::as_ref)
-                    .is_some_and(|state| *state == CellState::of(cell))
-            }
+            Some(under) => under
+                .index(column - self.column, row - self.row)
+                .and_then(|index| under.cells[index].as_ref())
+                .is_some_and(|state| *state == CellState::of(cell)),
         }
     }
 }
@@ -545,10 +575,8 @@ impl Graphics {
                 .end
                 .min(overlay.column.saturating_add(overlay.columns));
             for column in start..end {
-                let index = usize::from(row - overlay.row) * usize::from(overlay.columns)
-                    + usize::from(column - overlay.column);
-                if let Some(cell) = under.get_mut(index) {
-                    *cell = None;
+                if let Some(index) = under.index(column - overlay.column, row - overlay.row) {
+                    under.cells[index] = None;
                 }
             }
         }
@@ -556,7 +584,7 @@ impl Graphics {
             overlay
                 .under
                 .as_ref()
-                .is_none_or(|under| under.iter().any(Option::is_some))
+                .is_none_or(|under| under.cells.iter().any(Option::is_some))
         });
     }
 
@@ -702,15 +730,9 @@ impl Graphics {
         source: [f32; 4],
         z: i64,
     ) {
-        let under = kitty.is_none().then(|| {
-            let mut cells = Vec::with_capacity(usize::from(columns) * usize::from(rows));
-            for y in row..row.saturating_add(rows) {
-                for x in column..column.saturating_add(columns) {
-                    cells.push(screen.cell(y, x).map(CellState::of));
-                }
-            }
-            cells
-        });
+        let under = kitty
+            .is_none()
+            .then(|| Under::of(screen, (column, row), (columns, rows)));
         let placed = Overlay {
             kitty,
             image,
@@ -725,8 +747,9 @@ impl Graphics {
         let inside = |old: &Overlay| {
             old.column >= placed.column
                 && old.row >= placed.row
-                && old.column + old.columns <= placed.column.saturating_add(placed.columns)
-                && old.row + old.rows <= placed.row.saturating_add(placed.rows)
+                && old.column.saturating_add(old.columns)
+                    <= placed.column.saturating_add(placed.columns)
+                && old.row.saturating_add(old.rows) <= placed.row.saturating_add(placed.rows)
         };
         self.overlays.retain(|old| match (kitty, old.kitty) {
             (Some(key), Some(old_key)) => key != old_key,
@@ -735,11 +758,12 @@ impl Graphics {
         });
         // Images whose cells have all changed show nowhere: forget them.
         self.overlays.retain(|old| {
-            old.under.is_none()
-                || (old.row..old.row.saturating_add(old.rows)).any(|y| {
-                    (old.column..old.column.saturating_add(old.columns))
+            old.under.as_ref().is_none_or(|under| {
+                (old.row..old.row.saturating_add(under.rows)).any(|y| {
+                    (old.column..old.column.saturating_add(under.columns))
                         .any(|x| old.shows(screen, x, y))
                 })
+            })
         });
         if self.overlays.len() >= MAX_OVERLAYS {
             self.overlays.remove(0);
@@ -1220,12 +1244,18 @@ pub fn decode_sixel(data: &[u8]) -> Option<Image> {
         }
         out
     };
-    // Grow the canvas to hold (w, h); false past the limit.
+    // Grow the canvas to hold (w, h); false past the limit. A wider one is
+    // copied, so it at least doubles: an image drawn column by column with
+    // no raster attributes is copied a few times, not once a column.
     let mut grow = |pixels: &mut Vec<u8>, stride: &mut usize, w: usize, h: usize| -> bool {
         if w > limit || h > limit {
             return false;
         }
-        let new_stride = (*stride).max(w);
+        let new_stride = if w > *stride {
+            w.max((*stride * 2).min(limit))
+        } else {
+            *stride
+        };
         let rows = (pixels.len() / 4).checked_div(*stride).unwrap_or(0);
         if new_stride != *stride {
             let mut wider = vec![0u8; new_stride * rows.max(h) * 4];
@@ -1416,6 +1446,20 @@ mod tests {
         let hue = "1".repeat(86);
         let data = format!("#0;1;0{hue};0;100#0~");
         assert!(decode_sixel(data.as_bytes()).is_some());
+    }
+
+    #[test]
+    fn a_sixel_drawn_column_by_column_is_whole() {
+        // No raster attributes: the canvas grows with each column. Tall and
+        // wide enough that a copy for each would take a minute.
+        let down = [b'-'; 600];
+        let image = decode_sixel(&[&down, b"~~$".as_slice(), &[b'~'; 4096]].concat()).unwrap();
+        assert_eq!((image.width(), image.height()), (4096, 3606));
+        let pixels = image.pixels().unwrap();
+        let opaque = |x: usize, y: usize| pixels[(y * 4096 + x) * 4 + 3] == 255;
+        assert!((0..4096).all(|x| opaque(x, 3600) && opaque(x, 3605)));
+        assert!(!opaque(0, 3599));
+        assert!(decode_sixel(&[b'~'; 4097]).is_none());
     }
 
     #[test]
