@@ -527,7 +527,8 @@ fn writing_with_nothing_accepted_asks_before_it_refuses() {
     assert!(text.contains("Review the edit"), "{text}");
     assert!(!text.contains("Nothing is accepted yet"), "{text}");
     assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), old);
-    driver.press("y");
+    // The review, uncovered, waits a moment again before it takes keys.
+    answer(&mut driver, "y");
     wait_for(&mut driver, "Nothing is accepted yet", WAIT);
     answer(&mut driver, "n");
     wait_for(&mut driver, "Rejected the write to a.txt", WAIT);
@@ -993,6 +994,38 @@ fn a_cancel_that_cannot_be_sent_says_so_and_the_turn_goes_on() {
     wait_for(&mut driver, "and done.", WAIT);
     wait_for(&mut driver, "╭─ Prompt", WAIT);
     finish(&mut driver, &handle);
+}
+
+/// Esc while the agent has stopped reading: the cancel waits to be written,
+/// and the app does not wait for it.
+#[cfg(unix)]
+#[test]
+fn a_cancel_an_agent_does_not_read_does_not_hold_the_app() {
+    let dir = workspace("deaf");
+    std::fs::write(dir.join("big"), "x".repeat(1 << 20)).unwrap();
+    let says = |v: serde_json::Value| format!("read l; echo '{v}'; ");
+    let script = [
+        says(serde_json::json!({"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}})),
+        says(serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}})),
+        // It asks for more than its input holds, and reads no more.
+        says(
+            serde_json::json!({"jsonrpc": "2.0", "id": 9, "method": "fs/read_text_file",
+            "params": {"sessionId": "s", "path": dir.join("big")}}),
+        ),
+        "exec sleep 30".to_string(),
+    ]
+    .concat();
+    let (mut driver, _handle) =
+        start_with(Options::new(Launch::command(["sh", "-c", &script]), &dir));
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "big (1.0 MiB)", WAIT);
+    // The answer fills the pipe a moment after it is noted.
+    std::thread::sleep(Duration::from_millis(300));
+    let pressed = std::time::Instant::now();
+    driver.press("esc");
+    assert!(pressed.elapsed() < Duration::from_secs(10));
+    wait_for(&mut driver, "Cancelling", WAIT);
 }
 
 #[test]

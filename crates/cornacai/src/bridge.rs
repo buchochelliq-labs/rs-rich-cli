@@ -67,6 +67,12 @@ pub(crate) struct Bridge {
     pub generation: u64,
 }
 
+/// The error for a path that no longer leads where it did when the user was
+/// asked about it.
+fn moved() -> RpcError {
+    RpcError::internal("the path changed while the user was asked about it")
+}
+
 /// The error a refused write or command answers with.
 fn refused(what: &str) -> RpcError {
     RpcError::new(
@@ -76,6 +82,14 @@ fn refused(what: &str) -> RpcError {
 }
 
 impl Bridge {
+    /// Whether `path`, resolved when the user was asked about it, still is
+    /// the path itself: no folder on it was replaced by a symbolic link
+    /// since. What is then done is done at `path`, not at the name the
+    /// agent gave, which is not followed again.
+    fn unmoved(&self, path: &Path) -> bool {
+        self.workspace.check(path).is_ok_and(|now| now == path)
+    }
+
     /// Runs `job` on the app's thread, if this runtime is still the
     /// current one when it gets there.
     fn run(&self, job: impl FnOnce() + Send + 'static) {
@@ -197,7 +211,7 @@ impl rich_acp::Client for Bridge {
     fn read_text_file(
         &self,
         cx: &RequestContext,
-        request: ReadTextFileRequest,
+        mut request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
         let path = self.workspace.check(&request.path)?;
         if looks_secret(&path, self.workspace.cwd()) {
@@ -218,6 +232,12 @@ impl rich_acp::Client for Bridge {
                 return Err(refused("the read"));
             }
         }
+        // The file asked about (or found to need no asking), whatever the
+        // agent's name for it leads to now.
+        if !self.unmoved(&path) {
+            return Err(moved());
+        }
+        request.path = path.clone();
         let read = fs::read_text_file(&self.workspace, &request, &fs::FsOptions::default())?;
         let (ui, session, bytes) = (self.ui, request.session_id.clone(), read.content.len());
         self.run(move || ui.note_read(&session, &path, bytes));
@@ -278,9 +298,19 @@ impl rich_acp::Client for Bridge {
         }
         let shown_path = markup(&display(&request.path, self.workspace.cwd()));
         match self.answer(cx, &rx) {
+            Some(Review::Write { .. }) if !self.unmoved(&path) => {
+                self.notice(
+                    &request.session_id,
+                    format!(
+                        "[warning]Not written:[/] {shown_path} leads elsewhere than when the \
+                         edit was reviewed."
+                    ),
+                );
+                Err(moved())
+            }
             Some(Review::Write { text, accepted }) => {
                 let accepted_write =
-                    WriteTextFileRequest::new(request.session_id.clone(), &request.path, text);
+                    WriteTextFileRequest::new(request.session_id.clone(), &path, text);
                 let written =
                     fs::write_text_file_if(&self.workspace, &accepted_write, reviewed.as_deref());
                 let what = match (&written, accepted) {
@@ -311,11 +341,12 @@ impl rich_acp::Client for Bridge {
     fn create_terminal(
         &self,
         cx: &RequestContext,
-        request: CreateTerminalRequest,
+        mut request: CreateTerminalRequest,
     ) -> Result<CreateTerminalResponse, RpcError> {
-        if let Some(cwd) = &request.cwd {
-            self.workspace.check(cwd)?;
-        }
+        let cwd = match &request.cwd {
+            Some(cwd) => Some(self.workspace.check(cwd)?),
+            None => None,
+        };
         let (tx, rx) = mpsc::channel();
         let ui = self.ui;
         let shown = request.clone();
@@ -324,6 +355,11 @@ impl rich_acp::Client for Bridge {
             return Err(refused("the command"));
         }
         if self.answer(cx, &rx).unwrap_or(false) {
+            // In the directory asked about, as a write goes to its file.
+            if cwd.as_deref().is_some_and(|cwd| !self.unmoved(cwd)) {
+                return Err(moved());
+            }
+            request.cwd = cwd;
             self.terminals.create(&request)
         } else {
             self.notice(
@@ -426,6 +462,9 @@ pub(crate) fn display(path: &Path, cwd: &Path) -> String {
 /// Nothing for a plain path inside it.
 pub(crate) fn where_it_is(path: &Path, cwd: &Path) -> String {
     let path = cwd.join(path);
+    if elsewhere(&path, cwd) {
+        return " [b][warning](outside the workspace)[/][/]".to_string();
+    }
     let resolved = resolve(&path);
     let mut out = String::new();
     if let Some(target) = resolved.as_deref().filter(|r| *r != path) {
@@ -435,6 +474,36 @@ pub(crate) fn where_it_is(path: &Path, cwd: &Path) -> String {
         out.push_str(" [b][warning](outside the workspace)[/][/]");
     }
     out
+}
+
+/// Whether the file at `path` decides what runs ([`controls_execution`]),
+/// by its name or by where its symbolic links lead.
+pub(crate) fn controls_what_runs(path: &Path, cwd: &Path) -> bool {
+    let path = cwd.join(path);
+    controls_execution(&path)
+        || (!elsewhere(&path, cwd) && resolve(&path).is_some_and(|real| controls_execution(&real)))
+}
+
+/// Whether `path` is on a network share or a device the workspace is not
+/// on: not looked at, since that alone would contact the machine it names
+/// (as [`Workspace::check`] refuses it). Never on other systems than
+/// Windows.
+fn elsewhere(path: &Path, cwd: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let place = |path: &Path| match path.components().next() {
+        Some(Component::Prefix(prefix)) => match prefix.kind() {
+            Prefix::Disk(_) | Prefix::VerbatimDisk(_) => None,
+            Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+                Some([server, share].map(|s| s.to_string_lossy().to_lowercase()))
+            }
+            Prefix::DeviceNS(name) | Prefix::Verbatim(name) => {
+                Some([String::new(), name.to_string_lossy().to_lowercase()])
+            }
+        },
+        _ => None,
+    };
+    let at = place(path);
+    at.is_some() && at != place(cwd)
 }
 
 /// `path` with its symbolic links resolved, for the part of it that
