@@ -192,7 +192,8 @@ fn a_command_too_long_to_show_whole_cannot_be_allowed() {
 fn a_review_of_a_long_path_keeps_its_warning_and_keys() {
     let dir = workspace("long-path");
     let mut path = dir.join(".claude");
-    for _ in 0..18 {
+    // (Under macOS's limit of 1,024 bytes for a whole path.)
+    for _ in 0..4 {
         path.push("d".repeat(200));
     }
     path.push("settings.json");
@@ -204,6 +205,8 @@ fn a_review_of_a_long_path_keeps_its_warning_and_keys() {
             json!({"client": {"id": 9, "error": {}}}),
         ],
     );
+    // Uncut, the path would push the warning off this screen.
+    driver.resize(100, 26);
     wait_for(&mut driver, "Review the edit", WAIT);
     driver.advance(PROMPT_GUARD);
     let text = screen(&driver);
