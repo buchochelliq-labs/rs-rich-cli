@@ -487,7 +487,9 @@ fn running_as_root() -> bool {
 /// The [`Engine`] over a headless Chrome, sandboxed, through rs-rich-embed.
 ///
 /// It owns its browser: dropping it ends Chrome and removes the temporary
-/// profile. `Send`, not `Sync`: one thread drives it.
+/// profile, on a short-lived thread that can outlive the drop. A program
+/// that exits right after calls [`stop_all`](crate::stop_all) first, which
+/// waits for it. `Send`, not `Sync`: one thread drives it.
 pub struct ChromeBackend {
     model_scope: Option<ScreencastScope>,
     /// The capture scope of the reading out on the reader's thread, by its
@@ -576,6 +578,8 @@ impl ChromeBackend {
             "Page.loadEventFired",
             "Browser.downloadWillBegin",
             "Browser.downloadProgress",
+            "Page.windowOpen",
+            "RichEmbed.dialogAnswered",
         ]);
         if crate::trace::on() {
             trace_screencast(&devtools);
@@ -1631,9 +1635,12 @@ impl Engine for ChromeBackend {
             return Ok(Vec::new());
         }
         let expression = format!("({FIND_SCRIPT})({})", json!(query));
+        // In the isolated world: the page's scripts see neither the search
+        // nor what is searched for, and cannot change what it finds.
+        let context = self.world()?;
         let found = self.call(
             "Runtime.evaluate",
-            json!({"expression": expression, "returnByValue": true}),
+            json!({"expression": expression, "contextId": context, "returnByValue": true}),
         )?;
         let places = found["result"]["value"]
             .as_array()
@@ -1806,6 +1813,16 @@ impl Engine for ChromeBackend {
                     name: text("suggestedFilename"),
                     url: text("url"),
                 }),
+                "Page.windowOpen" => out.push(EngineEvent::Window(text("url"))),
+                // The question before leaving a page is answered yes: that
+                // is what the user asked for.
+                "RichEmbed.dialogAnswered" if params["accepted"] == false => {
+                    out.push(EngineEvent::Dialog {
+                        kind: text("type"),
+                        text: text("message"),
+                        front: params["front"] == true,
+                    })
+                }
                 "Browser.downloadProgress" if params["state"] == "completed" => {
                     out.push(EngineEvent::DownloadDone {
                         guid: text("guid"),

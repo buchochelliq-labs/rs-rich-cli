@@ -24,16 +24,23 @@ static CONTROL: std::sync::Mutex<Option<crate::control::ControlLink>> = std::syn
 pub fn main() -> ExitCode {
     // Every way out stops the tabs, so each browser stops and its
     // temporary profile is removed: the end of `main` below, a panic, and
-    // SIGTERM, SIGHUP or SIGQUIT (which end the process without
-    // unwinding). Ctrl+C is a key in the app, and quits it.
+    // SIGTERM, SIGHUP, SIGQUIT or SIGINT (which end the process without
+    // unwinding), in the app and outside it (`ending`). Ctrl+C is a key in
+    // the app, and quits it.
     let panic = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         panic(info);
         stop_browsers();
     }));
-    rich_intuituive::interact::on_terminate(stop_browsers);
+    rich_intuituive::interact::on_terminate(|| {
+        #[cfg(unix)]
+        crate::ending::begin();
+        stop_browsers();
+    });
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = run(&args);
+    #[cfg(unix)]
+    crate::ending::wait();
     stop_browsers();
     match result {
         Ok(code) => code,
@@ -250,16 +257,8 @@ fn engine(args: &Args, config: &Config, switches: &[String]) -> std::io::Result<
             engine
         }));
     }
-    // A kept profile lives in the data directory, never in a shared one:
-    // with no data directory (no HOME, no XDG_DATA_HOME), it is refused.
-    let profile = match args.profile.clone().or_else(|| config.profile.clone()) {
-        Some(name) => Some(profile_dir(data_dir(), &name)?),
-        None => None,
-    };
-    let binary = args
-        .chrome
-        .clone()
-        .or_else(|| std::env::var_os("RICH_EMBED_CHROME").map(PathBuf::from));
+    let profile = kept_profile(args, config)?;
+    let binary = named_chrome(args);
     let (columns, rows) = terminal_size();
     // Sound: resolved in `browse` (crate::args::sound_on).
     let mut options = ChromeOptions::new(columns, rows)
@@ -275,6 +274,24 @@ fn engine(args: &Args, config: &Config, switches: &[String]) -> std::io::Result<
     }
     let backend = ChromeBackend::start(options)?;
     Ok(Box::new(backend))
+}
+
+/// The browser the user named: `--chrome`, else `RICH_EMBED_CHROME`.
+fn named_chrome(args: &Args) -> Option<PathBuf> {
+    args.chrome
+        .clone()
+        .or_else(|| std::env::var_os("RICH_EMBED_CHROME").map(PathBuf::from))
+}
+
+/// The kept profile's directory, when one is asked for. It lives in the
+/// data directory, never in a shared one: with no data directory (no HOME,
+/// no XDG_DATA_HOME), it is refused.
+fn kept_profile(args: &Args, config: &Config) -> std::io::Result<Option<PathBuf>> {
+    args.profile
+        .as_ref()
+        .or(config.profile.as_ref())
+        .map(|name| profile_dir(data_dir(), name))
+        .transpose()
 }
 
 /// Where the kept profile `name` lives: `profiles/NAME` in the data
@@ -315,7 +332,23 @@ fn terminal_size() -> (u16, u16) {
 }
 
 fn browse(args: Args) -> std::io::Result<()> {
+    #[cfg(unix)]
+    crate::ending::watch(|| {
+        // The browsers first: a tab waiting for its page's answer has none
+        // to wait for then, and stops at once.
+        rich_embed::end_all();
+        stop_browsers();
+    });
     let mut config = Config::load(args.config.as_deref())?;
+    if args.dump.is_none()
+        && args.view.unwrap_or(config.view) == View::Raster
+        && let Some(why) = raster_refuses(&args)
+    {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, why));
+    }
+    if let Some(data) = data_dir() {
+        crate::own_files::tighten(&data);
+    }
     if let Some(fps) = args.fps {
         config.fps = fps;
     }
@@ -370,10 +403,9 @@ fn browse(args: Args) -> std::io::Result<()> {
         return Ok(());
     }
     if args.view.unwrap_or(config.view) == View::Raster {
-        let audio = config.audio;
         return raster(
             &args,
-            audio,
+            &config,
             url.unwrap_or_else(|| "about:blank".into()),
             switches,
         );
@@ -424,11 +456,30 @@ fn browse(args: Args) -> std::io::Result<()> {
         .run()
 }
 
+/// Why the raster view does not start: a switch that it would pass over in
+/// silence, with the page's script on or no socket to be found.
+fn raster_refuses(args: &Args) -> Option<String> {
+    [
+        ("--no-js", args.no_js),
+        ("--control", args.control),
+        ("--read-only", args.read_only),
+    ]
+    .into_iter()
+    .find(|(_, given)| *given)
+    .map(|(switch, _)| {
+        format!("{switch} does nothing in the raster view: leave it out, or choose another view")
+    })
+}
+
 /// The raster view, for debugging: the page as Chrome paints it, in half
 /// blocks, through rs-rich-embed's web view.
-fn raster(args: &Args, audio: bool, url: String, switches: Vec<String>) -> std::io::Result<()> {
+fn raster(args: &Args, config: &Config, url: String, switches: Vec<String>) -> std::io::Result<()> {
     use rich_intuituive::prelude::*;
-    let binary = args.chrome.clone().or_else(crate::cdp::find_chrome);
+    let (audio, profile) = (config.audio, kept_profile(args, config)?);
+    if config.agent.control {
+        eprintln!("noctiluca: note: the raster view has no control socket");
+    }
+    let binary = named_chrome(args).or_else(crate::cdp::find_chrome);
     App::new(move || {
         let mut engine = rich_embed::ChromeEngine::new()
             .allow_debugging_port(true)
@@ -436,6 +487,9 @@ fn raster(args: &Args, audio: bool, url: String, switches: Vec<String>) -> std::
             .args(switches.clone());
         if let Some(binary) = binary {
             engine = engine.binary(binary);
+        }
+        if let Some(profile) = profile.clone() {
+            engine = engine.profile(profile);
         }
         rich_embed::web_view_with(engine, url)
             .address_bar(true)

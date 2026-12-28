@@ -1,17 +1,17 @@
 ❯ place=$(rich jump --commands commands --recent .jump-recent docs src)
 ? Jump ›
-Files  +153 more · tab                            │     1 # Cornacai: a terminal client for coding agents
-❯ docs/guide/cornacai.md                          │     2
-  docs/guide/index.md                             │     3 Cornacai (kor-NAH-kai: Portuguese *cornaca*, the ele
-  docs/guide/noctiluca.md                         │     4 guide, plus "AI") is a terminal front end for coding
-  docs/guide/ratatui.md                           │     5 [Agent Client Protocol](https://agentclientprotocol.
-  docs/guide/write-a-plugin.md                    │     6 through its ACP adapter, Gemini CLI, Codex and the o
-Headings #  +1161 more · tab                      │     7 steer; the agent does the heavy lifting. It is a cra
-  Cornacai: a terminal client for coding agents   │     8 [`cornacai`](https://crates.io/crates/cornacai), bui
-  Install and start  ## docs/guide/cornacai.md:37 │     9 [intuiTUIve](intuituive/index.md), rs-rich-acp (the
-  Agents from the marketplace  ### docs/guide/cor │    10 rs-rich-embed (the shell pane).
-  The screen  ## docs/guide/cornacai.md:100       │    11
-  Keys  ## docs/guide/cornacai.md:153             │    12 Here it runs against a fake agent that replays a rec
+Files  +2 more · tab                              │     1 # Approval queues
+❯ docs/guide/approvals.md                         │     2
+  docs/guide/configuration.md                     │     3 Nothing is published until every item in its queue i
+  docs/guide/index.md                             │     4 a package, a page or a picture that changed.
+  docs/guide/keys.md                              │     5
+  docs/guide/troubleshooting.md                   │     6 ## The approval screen
+Headings #  +15 more · tab                        │     7
+  Approval queues  # docs/guide/approvals.md:1    │     8 The queue is on the left and the item on the right.
+  The approval screen  ## docs/guide/approvals.md │     9 `n` rejects it and asks for a reason, `s` leaves it
+  Screenshot approvals  ## docs/guide/approvals.m │    10
+  Approval rules  ## docs/guide/approvals.md:16   │    11 ## Screenshot approvals
+  Answer from a script  ## docs/guide/approvals.m │    12
   19 results · tab narrow · ↑↓ move · alt+↑↓ group · enter jump · esc cancel · # headings, @ symbols, > comman
 
 

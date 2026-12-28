@@ -204,6 +204,9 @@ it to `$XDG_DATA_HOME/noctiluca` on every system, as above.
 
 - `bookmarks.toml`: your [bookmarks](reading.md#bookmarks), written only
   when you add or remove one.
+- `history.tsv` and `session.tsv`: the pages visited and the tabs open,
+  unless [`history`](#startup) is off. See
+  [what Noctiluca keeps](privacy.md#what-noctiluca-keeps).
 - `profiles/NAME/`: a [kept profile](privacy.md#the-browser-profile).
 
 ### `bookmarks.toml`

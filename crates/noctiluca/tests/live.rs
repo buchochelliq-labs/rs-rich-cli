@@ -40,6 +40,7 @@ struct Live {
     updates: Receiver<Update>,
     page: Option<Arc<Page>>,
     done: Vec<(u64, Result<(), Refusal>)>,
+    notices: Vec<String>,
 }
 
 impl Live {
@@ -54,6 +55,7 @@ impl Live {
             updates,
             page: None,
             done: Vec::new(),
+            notices: Vec::new(),
         }
     }
 
@@ -74,6 +76,7 @@ impl Live {
             match self.updates.recv_timeout(Duration::from_millis(100)) {
                 Ok(Update::Page(page)) => self.page = Some(page),
                 Ok(Update::Done(id, result)) => self.done.push((id, result)),
+                Ok(Update::Notice(text)) => self.notices.push(text),
                 _ => {}
             }
         }
@@ -92,6 +95,7 @@ impl Live {
             match self.updates.recv_timeout(Duration::from_millis(100)) {
                 Ok(Update::Page(page)) => self.page = Some(page),
                 Ok(Update::Done(n, result)) => self.done.push((n, result)),
+                Ok(Update::Notice(text)) => self.notices.push(text),
                 _ => {}
             }
         }
@@ -357,6 +361,68 @@ fn find_text_finds_a_phrase_that_markup_splits() {
     // third.
     assert!(places[0].0.y < places[1].0.y && places[1].0.y < places[2].0.y);
     assert!(places[3].0.x > places[2].0.x || places[3].0.y > places[2].0.y);
+}
+
+/// What is searched for stays out of the page's reach: the search runs in
+/// the isolated world, with methods of its own.
+#[test]
+fn find_text_does_not_run_the_pages_own_methods() {
+    use noctiluca::__private::engine::{Engine, TabId};
+    let Some(binary) = chrome() else { return };
+    let mut engine = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
+    engine.open(TabId(0), &fixture("find-own.html")).unwrap();
+    let start = Instant::now();
+    let places = loop {
+        let places = engine
+            .find_text(TabId(0), "Hello World")
+            .unwrap_or_default();
+        if !places.is_empty() || start.elapsed() > Duration::from_secs(10) {
+            break places;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(places.len(), 1, "{places:?}");
+    let seen = noctiluca::__private::devtools(&engine)
+        .call(
+            "Runtime.evaluate",
+            serde_json::json!({"expression": "JSON.stringify(window.seen)"}),
+            Duration::from_secs(10),
+        )
+        .unwrap();
+    assert_eq!(seen["result"]["value"], "[]");
+}
+
+/// A page that asks with a script dialog goes on at once, told no; one
+/// that opens a window gets none. Both are said, their text cleaned.
+#[test]
+fn a_dialog_and_a_window_are_answered_and_said() {
+    let Some(binary) = chrome() else { return };
+    let mut live = Live::start(binary);
+    live.open_form("asks.html");
+    let click = |live: &mut Live, name: &str| {
+        let page = live.page.clone().unwrap();
+        let button = page.controls.iter().find(|c| c.name == name).unwrap();
+        live.tab.send(Command::Act {
+            binding: button.binding(&page),
+            intent: Intent::Click,
+        })
+    };
+    let asked = click(&mut live, "Ask");
+    assert_eq!(live.result(asked), Ok(()));
+    live.wait("the answer", |p| p.text().contains("It said false"));
+    let opened = click(&mut live, "Window");
+    assert_eq!(live.result(opened), Ok(()));
+    live.wait("the window", |p| p.text().contains("It opened"));
+    assert_eq!(live.notices.len(), 2, "{:?}", live.notices);
+    assert_eq!(
+        live.notices[0],
+        "The page asks (dismissed): \u{201c}Go [b]on[/b]?\u{201d}"
+    );
+    assert!(
+        live.notices[1].starts_with("The page tried to open a window: not opened · file:///"),
+        "{}",
+        live.notices[1]
+    );
 }
 
 #[test]
@@ -1113,6 +1179,7 @@ fn a_video_beside_a_chat_that_brings_new_pictures_keeps_its_frames() {
         updates,
         page: None,
         done: Vec::new(),
+        notices: Vec::new(),
     };
     live.open("busy-pictures.html");
     let video = live
@@ -1384,6 +1451,7 @@ fn a_new_tab_has_its_settings_before_its_page_loads() {
         updates,
         page: None,
         done: Vec::new(),
+        notices: Vec::new(),
     };
     live.wait_open("reader.html", "Plankton");
     let url = fixture("script-title.html");
