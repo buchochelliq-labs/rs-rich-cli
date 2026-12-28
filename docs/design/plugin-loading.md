@@ -149,11 +149,15 @@ Runtime plugin output reaches a terminal, so the host never trusts it:
 
 - Output over 4 MiB, or not UTF-8, is an error.
 - `transform`, `highlighter` and `fence-markup` output goes through
-  `sanitize_terminal_controls`: every control character, ESC included, is made
-  visible.
+  `sanitize_terminal_and_bidi_controls`: every control character, ESC
+  included, and every bidirectional control is made visible.
+- `fence-markup` output of more than 10,000 tags, or with more than 100 open
+  at once, is shown as plain text, tags and all: the time to render it grows
+  with the two multiplied.
 - `fence-ansi` output goes through `sanitize_ansi_for_decoder`, the sanitizer
   `rich view` uses: CSI sequences reach the ANSI decoder, which keeps only SGR
-  styling, OSC strings are removed, and other controls are made visible.
+  styling, OSC strings are removed, and other controls (bidirectional ones
+  too) are made visible.
 - A highlighter span that is out of range, not on a character boundary, or
   has a style that does not parse is skipped.
 - Links and click meta are removed from every style in plugin output, from
