@@ -231,28 +231,32 @@ def test_task_tree_deep_chain_renders():
 def test_task_tree_add_is_not_quadratic():
     proc = run_child(
         """
-        import time
+        import gc, time
         from rs_rich.ext import TaskTree
         def build(n):
-            t = TaskTree(); p = None; s = time.perf_counter()
+            t = TaskTree(); p = None
             for _ in range(n):
                 p = t.add("x", p)
-            return time.perf_counter() - s
+        # CPU time over many builds, as in test_tokenize_is_linear: the wall
+        # time of a few milliseconds is at the mercy of a shared runner's
+        # scheduler (4x the tasks once measured 18x on macOS, once 8.4x).
+        def cpu(n, enough=0.5):
+            builds, start = 0, time.thread_time()
+            while time.thread_time() - start < enough:
+                build(n)
+                builds += 1
+            return (time.thread_time() - start) / builds
+        gc.disable()
         build(200)
-        # The fastest of a few runs each: one build of a few milliseconds is
-        # at the mercy of a shared runner's scheduler (a macOS run once
-        # measured 18x with nothing quadratic in it).
-        a = min(build(1000) for _ in range(5))
-        b = min(build(4000) for _ in range(5))
-        print("RATIO", b / a)
+        print("RATIO", cpu(8000) / cpu(500))
         """,
         timeout=120,
     )
     assert proc.returncode == 0, f"rc={proc.returncode}"
     ratio = float(proc.stdout.split("RATIO")[1])
-    # 4x the tasks should be ~4x the time; CancelToken::child deep-clones the
-    # ancestor chain, so it is ~16x (and O(n^2) memory).
-    assert ratio < 8, ratio
+    # 16x the tasks: ~16x the time, or ~256x when CancelToken::child copies
+    # the ancestor chain (and O(n^2) memory).
+    assert ratio < 64, ratio
 
 
 # ---------------------------------------------------------------------------
