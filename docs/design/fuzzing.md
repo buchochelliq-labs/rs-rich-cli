@@ -156,13 +156,16 @@ happens:
   and cargo-fuzz, CI's options): `interact_dates`, `noctiluca_model`,
   `cli_files` and `vt` each ran 12 minutes from their seeds, the inputs
   above among them, clean; `noctiluca_model` 15 minutes more.
+- **Started again:** 2026-12-22, the first clean night after those fixes.
+  Clean for 4 nights, to 2026-12-25.
+- **Stopped:** 2026-12-26, by the `vt` finding of that night below (fixed
+  2026-12-28). The night of 2026-12-27 was green, but with the finding
+  open, so it does not count.
 - **Starts again:** with the first clean scheduled run of `fuzz.yml` on
-  `main` after that fix merges. Write the date here when it happens. If
-  the fix merges on 2026-12-20 and the next night is clean, that is
-  2026-12-21.
+  `main` after that fix merges. Write the date here when it happens.
 - **Earliest the criterion can be met:** four weeks (28 nights) after that
-  date, with no open finding below: 2027-01-18 if the clock starts on
-  2026-12-21. A new finding restarts the clock once it is fixed.
+  date, with no open finding below: 2027-01-26 if the clock starts on
+  2026-12-29. A new finding restarts the clock once it is fixed.
 
 A red night is read the same day (the job's log has the panic and the
 input, and the input is an artifact for 30 days) and recorded below, even
@@ -175,6 +178,18 @@ None open.
 
 Fixed after the targets landed, with a regression test in its crate:
 
+- `vt` (2026-12-26, one night; fixed 2026-12-28): a panic in vt100 0.16
+  (`screen.rs`, an `unwrap` in `Screen::text`) on U+17D8, the one
+  character that is three cells wide, on a two-column screen. Two causes
+  in rs-rich-record's `emulator.rs`. A character wider than the whole
+  screen went to vt100, which cannot place it: `?` now stands for it.
+  And after an invalid byte, the bytes that followed went to vt100
+  unread, so a character among them was not measured, a grapheme cluster
+  was not joined and an escape was not seen: the byte after an invalid
+  one is now read as any other. Tests:
+  `a_character_wider_than_the_screen_is_a_question_mark` and
+  `a_byte_after_an_invalid_one_is_read`. Seed:
+  `fuzz/seeds/vt/crash-2026-12-26-u17d8`.
 - `interact_dates` (2026-12-07 to 2026-12-19, every night; fixed
   2026-12-20): a panic, `attempt to multiply with overflow`, on a
   duration in years or quarters whose count times 12 or 3 is past an
@@ -269,12 +284,13 @@ test in its crate:
 
 Recorded, not a finding of our code:
 
-- vt100 0.16 panics on a wide character in a one-column screen, and on a
-  resize that cuts a wide character at the right edge. rs-rich-record
-  catches the panic and reports it as an error (tested by
-  `a_vt100_panic_is_an_error`), rs-rich-embed starts a blank screen, and a
-  tape cannot ask for fewer than `tape::MIN_COLUMNS` (2) columns. The `vt`
-  target therefore uses tape sizes and does not resize. Lifting either
-  limit needs a fixed vt100.
+- vt100 0.16 panics on a resize that cuts a wide character at the right
+  edge. rs-rich-record catches the panic and reports it as an error
+  (tested by `a_vt100_panic_is_an_error`), and rs-rich-embed starts a
+  blank screen. The `vt` target therefore does not resize. vt100 0.18.1
+  does not panic there, but rs-rich-record's public `From<vt100::Color>` for
+  `ScreenColor` names vt100's type, so taking a later vt100 is a breaking
+  change. (It also panics on a wide character in a one-column screen,
+  which rs-rich-record no longer sends it.)
 
 The two wasmi bugs are worth reporting upstream; neither is reported yet.
