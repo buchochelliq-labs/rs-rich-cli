@@ -64,6 +64,41 @@ fn wait_for(driver: &mut Driver, text: &str) {
     }
 }
 
+/// What a page asks for in a dialog or a window is one line of the status
+/// row: its text cut short, and never markup or a control character.
+#[test]
+fn a_pages_dialog_and_window_are_said_on_the_status_row() {
+    use noctiluca::__private::engine::EngineEvent;
+    let engine = engine();
+    let fake = engine.state.clone();
+    let options = options(Config::default(), "https://fixture.example/reader.html");
+    let mut driver = app(Box::new(engine), options).driver(120, 30);
+    wait_for(&mut driver, "Tiny drifters of the open sea");
+    let asks = |text: String| EngineEvent::Dialog {
+        kind: "confirm".into(),
+        text,
+        front: true,
+    };
+    let send = |event| fake.lock().unwrap().events.push(event);
+    send(asks("[b]Leave[/b]\x1b[2J\u{202e} now?".into()));
+    wait_for(
+        &mut driver,
+        "The page asks (dismissed): \u{201c}[b]Leave[/b][2J now?\u{201d}",
+    );
+    send(asks("on ".repeat(10_000)));
+    wait_for(&mut driver, "(dismissed): \u{201c}on on on");
+    send(EngineEvent::Window("https://ads.example/[link=x]".into()));
+    wait_for(
+        &mut driver,
+        "The page tried to open a window: not opened · https://ads.example/[link=x]",
+    );
+    // The page is there as it was, and the next key clears the line.
+    assert!(screen(&driver).contains("Tiny drifters of the open sea"));
+    driver.press("r");
+    driver.settle();
+    assert!(!screen(&driver).contains("not opened"));
+}
+
 #[test]
 fn a_page_reads_in_reader_mode_and_the_projection_is_one_key_away() {
     let mut driver = app(

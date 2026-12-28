@@ -128,6 +128,11 @@ readable only by you, and safe to delete once no Noctiluca runs. See
 minute for the page to load and stay still. A page that never stops
 changing (a ticking clock, an animation in the DOM) does not finish.
 
+**"The page tried to open a window: not opened".** A script, or a link
+that asks for a new window, wanted one. Noctiluca opens none by itself:
+the status bar has the address, to open with `o` if you want it. See
+[dialogs and new windows](privacy.md#dialogs-and-new-windows).
+
 ## Over SSH
 
 **"no ssh found (install OpenSSH's client)".** `--ssh` runs the `ssh`
@@ -141,7 +146,8 @@ whatever makes that work (`~/.ssh/config`, an agent, `--ssh-arg=-i
 **"the tunnel's port was taken" or "port … is another user's".** Another
 program took the port Noctiluca chose before ssh could. Noctiluca tries
 two more ports by itself; the second message means another user's program
-holds it, and Chrome is not started. Run again.
+holds it, and Chrome is not started; if it comes later, after a dropped
+tunnel, Noctiluca ends and says it on the way out. Run again.
 
 **"ssh to HOST dropped" on the status bar.** The tunnel ended. Noctiluca
 reconnects by itself, without prompting; reload reconnects at once. If the

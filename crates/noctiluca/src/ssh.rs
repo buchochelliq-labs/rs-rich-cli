@@ -14,11 +14,13 @@
 //!   the direct path ([`chrome_switches`]).
 //! - **Ready** means the child is alive, the port answers a SOCKS5
 //!   greeting, and (on Linux) the listener on it is this user's: another
-//!   user's program on the port is refused ([`listener_uid`]).
+//!   user's program on the port is refused ([`listener_uid`]). It is
+//!   looked at again at every check, and ends the app if it changes.
 //! - **Lifecycle:** dropping the [`Tunnel`] stops ssh; on Linux ssh is
 //!   also stopped if Noctiluca dies (`PR_SET_PDEATHSIG`). A dropped tunnel
 //!   is reconnected on the same port with `BatchMode=yes`, so it never
-//!   prompts while Noctiluca owns the terminal.
+//!   prompts while Noctiluca owns the terminal. While ssh is down
+//!   Noctiluca holds the port, as Chrome goes on asking it.
 //!
 //! The threat model's Noctiluca section has what crosses the connection
 //! and what it means for the profile.
@@ -133,6 +135,9 @@ pub enum TunnelState {
     Connecting,
     /// ssh exited: why, as it said.
     Down(String),
+    /// Another user's program listens on the port, where Chrome sends its
+    /// requests: ssh is stopped, and nothing brings the tunnel back.
+    Taken(String),
 }
 
 /// The SSH tunnel: an `ssh -D` child. Dropping it stops ssh.
@@ -146,6 +151,11 @@ pub struct Tunnel {
     /// The thread reading them, to let finish once ssh exits.
     reader: Option<std::thread::JoinHandle<()>>,
     state: TunnelState,
+    /// The port while ssh is down. Chrome goes on asking it: held here, it
+    /// is no other program's to take, and what connects is let go.
+    held: Option<TcpListener>,
+    /// Whose the listener on a port is ([`listener_uid`]).
+    owner: fn(u16) -> Option<u32>,
 }
 
 impl std::fmt::Debug for Tunnel {
@@ -178,6 +188,8 @@ impl Tunnel {
                 said: Arc::new(Mutex::new(VecDeque::new())),
                 reader: None,
                 state: TunnelState::Connecting,
+                held: None,
+                owner: listener_uid,
             };
             tunnel.spawn(false)?;
             match tunnel.wait_up(wait) {
@@ -205,8 +217,17 @@ impl Tunnel {
     }
 
     /// Look at the child, without waiting: whether it is still up, has
-    /// come up since [`reconnect`](Self::reconnect), or has exited.
+    /// come up since [`reconnect`](Self::reconnect), or has exited; and,
+    /// each time, whose the port is.
     pub fn check(&mut self) -> TunnelState {
+        if matches!(self.state, TunnelState::Taken(_)) {
+            return self.state.clone();
+        }
+        if let Err(error) = self.owned() {
+            self.stop();
+            self.state = TunnelState::Taken(error.to_string());
+            return self.state.clone();
+        }
         let exited = match self.child.as_mut() {
             None => true,
             Some(child) => matches!(child.try_wait(), Ok(Some(_)) | Err(_)),
@@ -217,16 +238,29 @@ impl Tunnel {
                 self.finish_reading();
                 self.state = TunnelState::Down(self.why_down());
             }
+            self.hold();
         } else if self.state == TunnelState::Connecting && self.ready() {
             self.state = match self.owned() {
                 Ok(()) => TunnelState::Up,
                 Err(error) => {
                     self.stop();
-                    TunnelState::Down(error.to_string())
+                    TunnelState::Taken(error.to_string())
                 }
             };
         }
         self.state.clone()
+    }
+
+    /// Keep the port while ssh is down, and let go of what connected.
+    fn hold(&mut self) {
+        if self.held.is_none() {
+            self.held = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, self.port))
+                .and_then(|port| port.set_nonblocking(true).map(|()| port))
+                .ok();
+        }
+        if let Some(port) = &self.held {
+            while port.accept().is_ok() {}
+        }
     }
 
     /// Start ssh again on the same port (Chrome's proxy switch names it),
@@ -236,7 +270,13 @@ impl Tunnel {
         if self.child.is_some() {
             return Ok(());
         }
+        if let TunnelState::Taken(why) = &self.state {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, why.clone()));
+        }
         self.said.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        // ssh binds it once it is logged in; `check` looks at whose it is
+        // meanwhile.
+        self.held = None;
         self.spawn(true)?;
         self.state = TunnelState::Connecting;
         Ok(())
@@ -293,6 +333,9 @@ impl Tunnel {
                     };
                     return Err(io::Error::new(kind, why));
                 }
+                TunnelState::Taken(why) => {
+                    return Err(io::Error::new(io::ErrorKind::PermissionDenied, why));
+                }
                 TunnelState::Connecting => {}
             }
             if Instant::now() >= end {
@@ -318,7 +361,7 @@ impl Tunnel {
     /// On Linux, refuses a listener on the port that is not this user's:
     /// another user's program that took the port would see every request.
     fn owned(&self) -> io::Result<()> {
-        match listener_uid(self.port) {
+        match (self.owner)(self.port) {
             Some(uid) if Some(uid) != current_uid() => Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!(
@@ -680,6 +723,35 @@ mod tests {
             TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port)).is_ok()
         });
         assert!(rebinds, "no drawn port bound again on loopback");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_port_that_becomes_another_users_is_given_up_whenever_it_happens() {
+        for state in [TunnelState::Up, TunnelState::Connecting] {
+            let mut tunnel = Tunnel {
+                options: SshOptions::new("dev"),
+                port: free_port().unwrap(),
+                child: Command::new("sleep").arg("60").spawn().ok(),
+                said: Arc::default(),
+                reader: None,
+                state: state.clone(),
+                held: None,
+                owner: |_| current_uid(),
+            };
+            assert_eq!(tunnel.check(), state);
+            tunnel.owner = |_| current_uid().map(|uid| uid + 1);
+            let TunnelState::Taken(why) = tunnel.check() else {
+                panic!("still {:?}", tunnel.state);
+            };
+            assert!(why.contains("is another user's"), "{why}");
+            assert!(tunnel.child.is_none(), "ssh runs on");
+            // For good: ssh is not started on it again.
+            tunnel.owner = |_| None;
+            assert!(matches!(tunnel.check(), TunnelState::Taken(_)));
+            let refused = tunnel.reconnect().unwrap_err();
+            assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+        }
     }
 
     #[test]

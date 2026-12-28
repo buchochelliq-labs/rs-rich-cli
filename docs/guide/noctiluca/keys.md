@@ -62,7 +62,7 @@ noctiluca action [--session PID] [--json] [--no-wait] VERB [ARGS…]
 
 | Switch | What it does |
 |---|---|
-| `--reader`, `--projection`, `--pixels`, `--raster` | The first view (default: the config's `[startup] view`, else [the pixel view](media.md#the-pixel-view) where the terminal has Kitty graphics, else the projection). Choose one |
+| `--reader`, `--projection`, `--pixels`, `--raster` | The first view (default: the config's `[startup] view`, else [the pixel view](media.md#the-pixel-view) where the terminal has Kitty graphics, else the projection). Choose one. `--raster`, the debugging view, takes no `--no-js`, `--control` or `--read-only`: with one of them it does not start |
 | `--view NAME` | The same, by name: `projection`, `reader`, `pixels` or `raster` |
 | `--audio` | Let pages play sound over SSH too. Sound is on by default on your own machine and off over SSH, as it plays where Chrome runs |
 | `--mute`, `--no-audio` | Keep every page quiet |

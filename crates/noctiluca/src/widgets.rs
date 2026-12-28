@@ -210,7 +210,7 @@ fn status_of(state: &DraftState<String>) -> String {
         DraftState::Dirty => "[muted]● edited · Enter applies[/]".into(),
         DraftState::Pending => "[muted]… applying[/]".into(),
         DraftState::Conflict { remote } => format!(
-            "[b][warning]⚠ the page changed it to {:?} · Ctrl+R takes it[/][/]",
+            "[b][warning]⚠ the page changed it to \"{}\" · Ctrl+R takes it[/][/]",
             markup(&crate::clean::truncate(remote, 30))
         ),
         DraftState::Failed(why) => format!("[error]✗ {}[/]", markup(why)),
@@ -723,4 +723,27 @@ thread_local! {
 /// How a hint or a reason names a control.
 pub fn name_of(control: &Control) -> String {
     describe(control)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pages_value_in_a_conflict_is_text_never_markup() {
+        for value in [
+            "[@click=x]a",
+            "[link=https://x.example]a",
+            "[/]a",
+            "a\\[b]\"",
+        ] {
+            let line = status_of(&DraftState::Conflict {
+                remote: value.into(),
+            });
+            let text = rich::Text::from_markup(&line).unwrap();
+            assert!(text.plain().contains(value), "{:?}", text.plain());
+            // The line's own two styles and no other.
+            assert_eq!(text.spans().len(), 2, "{value}: {:?}", text.spans());
+        }
+    }
 }
