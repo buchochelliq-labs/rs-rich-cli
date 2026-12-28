@@ -22,7 +22,7 @@ A useful report says:
 
 ## Supported versions
 
-rs-rich is young and every crate is at `0.0.x`. Only **the latest
+rs-rich is young and every crate is at `0.1.x`. Only **the latest
 release** gets security fixes: the newest cohort listed in
 [`rab.yml`](rab.yml) and on crates.io, the `rich` binary built
 from it, and the newest `rs-rich` package on PyPI. A fix ships as a new
@@ -30,7 +30,7 @@ release of the affected crates; older releases are not patched.
 
 | Version | Supported |
 |---|---|
-| The latest 0.0.x release | Yes |
+| The latest 0.1.x release | Yes |
 | Any earlier release | No |
 
 ## Scope
