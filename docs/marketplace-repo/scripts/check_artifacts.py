@@ -50,9 +50,14 @@ version that `--base` (a Git revision) does not list, or lists differently
   `--allow-names` lifts these (the workflow passes it when a maintainer
   labels the pull request `name-approved`), for genuine cases such as an
   "unofficial" port.
+- **Ids `rich` keeps a file under.** `marketplace.lock.json`,
+  `marketplace.state.json` and `agents.json` sit beside the packages in the
+  install directory, so no package may have one as its id, whatever its
+  labels.
 
 `--mirror DIR` writes each checked artifact to `DIR/HOST/PATH`, the layout a
-local marketplace serves to `rich plugin install`; `--installs FILE` writes
+local marketplace serves to `rich plugin install`, and refuses a URL whose
+file would be anywhere else; `--installs FILE` writes
 `ID@VERSION` for each checked WASM plugin, micro pack and theme, one per
 line, for the workflow to install against the host.
 
@@ -77,6 +82,8 @@ TIERS = {"community": 0, "reviewed": 1, "official": 2}
 RESERVED_PREFIXES = ("rsrich", "richcli", "official")
 RESERVED_IDS = {"rich", "rs"}
 SEPARATORS = "-_."
+# As rs-rich-cli's scripts/validate_marketplace.py.
+CLIENT_FILES = {"marketplace.lock.json", "marketplace.state.json", "agents.json"}
 
 
 def squeeze(text: str) -> str:
@@ -170,6 +177,16 @@ def identity(listing: dict) -> tuple:
             crate.get("name") if isinstance(crate, dict) else None)
 
 
+def mirror_path(mirror: Path, url: str) -> Path:
+    """Where `--mirror` writes the artifact at `url`: `HOST/PATH` under
+    `mirror`, each part a plain name."""
+    parts = urlsplit(url)
+    names = [parts.hostname or "", *parts.path.split("/")[1:]]
+    if any(name in ("", ".", "..") for name in names):
+        raise ValueError(f"{url}: cannot be mirrored as HOST/PATH")
+    return mirror.joinpath(*names)
+
+
 def at_base(root: Path, base: str | None, relative: str):
     """The listing at `base`, or None when it is not there."""
     if base is None:
@@ -235,6 +252,10 @@ class Checker:
         listing = json.loads(path.read_bytes())
         old = at_base(self.root, base, relative)
         name = listing.get("id", path.stem)
+
+        if str(name).rstrip(".") in CLIENT_FILES:
+            self.error(f"{name}: rich keeps a file of its own under that name, so no package "
+                       "may have it as its id")
 
         old_tier = TIERS.get(old.get("tier"), 0) if old else 0
         new_tier = TIERS.get(listing.get("tier"), 0)
@@ -350,8 +371,11 @@ def main(argv=None) -> int:
     installs = []
     for listing, version, data in checker.checked:
         if args.mirror:
-            url = urlsplit(version["artifact"]["url"])
-            target = args.mirror / url.hostname / url.path.lstrip("/")
+            try:
+                target = mirror_path(args.mirror, version["artifact"]["url"])
+            except ValueError as error:
+                checker.error(f"{listing['id']} {version['version']}: {error}")
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         if listing["kind"] != "crate" and not version.get("yanked"):

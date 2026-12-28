@@ -36,19 +36,23 @@ jobs:
       contents: write
       discussions: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+
+      - name: Install jsonschema
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: --no-deps \
+            -r .github/requirements-signer.txt
 
       - name: Count downloads and reviews
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 -m pip install jsonschema
           python3 scripts/stats.py --jsonschema require --output "$RUNNER_TEMP/stats.json"
 
       - name: Commit it to the stats branch

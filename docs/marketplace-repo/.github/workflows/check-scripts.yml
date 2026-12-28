@@ -1,0 +1,39 @@
+# Test a pull request's own scripts.
+#
+# This workflow belongs to the rs-rich-marketplace repository; rs-rich-cli
+# keeps a copy in docs/marketplace-repo/ (see the README there).
+#
+# check-listings.yml checks a pull request with main's scripts, so a change
+# to the scripts themselves is tested here, from the pull request's own
+# checkout. It runs the pull request's code: `pull_request`, with a
+# read-only token and no secrets. What it says is about the scripts only,
+# and no other check depends on it.
+name: Check scripts
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-scripts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: the scripts' tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: The scripts' tests pass
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
