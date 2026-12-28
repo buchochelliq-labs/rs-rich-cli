@@ -143,6 +143,21 @@
     }
   };
 
+  // A paste is text, never keys: every control character but tab, line feed
+  // and carriage return is taken out, so it cannot end itself early.
+  function pasted(text) {
+    return text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "");
+  }
+  // Before xterm.js's own listener, which would send the text as it is.
+  document.getElementById("terminal").addEventListener("paste", function (e) {
+    var text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
+    e.preventDefault();
+    e.stopPropagation();
+    if (text) {
+      term.paste(pasted(text));
+    }
+  }, true);
+
   term.onData(function (data) {
     send("d" + data);
   });

@@ -3300,6 +3300,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             markup(&name)
         )),
         Update::DownloadDone { .. } => {}
+        Update::Notice(text) => b.say(format!("[warning]{}[/]", markup(&text))),
         Update::About { answers, product } => about(b, answers, product, cx),
     }
 }
@@ -4499,6 +4500,7 @@ impl TunnelWatch {
         match state {
             TunnelState::Up => format!("[muted]via ssh {host}[/]"),
             TunnelState::Connecting => format!("[warning]ssh {host}: reconnecting…[/]"),
+            TunnelState::Taken(why) => format!("[error]ssh {host}: {}[/]", markup(why)),
             TunnelState::Down(why) => {
                 let left = self.retry_at.map_or(0, |at| {
                     at.saturating_duration_since(Instant::now()).as_secs()
@@ -4511,9 +4513,18 @@ impl TunnelWatch {
         }
     }
 
-    fn look(&mut self, b: Browser) {
+    fn look(&mut self, b: Browser, cx: &mut Ctx) {
         use crate::ssh::TunnelState;
         let mut state = self.link.check();
+        // Chrome would go on sending every request there: the app ends,
+        // and its browsers with it.
+        if let TunnelState::Taken(why) = &state {
+            let error = format!("--ssh: {why}");
+            cx.fail(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                error,
+            ));
+        }
         if let TunnelState::Down(_) = &state {
             let now = Instant::now();
             let retry_at = *self.retry_at.get_or_insert(now + self.wait);
@@ -4864,7 +4875,7 @@ pub fn app_with_presentation(
         if let Some(link) = tunnel.clone() {
             let mut watch = TunnelWatch::new(link);
             b.tunnel.set(Some(watch.says(&crate::ssh::TunnelState::Up)));
-            every(TUNNEL_LOOK, move |_| watch.look(b));
+            every(TUNNEL_LOOK, move |cx| watch.look(b, cx));
         }
         spawn_stream(move |stream| forward_updates(b, receive, updates, stream.proxy().clone()));
         spawn_stream(move |stream| forward_prepared(b, ready, prepared, stream.proxy().clone()));

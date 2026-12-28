@@ -2243,44 +2243,44 @@ env []
 look window=None caption=None keys=None font=None
 outputs []
 video fps=None kitty=false repeat=None audio=false
-6: TypingDelay(45ms)
-7: Hide
-8: Exec("cp $REPO/docs/tapes/fixtures/jump/commands .")
-9: Exec("mkdir docs && cp -r $REPO/docs/guide docs/ && cp -r $REPO/crates/rich-interact/src .")
-10: Type("clear")
-11: Key { key: Enter, count: 1 }
-12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
-13: Show
-14: Type("place=$(rich jump --commands commands --recent .jump-recent docs src)")
-15: Key { key: Enter, count: 1 }
-16: Wait { pattern: Pattern::regex("results"), timeout: None }
-17: Sleep(500ms)
-18: Screenshot("groups")
-19: Type("approval")
-20: Wait { pattern: Pattern::regex("Approval queues"), timeout: None }
-21: Sleep(500ms)
-22: Screenshot("search")
-23: Key { key: Tab, count: 1 }
-24: Wait { pattern: Pattern::regex("\\[Recent\\]|\\[Files\\]"), timeout: None }
-25: Sleep(500ms)
-26: Screenshot("narrowed")
-27: Key { key: Ctrl('U'), count: 1 }
-28: Type(">test")
-29: Wait { pattern: Pattern::regex("cargo test"), timeout: None }
-30: Sleep(500ms)
-31: Screenshot("commands")
-32: Key { key: Ctrl('U'), count: 1 }
-33: Type("@ApprovalQueue")
-34: Wait { pattern: Pattern::regex("struct"), timeout: None }
-35: Sleep(500ms)
-36: Screenshot("symbol")
-37: Key { key: Enter, count: 1 }
-38: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
-39: Type("echo \"$place\"")
-40: Key { key: Enter, count: 1 }
-41: Wait { pattern: Pattern::regex("approve\\.rs:\\d+"), timeout: None }
-42: Sleep(500ms)
-43: Screenshot("answer")
+7: TypingDelay(45ms)
+8: Hide
+9: Exec("cp $REPO/docs/tapes/fixtures/jump/commands .")
+10: Exec("cp -r $REPO/docs/tapes/fixtures/jump/docs $REPO/docs/tapes/fixtures/jump/src .")
+11: Type("clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("place=$(rich jump --commands commands --recent .jump-recent docs src)")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("results"), timeout: None }
+18: Sleep(500ms)
+19: Screenshot("groups")
+20: Type("approval")
+21: Wait { pattern: Pattern::regex("Approval queues"), timeout: None }
+22: Sleep(500ms)
+23: Screenshot("search")
+24: Key { key: Tab, count: 1 }
+25: Wait { pattern: Pattern::regex("\\[Recent\\]|\\[Files\\]"), timeout: None }
+26: Sleep(500ms)
+27: Screenshot("narrowed")
+28: Key { key: Ctrl('U'), count: 1 }
+29: Type(">test")
+30: Wait { pattern: Pattern::regex("cargo test"), timeout: None }
+31: Sleep(500ms)
+32: Screenshot("commands")
+33: Key { key: Ctrl('U'), count: 1 }
+34: Type("@ApprovalQueue")
+35: Wait { pattern: Pattern::regex("struct"), timeout: None }
+36: Sleep(500ms)
+37: Screenshot("symbol")
+38: Key { key: Enter, count: 1 }
+39: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+40: Type("echo \"$place\"")
+41: Key { key: Enter, count: 1 }
+42: Wait { pattern: Pattern::regex("approve\\.rs:\\d+"), timeout: None }
+43: Sleep(500ms)
+44: Screenshot("answer")
 == kit.tape
 size 80x24
 title Some("kit · notices, steps, chips, toasts on intuiTUIve")

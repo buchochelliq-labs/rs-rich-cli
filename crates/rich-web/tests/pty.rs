@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use common::{TOKEN, connect, get, read_close_reason, read_program, upgrade, wait_for};
 use rich_embed::ReplayHost;
-use rich_web::{ExitStatus, Server};
+use rich_web::{ExitStatus, PtyHost, Server};
 use tungstenite::Message;
 
 fn text(bytes: &[u8]) -> String {
@@ -375,4 +375,103 @@ fn a_program_cannot_write_the_clipboard() {
     let handler = script.find("registerOscHandler(52").unwrap();
     assert!(guard < handler, "the handler is registered for every mode");
     server.stop();
+}
+
+#[test]
+fn a_paste_reaches_the_program_as_one_paste() {
+    let host = ReplayHost::new().output("x");
+    let handle = host.handle();
+    let slot = std::sync::Mutex::new(Some(host));
+    let server = Server::bind_host("127.0.0.1:0", move || {
+        Box::new(slot.lock().unwrap().take().unwrap_or_default())
+    })
+    .unwrap()
+    .token(TOKEN)
+    .spawn()
+    .unwrap();
+    let mut socket = connect(server.local_addr(), 40, 5);
+    socket
+        .send(Message::text("d\x1b[200~one\x1b[201~\rtwo\x1b[201~"))
+        .unwrap();
+    socket.send(Message::text("d!")).unwrap();
+    wait_for("the input", || handle.written().ends_with(b"!"));
+    assert_eq!(text(&handle.written()), "\x1b[200~one[201~\rtwo\x1b[201~!");
+}
+
+#[test]
+fn both_pages_take_controls_out_of_a_paste() {
+    // The pages' scripts, as served: each paste goes through `pasted`, in
+    // a listener that runs before xterm.js's own.
+    let server = Server::bind_host("127.0.0.1:0", || Box::new(ReplayHost::new()))
+        .unwrap()
+        .token(TOKEN)
+        .spawn()
+        .unwrap();
+    for (path, use_of_it) in [
+        ("/app.js", "term.paste(pasted(text));"),
+        ("/dom.js", "+ pasted(text) +"),
+    ] {
+        let (_, script) = get(server.local_addr(), path);
+        assert!(script.contains("function pasted(text)"), "{path}");
+        assert!(script.contains(use_of_it), "{path}");
+        assert_eq!(script.matches("getData(\"text/plain\")").count(), 1);
+    }
+}
+
+/// A host whose program never reads its input.
+#[derive(Default)]
+struct Deaf {
+    /// How many times it refused input.
+    refused: Arc<AtomicUsize>,
+    killed: bool,
+}
+
+impl PtyHost for Deaf {
+    fn start(&mut self, _: u16, _: u16) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn write(&mut self, _: &[u8]) -> std::io::Result<()> {
+        self.refused.fetch_add(1, Ordering::SeqCst);
+        Err(std::io::ErrorKind::WouldBlock.into())
+    }
+    fn resize(&mut self, _: u16, _: u16) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn read(&mut self) -> Vec<u8> {
+        Vec::new()
+    }
+    fn set_notify(&mut self, _: rich_embed::Notify) {}
+    fn exit_status(&mut self) -> Option<ExitStatus> {
+        self.killed.then(|| ExitStatus::with_code(0))
+    }
+    fn kill(&mut self) -> std::io::Result<()> {
+        self.killed = true;
+        Ok(())
+    }
+}
+
+#[test]
+fn a_page_that_goes_with_input_unread_ends_its_session() {
+    let refused = Arc::new(AtomicUsize::new(0));
+    let count = refused.clone();
+    let server = Server::bind_host("127.0.0.1:0", move || {
+        Box::new(Deaf {
+            refused: count.clone(),
+            killed: false,
+        })
+    })
+    .unwrap()
+    .token(TOKEN)
+    .spawn()
+    .unwrap();
+    let mut socket = connect(server.local_addr(), 40, 5);
+    // The first is held for the program; the second, sent once it is, is
+    // not read, and neither is the connection's end after it.
+    socket.send(Message::text("da")).unwrap();
+    wait_for("the input to be held", || {
+        refused.load(Ordering::SeqCst) > 0
+    });
+    socket.send(Message::text("db")).unwrap();
+    drop(socket);
+    wait_for("the session to end", || server.sessions() == 0);
 }

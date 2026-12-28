@@ -347,19 +347,18 @@ impl Record {
         }
     }
 
-    /// Show terminal controls in its text as symbols (see
-    /// [`sanitize_terminal_controls`](crate::sanitize::sanitize_terminal_controls)):
+    /// Show terminal and bidirectional controls in its text visibly (see
+    /// [`sanitize_terminal_and_bidi_controls`](crate::sanitize::sanitize_terminal_and_bidi_controls)):
     /// every key, nested ones included, every string value, and the
     /// continuation lines.
     pub fn sanitize(&mut self) {
+        use crate::sanitize::sanitize_terminal_and_bidi_controls as clean;
         fn key(key: &mut String) {
-            if key.chars().any(char::is_control) {
-                *key = crate::sanitize::sanitize_terminal_controls(key);
-            }
+            *key = clean(key);
         }
         fn walk(value: &mut Value) {
             match value {
-                Value::String(text) => *text = crate::sanitize::sanitize_terminal_controls(text),
+                Value::String(text) => *text = clean(text),
                 Value::List(items) => items.iter_mut().for_each(walk),
                 Value::Map(entries) => entries.iter_mut().for_each(|(name, value)| {
                     key(name);
@@ -373,7 +372,7 @@ impl Record {
             walk(value);
         }
         for line in &mut self.continuation {
-            *line = crate::sanitize::sanitize_terminal_controls(line);
+            *line = clean(line);
         }
     }
 }
@@ -615,6 +614,21 @@ mod tests {
         record.sanitize();
         assert!(!record.message().unwrap().contains('\x1b'));
         assert!(!record.continuation[0].contains('\x07'));
+    }
+
+    #[test]
+    fn sanitize_shows_bidirectional_controls() {
+        let mut record =
+            Record::text("a\u{202e}b").field("k\u{2066}", Value::String("v\u{200f}".into()));
+        record.continuation.push("c\u{61c}".into());
+        record.sanitize();
+        assert_eq!(record.message().as_deref(), Some("a\\u{202E}b"));
+        assert_eq!(record.fields.last().unwrap().0, "k\\u{2066}");
+        assert_eq!(
+            record.fields.last().unwrap().1,
+            Value::String("v\\u{200F}".into())
+        );
+        assert_eq!(record.continuation, ["c\\u{061C}"]);
     }
 
     #[test]

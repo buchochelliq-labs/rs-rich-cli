@@ -52,7 +52,10 @@ accept a host key, as it always does; `Ctrl+C` stops waiting.
 - The tunnel listens on `127.0.0.1` only: nothing on the network can use
   it. Its port is drawn at random each run, not handed out in order. On
   Linux, Noctiluca checks the port is ssh's own and refuses to start
-  Chrome if another user's program took it.
+  Chrome if another user's program took it. It goes on checking, twice a
+  second, and ends, with its browser, if the port becomes another user's.
+  While the tunnel is down Noctiluca holds the port itself, so that what
+  Chrome still asks for goes nowhere.
 - **On a machine you share, run Noctiluca on the remote instead.** Chrome
   only takes a proxy on a TCP port, and ssh's proxy asks for no password,
   so another user of **this** machine who finds the port while the tunnel

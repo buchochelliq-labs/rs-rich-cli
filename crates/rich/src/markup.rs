@@ -434,9 +434,12 @@ fn literal_eval(source: &str) -> std::result::Result<MetaValue, LiteralError> {
 }
 
 /// The errors Python's tokenizer raises before any parsing: an unterminated
-/// string, and unbalanced or mismatched brackets.
+/// string, more than 200 brackets open at once, and unbalanced or mismatched brackets.
 fn tokenize_check(source: &str) -> std::result::Result<(), LiteralError> {
     let syntax = |message: String| Err(LiteralError::Syntax(message));
+    // CPython's `MAXLEVEL`; past it the parser below would also recurse
+    // too deep for the stack.
+    const MOST_OPEN: usize = 200;
     let mut open: Vec<char> = Vec::new();
     let mut chars = source.chars();
     while let Some(c) = chars.next() {
@@ -455,6 +458,9 @@ fn tokenize_check(source: &str) -> std::result::Result<(), LiteralError> {
                     Some(_) => {}
                 }
             },
+            '(' | '[' | '{' if open.len() == MOST_OPEN => {
+                return syntax("too many nested parentheses".to_string());
+            }
             '(' | '[' | '{' => open.push(c),
             ')' | ']' | '}' => match open.pop() {
                 None => return syntax(format!("unmatched '{c}'")),
@@ -976,6 +982,19 @@ mod tests {
         assert!(render("x[/red]y").is_err());
         // Unclosed *opening* tags are auto-closed, not an error.
         assert!(render("[bold]hi").is_ok());
+    }
+
+    /// As CPython's tokenizer, which upstream's `literal_eval` runs: 200
+    /// open brackets are read, and one more is a `MarkupError`.
+    #[test]
+    fn parameters_nest_as_deep_as_python_reads_them() {
+        let markup =
+            |deep: usize| format!("[@click=f({}1{})]x[/]", "(".repeat(deep), ")".repeat(deep));
+        assert!(render(&markup(199)).is_ok());
+        for deep in [200, 100_000] {
+            let error = render(&markup(deep)).unwrap_err().to_string();
+            assert!(error.ends_with("too many nested parentheses"));
+        }
     }
 
     #[test]

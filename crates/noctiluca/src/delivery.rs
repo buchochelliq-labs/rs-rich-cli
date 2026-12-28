@@ -114,6 +114,7 @@ enum Key {
     Page,
     State,
     Metrics,
+    Notice,
 }
 
 fn key_of(update: &Update) -> Option<Key> {
@@ -123,6 +124,8 @@ fn key_of(update: &Update) -> Option<Key> {
         Update::Page(_) => Some(Key::Page),
         Update::State(_) => Some(Key::State),
         Update::Metrics(_) => Some(Key::Metrics),
+        // (A page that asks without end has only its last waiting.)
+        Update::Notice(_) => Some(Key::Notice),
         _ => None,
     }
 }

@@ -314,3 +314,35 @@ fn any_output_and_any_paste_are_bounded_and_drawn_safely() {
         assert!(!inner.contains('\x1b'), "{inner:?}");
     }
 }
+
+/// No sequence a program writes reaches the terminal the app draws on:
+/// not the strings (OSC, DCS, APC, PM, SOS), not a query, 7-bit or 8-bit.
+#[test]
+fn no_sequence_from_the_program_reaches_the_terminal() {
+    let output = concat!(
+        "A\x1b]0;SECRET\x07B\x1b]8;;http://SECRET.example\x1b\\C\x1b]8;;\x1b\\",
+        "D\x1b]52;c;SECRET\x07E\x1bPq#0;2;0;0;0~SECRET\x1b\\F\x1b_Ga=T,f=24;SECRET\x1b\\",
+        "G\x1b]1337;File=inline=1:SECRET\x07H\x1b^SECRET\x1b\\I\x1bXSECRET\x1b\\",
+        "J\x1b[6n\x1b[c\x1b[21t\x1b]11;?\x07K\u{9d}L\u{9b}M\u{90}N",
+    );
+    let host = ReplayHost::new().output(output);
+    let handle = host.handle();
+    let app = App::new(move || terminal_with(host).node());
+    let mut driver = app.driver(30, 2);
+    let mut drawn = String::new();
+    for _ in 0..3 {
+        driver.update(Duration::ZERO);
+        drawn.push_str(&driver.render().unwrap_or_default());
+    }
+    assert_eq!(rows(&driver)[0], "ABCDEFGHIJKLMN");
+    assert!(drawn.contains('A'), "{drawn:?}");
+    assert!(!drawn.contains("SECRET"), "{drawn:?}");
+    for start in [
+        "\x1b]", "\x1bP", "\x1b_", "\x1b^", "\x1bX", "\u{9d}", "\u{9b}", "\u{90}", "\x1b[6n",
+        "\x1b[c", "\x1b[21t",
+    ] {
+        assert!(!drawn.contains(start), "{start:?} in {drawn:?}");
+    }
+    // The emulator answered what it answers; the other queries got nothing.
+    assert_eq!(handle.written(), b"\x1b[1;11R\x1b[?62c");
+}

@@ -2008,8 +2008,8 @@ type) is ignored with one warning per file, so a file written for a later
 release still loads; `rich config validate` is strict and fails on it, even in
 inactive profiles. `version = 2` or higher is refused: it needs a newer
 `rich`. A project's `./rich.toml` that cannot be read or parsed is ignored
-with a warning, so a project never stops `rich` from running there; your own
-file's errors fail. A file is read up to 1 MiB. Missing requested profiles
+with a warning, and so is a `highlighter` or `code_theme` it names that this
+`rich` does not have; your own file's errors fail. A file is read up to 1 MiB. Missing requested profiles
 fail. Each file's defaults are merged first (yours, then the project's), then
 the selected profile's tables from both, regardless of table order. Explicit CLI values win, and an explicit subcommand
 (`rich json file.json`) outranks configured `mode`. Profile `false` values cancel
@@ -2081,9 +2081,10 @@ you are in, so it can turn colour off but not back on against `NO_COLOR`;
 
 For the same reason a working-directory `rich.toml` cannot name a `theme_file`
 (a file every command in that directory would read; a FIFO there would hang
-them all), choose files for `rich` to write with `export_html` or `export_svg`,
-or set `sanitize = false`. All are ignored: `theme_file` and the `export_*` keys
-with a warning on stderr (unless the command line sets the same option), and
+them all), choose files for `rich` to write with `export_html`, `export_svg` or
+`batch_name_template`, have files that exist overwritten with `overwrite = true` or
+`collision = "overwrite"`, or set `sanitize = false`. All are ignored, with a warning on
+stderr except for `sanitize` (unless the command line sets the same option), and
 `config explain` notes each. Set them in your own config or on the command line
 instead.
 `reference` lists every source and key with its type, default and flag.
@@ -2915,7 +2916,8 @@ Existing error/suffix/overwrite policies apply after expansion. Alias checks are
 repeated before worker startup; they do not guarantee protection against another
 process swapping symlinks during a write. Cancellation retains created directories
 and completed exports. Config keys are `batch_preserve_dirs`, `batch_input_root`
-and `batch_name_template`; explicit flags override configuration.
+and `batch_name_template` (the last not from a project's `./rich.toml`); explicit
+flags override configuration.
 
 ### Still-image transforms and exports (0.0.9)
 

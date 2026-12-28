@@ -222,3 +222,50 @@ fn bound_to_every_interface_the_host_is_still_checked() {
     assert!(!ok("box.lan:1"));
     server.stop();
 }
+
+#[test]
+fn bound_to_a_specific_address_only_that_host_is_answered() {
+    // A loopback address of its own on Linux; elsewhere the usual one.
+    let ip = if cfg!(target_os = "linux") {
+        "127.0.0.2"
+    } else {
+        "127.0.0.1"
+    };
+    let server = Server::bind(format!("{ip}:0"), app)
+        .unwrap()
+        .isolation(Isolation::Threads)
+        .token(TOKEN)
+        .spawn()
+        .unwrap();
+    let addr = server.local_addr();
+    let status = |host: &str| upgrade(addr, TOKEN, Some(&format!("http://{host}")), host);
+    assert!(status(&addr.to_string()).contains("101"));
+    for host in [
+        format!("box.lan:{}", addr.port()),
+        format!("10.0.0.1:{}", addr.port()),
+        format!("{ip}:1"),
+        ip.to_string(),
+    ] {
+        assert!(status(&host).contains("403"), "{host}");
+    }
+    server.stop();
+}
+
+#[test]
+fn a_message_past_the_limit_ends_the_session() {
+    let server = Server::bind("127.0.0.1:0", app)
+        .unwrap()
+        .isolation(Isolation::Threads)
+        .token(TOKEN)
+        .spawn()
+        .unwrap();
+    // A megabyte is taken, an input message the app ignores.
+    let mut socket = connect(server.local_addr(), 40, 5);
+    socket.send(Message::text("z".repeat(1 << 20))).unwrap();
+    socket.send(Message::text("r41,5")).unwrap();
+    read_until(&mut socket, "\x1b[");
+    assert_eq!(server.sessions(), 1);
+    // One byte more is not.
+    let _ = socket.send(Message::text("z".repeat((1 << 20) + 1)));
+    wait_for("the session to end", || server.sessions() == 0);
+}

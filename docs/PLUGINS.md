@@ -570,13 +570,16 @@ its way:
   anything but its input.
 - **Output is sanitized, whatever the kind.** Output over 4 MiB or not UTF-8
   is an error. Every control character in transform, highlighter and markup
-  output, ESC included, is made visible. Only `fence-ansi` may carry ANSI, and
+  output, ESC included, is made visible, and so is every bidirectional
+  control in any output. Only `fence-ansi` may carry ANSI, and
   it goes through the same sanitizer `rich view` uses: SGR styling survives,
   OSC strings (titles, clipboard, hyperlinks) are removed, and every other
   control is made visible. No style in plugin output keeps a link: `[link=…]`
   markup and `link` in a highlighter span are dropped, so a plugin cannot
   show one URL and link to another. A highlighter span that does not fit its
-  text is skipped. A failed fence renders as a code block.
+  text is skipped. Markup of more than 10,000 tags, or with more than 100
+  open at once, is shown as plain text. A failed fence renders as a code
+  block.
 - **Names cannot collide or spoof.** Every plugin, compiled in or loaded, goes
   through `add_plugin`: its id and capability names are restricted to
   lowercase letters, digits, `-`, `_` and `.`, and a name another plugin
