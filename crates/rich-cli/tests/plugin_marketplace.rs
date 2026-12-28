@@ -660,7 +660,7 @@ fn an_agent_is_found_by_kind_and_recorded_never_installed() {
     assert_code(&out, 0);
     let stderr = text(&out.stderr);
     for said in [
-        "Community: ",
+        "community: ",
         "https://github.com/example/echo-agent",
         "native-code",
         "echo-agent --acp",

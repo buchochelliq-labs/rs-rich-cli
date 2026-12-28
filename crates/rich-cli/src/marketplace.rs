@@ -2658,7 +2658,9 @@ fn install(options: &Options) -> Outcome<Done> {
 
 /// `install` of an agent: nothing is downloaded and nothing runs; the
 /// verified launch command is recorded in `agents.json` for Cornacai, and
-/// the install hint is printed for the user to follow.
+/// the install hint is printed for the user to follow. So nothing is asked,
+/// but whose agent it is, its tier and its command are shown first, as for
+/// a package that installs.
 fn record_agent(
     options: &Options,
     dir: &Path,
@@ -2666,11 +2668,16 @@ fn record_agent(
     version: VerifiedVersion<'_>,
 ) -> Outcome<(String, Value)> {
     let mut agents = load_agents(options, dir)?;
+    let mut rows = provenance(listing, &version);
     let Some(agent) = agents.add(version).cloned() else {
         return Err(data(format!("{} lists no launch command", listing.id())));
     };
-    agents.save(dir).map_err(|e| agents_failure(dir, e))?;
     let command = agent.argv().join(" ");
+    if !options.json {
+        rows.push(("Launched as", command.clone()));
+        eprint!("{}", grid(&rows, options.no_color));
+    }
+    agents.save(dir).map_err(|e| agents_failure(dir, e))?;
     let mut text = format!(
         "Recorded agent {} {} ({}): Cornacai offers it as `{}`\n",
         agent.id(),

@@ -95,6 +95,15 @@ class RulesTest(unittest.TestCase):
         listing["schema_version"] = 2
         self.assertEqual(self.errors(listing), [])
 
+    def test_an_id_the_client_keeps_a_file_under_is_refused(self):
+        for listing_id in ("marketplace.lock.json", "marketplace.state.json", "agents.json",
+                           "agents.json."):
+            with self.subTest(listing_id):
+                listing = dict(example("solarized"), id=listing_id)
+                self.assertTrue(any(e.startswith("id: ") for e in self.errors(listing)),
+                                self.errors(listing))
+        self.assertEqual(self.errors(dict(example("solarized"), id="agents.json5")), [])
+
     def test_a_crates_plugin_api_is_spelled_by_its_schema(self):
         crate = example("lumis")
         self.assertEqual(crate["schema_version"], 2)
