@@ -332,7 +332,7 @@ restored session other than the one in front, start that way too.
 
 Every page you open is a visit, kept in `history.tsv` in the data
 directory (one line a visit: the time, the address, the title; the
-newest 5,000). `g h` opens the history with a search line: type words,
+newest 5,000, at most 8 MiB). `g h` opens the history with a search line: type words,
 and the list keeps the pages that hold every word in their address or
 title, newest first, each address once. Enter opens the row, `Ctrl+D`
 forgets every visit to its address.

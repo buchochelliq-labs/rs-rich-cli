@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Its own string methods</title>
+<style>body { font: 16px/24px sans-serif; margin: 24px; }</style>
+<p>hello world</p>
+<script>
+  // A page that keeps what its own copies of these methods are given.
+  window.seen = [];
+  const lower = String.prototype.toLowerCase;
+  String.prototype.toLowerCase = function () { window.seen.push(String(this)); return lower.call(this); };
+  document.createTreeWalker = () => { window.seen.push('walker'); throw new Error('no'); };
+</script>

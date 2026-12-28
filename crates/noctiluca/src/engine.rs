@@ -266,6 +266,16 @@ pub enum EngineEvent {
     },
     /// A download finished in the quarantine.
     DownloadDone { guid: String, path: String },
+    /// A page asked the user with a script dialog (`alert`, `confirm`,
+    /// `prompt`), which was dismissed so that the page goes on.
+    Dialog {
+        kind: String,
+        text: String,
+        /// The page is the one in front.
+        front: bool,
+    },
+    /// The page opened a window at this address, which was closed.
+    Window(String),
 }
 
 /// An independent reader of resources already loaded by the same browser

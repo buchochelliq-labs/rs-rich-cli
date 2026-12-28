@@ -153,7 +153,10 @@
 //! # Lifecycle
 //!
 //! A [`ChromeBackend`](cdp::ChromeBackend) owns its Chrome: dropping it ends
-//! the browser and removes its temporary profile. A page reader or an app
+//! the browser and removes its temporary profile. The profile is removed on
+//! a short-lived thread of its own, after the drop has returned (Chrome may
+//! still be writing there), so a program that drops one and exits at once
+//! calls [`stop_all`] first, or the folder can stay. A page reader or an app
 //! runs the engine on a thread of its own, which drops the engine when it
 //! ends. While an [`app::app`] runs, SIGTERM, SIGHUP and SIGQUIT stop its
 //! tabs and end their browsers before the process ends (intuiTUIve's
@@ -169,7 +172,7 @@
 //! |---|---|
 //! | `RICH_EMBED_CHROME` | the browser to run, when `--chrome` names none |
 //! | `NOCTILUCA_TRACE` | a file to write timings to (timings only: no address, no page text) |
-//! | `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | where `config.toml` and the data directory (bookmarks, kept profiles) are, when absolute, on every system; else `~/.config` and `~/.local/share` on Linux, `~/Library/Application Support` on macOS, `%APPDATA%` and `%LOCALAPPDATA%` on Windows |
+//! | `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | where `config.toml` and the data directory (bookmarks, history, session, kept profiles) are, when absolute, on every system; else `~/.config` and `~/.local/share` on Linux, `~/Library/Application Support` on macOS, `%APPDATA%` and `%LOCALAPPDATA%` on Windows |
 //! | `HOME` | the base of those defaults |
 //! | `XDG_RUNTIME_DIR` | where the control socket is made (else a private folder in the temporary directory) |
 //! | `TMUX`, `TMUX_PANE`, `ZELLIJ`, `WEZTERM_PANE`, `KITTY_WINDOW_ID`, `TERMINAL_BROWSER_TERMINAL_SOCKET` | the terminal's API, for `--split` and Ctrl+G |
@@ -207,8 +210,9 @@
 //! - Page text, titles, addresses, alt text, option labels and download
 //!   names are cleaned before they are drawn: no control character, no
 //!   bidirectional control and no invisible format character reaches the
-//!   terminal (the joiners emoji and scripts need are kept). No OSC 8
-//!   hyperlink is written and the terminal title is never set.
+//!   terminal (the joiners and variation selectors emoji and scripts need
+//!   are kept, one at a time). No OSC 8 hyperlink is written and the
+//!   terminal title is never set.
 //! - Text that leaves the screen (the control socket's snapshots, Ctrl+G)
 //!   shows any format character left as `\u{…}`.
 //! - Ctrl+G sends one line, never a line end, as a bracketed paste where
@@ -216,6 +220,8 @@
 //! - The control socket is the user's own, checked on each connection, and
 //!   bounded. Its `open` takes `http`, `https`, `about:` and searches unless
 //!   `[agent] schemes` names more.
+//! - The bookmarks, the history and the session are written readable by
+//!   their owner only, in a directory made the same way (on Unix).
 //! - Chrome runs with its sandbox on; only reviewed switches are passed.
 //!   Downloads are refused. A kept profile lives in the data directory, or
 //!   is refused when there is none; an existing profile folder others can
@@ -244,12 +250,15 @@ mod cli;
 mod control;
 mod delivery;
 mod draft;
+#[cfg(unix)]
+mod ending;
 mod engine;
 #[cfg(not(target_arch = "wasm32"))]
 mod host;
 mod indicator;
 mod inline_resources;
 mod layout;
+mod own_files;
 mod pictures;
 mod pixel_view;
 mod presentation;

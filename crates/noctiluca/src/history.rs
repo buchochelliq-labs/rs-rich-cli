@@ -22,7 +22,7 @@ const MAX_CLOSED: usize = 25;
 /// The most tabs a session file restores.
 const MAX_TABS: usize = 200;
 
-/// The largest file read.
+/// The largest file read, and so written.
 const MAX_FILE: u64 = 8 << 20;
 
 /// One page visited.
@@ -81,6 +81,13 @@ fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+impl Visit {
+    /// How many bytes its line in the file takes.
+    fn size(&self) -> u64 {
+        (self.at.to_string().len() + self.url.len() + self.title.len() + 3) as u64
+    }
+}
+
 impl History {
     /// The history kept in `path` (none yet when the file is missing),
     /// saved there on every visit.
@@ -131,6 +138,11 @@ impl History {
             return Ok(());
         }
         let (url, title) = (field(url), field(title));
+        // (Longer than the whole file may be: keeping it would cost every
+        // other visit.)
+        if (url.len() + title.len()) as u64 > MAX_FILE / 2 {
+            return Ok(());
+        }
         match self.items.last_mut() {
             Some(last) if last.url == url => {
                 if last.title == title {
@@ -140,10 +152,15 @@ impl History {
             }
             _ => self.items.push(Visit { url, title, at }),
         }
-        if self.items.len() > MAX_VISITS {
-            let over = self.items.len() - MAX_VISITS;
-            self.items.drain(..over);
-        }
+        // The newest that fit, in number and in the file's size.
+        let mut left = MAX_FILE;
+        let fit = self.items.iter().rev().take(MAX_VISITS).take_while(|v| {
+            let fits = v.size() <= left;
+            left = left.saturating_sub(v.size());
+            fits
+        });
+        let over = self.items.len() - fit.count();
+        self.items.drain(..over);
         self.save()
     }
 
@@ -178,7 +195,7 @@ impl History {
         for v in &self.items {
             text.push_str(&format!("{}\t{}\t{}\n", v.at, v.url, v.title));
         }
-        rich_intuituive::state::write_atomic(path, text.as_bytes())
+        crate::own_files::write(path, text.as_bytes())
     }
 }
 
@@ -406,11 +423,12 @@ impl Tabs {
         };
         let mut text = format!("active\t{}\n", self.active);
         for (kind, list) in [("tab", &self.tabs), ("closed", &self.closed)] {
-            for t in list {
+            // (As many as are read back.)
+            for t in list.iter().take(MAX_TABS) {
                 text.push_str(&format!("{kind}\t{}\t{}\n", t.url, t.title));
             }
         }
-        let _ = rich_intuituive::state::write_atomic(path, text.as_bytes());
+        let _ = crate::own_files::write(path, text.as_bytes());
     }
 }
 
@@ -458,6 +476,65 @@ mod tests {
         let read = History::load(&path);
         assert_eq!(read.items().len(), 1);
         assert_eq!(read.items()[0].url, "https://c.example/");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn the_files_and_the_directory_made_for_them_are_the_owners_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let base = std::env::temp_dir().join(format!("noctiluca-modes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::set_permissions(&base, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let dir = base.join("noctiluca");
+        let (visits, session) = (dir.join("history.tsv"), dir.join("session.tsv"));
+        let mut h = History::load(&visits);
+        h.record_at("https://a.example/", "A", 7).unwrap();
+        Tabs::load(&session).open("https://a.example/");
+        assert_eq!((mode(&visits), mode(&session)), (0o600, 0o600));
+        assert_eq!(mode(&dir), 0o700);
+        // A file others could read is written anew as the owner's only; a
+        // directory that was there keeps its mode.
+        std::fs::set_permissions(&visits, std::fs::Permissions::from_mode(0o644)).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        h.record_at("https://b.example/", "B", 8).unwrap();
+        assert_eq!((mode(&visits), mode(&dir)), (0o600, 0o755));
+        assert_eq!(mode(&base), 0o755);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "a file left");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_history_file_stays_small_enough_to_be_read_back() {
+        let dir = std::env::temp_dir().join(format!("noctiluca-large-{}", std::process::id()));
+        let path = dir.join("history.tsv");
+        let mut h = History::default();
+        let long = "x".repeat(4000);
+        for n in 0..2200 {
+            h.record_at(&format!("https://a.example/{n}/{long}"), "A", n)
+                .unwrap();
+        }
+        h.path = Some(path.clone());
+        h.record_at("https://last.example/", "Last", 9000).unwrap();
+        assert!(std::fs::metadata(&path).unwrap().len() <= MAX_FILE);
+        // The oldest went, and only as many as had to.
+        let back = History::load(&path);
+        assert_eq!(back.items(), h.items());
+        assert!(back.items().len() > 2000, "{}", back.items().len());
+        assert_eq!(back.items().last().unwrap().title, "Last");
+        // One visit larger than the file may be is not kept, and costs
+        // none of the others.
+        h.path = None;
+        let kept = h.items().len();
+        h.record_at(
+            &format!("https://b.example/{}", "y".repeat(9 << 20)),
+            "",
+            9001,
+        )
+        .unwrap();
+        assert_eq!(h.items().len(), kept);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

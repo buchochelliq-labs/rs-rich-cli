@@ -313,6 +313,44 @@ fn it_reads_a_page_through_chrome_and_follows_a_hint() {
     assert!(!terminal.screen().alternate_screen());
 }
 
+/// The raster view runs in the kept profile too: a stand-in for Chrome
+/// writes down the profile it is given.
+#[test]
+fn the_raster_view_uses_the_kept_profile() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("noctiluca-raster-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (chrome, args) = (dir.join("chrome"), dir.join("args"));
+    let script = format!(
+        "#!/bin/sh\necho \"$@\" > '{}'\nexec sleep 60\n",
+        args.display()
+    );
+    std::fs::write(&chrome, script).unwrap();
+    std::fs::set_permissions(&chrome, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let mut run = Run::start_with(
+        &["--raster", "--profile", "work", "https://fixture.example/"],
+        "xterm-256color",
+        Some(chrome.as_os_str()),
+    );
+    let start = Instant::now();
+    let given = loop {
+        let given = std::fs::read_to_string(&args).unwrap_or_default();
+        if given.ends_with('\n') {
+            break given;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(20),
+            "no browser:\n{}",
+            run.terminal().screen().contents()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(given.contains("/noctiluca/profiles/work"), "{given}");
+    run.child.kill().unwrap();
+    run.child.wait().unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The temporary profiles a run's browser left in its `TMPDIR`.
 fn profiles_left(tmp: &Path) -> Vec<String> {
     std::fs::read_dir(tmp)
