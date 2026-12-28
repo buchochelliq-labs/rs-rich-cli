@@ -289,6 +289,9 @@ fn the_page_is_chosen_by_the_server_or_the_address() {
     assert!(dom_page.contains("role=\"application\" aria-label=\"Files\""));
     assert!(dom_page.contains("aria-live=\"assertive\""));
     assert!(dom_page.contains("Content-Security-Policy: default-src 'none'"));
+    assert!(dom_page.contains("script-src 'self';"));
+    assert!(dom_page.contains("frame-ancestors 'none'"));
+    assert!(dom_page.contains("X-Frame-Options: DENY"));
     assert!(!is_dom(&page(dom_addr, "&renderer=xterm")));
     assert!(!is_dom(&page(xterm_addr, "")));
     assert!(is_dom(&page(xterm_addr, "&renderer=dom")));
@@ -402,4 +405,55 @@ fn large_messages_are_deflated_for_a_page_that_asks() {
     let mut plain = connect_with(server.local_addr(), 20, 6, "&renderer=dom");
     let (texts, inflated) = read(&mut plain);
     assert!(inflated.is_empty() && texts.iter().any(|t| t.contains(r#""t":"frame""#)));
+}
+
+#[test]
+fn styles_are_forgotten_past_a_limit_and_every_line_sent_again() {
+    // Every cell a colour of its own, 400 new ones a frame.
+    let app = App::new(|| {
+        let n = signal(0u32);
+        text(move || {
+            let first = n.get() * 400;
+            (0..10)
+                .map(|y| {
+                    (0..40)
+                        .map(|x| format!("[#{:06x}]x[/]", 0x10_0000 + first + y * 40 + x))
+                        .collect::<String>()
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .focusable()
+        .on_key("n", move |_| n.update(|n| *n += 1))
+    });
+    let mut driver = app.driver(40, 10);
+    let mut dom = Dom::new();
+    let (mut known, mut resets) = (std::collections::HashSet::new(), 0);
+    let mut last = 0;
+    for _ in 0..30 {
+        let messages = step(&mut driver, &mut dom);
+        let frame = find(&messages, "frame").unwrap();
+        if frame["reset"] == true {
+            resets += 1;
+            known.clear();
+            assert_eq!(frame["lines"].as_array().unwrap().len(), 10);
+        }
+        for style in frame["styles"].as_array().unwrap() {
+            // Numbers are never used again, so a page that keeps its old
+            // rules still draws right.
+            let id = style[0].as_u64().unwrap();
+            assert!(id > last);
+            last = id;
+            known.insert(id);
+        }
+        for line in frame["lines"].as_array().unwrap() {
+            for run in line[1].as_array().unwrap() {
+                let id = run[1].as_u64().unwrap();
+                assert!(id == 0 || known.contains(&id), "style {id} not sent");
+            }
+        }
+        assert!(known.len() <= 4096 + 400, "{} styles", known.len());
+        driver.event(Event::Key(Key::parse("n").unwrap()));
+    }
+    assert_eq!(resets, 2);
 }

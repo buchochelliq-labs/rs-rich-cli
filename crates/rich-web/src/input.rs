@@ -207,6 +207,22 @@ fn paste(s: &str, start: usize) -> (Option<Event>, usize) {
     }
 }
 
+/// The text of `message` when all of it is one bracketed paste, as the pages
+/// send each: from the start marker it begins with to the end marker it
+/// ends with, whatever is between. Every control character but tab, CR and
+/// LF is taken out, so no marker is left in it.
+#[cfg(feature = "server")]
+pub(crate) fn whole_paste(message: &str) -> Option<String> {
+    let text = message
+        .strip_prefix("\x1b[200~")?
+        .strip_suffix("\x1b[201~")?;
+    Some(
+        text.chars()
+            .filter(|&c| !c.is_control() || matches!(c, '\t' | '\r' | '\n'))
+            .collect(),
+    )
+}
+
 /// An SGR mouse report, `ESC [ < button ; column ; row` and `M` (pressed,
 /// dragged, moved) or `m` (released). Columns and rows are 1-based.
 fn sgr_mouse(params: &str, pressed: bool) -> Option<Mouse> {
