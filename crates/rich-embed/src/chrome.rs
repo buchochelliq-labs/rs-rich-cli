@@ -2505,6 +2505,14 @@ pub(crate) fn read_message(read: &mut impl BufRead, cap: usize) -> io::Result<Op
 const RETRY: Duration = Duration::from_millis(50);
 const RETRY_MAX: Duration = Duration::from_secs(1);
 
+/// How long a page may send no frame after its screencast has started, or
+/// after a navigation, before the screencast is started again: Chrome sends
+/// one as soon as it has painted, and a page that does not change sends no
+/// other if that one is lost. Each time in a row doubles it, up to
+/// [`SILENT_STARTS`] times: a page may have nothing to show.
+const SILENT: Duration = Duration::from_secs(1);
+const SILENT_STARTS: u32 = 4;
+
 /// What a pending command's answer is for.
 enum Pending {
     CreateTarget,
@@ -2583,6 +2591,11 @@ struct Session {
     retry: Option<Instant>,
     /// How long the next retry waits.
     retry_wait: Duration,
+    /// How many times in a row the screencast was started again as no
+    /// frame came: [`SILENT_STARTS`] at most.
+    silent_starts: u32,
+    /// Whether [`retry`](Self::retry) is for a frame that has not come.
+    silent: bool,
     /// The pages in the background, by id: each keeps its target, so its
     /// document, its scroll position and what it plays stay as they are.
     parked: Vec<(u64, Parked)>,
@@ -2662,6 +2675,8 @@ impl Session {
             start: 0,
             retry: None,
             retry_wait: RETRY,
+            silent_starts: 0,
+            silent: false,
             parked: Vec::new(),
             front: wiring.front,
             wanted: Arc::clone(&wiring.wanted),
@@ -2762,6 +2777,7 @@ impl Session {
 
     fn screencast(&mut self) -> io::Result<()> {
         self.retry = None;
+        self.silent = false;
         let (width, height) = viewport(self.size.0, self.size.1, self.cell);
         self.send(
             "Emulation.setDeviceMetricsOverride",
@@ -2794,13 +2810,33 @@ impl Session {
         if id == self.start && self.screencast {
             self.retry = Some(Instant::now() + self.retry_wait);
             self.retry_wait = (self.retry_wait * 2).min(RETRY_MAX);
+            self.silent = false;
         }
     }
 
-    /// Start a refused screencast again when it is time. A crashed page
-    /// refuses everything: its retry waits for it to come back.
+    /// A frame is due: start the screencast again if none comes.
+    fn frame_due(&mut self) {
+        if self.screencast && self.silent_starts < SILENT_STARTS {
+            self.retry = Some(Instant::now() + SILENT * 2u32.pow(self.silent_starts));
+            self.silent = true;
+        }
+    }
+
+    /// A frame came, and was kept.
+    fn frame_came(&mut self) {
+        self.silent_starts = 0;
+        if std::mem::take(&mut self.silent) {
+            self.retry = None;
+        }
+    }
+
+    /// Start a refused or silent screencast again when it is time. A
+    /// crashed page refuses everything: its retry waits for it to come back.
     fn retry_screencast(&mut self, now: Instant) -> io::Result<()> {
         if self.retry.is_some_and(|at| at <= now) && !self.crashed {
+            if self.silent {
+                self.silent_starts += 1;
+            }
             self.screencast()?;
         }
         Ok(())
@@ -2845,6 +2881,8 @@ impl Session {
         }
         self.retry = None;
         self.retry_wait = RETRY;
+        self.silent_starts = 0;
+        self.silent = false;
         if let Some(restart) = self.restarting.take() {
             let mut state = lock(shared);
             state.restarts_answered = state.restarts_answered.max(restart);
@@ -3098,6 +3136,9 @@ impl Session {
             }
             if started {
                 self.retry_wait = RETRY;
+                if id == self.start {
+                    self.frame_due();
+                }
             }
             let result = &message["result"];
             match kind {
@@ -3255,6 +3296,12 @@ impl Session {
             if let Some(ack) = ack {
                 self.page("Page.screencastFrameAck", json!({"sessionId": ack}))?;
             }
+            // The new document's own first frame may have come before this
+            // and gone with the rest. A refused start's retry stays.
+            self.silent_starts = 0;
+            if self.retry.is_none() || self.silent {
+                self.frame_due();
+            }
         }
         if !method.is_empty() {
             deliver(&self.listeners, method, params);
@@ -3299,6 +3346,7 @@ impl Session {
                         if let Some(ack) = now {
                             self.page("Page.screencastFrameAck", json!({"sessionId": ack}))?;
                         }
+                        self.frame_came();
                         notify(shared);
                         return Ok(());
                     }
@@ -3316,6 +3364,7 @@ impl Session {
                     state.frame = Some(pixels);
                     state.meta = meta;
                     drop(state);
+                    self.frame_came();
                     notify(shared);
                 }
             }
@@ -3873,10 +3922,14 @@ mod tests {
             frame = engine.poll().or(frame);
             thread::sleep(Duration::from_millis(20));
         }
+        let shown = frame.as_ref().map(|frame| match frame {
+            WebFrame::Pixels(p) => format!("{}x{} {:?}", p.width(), p.height(), p.rgb().get(..3)),
+            _ => "no pixels".into(),
+        });
         assert!(
             green(&frame),
-            "no green frame over {wire:?}: {:?}",
-            engine.state().error
+            "no green frame over {wire:?}: the last was {shown:?}, {:?}",
+            engine.state()
         );
     }
 
@@ -4161,12 +4214,12 @@ mod tests {
         session.crashed = false;
         session.retry_screencast(later(110)).unwrap();
         assert_eq!(starts(&session), sent + 2);
-        // Taken, nothing more is sent.
+        // Taken, nothing more is sent for now.
         let last = session.start;
         session
             .message(&json!({"id": last, "result": {}}).to_string(), &shared)
             .unwrap();
-        session.retry_screencast(later(10_000)).unwrap();
+        session.retry_screencast(later(500)).unwrap();
         assert_eq!(starts(&session), sent + 2);
         // A page left behind is not retried for.
         session.apply(Request::ScreencastScale(1.0)).unwrap();
@@ -4180,6 +4233,79 @@ mod tests {
         session.apply(Request::Screencast(false)).unwrap();
         let error = json!({"id": last, "error": {"code": -32000, "message": "no"}});
         session.message(&error.to_string(), &shared).unwrap();
+        assert!(session.retry.is_none());
+    }
+
+    #[test]
+    fn a_screencast_that_sends_no_frame_is_started_again() {
+        let (mut session, shared, _wanted) = scripted();
+        let starts = |session: &Session| {
+            let Transport::Script(sent) = &session.transport else {
+                panic!("a scripted session");
+            };
+            let is_start = |text: &&String| text.contains("Page.startScreencast");
+            sent.iter().filter(is_start).count()
+        };
+        let took = |session: &mut Session| {
+            let answer = json!({"id": session.start, "result": {}}).to_string();
+            session.message(&answer, &shared).unwrap();
+        };
+        let page = session.session.clone();
+        let event = |session: &mut Session, method: &str, params: Value| {
+            let text = json!({"method": method, "params": params, "sessionId": page});
+            session.message(&text.to_string(), &shared).unwrap();
+        };
+        let frame = |session: &mut Session, width: u32| {
+            let (w, h) = session.frame_limit();
+            let data = encode(&jpeg(w, h, [0, 255, 0]));
+            let (_, height) = viewport(session.size.0, session.size.1, session.cell);
+            let meta = json!({"deviceWidth": width, "deviceHeight": height});
+            let params = json!({"data": data, "metadata": meta, "sessionId": 1});
+            event(session, "Page.screencastFrame", params);
+        };
+        let later = |ms: u64| Instant::now() + Duration::from_millis(ms);
+        let (width, _) = viewport(session.size.0, session.size.1, session.cell);
+        lock(&shared).expected_viewport =
+            Some(viewport(session.size.0, session.size.1, session.cell));
+
+        // Taken, and silent: another start after a second, not before.
+        session.screencast().unwrap();
+        took(&mut session);
+        let sent = starts(&session);
+        session.retry_screencast(later(900)).unwrap();
+        assert_eq!(starts(&session), sent);
+        // A frame that is dropped, of another viewport, is no frame.
+        frame(&mut session, width + 1);
+        session.retry_screencast(later(1_100)).unwrap();
+        assert_eq!(starts(&session), sent + 1);
+        // Then after two seconds, and so on, but not for ever.
+        took(&mut session);
+        session.retry_screencast(later(1_900)).unwrap();
+        assert_eq!(starts(&session), sent + 1);
+        for _ in 0..9 {
+            session.retry_screencast(later(60_000)).unwrap();
+            took(&mut session);
+        }
+        assert_eq!(starts(&session), sent + SILENT_STARTS as usize);
+
+        // A navigation throws away what came before it: a frame is due.
+        let navigated = json!({"frame": {"id": "main", "url": "https://a.example/"}});
+        event(&mut session, "Page.frameNavigated", navigated);
+        let sent = starts(&session);
+        session.retry_screencast(later(1_100)).unwrap();
+        assert_eq!(starts(&session), sent + 1);
+        // It comes: a page that does not change is left alone.
+        took(&mut session);
+        frame(&mut session, width);
+        assert!(lock(&shared).frame.is_some());
+        session.retry_screencast(later(60_000)).unwrap();
+        assert_eq!(starts(&session), sent + 1);
+        // Nothing is due from a page left, or with the screencast off.
+        session.screencast().unwrap();
+        took(&mut session);
+        session.apply(Request::Screencast(false)).unwrap();
+        assert!(session.retry.is_none());
+        took(&mut session);
         assert!(session.retry.is_none());
     }
 
@@ -4324,6 +4450,8 @@ mod tests {
             start: 0,
             retry: None,
             retry_wait: RETRY,
+            silent_starts: 0,
+            silent: false,
             parked: Vec::new(),
             front: 0,
             wanted: Arc::clone(&engine.wanted),
