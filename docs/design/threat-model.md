@@ -21,8 +21,7 @@ other programs:
 4. [Noctiluca and Chrome](#4-noctiluca-and-chrome).
 5. [rs-rich-embed's PTY host](#5-rs-rich-embeds-pty-host).
 6. [TLS, certificates and redirects](#6-tls-certificates-and-redirects).
-7. [ACP agents for Cornacai](#7-acp-agents-for-cornacai) (designed, not
-   built yet).
+7. [ACP agents for Cornacai](#7-acp-agents-for-cornacai).
 8. [The log console](#8-the-log-console-rich-console): `rich console`
    and an intuiTUIve app's events on a local socket.
 
@@ -577,15 +576,16 @@ store and the bundled roots.
 
 ## 7. ACP agents for Cornacai
 
-**Planned.** Cornacai is a front end for coding agents over the Agent
-Client Protocol (JSON-RPC on stdio), built as two new crates, rs-rich-acp
-and Cornacai ([0.0.24 plan, workstream 1](../plans/0.0.24.md#1-cornacai-all-four-phases-794-acp-new-cornacai-new)).
-Its design note, `docs/design/cornacai.md`, is being written in that
-workstream; this section states the intended model and is reconciled with
-the design note when it lands.
+Code: [`rich-acp`](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/crates/rich-acp/src)
+(the connection, the workspace check) and
+[`cornacai`](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/crates/cornacai/src)
+(the app, its prompts). Cornacai is a front end for coding agents over the
+Agent Client Protocol (JSON-RPC on stdio). Its rules are in its
+[design note](cornacai.md); this section was checked against the code and
+its tests in the 0.1.2 review.
 
-**Assets:** the user's workspace and everything outside it; terminals the
-client starts for the agent; the user's attention and consent (permission
+**Assets:** the user's workspace and everything outside it; the commands
+the client runs for the agent; the user's attention and consent (permission
 prompts); the user's terminal.
 
 **Trust boundaries:**
@@ -600,23 +600,39 @@ prompts); the user's terminal.
 **Entry points:** `initialize`'s answer, `session/update` notifications
 (text, tool calls, plans, diffs), `session/request_permission`,
 `fs/read_text_file`, `fs/write_text_file`, `terminal/*`; the agent's launch
-command (and, in phase 4, the marketplace's `agent` kind).
+command, from the command line, the user's configuration or the
+marketplace's `agent` kind.
 
-| | Threat | Intended mitigation | State |
+| | Threat | Mitigation | State |
 |---|---|---|---|
-| E | The agent reads or writes files it was not given | File-system and terminal capabilities are opt-in, offered in `initialize` from the user's settings; a request for one not offered is refused before the app sees it; paths are confined to the session's workspace, with symbolic links resolved at the time of use | planned |
-| E | The agent writes to files that control execution (`.git/hooks`, editor, agent and MCP settings) | Such writes ask the user even when writes are on | planned |
-| S | A permission prompt misleads the user | Every request is shown, with commands and paths in full; the agent's own words (title, option names) are marked as such; no auto-approve by default | planned |
-| T | Agent text drives the terminal or hides content (escape sequences, bidirectional and zero-width characters) | Agent text, diffs, commands and terminal output are sanitized; Markdown is rendered without raw HTML; links open only on user action | planned |
-| I | Images or links in agent output fetch from an agent-chosen URL | Images only from inline data; nothing fetched without the user | planned |
-| S | An agent claims to be another | Identified by its launch command, never by what it reports about itself | planned |
-| D | A stuck prompt or terminal wait stalls the session | Agent-to-client requests on their own threads; cancelling answers every pending permission request as cancelled | planned |
-| E | A marketplace `agent` listing installs a malicious agent | The `agent` kind (phase 4) is designed with the marketplace's signing and tiers; an agent runs as the user, so it is trust-only like a native plugin | planned |
+| E | The agent uses a file or terminal method it was not offered | rs-rich-acp offers nothing by default and answers "method not found" before the app sees the request. Cornacai offers reads, writes and commands unless `--no-read`, `--no-write`, `--no-terminal` or `[capabilities]` turns one off | verified (tests) |
+| E | The agent acts through its own process instead of asking the client | None: the agent runs as the user. The guide says so | accepted |
+| E | The agent names a path outside the workspace | `Workspace::check`: absolute paths only, links and `..` resolved, compared by component, dangling links refused; also for a command's directory | verified (Linux tests), unverified (macOS, Windows) |
+| T | A path is changed between the check and the use | The resolved path is checked again after the answer and must still be itself, and a file's content must be what was reviewed (0.1.2). A swap in the moment after that check is followed, and hard links are not detected | verified (tests); the rest accepted |
+| E | The agent writes files that control execution (hooks, editor, agent and MCP settings) | Every write through Cornacai is reviewed, and listed names carry a warning, in permission prompts too (0.1.2). The list is one of names, so not complete | verified (tests) |
+| S | A prompt does not show what will run | Commands, environment and the call's other input are shown, hidden characters revealed. A long prompt scrolls, its warnings and options stay on screen, and nothing can be allowed before its end was shown (0.1.2) | verified (tests) |
+| S | A yes answers something else | The refusal has the focus, and a prompt takes no keys for half a second after it opens or is uncovered (0.1.2) | verified (tests) |
+| I | The agent reads secrets in the workspace | Reads are shown in the conversation; names that usually hold secrets ask first (a list of names, so not complete) | verified (tests) |
+| E | A command the agent runs does harm | Each `terminal/create` asks. An allowed command runs as the user with Cornacai's environment and is not confined; it has no access to the user's terminal, and only the direct child is killed | accepted |
+| T | Agent text or command output drives the terminal or hides content | Control characters neutralised; hidden characters revealed in prompts, paths and diffs; output read as plain text | verified (tests) |
+| I | Links or images in agent text fetch from an agent-chosen URL | Nothing is fetched; images are placeholders; only `http`, `https` and `mailto` stay links, with the target shown | verified (tests) |
+| I | On Windows, a network path the agent names makes Cornacai contact its host | A share or device no root is on is refused before it is resolved (0.1.2) | verified (tests of the decision), unverified (a Windows run) |
+| S | An agent claims to be another | Known by its launch command; the name it reports is only displayed | verified |
+| E | A cloned repository chooses the agent, or steers it | Cornacai's configuration comes only from the user's directory and command line. The agent starts in the workspace and may load the repository's own settings; the guide says to look at them first | documented |
+| D | A prompt or wait stalls the session | Requests run on their own threads (64 at most); a cancel answers the open permission requests | verified (tests) |
+| D | An agent that stops reading stalls the client | Cancelling does not wait on the app's thread; shutdown and drop do not wait for a blocked write (0.1.2) | verified (tests) |
+| D | The agent exhausts memory | Limits on messages (16 MiB in Cornacai, 64 MiB by default in rs-rich-acp), waiting updates (4 MiB), reads, command output and answers. Parsing can multiply a message's size about fifty times, and a conversation has no total limit | gap (low) |
+| I | Another local user reads the session files | `sessions.jsonl` is 0600 in a 0700 directory on Unix; conversations are kept only on request; Windows relies on the profile directory | verified (Unix tests) |
+| R | No record of what was approved | The conversation shows it; nothing is written to disk unless conversations are kept | gap (low) |
+| E | A marketplace `agent` listing starts a malicious agent | Signed listing; a bare program name; nothing downloaded or installed; who published it, its tier and its command are shown. The agent runs as the user, so it is trust-only like a native plugin | verified |
 
-**Gaps** to settle in the design: whether a terminal the agent starts is
-confined at all (it runs as the user); an audit log of every approved
-action; and the session store's location and permissions once sessions are
-saved.
+**Gaps:**
+
+- **Total memory** of a long conversation. **gap** (low).
+- **An audit log** of what was approved, kept after the session. **gap**
+  (low), as for Noctiluca's control socket.
+- **Windows:** device names, alternate streams and short names in a path
+  have not been tried on a Windows machine. **unverified**.
 
 ## 8. The log console (`rich console`)
 
@@ -769,16 +785,30 @@ says, not in a public issue.
 
 ### ACP agents
 
-- [ ] Capabilities off by default, and refused before the app when not
-      offered.
-- [ ] Workspace confinement: absolute paths, symbolic links, `..`, races
-      between the check and the use.
-- [ ] Writes to hooks and settings ask.
-- [ ] Permission prompts show the full command and path, and mark the
-      agent's words.
-- [ ] Agent text sanitized; no fetches without the user.
-- [ ] Cancellation answers pending requests.
-- [ ] The marketplace's `agent` kind.
+- [x] Capabilities: rs-rich-acp offers none by default and refuses one not
+      offered before the app sees it
+      (`capabilities_not_offered_are_refused`).
+- [x] Workspace confinement: absolute paths, symbolic links, `..`
+      (`inside_outside_and_new_files`, `symlinks_out_are_refused`,
+      `dangling_symlinks_are_refused`), and a path replaced during a review
+      (0.1.2, `a_write_goes_where_it_was_reviewed_or_nowhere`).
+- [x] Writes to hooks and settings ask, with a warning
+      (`execution_controlling_files`, and 0.1.2's
+      `a_change_to_what_runs_is_warned_of_among_many_files`).
+- [x] Permission prompts show the full command and path, and mark the
+      agent's words (0.1.2,
+      `a_long_command_is_read_to_its_end_before_it_can_be_run`,
+      `a_calls_input_is_shown_whatever_its_shape`).
+- [x] Agent text sanitized; no fetches without the user
+      (`links_in_an_answer_show_their_targets`).
+- [x] Cancellation answers pending requests
+      (`cancelling_answers_the_open_permission_request`), also when the
+      agent does not read (0.1.2,
+      `a_cancel_an_agent_does_not_read_does_not_hold_the_app`).
+- [x] The marketplace's `agent` kind
+      (`an_agent_is_found_by_kind_and_recorded_never_installed`).
+- [ ] A Windows run of the workspace check: device names, streams, short
+      names, network shares.
 
 ### The log console
 
