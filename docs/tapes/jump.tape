@@ -1,12 +1,13 @@
-# rich jump: one fuzzy box over the repository's docs and the interact
-# sources (files, headings, symbols) and a commands file; narrow with Tab
-# and with a prefix, and print the place picked.
+# rich jump: one fuzzy box over a small project's docs and sources (files,
+# headings, symbols) and a commands file; narrow with Tab and with a prefix,
+# and print the place picked. The project is a fixture, not this repository's
+# guide: its counts and line numbers would change with every edit there.
 Set Title "rich jump · jump to anything"
 Set Size 110x26
 Set TypingDelay 45ms
 Hide
 Exec "cp $REPO/docs/tapes/fixtures/jump/commands ."
-Exec "mkdir docs && cp -r $REPO/docs/guide docs/ && cp -r $REPO/crates/rich-interact/src ."
+Exec "cp -r $REPO/docs/tapes/fixtures/jump/docs $REPO/docs/tapes/fixtures/jump/src ."
 Type "clear"
 Enter
 Wait /❯\s*$/
