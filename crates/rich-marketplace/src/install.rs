@@ -379,10 +379,20 @@ impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
     }
 }
 
+/// The files the install directory holds beside its packages, the last one
+/// `rich plugin`'s own: a package of that name would take its place.
+/// `scripts/validate_marketplace.py` refuses the same ids in a listing.
+const RESERVED_IDS: [&str; 3] = [
+    crate::lockfile::LOCKFILE_NAME,
+    crate::agents::AGENTS_FILE_NAME,
+    "marketplace.state.json",
+];
+
 /// Where `id`'s `version` is installed, relative to the install directory:
 /// `<id>/<id>-<version>.<extension>`. The id is checked against the name
 /// rule here too, whatever checked it before, so the path is always two
-/// plain components under the directory.
+/// plain components under the directory, and never one of the files kept
+/// beside the packages.
 fn install_path(id: &str, version: &str, url: &str) -> Result<String, InstallError> {
     let unsafe_id = || {
         InstallError::Listing(ListingError::Invalid {
@@ -390,7 +400,8 @@ fn install_path(id: &str, version: &str, url: &str) -> Result<String, InstallErr
             message: "not a valid package id".into(),
         })
     };
-    if !is_valid_name(id) || id.starts_with('.') {
+    if !is_valid_name(id) || id.starts_with('.') || RESERVED_IDS.contains(&id.trim_end_matches('.'))
+    {
         return Err(unsafe_id());
     }
     let version_ok = !version.is_empty()
@@ -443,6 +454,17 @@ mod tests {
         ] {
             assert!(install_path(id, "0.2.0", url).is_err(), "{id:?}");
         }
+        // The names of the files kept beside the packages; Windows drops
+        // a name's trailing dots.
+        for id in [
+            "marketplace.lock.json",
+            "marketplace.state.json",
+            "agents.json",
+            "agents.json.",
+        ] {
+            assert!(install_path(id, "0.2.0", url).is_err(), "{id:?}");
+        }
+        assert!(install_path("agents.json5", "0.2.0", url).is_ok());
         for version in ["", "1/../../x", "1\\x"] {
             assert!(install_path("shout", version, url).is_err(), "{version:?}");
         }

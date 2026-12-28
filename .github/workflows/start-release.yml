@@ -39,6 +39,16 @@ concurrency:
   group: start-release
   cancel-in-progress: false
 
+# rab's release.py reads rab.yml with PyYAML. Pinned to one version and to its
+# CPython 3.12 wheels for Linux (x86_64 and aarch64), PyPI's SHA-256 of each:
+# it runs beside the credentials this workflow tags with. The same pin
+# as release.yml's.
+env:
+  PYYAML: >-
+    pyyaml==6.0.5
+    --hash=sha256:16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426
+    --hash=sha256:aabd838ca752102019b47c6306198daae637831f1baa181ffbeb6d4f14ac612d
+
 jobs:
   plan:
     # main's own workflow and scripts, whatever branch the button was used on.
@@ -59,7 +69,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python3 -m pip install --quiet pyyaml
+      - run: |
+          python3 -m pip install --quiet --require-hashes --only-binary=:all: --no-deps -r /dev/stdin <<< "$PYYAML"
       - name: Plan the release
         id: plan
         shell: bash   # with pipefail
@@ -113,7 +124,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python3 -m pip install --quiet pyyaml
+      - run: |
+          python3 -m pip install --quiet --require-hashes --only-binary=:all: --no-deps -r /dev/stdin <<< "$PYYAML"
       - name: Check the plan is still the approved one
         shell: bash   # with pipefail
         env:

@@ -14,7 +14,7 @@ rs-rich-marketplace.
   "schema_version": 1,
   "disabled": ["shout"],
   "accepted": {
-    "057D5BF5EBC4B734": { "serial": 42, "sha256": "…" }
+    "057D5BF5EBC4B734": { "serial": 42, "sha256": "…", "key": "057D5BF5EBC4B734" }
   },
   "marketplaces": {},
   "key_chains": {
@@ -32,9 +32,9 @@ rs-rich-marketplace.
 |---|---|
 | `schema_version` | `1` |
 | `disabled` | the ids of installed packages that do not load (`rich plugin disable`) |
-| `accepted` | the last index accepted under each trust root, by the root's main key id, whatever location served it: the rollback memory, so an older index is refused |
+| `accepted` | the last index accepted under each trust root, by the root's main key id, whatever location served it: the rollback memory, so an older index is refused. `key` (since 0.1.2) is the id of the main key that signed it: once that key is revoked, its serials are not held against the next key's. An entry without it was signed by the newest main key of the chain beside it |
 | `marketplaces` | the same, by location, as releases before 0.1.0 kept it; read once and moved to its root |
-| `key_chains` | the key generations accepted after each trust root, verified again from the root whenever they are read |
+| `key_chains` | the key generations accepted after each trust root, verified again from the root whenever they are read; each is written as soon as it verifies (since 0.1.2), even when the index after it is refused |
 | `yanked` | the yank reason last seen for an installed version |
 
 ## Compatibility

@@ -8,11 +8,11 @@ them could not push there. Copy them across as they are laid out:
 | Here | In rs-rich-marketplace |
 |---|---|
 | `.github/workflows/sign-index.yml` | `.github/workflows/sign-index.yml` |
-| `.github/workflows/check-listings.yml` | `.github/workflows/check-listings.yml` |
-| `.github/requirements-signer.txt` (the signer's Python packages, pinned by hash) | `.github/requirements-signer.txt` |
+| `.github/workflows/check-listings.yml`, `check-scripts.yml` | the same |
+| `.github/requirements-signer.txt` (the workflows' Python packages, pinned by hash) | `.github/requirements-signer.txt` |
 | `.github/workflows/publish-artifacts.yml`, `stats.yml`, `discussions.yml` | the same |
 | `scripts/build_index.py` | `scripts/build_index.py` |
-| `scripts/check_artifacts.py`, `scripts/marketplace_common.py` | the same |
+| `scripts/check_artifacts.py`, `scripts/pull_request_files.py`, `scripts/marketplace_common.py` | the same |
 | `scripts/add_crate_version.py`, `scripts/test_scripts.py` | the same |
 | `scripts/github_api.py`, `publish_releases.py`, `stats.py`, `discussions.py` | the same |
 | `scripts/fixtures/` (the script tests' recorded responses and listings; `site/`, the web site's fixture marketplace) | the same |
@@ -41,8 +41,11 @@ a short-lived token of the signer's GitHub App. It also runs every Monday, so th
 it expires, and can be run by hand.
 
 `check-listings.yml` checks every pull request, with no secrets and a
-read-only token (`pull_request`, so a fork's pull request is safe): every
-listing validates; each new or changed version's artifact is downloaded
+read-only token. It runs `main`'s workflow and `main`'s scripts
+(`pull_request_target`), in a checkout of `main` into which
+`scripts/pull_request_files.py` puts the pull request's `packages/` and
+`artifacts/` and nothing else, so a pull request cannot change its own
+check: every listing validates; each new or changed version's artifact is downloaded
 and its size and SHA-256 checked (a crate's against crates.io's index
 checksum; this repository's own `artifacts/` read from the pull request);
 a listed version never changes; setting or raising a tier needs a
@@ -51,6 +54,17 @@ theme is installed with `rich`, built from rs-rich-cli at
 `RS_RICH_CLI_REF`, from a copy of the marketplace signed with a throwaway
 key made in the run. It never runs on a push, so the signer's commit does
 not start it.
+
+`check-scripts.yml` runs the pull request's own copy of the scripts' tests
+(`pull_request`, read-only, no secrets), for a change to the scripts
+themselves. Such a change is reviewed by a maintainer and merged before a
+listing that needs it: `check-listings.yml` keeps using `main`'s scripts
+until then. To try changed checks over every listing first, start
+"Check listings" by hand on the maintainer's branch. The pull request that
+first brings this version of `check-listings.yml` is not checked by it
+(`main` does not have it yet), so if "listings, artifacts and installs" is a
+required check, a maintainer merges that one past it, after starting the
+workflow by hand on its branch.
 
 Three more workflows need no environment and no secret, only the job's
 token:
@@ -74,7 +88,9 @@ reserved id, an id that looks like an official one, and "official" or
 "rs-rich" in its name (or "official" in its description), until a
 maintainer adds the `name-approved` label. Adding, changing or removing a listing's `recommended`
 (★ Recommended) needs a maintainer's `recommended-approved` label, a
-separate one from `tier-approved`.
+separate one from `tier-approved`. No label allows an id `rich` keeps a file
+of its own under (`marketplace.lock.json`, `marketplace.state.json`,
+`agents.json`).
 
 **What a crate needs of the plugin API.** A crate's listing is written in
 listing schema 2, whose `requires.plugin_api` is a Cargo version
@@ -221,6 +237,7 @@ after it, with no secret:
    actions by full commit SHA (the tag in a comment), and `jsonschema` and
    its dependencies by version and SHA-256 in
    `.github/requirements-signer.txt`, installed with `--require-hashes`.
+   `check-listings.yml` and `stats.yml` are pinned like it.
    Update a pin with a reviewed change to those files.
 
 6. **Create the `tier-approved` label** (Issues, Labels). The pull request

@@ -82,7 +82,8 @@ rich plugin install echo-agent    # records its command; installs nothing
 
 Installing an agent listing downloads nothing and runs nothing: `rich`
 records the listing's verified command in `agents.json` in its plugin
-directory, and prints the install hint for you to follow. `cornacai
+directory, and prints the install hint for you to follow. It shows the listing's
+tier, publisher, permissions and launch command first. `cornacai
 --agents` and the first-run choice then offer it after the built-in ones,
 once its program is on `PATH`, saying where it came from: the listing's
 id, its tier, and the environment variables the listing says it reads

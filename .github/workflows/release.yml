@@ -48,6 +48,16 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# rab's release.py reads rab.yml with PyYAML. Pinned to one version and to its
+# CPython 3.12 wheels for Linux (x86_64 and aarch64), PyPI's SHA-256 of each:
+# it runs beside the credentials this workflow publishes with. Kept here, not
+# in a requirements file, as an older release's checkout would not have one.
+env:
+  PYYAML: >-
+    pyyaml==6.0.5
+    --hash=sha256:16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426
+    --hash=sha256:aabd838ca752102019b47c6306198daae637831f1baa181ffbeb6d4f14ac612d
+
 jobs:
   gate:
     runs-on: ubuntu-24.04
@@ -199,7 +209,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python3 -m pip install --quiet pyyaml
+      - run: |
+          python3 -m pip install --quiet --require-hashes --only-binary=:all: --no-deps -r /dev/stdin <<< "$PYYAML"
       # Refuses a version already out, and says which crates are new.
       - id: preflight
         if: needs.gate.outputs.verify-only != 'true'
@@ -240,7 +251,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python3 -m pip install --quiet pyyaml
+      - run: |
+          python3 -m pip install --quiet --require-hashes --only-binary=:all: --no-deps -r /dev/stdin <<< "$PYYAML"
       - if: needs.gate.outputs.verify-only != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -296,6 +308,7 @@ jobs:
             --retry 10 --retry-connrefused --retry-all-errors --retry-delay 2 --retry-max-time 120 \
             https://github.com/WebAssembly/binaryen/releases/download/version_124/binaryen-version_124-x86_64-linux.tar.gz \
             --output "$archive"
+          echo "0290c3779fedf592b8da0ded3032ff55c41a2b7bfa2d6bf7b7bac6f0e6e28963  $archive" | sha256sum --check --strict
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/binaryen-version_124/bin" >> "$GITHUB_PATH"
 
@@ -361,7 +374,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python3 -m pip install --quiet pyyaml
+      - run: |
+          python3 -m pip install --quiet --require-hashes --only-binary=:all: --no-deps -r /dev/stdin <<< "$PYYAML"
       # The files each package was built into, for their SHA-256.
       - if: needs.build.result != 'skipped'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

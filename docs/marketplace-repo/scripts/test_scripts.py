@@ -5,13 +5,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -23,6 +26,7 @@ import discussions  # noqa: E402
 import github_api  # noqa: E402
 import marketplace_common as common  # noqa: E402
 import publish_releases  # noqa: E402
+import pull_request_files  # noqa: E402
 import stats  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -171,6 +175,101 @@ class AddCrateVersion(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
 
+class PullRequestFiles(unittest.TestCase):
+    """The checkout stays the base's, but for the pull request's listings
+    and artifacts."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        self.git("init", "-q", "-b", "main")
+        self.put("scripts/check.py", "base")
+        self.put("packages/a.json", "{}")
+        self.put("packages/b.json", "{}")
+        self.put("artifacts/a/a-1.0.0.ini", "a")
+        self.base = self.commit("base")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-C", str(self.root), "-c", "user.name=t", "-c",
+             "user.email=t@example.invalid", *args],
+            check=True, capture_output=True, text=True).stdout.strip()
+
+    def put(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def take(self, head):
+        """Back on the base, take `head`'s files: what else it changes."""
+        self.git("checkout", "-q", "--detach", self.base)
+        return pull_request_files.take(self.root, self.base, head)
+
+    def test_only_listings_and_artifacts_are_taken(self):
+        self.put("scripts/check.py", "changed")
+        self.put("json.py", "changed")
+        self.put("packages/a.json", '{"id": "a"}')
+        self.put("packages/c.json", "{}")
+        (self.root / "packages/b.json").unlink()
+        self.put("artifacts/c/c-1.0.0+x.ini", "c")
+        others = self.take(self.commit("change"))
+        self.assertEqual(others, ["json.py", "scripts/check.py"])
+        self.assertEqual((self.root / "scripts/check.py").read_text(), "base")
+        self.assertFalse((self.root / "json.py").exists())
+        self.assertEqual((self.root / "packages/a.json").read_text(), '{"id": "a"}')
+        self.assertEqual(sorted(p.name for p in (self.root / "packages").iterdir()),
+                         ["a.json", "c.json"])
+        self.assertEqual((self.root / "artifacts/c/c-1.0.0+x.ini").read_text(), "c")
+
+    def test_a_branch_behind_the_base_is_merged_into_it(self):
+        self.git("checkout", "-q", "-b", "branch")
+        self.put("packages/c.json", "{}")
+        head = self.commit("c")
+        self.git("checkout", "-q", "main")
+        self.put("packages/d.json", "{}")
+        self.base = self.commit("d")
+        self.assertEqual(self.take(head), [])
+        self.assertEqual(sorted(p.stem for p in (self.root / "packages").iterdir()),
+                         ["a", "b", "c", "d"])
+
+    def test_a_conflict_is_refused(self):
+        self.git("checkout", "-q", "-b", "branch")
+        self.put("packages/a.json", "1")
+        head = self.commit("1")
+        self.git("checkout", "-q", "main")
+        self.put("packages/a.json", "2")
+        self.base = self.commit("2")
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            self.take(head)
+
+    def test_only_plain_files_with_plain_names_are_taken(self):
+        for name, message in [
+            ("packages/.gitattributes", "name"),
+            ("artifacts/a/.gitattributes", "name"),
+            ("packages/x.py", "name"),
+            ("packages/sub/x.json", "name"),
+            ("packages/a\nb.json", "name"),
+        ]:
+            with self.subTest(name):
+                self.git("checkout", "-q", "--detach", self.base)
+                self.put(name, "")
+                with self.assertRaisesRegex(ValueError, message):
+                    self.take(self.commit("odd"))
+        self.git("checkout", "-q", "--detach", self.base)
+        (self.root / "packages/link.json").symlink_to("../scripts/check.py")
+        with self.assertRaisesRegex(ValueError, "not a plain file"):
+            self.take(self.commit("link"))
+        self.assertEqual((self.root / "packages/a.json").read_text(), "{}")
+
+
 class CheckArtifacts(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -253,6 +352,40 @@ class CheckArtifacts(unittest.TestCase):
         self.commit()
         (self.root / "artifacts/pack/pack-1.0.0.richmicro").write_bytes(b"changed")
         self.assertIn("bytes, listed as", self.run_checker().errors[0])
+
+    def test_a_mirrored_artifact_stays_in_its_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mirror = Path(tmp) / "mirror"
+            self.assertEqual(check_artifacts.mirror_path(mirror, "https://host.test/a/b.ini?x=y"),
+                             mirror / "host.test/a/b.ini")
+            for url in ("https://host.test/../b.ini", "https://host.test/a/../../../b.ini",
+                        "https://../b.ini", "https://host.test/a/./b.ini",
+                        "https://host.test//b.ini", "https://host.test/",
+                        "https://host.test/../b.py?x=.ini"):
+                with self.subTest(url), self.assertRaises(ValueError):
+                    check_artifacts.mirror_path(mirror, url)
+
+    def test_a_mirror_refusal_is_an_error_and_writes_nothing(self):
+        listing = self.pack_listing()
+        listing["versions"][0]["artifact"]["url"] = "https://host.test/../../b.richmicro"
+        self.write("pack", listing)
+        mirror = self.root / "out/mirror"
+        with mock.patch.object(check_artifacts.Checker, "read_artifact",
+                               return_value=self.pack), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            code = check_artifacts.main(["--root", str(self.root), "--all",
+                                         "--mirror", str(mirror)])
+        self.assertEqual(code, 1, out.getvalue())
+        self.assertIn("cannot be mirrored", out.getvalue())
+        self.assertEqual(list(self.root.rglob("b.richmicro")), [])
+
+    def test_an_id_the_client_keeps_a_file_under_is_refused(self):
+        # No label allows it, unlike a reserved name.
+        listing = dict(self.pack_listing(), id="agents.json")
+        self.write("agents.json", listing)
+        checker = check_artifacts.Checker(self.root, allow_names=True)
+        checker.check_listing(self.root / "packages/agents.json.json", None, True, True)
+        self.assertIn("a file of its own", checker.errors[0])
 
     def test_a_wrong_hash_is_refused(self):
         self.write("pack", self.pack_listing(sha="a" * 64))

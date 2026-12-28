@@ -46,6 +46,9 @@ INDEX_SCHEMA = SCHEMA_DIR / "index.schema.json"
 
 # The organisation whose packages may be listed as `official`.
 OFFICIAL_PREFIX = "https://github.com/buchochelliq-labs/"
+# The files the client keeps in its install directory, where each package has
+# a directory named by its id (rs-rich-marketplace's `RESERVED_IDS`).
+CLIENT_FILES = {"marketplace.lock.json", "marketplace.state.json", "agents.json"}
 # The largest listing or index file read, in bytes.
 MAX_FILE_BYTES = 1 << 20
 
@@ -294,6 +297,8 @@ def semantic_errors(listing):
             datetime.date.fromisoformat(since)
         except ValueError:
             out.append(f"recommended.since: not a real day: {since!r}")
+    if listing["id"].rstrip(".") in CLIENT_FILES:
+        out.append(f"id: {listing['id']!r} is a file rich keeps beside its packages")
     if listing["tier"] == "official" and not listing["repository"].startswith(OFFICIAL_PREFIX):
         out.append(f"tier: 'official' is only for packages under {OFFICIAL_PREFIX}")
     return out

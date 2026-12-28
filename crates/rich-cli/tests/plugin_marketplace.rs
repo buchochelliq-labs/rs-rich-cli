@@ -654,9 +654,20 @@ fn an_agent_is_found_by_kind_and_recorded_never_installed() {
     let stdout = text(&out.stdout);
     assert!(stdout.contains("echo-agent"), "{stdout}");
     assert!(!stdout.contains("solarized"), "{stdout}");
-    // Recorded with no confirmation: nothing is downloaded or run.
+    // Recorded with no confirmation, as nothing is downloaded or run, but
+    // said first: whose it is, its tier and the command Cornacai would run.
     let out = w.plugin(&["install", "echo-agent"]);
     assert_code(&out, 0);
+    let stderr = text(&out.stderr);
+    for said in [
+        "community: ",
+        "https://github.com/example/echo-agent",
+        "Agent Client Protocol 1",
+        "native-code",
+        "echo-agent --acp",
+    ] {
+        assert!(stderr.contains(said), "{said}: {stderr}");
+    }
     let stdout = text(&out.stdout);
     assert!(
         stdout.contains("Recorded agent echo-agent 1.4.0"),
@@ -1941,6 +1952,150 @@ fn a_location_withholding_newer_keys_cannot_bring_back_a_revoked_key() {
         stderr.contains("was revoked by keys generation 2") && stderr.contains("withholding"),
         "{stderr}"
     );
+}
+
+/// `state.json` in `w`'s install directory.
+fn state_json(w: &World) -> Value {
+    serde_json::from_slice(&std::fs::read(w.plugins.join("marketplace.state.json")).unwrap())
+        .unwrap()
+}
+
+/// A copy of `w`'s market without generation 2, its index at `serial`
+/// signed by generation 1's main key.
+fn without_generation_2(w: &World, name: &str, serial: u64) -> PathBuf {
+    let dir = w.root.join(name);
+    copy_dir(&w.market.dir, &dir);
+    for file in ["keys-2.json", "keys-2.json.backup.minisig"] {
+        let _ = std::fs::remove_file(dir.join("keys").join(file));
+    }
+    let index = dir.join("index.json");
+    let mut value: Value = serde_json::from_slice(&std::fs::read(&index).unwrap()).unwrap();
+    value["serial"] = json!(serial);
+    std::fs::write(&index, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
+    sign_index(&dir, "gen1-main", serial);
+    dir
+}
+
+/// A verified generation is remembered whatever the location serves after
+/// it: an index not yet signed again, none at all, or a later generation
+/// that does not verify.
+#[test]
+fn a_revocation_is_kept_when_the_index_is_refused() {
+    for (after, code) in [("old index", 4), ("no index", 3), ("bad keys-3", 4)] {
+        let w = world();
+        rotate_to_generation_2(&w.market);
+        match after {
+            "old index" => sign_index(&w.market.dir, "gen1-main", w.market.serial),
+            "no index" => std::fs::remove_file(w.market.dir.join("index.json")).unwrap(),
+            _ => std::fs::write(w.market.dir.join("keys/keys-3.json"), b"{}").unwrap(),
+        }
+        let out = w.plugin(&["search"]);
+        assert_code(&out, code);
+        // Said now: the next run starts from generation 2 and has no news.
+        assert!(
+            text(&out.stderr).contains("was revoked and replaced"),
+            "{after}: {}",
+            text(&out.stderr)
+        );
+
+        let healthy = world();
+        let stale = without_generation_2(&healthy, "stale", 9);
+        let out = plugin_at(&w, &stale, &["search"]);
+        assert_code(&out, 4);
+        assert!(
+            text(&out.stderr).contains("was revoked by keys generation 2"),
+            "{after}: {}",
+            text(&out.stderr)
+        );
+    }
+}
+
+/// The remembered serial counts only while the key that signed it is
+/// trusted: once that key is revoked, the new key's indexes start over.
+#[test]
+fn a_serial_signed_by_a_revoked_key_is_not_remembered() {
+    // As this release writes the state, and as 0.1.1 did (no key id).
+    for keyed in [true, false] {
+        let mut w = world();
+        w.market.publish(u64::MAX);
+        assert_code(&w.plugin(&["search"]), 0);
+        let root = pair("gen1-main").id.clone();
+        let mut state = state_json(&w);
+        assert_eq!(state["accepted"][&root]["key"], root, "{state}");
+        if !keyed {
+            state["accepted"][&root]
+                .as_object_mut()
+                .unwrap()
+                .remove("key");
+            std::fs::write(
+                w.plugins.join("marketplace.state.json"),
+                serde_json::to_vec_pretty(&state).unwrap(),
+            )
+            .unwrap();
+        }
+        // Without a revocation the memory holds.
+        w.market.publish(5);
+        assert_code(&w.plugin(&["search"]), 4);
+
+        // The revocation first arrives with an index still to be signed.
+        rotate_to_generation_2(&w.market);
+        sign_index(&w.market.dir, "gen1-main", 5);
+        assert_code(&w.plugin(&["search"]), 4);
+        sign_index(&w.market.dir, "gen2-main", 5);
+        assert_code(&w.plugin(&["search"]), 0);
+        let state = state_json(&w);
+        assert_eq!(state["accepted"][&root]["serial"], 5, "{state}");
+        assert_eq!(
+            state["accepted"][&root]["key"],
+            pair("gen2-main").id,
+            "{state}"
+        );
+
+        // The new key's serials are remembered as before.
+        w.market.publish(4);
+        sign_index(&w.market.dir, "gen2-main", 4);
+        let out = w.plugin(&["search"]);
+        assert_code(&out, 4);
+        assert!(
+            text(&out.stderr).contains("rollback"),
+            "{}",
+            text(&out.stderr)
+        );
+        // And the revoked key's index is refused.
+        let old = without_generation_2(&w, "old", u64::MAX);
+        assert_code(&plugin_at(&w, &old, &["search"]), 4);
+    }
+}
+
+/// A location's memory from before 0.1.0, signed by a key revoked since,
+/// does not take the place of the current key's, however high its serial.
+#[test]
+fn a_revoked_keys_old_memory_does_not_displace_the_current_keys() {
+    let mut w = world();
+    rotate_to_generation_2(&w.market);
+    w.market.publish(10);
+    sign_index(&w.market.dir, "gen2-main", 10);
+    assert_code(&w.plugin(&["search"]), 0);
+    let root = pair("gen1-main").id.clone();
+    let mut state = state_json(&w);
+    assert_eq!(state["accepted"][&root]["serial"], 10, "{state}");
+    let location = format!(
+        "file://{}",
+        std::fs::canonicalize(&w.market.dir).unwrap().display()
+    );
+    state["marketplaces"][&location] = json!({"serial": 100, "sha256": "1".repeat(64)});
+    std::fs::write(
+        w.plugins.join("marketplace.state.json"),
+        serde_json::to_vec_pretty(&state).unwrap(),
+    )
+    .unwrap();
+    w.market.publish(1);
+    sign_index(&w.market.dir, "gen2-main", 1);
+    let out = w.plugin(&["search"]);
+    assert_code(&out, 4);
+    let said = text(&out.stderr);
+    assert!(said.contains("rollback"), "{said}");
+    assert_eq!(state_json(&w)["accepted"][&root]["serial"], 10);
 }
 
 #[test]

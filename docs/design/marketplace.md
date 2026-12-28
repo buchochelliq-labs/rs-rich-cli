@@ -99,7 +99,7 @@ marked optional:
 | Key | Type | Meaning |
 |---|---|---|
 | `schema_version` | integer | `1` or `2`. They differ only in a crate's `requires.plugin_api` (below): a crate's listing is written in `2`, every other kind's in `1`, which every client reads. A client refuses a version it does not know. |
-| `id` | string | Unique across every kind. The plugin name rule: lowercase letters, digits, `-`, `_` and `.`, starting with a letter or digit, at most 64 bytes (`rich_plugin_api::is_valid_name`). A micro pack's id is also a micro name segment (no `.`). |
+| `id` | string | Unique across every kind. The plugin name rule: lowercase letters, digits, `-`, `_` and `.`, starting with a letter or digit, at most 64 bytes (`rich_plugin_api::is_valid_name`), and not the name of a file the client keeps beside its packages (`marketplace.lock.json`, `marketplace.state.json`, `agents.json`). A micro pack's id is also a micro name segment (no `.`). |
 | `kind` | string | `crate`, `wasm-plugin`, `micro-pack`, `theme` or `agent`. |
 | `name` | string | A human-readable name. |
 | `description` | string | One line on what it adds. |
@@ -357,7 +357,9 @@ install ID` reads the listing through the verified index, resolves a
 version whose `acp` this host speaks, and records the launch command, the
 environment variable names and the install hint in `agents.json` in the
 install directory (`rich_marketplace::AgentList`); it prints the hint for
-the user to follow. `rich plugin list` shows it, `rich plugin remove ID`
+the user to follow. It asks nothing, since nothing is downloaded or run,
+but first shows the listing's tier, publisher, permissions and launch
+command, as it does before a package that installs. `rich plugin list` shows it, `rich plugin remove ID`
 forgets it. Cornacai reads `agents.json` and offers each recorded agent
 after its built-in ones, once the program is on `PATH`. The command is a
 bare program name so that a listing cannot point at a path of its own
@@ -385,7 +387,10 @@ secrets and sets nothing.
 - `serial` grows by one with each signed index. A client refuses an index
   whose serial is below the last one it accepted (a rollback), and one with
   the same serial and different bytes. `rich plugin` remembers the last
-  index per trust root, whatever location served it.
+  index per trust root, whatever location served it, and the main key that
+  signed it: once a later key generation revokes that key, its serials no
+  longer count, so a key's holder cannot use a very high serial to keep a
+  client from the indexes the next key signs.
 - `expires` bounds how long a stale index is trusted (a freeze): the
   maintainer re-signs at least every 30 days, and a client refuses an
   expired index for anything that resolves or installs.
@@ -531,7 +536,8 @@ root only when both keys of a generation are lost.
 What it holds is kept per trust root, not per location: a location that
 does not serve a newer `keys-N.json` (a stale mirror, a `RICH_MARKETPLACE`
 someone else chose) starts from the newest generation any location gave,
-so a main key revoked there stays revoked, and an index it signed is
+so a main key revoked there stays revoked (each generation is saved as it
+verifies, even when the location's index is then refused), and an index it signed is
 refused with an error saying the location is stale or withholding keys.
 The chain is stored as the `keys-N.json` files and their signatures, and
 verified again from the trust root each time it is read, so the state file

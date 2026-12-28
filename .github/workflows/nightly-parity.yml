@@ -73,6 +73,8 @@ jobs:
 
       - name: Report failing cases
         if: failure()
+        env:
+          SEED: ${{ inputs.seed || github.run_id }}
         run: |
           echo "::group::Shrunk failing cases (corpus JSONL)"
           cat nightly-failures.jsonl 2>/dev/null || true
@@ -80,7 +82,7 @@ jobs:
           {
             echo "## Differential parity failures"
             echo
-            echo "Seed \`${{ inputs.seed || github.run_id }}\`. Each line below is a shrunk"
+            echo "Seed \`$SEED\`. Each line below is a shrunk"
             echo "corpus case; save it to a file and replay it with"
             echo "\`python scripts/diff_rich.py --corpus FILE\`."
             echo
