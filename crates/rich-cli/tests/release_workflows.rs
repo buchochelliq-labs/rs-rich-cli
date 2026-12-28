@@ -68,6 +68,8 @@ fn batch_uses_profile_defaults_but_explicit_mode_and_collision_win() {
     w.write("b.md", "# Second document");
     w.write("a.html", "keep me");
     let output = w.run(&[
+        "--config",
+        "rich.toml",
         "--profile",
         "docs",
         "markdown",
@@ -92,6 +94,8 @@ fn batch_uses_profile_defaults_but_explicit_mode_and_collision_win() {
     );
 
     let output = w.run(&[
+        "--config",
+        "rich.toml",
         "--profile",
         "docs",
         "markdown",

@@ -1917,7 +1917,7 @@ mod tests {
     fn related_settings_match_runtime_and_cli_order() {
         let root = tempfile::tempdir().unwrap();
         std::fs::write(
-            root.path().join("rich.toml"),
+            root.path().join("config.toml"),
             "[defaults]\npager = true\nauto_pager = true\noverwrite = true\n",
         )
         .unwrap();
@@ -1925,7 +1925,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
-            config_dir: None,
+            config_dir: Some(root.path().into()),
         };
         for flags in [
             vec![],
