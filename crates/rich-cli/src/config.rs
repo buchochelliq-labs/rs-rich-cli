@@ -42,9 +42,12 @@ struct Configuration {
     /// Set when a working-directory `rich.toml` asked for
     /// `micro_project = true`, which was ignored (see `load`).
     ignored_micro_project: bool,
-    /// The `export_*` keys a working-directory `rich.toml` set, which were
+    /// The [`EXPORT_KEYS`] a working-directory `rich.toml` set, which were
     /// ignored (see `load`).
     ignored_export: Vec<&'static str>,
+    /// Set when a working-directory `rich.toml` set `overwrite` or
+    /// `collision`, which was ignored (see `load`).
+    ignored_overwrite: bool,
 }
 
 pub(crate) fn validate_theme_name(name: &str) -> Result<(), String> {
@@ -758,7 +761,9 @@ fn restrict_project(file: &mut FileConfig, roots: &ConfigRoots, configuration: &
     }
     // For the same reason it may not name a file for every command to read
     // (`theme_file`: a FIFO hangs every run) or to write (`export_html`,
-    // `export_svg`: any path the user can write), nor turn off the sanitizing
+    // `export_svg`: any path the user can write; `batch_name_template`: the
+    // names in it), nor decide what becomes of the files already there
+    // (`overwrite`, `collision`), nor turn off the sanitizing
     // `rich view` and `rich diff` do by default, nor start a browser for every
     // Markdown document (`mermaid_backend = "mmdc"`), nor run Graphviz's
     // `dot` (`dot_backend = "graphviz"`), nor load a plugin, which runs its
@@ -782,6 +787,10 @@ fn restrict_project(file: &mut FileConfig, roots: &ConfigRoots, configuration: &
             table.remove("micro_project");
             configuration.ignored_micro_project = true;
         }
+        // One policy, two keys: `section` keeps them in step.
+        for key in ["overwrite", "collision"] {
+            configuration.ignored_overwrite |= table.remove(key).is_some();
+        }
         for key in EXPORT_KEYS {
             if table.remove(*key).is_some() && !configuration.ignored_export.contains(key) {
                 configuration.ignored_export.push(*key);
@@ -789,6 +798,53 @@ fn restrict_project(file: &mut FileConfig, roots: &ConfigRoots, configuration: &
         }
     }
     configuration.ignored_export.sort_unstable();
+}
+
+/// Drop a working-directory `rich.toml`'s `code_theme`, `highlighter` or
+/// both when this build does not have what they name, or not together, so
+/// the user's apply: `Some` with the reason. A name that is still wrong
+/// without them is the user's, and is left for the command to refuse.
+fn drop_unknown_highlighting(
+    files: &mut [(PathBuf, FileConfig)],
+    profile: &str,
+    overrides: &Settings,
+) -> Option<String> {
+    const KEYS: [&str; 2] = ["code_theme", "highlighter"];
+    // Every file but the last (the project's) is the user's.
+    let last = files.len().checked_sub(1)?;
+    let project = &files[last].1;
+    if !std::iter::once(&project.defaults)
+        .chain(project.profiles.get(profile))
+        .any(|table| KEYS.iter().any(|key| table.contains_key(*key)))
+    {
+        return None;
+    }
+    let check = |dropped: &[&str]| {
+        let value = |key: &str| {
+            let tables = files
+                .iter()
+                .map(|(_, file)| Some(&file.defaults))
+                .chain(files.iter().map(|(_, file)| file.profiles.get(profile)));
+            let own = tables
+                .enumerate()
+                .filter(|(at, _)| at % files.len() != last || !dropped.contains(&key))
+                .filter_map(|(_, table)| table?.get(key))
+                .last();
+            overrides.get(key).or(own).and_then(Value::as_str)
+        };
+        super::check_code_highlighting(value("highlighter"), value("code_theme"))
+    };
+    let error = check(&[]).err()?;
+    let dropped = [&KEYS[..1], &KEYS[1..], &KEYS[..]]
+        .into_iter()
+        .find(|dropped| check(dropped).is_ok())?;
+    let project = &mut files[last].1;
+    for table in std::iter::once(&mut project.defaults).chain(project.profiles.get_mut(profile)) {
+        for key in dropped {
+            table.remove(*key);
+        }
+    }
+    Some(error)
 }
 
 /// A theme file or plugin named in a config file is relative to that file,
@@ -866,6 +922,7 @@ fn load(
     let mut configuration = Configuration::default();
     let mut files = Vec::new();
     let mut ignored = Vec::new();
+    let mut has_project = false;
     for (path, project) in candidates {
         let label = format!("config {}", shown_path(&path, roots));
         let mut problems = Vec::new();
@@ -889,9 +946,18 @@ fn load(
         }
         if project {
             restrict_project(&mut file, roots, &mut configuration);
+            has_project = true;
         }
         resolve_relative_paths(&mut file, &path);
         files.push((path, file));
+    }
+    if has_project && !strict {
+        let profile = args.profile.as_deref().unwrap_or("default");
+        if let Some(e) = drop_unknown_highlighting(&mut files, profile, &overrides(&args.cleaned)) {
+            configuration
+                .warnings
+                .push(format!("config rich.toml: {e}; ignored"));
+        }
     }
     let paths: Vec<PathBuf> = files.iter().map(|(path, _)| path.clone()).collect();
     if paths.is_empty()
@@ -933,6 +999,7 @@ fn combined_with_flags(combined: Configuration, flags: Configuration) -> Configu
         ignored_plugins: flags.ignored_plugins,
         ignored_micro_project: flags.ignored_micro_project,
         ignored_export: flags.ignored_export,
+        ignored_overwrite: flags.ignored_overwrite,
         ..combined
     }
 }
@@ -1172,6 +1239,10 @@ pub(crate) fn config_args(args: &[String], roots: &ConfigRoots) -> Result<Vec<St
             crate::report::warn(untrusted_export(key));
         }
     }
+    // Either flag sets both keys.
+    if configuration.ignored_overwrite && !explicit.contains("overwrite") {
+        crate::report::warn(UNTRUSTED_OVERWRITE);
+    }
     if configuration.ignored_mmdc && !explicit.contains("mermaid_backend") {
         crate::report::warn(UNTRUSTED_MMDC);
     }
@@ -1375,6 +1446,7 @@ pub(crate) fn inspect(args: &[String], roots: &ConfigRoots) -> Result<Option<Str
             ignored_plugins: configuration.ignored_plugins,
             ignored_micro_project: configuration.ignored_micro_project,
             ignored_export: &configuration.ignored_export,
+            ignored_overwrite: configuration.ignored_overwrite,
         };
         return Ok(Some(explain(&layers, key)));
     }
@@ -1428,8 +1500,11 @@ struct Layers<'a> {
     ignored_plugins: bool,
     /// The working-directory config's `micro_project = true` was ignored.
     ignored_micro_project: bool,
-    /// The working-directory config's `export_*` keys that were ignored.
+    /// The working-directory config's [`EXPORT_KEYS`] that were ignored.
     ignored_export: &'a [&'static str],
+    /// The working-directory config's `overwrite` and `collision` were
+    /// ignored.
+    ignored_overwrite: bool,
 }
 
 /// A config path relative to the working directory, or under `~`, when it is.
@@ -1524,6 +1599,15 @@ fn explain(layers: &Layers, key: Option<&str>) -> String {
             "micro_project",
             UNTRUSTED_MICRO_PROJECT,
         ),
+        (
+            layers.ignored_overwrite,
+            if key == Some("collision") {
+                "collision"
+            } else {
+                "overwrite"
+            },
+            UNTRUSTED_OVERWRITE,
+        ),
     ] {
         if ignored && key.is_none_or(|key| key == name) {
             if !output.ends_with('\n') {
@@ -1549,9 +1633,15 @@ pub(crate) const UNTRUSTED_THEME_FILE: &str = "theme_file in ./rich.toml is igno
      given with --config";
 
 /// Settings that name a file `rich` writes.
-const EXPORT_KEYS: &[&str] = &["export_html", "export_svg"];
+const EXPORT_KEYS: &[&str] = &["batch_name_template", "export_html", "export_svg"];
 
-/// Why a working-directory `rich.toml`'s `export_html` or `export_svg` has no
+/// Why a working-directory `rich.toml`'s `overwrite` and `collision` have no
+/// effect.
+const UNTRUSTED_OVERWRITE: &str = "overwrite and collision in ./rich.toml are ignored: a project's config may not decide \
+     what happens to files that exist; pass --collision, or set it in \
+     ~/.config/rich/config.toml or a file given with --config";
+
+/// Why one of a working-directory `rich.toml`'s [`EXPORT_KEYS`] has no
 /// effect.
 fn untrusted_export(key: &str) -> String {
     format!(

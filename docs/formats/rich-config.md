@@ -24,9 +24,12 @@ layer.
 A project's file may change display settings, but not what would let a
 directory act on your behalf. These keys are ignored in it, with a
 warning, and yours stay: `theme_file`, `export_html`, `export_svg`,
-`plugins`, `sanitize = false`, `mermaid_backend = "mmdc"`,
+`batch_name_template`, `overwrite`, `collision`, `plugins`,
+`sanitize = false`, `mermaid_backend = "mmdc"`,
 `dot_backend = "graphviz"`, `micro_project = true`, and `no_color = false`
-while `NO_COLOR` is set.
+while `NO_COLOR` is set. A `highlighter` or `code_theme` it names that this
+`rich` does not have is ignored with a warning too; in your own file it is
+an error.
 
 ## The schema
 
@@ -61,6 +64,5 @@ key, and a test checks that it loads with no warning.
 - `version = 2` or higher is refused whole: "needs a newer rich". A
   version 2 will be used only for what an added key cannot express.
 - A file is read up to 1 MiB. A project's `./rich.toml` that cannot be
-  read or parsed, or that is too large, is ignored with a warning, so a
-  project never stops `rich` from running in its directory; your own
+  read or parsed, or that is too large, is ignored with a warning; your own
   file's errors fail (exit 2).

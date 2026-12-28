@@ -142,13 +142,13 @@ fn unknown_highlighters_and_themes_are_usage_errors_listing_the_choices() {
     assert!(err.contains("has no theme \"nope\""), "{err}");
     assert!(err.contains("ansi_dark"), "the themes are listed: {err}");
 
-    // From a config file too.
+    // From the user's config file too (a project's is only warned about).
     std::fs::write(
         dir.join("rich.toml"),
         "[defaults]\nhighlighter = \"nope\"\n",
     )
     .unwrap();
-    let out = run_in(dir, &["a.py"]);
+    let out = run_in(dir, &["--config", "rich.toml", "a.py"]);
     assert_eq!(
         out.status.code(),
         Some(2),

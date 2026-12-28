@@ -43,6 +43,9 @@ pub fn sanitize_ansi_for_decoder(input: &str) -> String {
     let chars: Vec<char> = input.chars().collect();
     let mut out = String::with_capacity(input.len());
     let mut i = 0;
+    // Up to here no OSC terminator is left on the line: a search that found
+    // none is not repeated for the introducers after it.
+    let mut unterminated = 0;
     while i < chars.len() {
         let ch = chars[i];
         if ch != '\u{1b}' {
@@ -62,7 +65,7 @@ pub fn sanitize_ansi_for_decoder(input: &str) -> String {
             Some(']') => {
                 let mut j = i + 2;
                 let mut end = None;
-                while j < chars.len() && chars[j] != '\n' {
+                while i >= unterminated && j < chars.len() && chars[j] != '\n' {
                     if chars[j] == '\u{7}' {
                         end = Some(j + 1);
                         break;
@@ -72,6 +75,9 @@ pub fn sanitize_ansi_for_decoder(input: &str) -> String {
                         break;
                     }
                     j += 1;
+                }
+                if end.is_none() {
+                    unterminated = unterminated.max(j);
                 }
                 i = end.unwrap_or(i + 2);
             }
@@ -134,7 +140,7 @@ pub fn sanitize_single_line(input: &str) -> String {
         .replace('\t', "␉")
 }
 
-fn escape_bidi(input: &str) -> String {
+pub(crate) fn escape_bidi(input: &str) -> String {
     if !input.chars().any(is_bidi_control) {
         return input.to_string();
     }
@@ -152,7 +158,8 @@ fn escape_bidi(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        sanitize_single_line, sanitize_terminal_and_bidi_controls, sanitize_terminal_controls,
+        sanitize_ansi_for_decoder, sanitize_single_line, sanitize_terminal_and_bidi_controls,
+        sanitize_terminal_controls,
     };
 
     #[test]
@@ -167,6 +174,20 @@ mod tests {
             "a\\u{202E}b\\u{2066}\\u{061C}␛"
         );
         assert_eq!(sanitize_single_line("a\tb\nc\u{200f}"), "a␉b␊c\\u{200F}");
+    }
+
+    #[test]
+    fn unterminated_osc_introducers_are_read_once() {
+        // Each introducer is dropped; looking for its terminator to the end
+        // of the line every time would take hours at this size.
+        let line = "\x1b]".repeat(2_000_000);
+        assert_eq!(sanitize_ansi_for_decoder(&format!("{line}a")), "a");
+        // A terminator still ends the first introducer before it, and a new
+        // line is looked through again.
+        assert_eq!(
+            sanitize_ansi_for_decoder("\x1b]x\x1b]y\x07z\x1b]w\n\x1b]0;t\x07\x1b]v"),
+            "zw\nv"
+        );
     }
 
     #[test]

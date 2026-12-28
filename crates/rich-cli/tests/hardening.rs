@@ -680,6 +680,106 @@ fn a_project_config_cannot_choose_export_files() {
 }
 
 #[test]
+fn a_project_config_cannot_replace_or_name_batch_outputs() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("out")).unwrap();
+    std::fs::write(dir.path().join("a.md"), "# a\n").unwrap();
+    let kept = dir.path().join("out/a.html");
+    let quick = Duration::from_secs(30);
+    let batch = |extra: &[&str]| {
+        std::fs::write(&kept, "kept").unwrap();
+        let mut args = vec!["--batch", "--export-html", "out", "--batch-name-template"];
+        args.push("{stem}.html");
+        args.extend(extra);
+        args.push("a.md");
+        run_with(dir.path(), &args, b"", &[], true, quick)
+    };
+    let config = |text: &str| std::fs::write(dir.path().join("rich.toml"), text).unwrap();
+    for setting in ["overwrite = true", "collision = 'overwrite'"] {
+        for table in ["defaults", "profiles.default"] {
+            config(&format!("[{table}]\n{setting}\n"));
+            let out = batch(&[]);
+            assert!(!out.status.success(), "{setting}: {out:?}");
+            assert_eq!(std::fs::read_to_string(&kept).unwrap(), "kept");
+            assert!(
+                text(&out.stderr).contains("overwrite and collision in ./rich.toml are ignored"),
+                "{out:?}"
+            );
+        }
+    }
+    // Given on the command line they still work, without the warning.
+    let out = batch(&["--overwrite"]);
+    assert!(out.status.success(), "{out:?}");
+    assert_ne!(std::fs::read_to_string(&kept).unwrap(), "kept");
+    assert!(!text(&out.stderr).contains("are ignored"), "{out:?}");
+    // The user's own config (named with --config) still may.
+    config("[defaults]\noverwrite = true\n");
+    let out = batch(&["--config", "rich.toml"]);
+    assert!(out.status.success(), "{out:?}");
+
+    config("[defaults]\nbatch_name_template = 'other.html'\n");
+    let args = ["--batch", "--dry-run", "--export-html", "out", "a.md"];
+    let out = run_with(dir.path(), &args, b"", &[], true, quick);
+    assert!(
+        text(&out.stderr).contains("batch_name_template in ./rich.toml is ignored"),
+        "{out:?}"
+    );
+    assert!(!text(&out.stdout).contains("other.html"), "{out:?}");
+    let explain = |key: &str| {
+        let out = run_with(
+            dir.path(),
+            &["config", "explain", key],
+            b"",
+            &[],
+            true,
+            quick,
+        );
+        text(&out.stdout)
+    };
+    assert!(explain("batch_name_template").contains("is ignored"));
+    config("[defaults]\ncollision = 'suffix'\n");
+    assert!(explain("collision").contains("are ignored"));
+}
+
+#[test]
+fn a_project_config_naming_what_this_build_lacks_is_warned_about() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("a.py"), "x = 1\n").unwrap();
+    let quick = Duration::from_secs(30);
+    let run = |config: &str, args: &[&str]| {
+        std::fs::write(dir.path().join("rich.toml"), config).unwrap();
+        run_with(dir.path(), args, b"", &[], true, quick)
+    };
+    for table in ["defaults", "profiles.default"] {
+        for (setting, why) in [
+            ("highlighter = 'nope'", "unknown code highlighter \"nope\""),
+            ("code_theme = 'nope'", "has no theme \"nope\""),
+        ] {
+            let out = run(&format!("[{table}]\n{setting}\n"), &["a.py"]);
+            assert!(out.status.success(), "{out:?}");
+            assert!(text(&out.stdout).contains("x = 1"), "{out:?}");
+            assert!(text(&out.stderr).contains(why), "{out:?}");
+            assert!(text(&out.stderr).contains("; ignored"), "{out:?}");
+        }
+    }
+    // Only the name that is unknown is dropped.
+    let shown = run(
+        "[defaults]\nhighlighter = 'nope'\ncode_theme = 'ansi_light'\n",
+        &["config", "show"],
+    );
+    let shown: serde_json::Value = serde_json::from_slice(&shown.stdout).unwrap();
+    assert_eq!(shown["settings"]["code_theme"], "ansi_light");
+    assert!(shown["settings"].get("highlighter").is_none(), "{shown}");
+    // The command line's own name is still an error, and `config validate`
+    // stays strict.
+    let bad = "[defaults]\ncode_theme = 'nope'\n";
+    let out = run(bad, &["--code-theme", "also-nope", "a.py"]);
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    let out = run(bad, &["config", "validate"]);
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+}
+
+#[test]
 fn theme_files_are_size_limited_and_config_errors_name_the_setting() {
     let dir = tempfile::tempdir().unwrap();
     let mut big = String::from("[styles]\n");

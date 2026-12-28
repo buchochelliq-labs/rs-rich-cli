@@ -60,7 +60,8 @@ fn doctor_reports_an_unknown_configured_highlighter_instead_of_failing() {
 #[test]
 fn config_validate_rejects_a_code_theme_every_run_rejects() {
     let root = setup("[defaults]\ncode_theme = \"no-such-theme\"\n");
-    let run = run_in(root.path(), &["t.txt"]);
+    // A project's name is only warned about; the user's own stops the run.
+    let run = run_in(root.path(), &["--config", "rich.toml", "t.txt"]);
     assert_eq!(run.status.code(), Some(2), "precondition: rendering fails");
     let validate = run_in(root.path(), &["config", "validate"]);
     let stdout = String::from_utf8_lossy(&validate.stdout);

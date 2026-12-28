@@ -2450,7 +2450,7 @@ pub(crate) fn config_reference() -> ConfigReference {
             "config file",
             "./rich.toml",
             "A project's [defaults] table, on top of the user's. It may not name files to \
-             read or write, load plugins, turn sanitizing off, start mmdc or Graphviz, trust \
+             read or write or say what happens to files that exist, load plugins, turn sanitizing off, start mmdc or Graphviz, trust \
              project micro assets, or undo NO_COLOR: those keys are ignored with a warning, \
              and the user's stay. A project file that cannot be read is ignored with a warning",
         )
