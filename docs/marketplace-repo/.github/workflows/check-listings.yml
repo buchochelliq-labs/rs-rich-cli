@@ -5,11 +5,24 @@
 # contract is rs-rich-cli's docs/design/marketplace.md.
 #
 # It runs on pull requests only (never on a push, so the signer's commit to
-# main does not start it), needs no secrets, and reads nothing but the
-# repository: `pull_request`, not `pull_request_target`, so a pull request
-# from a fork runs with a read-only token and no secrets. The checks run
-# from the base branch's scripts where it has them, so a pull request cannot
-# weaken its own checks.
+# main does not start it), needs no secrets, and its token only reads the
+# repository. It is `pull_request_target`, so that this file and every
+# script it runs are main's, whatever the pull request changes. That event
+# asks for care, and these are the rules here:
+#
+# - The checkout is main's. Only the pull request's packages/ and
+#   artifacts/ are put into it (scripts/pull_request_files.py: plain files
+#   with plain names), as data: nothing from the pull request is run, but
+#   for its WASM modules in rich's sandbox. Do not add a step that runs, or
+#   lets a tool read its configuration from, anything else of it.
+# - The job is given no secret and no permission but `contents: read`, no
+#   credential is left in the checkout, and it saves no cache (a run started
+#   by hand on main does).
+#
+# A pull request that changes the scripts or the workflows is still checked
+# by main's here; check-scripts.yml runs its own scripts' tests, with a
+# read-only token. To run changed checks over every listing before merging
+# them, a maintainer starts this workflow by hand on their branch.
 #
 # 1. Every listing validates with rs-rich-cli's scripts/validate_marketplace.py
 #    at the pinned `RS_RICH_CLI_REF` commit, as the signing workflow does.
@@ -31,7 +44,8 @@
 name: Check listings
 
 on:
-  pull_request:
+  pull_request_target:
+    branches: [main]
     types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
@@ -53,13 +67,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      # main's, or the branch of a run started by hand; never the pull
+      # request's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Fetch rs-rich-cli's validator and schemas
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: buchochelliq-labs/rs-rich-cli
           ref: ${{ env.RS_RICH_CLI_REF }}
@@ -70,37 +87,32 @@ jobs:
             schemas/marketplace
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
-      - name: Use the base branch's scripts
+      - name: Install jsonschema
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: --no-deps \
+            -r .github/requirements-signer.txt
+
+      - name: Take the pull request's listings and artifacts
+        if: github.event_name == 'pull_request_target'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/tools"
-          for script in marketplace_common.py check_artifacts.py build_index.py; do
-            if [ -n "$BASE" ] && git cat-file -e "$BASE:scripts/$script" 2>/dev/null; then
-              git show "$BASE:scripts/$script" > "$RUNNER_TEMP/tools/$script"
-            else
-              echo "::notice::scripts/$script is new in this pull request; running its own copy"
-              cp "scripts/$script" "$RUNNER_TEMP/tools/$script"
-            fi
-          done
+          git fetch --no-tags origin "$HEAD"
+          python3 scripts/pull_request_files.py --base "$BASE" --head "$HEAD"
 
       - name: Every listing is valid
-        run: |
-          python3 -m pip install jsonschema
-          python3 .rs-rich-cli/scripts/validate_marketplace.py --jsonschema require packages/*.json
-
-      - name: The scripts' tests pass
-        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+        run: python3 .rs-rich-cli/scripts/validate_marketplace.py --jsonschema require packages/*.json
 
       - name: New and changed versions' artifacts match their listings
         id: artifacts
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event_name == 'pull_request_target' && github.sha || '' }}
           TIER_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'tier-approved') }}
           NAME_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'name-approved') }}
           RECOMMENDED_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'recommended-approved') }}
@@ -109,21 +121,16 @@ jobs:
           args=(--root "$PWD" --mirror "$RUNNER_TEMP/mirror" --installs "$RUNNER_TEMP/installs.txt")
           if [ -n "$BASE" ]; then args+=(--base "$BASE"); else args+=(--all); fi
           if [ "$TIER_APPROVED" = "true" ]; then args+=(--allow-tier); fi
-          # A base script that predates the name checks has no --allow-names.
-          if [ "$NAME_APPROVED" = "true" ] && grep -q -- "--allow-names" "$RUNNER_TEMP/tools/check_artifacts.py"; then
-            args+=(--allow-names)
-          fi
-          if [ "$RECOMMENDED_APPROVED" = "true" ] && grep -q -- "--allow-recommended" "$RUNNER_TEMP/tools/check_artifacts.py"; then
-            args+=(--allow-recommended)
-          fi
-          python3 "$RUNNER_TEMP/tools/check_artifacts.py" "${args[@]}"
+          if [ "$NAME_APPROVED" = "true" ]; then args+=(--allow-names); fi
+          if [ "$RECOMMENDED_APPROVED" = "true" ]; then args+=(--allow-recommended); fi
+          python3 scripts/check_artifacts.py "${args[@]}"
           if [ -s "$RUNNER_TEMP/installs.txt" ]; then
             echo "install=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Fetch rs-rich-cli to build rich
         if: steps.artifacts.outputs.install == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: buchochelliq-labs/rs-rich-cli
           ref: ${{ env.RS_RICH_CLI_REF }}
@@ -132,12 +139,15 @@ jobs:
 
       - name: Install Rust
         if: steps.artifacts.outputs.install == 'true'
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
 
       - name: Cache cargo
         if: steps.artifacts.outputs.install == 'true'
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
           workspaces: .rs-rich-cli-src
 
       - name: Build rich (WASM plugins and micro packs are default features)
@@ -172,7 +182,7 @@ jobs:
           json.dump({"schema_version": 1, "generation": 1, "main": pair("main"),
                      "backup": pair("backup")}, open(sys.argv[1], "w"), indent=2)
           EOF
-          serial="$(python3 "$RUNNER_TEMP/tools/build_index.py" --root "$market")"
+          serial="$(python3 "$GITHUB_WORKSPACE/scripts/build_index.py" --root "$market")"
           python3 "$GITHUB_WORKSPACE/.rs-rich-cli/scripts/validate_marketplace.py" --jsonschema require --index "$market/index.json"
           minisign -S -s main.key -m "$market/index.json" -x "$market/index.json.minisig" \
             -t "rs-rich-marketplace index serial=$serial"
