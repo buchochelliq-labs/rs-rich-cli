@@ -705,7 +705,9 @@ impl DevTools {
 
 /// Send `event` to every listener that asked for its method, and forget
 /// the listeners that have gone. A full listener loses the event, counted.
-fn deliver(listeners: &Listeners, method: &str, params: &Value) {
+/// Whether any listener has it now.
+fn deliver(listeners: &Listeners, method: &str, params: &Value) -> bool {
+    let mut delivered = false;
     let mut list = listeners
         .listeners
         .lock()
@@ -718,7 +720,10 @@ fn deliver(listeners: &Listeners, method: &str, params: &Value) {
             method: method.to_string(),
             params: params.clone(),
         }) {
-            Ok(()) => true,
+            Ok(()) => {
+                delivered = true;
+                true
+            }
             Err(mpsc::TrySendError::Full(_)) => {
                 listeners.dropped.fetch_add(1, Ordering::Relaxed);
                 true
@@ -726,16 +731,7 @@ fn deliver(listeners: &Listeners, method: &str, params: &Value) {
             Err(mpsc::TrySendError::Disconnected(_)) => false,
         }
     });
-}
-
-/// Whether the app listens for `method`.
-fn listened(listeners: &Listeners, method: &str) -> bool {
-    listeners
-        .listeners
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .iter()
-        .any(|(methods, _)| methods.iter().any(|m| m == method))
+    delivered
 }
 
 fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
@@ -3244,7 +3240,9 @@ impl Session {
         }
         let params = &message["params"];
         let method = message["method"].as_str().unwrap_or_default();
-        self.dialog_or_window(&message, method, params)?;
+        if self.dialog_or_window(&message, method, params)? {
+            return Ok(());
+        }
         // The page's session's events and the browser's own; never another
         // target's.
         let ours = match message.get("sessionId").and_then(Value::as_str) {
@@ -3414,24 +3412,27 @@ impl Session {
     /// - A script dialog stops the page until it is answered, so it is
     ///   dismissed; a `beforeunload` question is answered yes, as the app
     ///   asked for the navigation. Then [`DIALOG_ANSWERED`] says so. In the
-    ///   page in front it is left to a listener for
-    ///   `Page.javascriptDialogOpening`, which answers it itself.
+    ///   page in front it is left to a listener that has been given
+    ///   `Page.javascriptDialogOpening`, which answers it itself; one that
+    ///   has gone, or whose channel is full, answers nothing.
     /// - A window (`window.open`, a `target=_blank` link) would run unseen,
-    ///   so it is closed, unless a listener for `Target.targetCreated`
-    ///   looks after the browser's targets itself.
+    ///   so it is closed, unless a listener that has been given
+    ///   `Target.targetCreated` looks after the browser's targets itself.
+    ///
+    /// Whether the event has been dealt with, its listeners told.
     fn dialog_or_window(
         &mut self,
         message: &Value,
         method: &str,
         params: &Value,
-    ) -> io::Result<()> {
+    ) -> io::Result<bool> {
         match method {
             "Page.javascriptDialogOpening" => {
                 let session = message["sessionId"].as_str();
                 let front = session == self.session.as_deref()
                     && self.wanted.load(Ordering::SeqCst) == self.front;
-                if front && listened(&self.listeners, method) {
-                    return Ok(());
+                if front && deliver(&self.listeners, method, params) {
+                    return Ok(true);
                 }
                 self.next += 1;
                 let accept = params["type"] == "beforeunload";
@@ -3449,11 +3450,11 @@ impl Session {
                     &json!({"type": params["type"], "message": params["message"],
                             "accepted": accept, "front": front}),
                 );
-                Ok(())
+                Ok(true)
             }
             "Page.windowOpen" => {
                 self.popup_until = Some(Instant::now() + POPUP_WINDOW);
-                Ok(())
+                Ok(false)
             }
             "Target.targetCreated" => {
                 let info = &params["targetInfo"];
@@ -3469,17 +3470,19 @@ impl Session {
                         .iter()
                         .any(|(_, kind)| matches!(kind, Pending::CreateTarget));
                 let asked = self.popup_until.is_some_and(|until| Instant::now() < until);
-                if info["type"] != "page" || own || !asked || listened(&self.listeners, method) {
-                    return Ok(());
+                let taken = deliver(&self.listeners, method, params);
+                if info["type"] != "page" || own || !asked || taken {
+                    return Ok(true);
                 }
                 self.send(
                     "Target.closeTarget",
                     json!({"targetId": id}),
                     Pending::Other,
                     false,
-                )
+                )?;
+                Ok(true)
             }
-            _ => Ok(()),
+            _ => Ok(false),
         }
     }
 
@@ -5464,6 +5467,20 @@ mod tests {
         open(&mut session, "S9", "alert");
         assert_eq!(sent_as(&session, "Page.handleJavaScriptDialog").len(), 4);
         assert_eq!(own.try_iter().count(), 1);
+        // One whose channel is full does not hear of it, so it is dismissed.
+        for _ in 0..LISTEN_CAPACITY {
+            deliver(
+                &devtools.listeners,
+                "Page.javascriptDialogOpening",
+                &json!({}),
+            );
+        }
+        open(&mut session, "S0", "alert");
+        assert_eq!(sent_as(&session, "Page.handleJavaScriptDialog").len(), 5);
+        // As it is once the app has stopped listening.
+        drop(own);
+        open(&mut session, "S0", "alert");
+        assert_eq!(sent_as(&session, "Page.handleJavaScriptDialog").len(), 6);
     }
 
     #[test]
@@ -5498,9 +5515,14 @@ mod tests {
         assert_eq!(closed.len(), 1);
         assert_eq!(closed[0]["params"]["targetId"], "window");
         // An app that looks after the targets keeps them.
-        let _own = devtools_of(&session).listen(&["Target.targetCreated"]);
+        let own = devtools_of(&session).listen(&["Target.targetCreated"]);
         created(&mut session, "kept");
         assert_eq!(sent_as(&session, "Target.closeTarget").len(), 1);
+        assert_eq!(own.try_iter().count(), 1);
+        // Until it stops listening.
+        drop(own);
+        created(&mut session, "after");
+        assert_eq!(sent_as(&session, "Target.closeTarget").len(), 2);
     }
 
     /// Through a real Chrome: a page that opens an alert goes on, and a
