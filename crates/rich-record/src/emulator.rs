@@ -774,6 +774,7 @@ impl Terminal {
                         0x40..=0x7e => {
                             self.mode = Mode::Ground;
                             self.answer(byte);
+                            self.bound(byte);
                             self.csi.clear();
                         }
                         // As in vt100's parser: ESC starts another sequence,
@@ -874,6 +875,43 @@ impl Terminal {
         if body.capacity() <= 64 * 1024 {
             self.string = body;
             self.string.clear();
+        }
+    }
+
+    /// Bring the count of the CSI sequence `last` ends down to the
+    /// screen's size, where vt100 0.16 repeats the work for each one:
+    /// inserting characters (ICH) and lines (IL), and scrolling down (SD).
+    /// Past that size every count does the same. The sequence is with
+    /// vt100 already but for `last`, so it is cancelled and sent again.
+    fn bound(&mut self, last: u8) {
+        let (rows, columns) = self.parser.screen().size();
+        let most = match last {
+            b'@' => columns,
+            b'L' | b'T' => rows,
+            _ => return,
+        };
+        // A private or intermediate byte makes it another sequence; other
+        // controls run inside it and are no part of it.
+        if self
+            .csi
+            .iter()
+            .any(|b| matches!(b, 0x20..=0x2f | 0x3c..=0x3f))
+        {
+            return;
+        }
+        let count = self
+            .csi
+            .iter()
+            .filter(|b| !b.is_ascii_control())
+            .take_while(|b| b.is_ascii_digit())
+            .fold(0u32, |n, b| {
+                n.saturating_mul(10).saturating_add(u32::from(b - b'0'))
+            });
+        // One as long as what is kept may go on: its count is not known.
+        if count > u32::from(most) || self.csi.len() == MAX_CSI {
+            self.out.push(0x18);
+            self.out
+                .extend_from_slice(format!("\x1b[{}", count.clamp(1, most.into())).as_bytes());
         }
     }
 
@@ -1542,6 +1580,79 @@ mod tests {
         // Other DCS strings still reach vt100 (which passes over them).
         terminal.process(b"\x1bP$qm\x1b\\ok").unwrap();
         assert!(terminal.contents().contains("ok"));
+    }
+
+    #[test]
+    fn counts_past_the_screen_do_what_the_screens_size_does() {
+        let text = "abcdefgh\r\n漢字漢字\r\n12345678\x1b[2;4H";
+        for (last, size) in [('@', 8), ('L', 4), ('T', 4)] {
+            let run = |count: &str| {
+                let mut terminal = Terminal::with_scrollback(4, 8, 10);
+                terminal.process(text.as_bytes()).unwrap();
+                // Split before the last byte: vt100 has had the count.
+                terminal
+                    .process(format!("\x1b[{count}").as_bytes())
+                    .unwrap();
+                terminal.process(format!("{last}Z").as_bytes()).unwrap();
+                terminal
+            };
+            let wanted = run(&size.to_string());
+            for count in ["65535", "9999999999999", "9;9"] {
+                let got = run(count);
+                assert_eq!(got.contents(), wanted.contents(), "{count}{last}");
+                assert_eq!(cursor_at(&got), cursor_at(&wanted), "{count}{last}");
+            }
+        }
+        // Counts that fit, and other sequences with those last bytes, go on
+        // as they came.
+        let mut terminal = Terminal::new(2, 8);
+        terminal
+            .process(b"abcdef\x1b[1G\x1b[2@\x1b[99 @\x1b[?99T")
+            .unwrap();
+        assert_eq!(terminal.contents(), "  abcdef");
+    }
+
+    #[test]
+    fn large_counts_cost_no_more_than_the_screen() {
+        // Each took vt100 0.16 a second or more: an hour in all.
+        let mut terminal = Terminal::new(24, 80);
+        terminal
+            .process(&b"\x1b[65535@\x1b[65535L\x1b[65535T".repeat(1000))
+            .unwrap();
+        // However the count is written: a control inside it, and more
+        // digits than are kept.
+        let long = format!("\x1b[{}65535@", "0".repeat(100));
+        terminal.process(long.repeat(300).as_bytes()).unwrap();
+        terminal.process(&b"\x1b[6\r5535@".repeat(300)).unwrap();
+        terminal.process(b"\x1b[Hok").unwrap();
+        assert_eq!(terminal.contents().trim_end(), "ok");
+    }
+
+    #[test]
+    fn an_image_larger_than_the_screen_keeps_only_its_cells() {
+        // The largest size an iTerm2 image can be given, placed away from
+        // the corner, twice: only the cells on the screen are kept.
+        let mut terminal = Terminal::new(3, 8);
+        let data = png64(4, 2, [0, 0, 255, 255]);
+        let image = format!(
+            "\x1b[2;3H\x1b]1337;File=inline=1;width=65535;height=65535;\
+             preserveAspectRatio=0:{data}\x07"
+        );
+        terminal.process(image.repeat(2).as_bytes()).unwrap();
+        assert_eq!(
+            placed(&terminal.snapshot(&Theme::default())),
+            [(2, 1, 6, 1), (2, 2, 6, 1)]
+        );
+        // Text over it still hides it there, and a small one inside it
+        // leaves it.
+        terminal.process(b"\x1b[2;3HX\x1b[3;3H").unwrap();
+        terminal
+            .process(format!("\x1b]1337;File=inline=1;width=1;height=1:{data}\x07").as_bytes())
+            .unwrap();
+        assert_eq!(
+            placed(&terminal.snapshot(&Theme::default())),
+            [(3, 1, 5, 1), (2, 2, 6, 1), (2, 2, 1, 1)]
+        );
     }
 
     #[test]
