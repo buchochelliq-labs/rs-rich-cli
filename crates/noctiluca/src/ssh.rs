@@ -725,8 +725,9 @@ mod tests {
         assert!(rebinds, "no drawn port bound again on loopback");
     }
 
+    // (Whose a port is can be read on Linux only.)
     #[test]
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     fn a_port_that_becomes_another_users_is_given_up_whenever_it_happens() {
         for state in [TunnelState::Up, TunnelState::Connecting] {
             let mut tunnel = Tunnel {
