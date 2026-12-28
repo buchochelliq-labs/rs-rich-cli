@@ -45,8 +45,9 @@ struct Configuration {
     /// The [`EXPORT_KEYS`] a working-directory `rich.toml` set, which were
     /// ignored (see `load`).
     ignored_export: Vec<&'static str>,
-    /// Set when a working-directory `rich.toml` set `overwrite` or
-    /// `collision`, which was ignored (see `load`).
+    /// Set when a working-directory `rich.toml` asked for files to be
+    /// overwritten (`overwrite` or `collision`), which was ignored (see
+    /// `load`).
     ignored_overwrite: bool,
 }
 
@@ -762,8 +763,8 @@ fn restrict_project(file: &mut FileConfig, roots: &ConfigRoots, configuration: &
     // For the same reason it may not name a file for every command to read
     // (`theme_file`: a FIFO hangs every run) or to write (`export_html`,
     // `export_svg`: any path the user can write; `batch_name_template`: the
-    // names in it), nor decide what becomes of the files already there
-    // (`overwrite`, `collision`), nor turn off the sanitizing
+    // names in it), nor have files that exist overwritten (`overwrite = true`,
+    // `collision = "overwrite"`), nor turn off the sanitizing
     // `rich view` and `rich diff` do by default, nor start a browser for every
     // Markdown document (`mermaid_backend = "mmdc"`), nor run Graphviz's
     // `dot` (`dot_backend = "graphviz"`), nor load a plugin, which runs its
@@ -788,8 +789,13 @@ fn restrict_project(file: &mut FileConfig, roots: &ConfigRoots, configuration: &
             configuration.ignored_micro_project = true;
         }
         // One policy, two keys: `section` keeps them in step.
-        for key in ["overwrite", "collision"] {
-            configuration.ignored_overwrite |= table.remove(key).is_some();
+        if table.get("overwrite").and_then(Value::as_bool) == Some(true) {
+            table.remove("overwrite");
+            configuration.ignored_overwrite = true;
+        }
+        if table.get("collision").and_then(Value::as_str) == Some("overwrite") {
+            table.remove("collision");
+            configuration.ignored_overwrite = true;
         }
         for key in EXPORT_KEYS {
             if table.remove(*key).is_some() && !configuration.ignored_export.contains(key) {
@@ -1502,8 +1508,8 @@ struct Layers<'a> {
     ignored_micro_project: bool,
     /// The working-directory config's [`EXPORT_KEYS`] that were ignored.
     ignored_export: &'a [&'static str],
-    /// The working-directory config's `overwrite` and `collision` were
-    /// ignored.
+    /// The working-directory config's `overwrite = true` or
+    /// `collision = "overwrite"` was ignored.
     ignored_overwrite: bool,
 }
 
@@ -1635,10 +1641,10 @@ pub(crate) const UNTRUSTED_THEME_FILE: &str = "theme_file in ./rich.toml is igno
 /// Settings that name a file `rich` writes.
 const EXPORT_KEYS: &[&str] = &["batch_name_template", "export_html", "export_svg"];
 
-/// Why a working-directory `rich.toml`'s `overwrite` and `collision` have no
-/// effect.
-const UNTRUSTED_OVERWRITE: &str = "overwrite and collision in ./rich.toml are ignored: a project's config may not decide \
-     what happens to files that exist; pass --collision, or set it in \
+/// Why a working-directory `rich.toml`'s `overwrite = true` or
+/// `collision = "overwrite"` has no effect.
+const UNTRUSTED_OVERWRITE: &str = "overwrite in ./rich.toml is ignored: a project's config may not have files that exist \
+     overwritten; pass --overwrite, or set it in \
      ~/.config/rich/config.toml or a file given with --config";
 
 /// Why one of a working-directory `rich.toml`'s [`EXPORT_KEYS`] has no

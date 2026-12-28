@@ -254,7 +254,8 @@ Lowest to highest:
 
 - a project's `rich.toml` cannot turn colour back on against `NO_COLOR`,
   nor name a theme file, exports, `mmdc`, Graphviz, plugins or project
-  micro assets, nor set `overwrite`, `collision` or `batch_name_template`
+  micro assets, nor set `batch_name_template`, `overwrite = true` or
+  `collision = "overwrite"`
   (your own config can);
 - the detection variables (`RICH_GRAPHICS`, `RICH_SIXEL`, `RICH_MICRO`,
   …) only refine `auto`: a flag still wins, and no config key sets them;

@@ -24,7 +24,8 @@ layer.
 A project's file may change display settings, but not what would let a
 directory act on your behalf. These keys are ignored in it, with a
 warning, and yours stay: `theme_file`, `export_html`, `export_svg`,
-`batch_name_template`, `overwrite`, `collision`, `plugins`,
+`batch_name_template`, `overwrite = true`, `collision = "overwrite"`,
+`plugins`,
 `sanitize = false`, `mermaid_backend = "mmdc"`,
 `dot_backend = "graphviz"`, `micro_project = true`, and `no_color = false`
 while `NO_COLOR` is set. A `highlighter` or `code_theme` it names that this

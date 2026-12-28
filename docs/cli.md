@@ -2082,8 +2082,8 @@ you are in, so it can turn colour off but not back on against `NO_COLOR`;
 For the same reason a working-directory `rich.toml` cannot name a `theme_file`
 (a file every command in that directory would read; a FIFO there would hang
 them all), choose files for `rich` to write with `export_html`, `export_svg` or
-`batch_name_template`, say what happens to files that exist with `overwrite` or
-`collision`, or set `sanitize = false`. All are ignored, with a warning on
+`batch_name_template`, have files that exist overwritten with `overwrite = true` or
+`collision = "overwrite"`, or set `sanitize = false`. All are ignored, with a warning on
 stderr except for `sanitize` (unless the command line sets the same option), and
 `config explain` notes each. Set them in your own config or on the command line
 instead.

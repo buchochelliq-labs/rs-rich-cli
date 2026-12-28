@@ -702,7 +702,7 @@ fn a_project_config_cannot_replace_or_name_batch_outputs() {
             assert!(!out.status.success(), "{setting}: {out:?}");
             assert_eq!(std::fs::read_to_string(&kept).unwrap(), "kept");
             assert!(
-                text(&out.stderr).contains("overwrite and collision in ./rich.toml are ignored"),
+                text(&out.stderr).contains("overwrite in ./rich.toml is ignored"),
                 "{out:?}"
             );
         }
@@ -711,7 +711,7 @@ fn a_project_config_cannot_replace_or_name_batch_outputs() {
     let out = batch(&["--overwrite"]);
     assert!(out.status.success(), "{out:?}");
     assert_ne!(std::fs::read_to_string(&kept).unwrap(), "kept");
-    assert!(!text(&out.stderr).contains("are ignored"), "{out:?}");
+    assert!(!text(&out.stderr).contains("is ignored"), "{out:?}");
     // The user's own config (named with --config) still may.
     config("[defaults]\noverwrite = true\n");
     let out = batch(&["--config", "rich.toml"]);
@@ -737,8 +737,14 @@ fn a_project_config_cannot_replace_or_name_batch_outputs() {
         text(&out.stdout)
     };
     assert!(explain("batch_name_template").contains("is ignored"));
+    config("[defaults]\ncollision = 'overwrite'\n");
+    assert!(explain("collision").contains("is ignored"));
+    // The policies that keep what exists are a project's to choose.
     config("[defaults]\ncollision = 'suffix'\n");
-    assert!(explain("collision").contains("are ignored"));
+    assert!(!explain("collision").contains("is ignored"));
+    let out = batch(&[]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(std::fs::read_to_string(&kept).unwrap(), "kept");
 }
 
 #[test]

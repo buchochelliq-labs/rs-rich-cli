@@ -744,12 +744,12 @@ mod tests {
 
     #[test]
     fn plugin_output_shows_bidirectional_controls() {
-        let evil = "a\u{202e}b\u{2066}c\u{200f}";
+        let written = "a\u{202e}b\u{2066}c\u{200f}";
         let shown = "a\\u{202E}b\\u{2066}c\\u{200F}";
         for kind in [CapabilityKind::FenceMarkup, CapabilityKind::FenceAnsi] {
-            assert_eq!(says(kind, evil).text(evil).unwrap().plain(), shown);
+            assert_eq!(says(kind, written).text(written).unwrap().plain(), shown);
         }
-        let transform = says(CapabilityKind::Transform, evil);
+        let transform = says(CapabilityKind::Transform, written);
         let out = transform.transform(Text::new("x")).unwrap();
         assert_eq!(out.plain(), shown);
     }
