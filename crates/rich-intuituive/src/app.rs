@@ -327,6 +327,8 @@ impl ModalOptions {
     /// driver.press("y");
     /// assert!(answered.get());
     /// ```
+    ///
+    /// It waits as long again when a box over it closes.
     pub fn input_guard(mut self, wait: Duration) -> ModalOptions {
         self.input_guard = Some(wait);
         self
@@ -7053,6 +7055,12 @@ impl App {
         }
         self.restack = true;
         self.runtime.layers.set(self.layers.len());
+        // A box with an input guard, uncovered, waits again: the keys
+        // answering what was over it are not for it.
+        let now = self.now;
+        if let Some(top) = self.layers.last_mut() {
+            top.takes_keys_at = top.look.input_guard.map(|wait| now + wait);
+        }
         then
     }
 
