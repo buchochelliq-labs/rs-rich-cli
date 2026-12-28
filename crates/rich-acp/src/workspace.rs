@@ -6,7 +6,7 @@
 //! is what [`Workspace::check`] does.
 
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use crate::error::RpcError;
 
@@ -29,7 +29,10 @@ use crate::error::RpcError;
 /// - the result is compared with each root by component (`/root-not` is
 ///   not inside `/root`). On Windows the resolved path is verbatim
 ///   (`\?\`), so trailing dots, spaces and device names in a new name are
-///   taken literally.
+///   taken literally;
+/// - on Windows, a path on a network share or a device that no root is on
+///   is refused before anything is asked of the file system, so naming one
+///   contacts no other machine.
 ///
 /// It is not a boundary against processes:
 ///
@@ -98,22 +101,60 @@ impl Workspace {
                 path.display()
             )));
         }
+        let outside = || {
+            RpcError::invalid_params(format!(
+                "the path is outside the workspace: {}",
+                path.display()
+            ))
+        };
+        let roots: Vec<_> = self.roots.iter().map(|root| prefix(root)).collect();
+        if !may_resolve(prefix(path), &roots) {
+            return Err(outside());
+        }
         let resolved = resolve(path).ok_or_else(|| {
             RpcError::invalid_params(format!("the path cannot be resolved: {}", path.display()))
         })?;
         if self.roots.iter().any(|root| resolved.starts_with(root)) {
             Ok(resolved)
         } else {
-            Err(RpcError::invalid_params(format!(
-                "the path is outside the workspace: {}",
-                path.display()
-            )))
+            Err(outside())
         }
     }
 
     /// Whether `path` resolves to a place inside a root.
     pub fn contains(&self, path: &Path) -> bool {
         self.check(path).is_ok()
+    }
+}
+
+/// The Windows prefix `path` starts with (`C:`, `\\server\share`); `None`
+/// on other systems.
+fn prefix(path: &Path) -> Option<Prefix<'_>> {
+    match path.components().next()? {
+        Component::Prefix(prefix) => Some(prefix.kind()),
+        _ => None,
+    }
+}
+
+/// Whether a path starting with `prefix` may be resolved, for a workspace
+/// whose roots start with `roots`: on a drive, always; on a network share or
+/// a device, only one a root is on. Resolving any other would contact the
+/// machine it names, with the user's credentials, before it is refused.
+fn may_resolve(prefix: Option<Prefix<'_>>, roots: &[Option<Prefix<'_>>]) -> bool {
+    fn place(prefix: Prefix<'_>) -> Option<(u8, String, String)> {
+        let name = |s: &std::ffi::OsStr| s.to_string_lossy().to_lowercase();
+        match prefix {
+            Prefix::Disk(_) | Prefix::VerbatimDisk(_) => None,
+            Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+                Some((0, name(server), name(share)))
+            }
+            Prefix::DeviceNS(device) => Some((1, name(device), String::new())),
+            Prefix::Verbatim(other) => Some((2, name(other), String::new())),
+        }
+    }
+    match prefix.and_then(place) {
+        None => true,
+        wanted => roots.iter().any(|root| root.and_then(place) == wanted),
     }
 }
 
@@ -171,18 +212,46 @@ fn resolve(path: &Path) -> Option<PathBuf> {
 /// remove one.
 pub fn controls_execution(path: &Path) -> bool {
     const DIRS: &[&str] = &[
-        ".git", ".hg", ".svn", ".vscode", ".idea", ".zed", ".cursor", ".claude", ".gemini",
-        ".codex", ".github",
+        ".git",
+        ".hg",
+        ".svn",
+        ".vscode",
+        ".idea",
+        ".zed",
+        ".cursor",
+        ".claude",
+        ".gemini",
+        ".codex",
+        ".github",
+        ".husky",
+        ".devcontainer",
+        ".cargo",
+        ".windsurf",
+        ".clinerules",
+        ".opencode",
+        ".circleci",
     ];
     const FILES: &[&str] = &[
+        // A worktree's or submodule's: it names the repository in use.
+        ".git",
         ".mcp.json",
         ".envrc",
         ".gitattributes",
         ".gitmodules",
         ".npmrc",
         ".pre-commit-config.yaml",
+        ".pre-commit-config.yml",
+        ".gitlab-ci.yml",
+        ".devcontainer.json",
+        ".yarnrc",
+        ".yarnrc.yml",
+        ".pnpmfile.cjs",
+        ".cursorrules",
+        ".windsurfrules",
+        ".clinerules",
         "AGENTS.md",
         "CLAUDE.md",
+        "CLAUDE.local.md",
         "GEMINI.md",
     ];
     let mut components = path.components().peekable();
@@ -294,7 +363,21 @@ mod tests {
         assert!(controls_execution(Path::new("/w/.mcp.json")));
         assert!(controls_execution(Path::new("/w/.vscode/settings.json")));
         assert!(!controls_execution(Path::new("/w/src/main.rs")));
-        assert!(!controls_execution(Path::new("/w/.git")));
+        // A worktree's `.git` is a file naming the repository it uses.
+        assert!(controls_execution(Path::new("/w/.git")));
+        for listed in [
+            ".husky/pre-commit",
+            ".devcontainer/devcontainer.json",
+            ".cargo/config.toml",
+            ".cursorrules",
+            "CLAUDE.local.md",
+            ".pre-commit-config.yml",
+        ] {
+            assert!(
+                controls_execution(&Path::new("/w").join(listed)),
+                "{listed}"
+            );
+        }
     }
 
     #[test]
@@ -331,6 +414,58 @@ mod tests {
         )));
         assert!(controls_execution(Path::new("/w/AGENT\u{17F}.md")));
         assert!(!controls_execution(Path::new("/w/.v\u{17F}code")));
+    }
+
+    /// The decision made before a path is resolved, over the parts Windows
+    /// reads from it: the same on every platform.
+    #[test]
+    fn only_a_roots_own_share_or_device_is_resolved() {
+        use std::ffi::OsStr;
+        let s = OsStr::new;
+        let disk = Prefix::VerbatimDisk(b'C');
+        let share = Prefix::VerbatimUNC(s("server"), s("work"));
+        // A drive is local (or mapped by the user), whatever the roots.
+        assert!(may_resolve(None, &[None]));
+        assert!(may_resolve(Some(Prefix::Disk(b'D')), &[Some(disk)]));
+        assert!(may_resolve(
+            Some(Prefix::VerbatimDisk(b'D')),
+            &[Some(share)]
+        ));
+        // A share: only one a root is on, however it is spelled.
+        let unc = |server, name| Some(Prefix::UNC(s(server), s(name)));
+        assert!(!may_resolve(unc("other", "x"), &[Some(disk)]));
+        assert!(!may_resolve(unc("server", "x"), &[Some(share)]));
+        assert!(may_resolve(
+            unc("SERVER", "Work"),
+            &[Some(disk), Some(share)]
+        ));
+        // A device, or another verbatim name, never by itself.
+        assert!(!may_resolve(
+            Some(Prefix::DeviceNS(s("pipe"))),
+            &[Some(disk)]
+        ));
+        assert!(!may_resolve(
+            Some(Prefix::Verbatim(s("pictures"))),
+            &[Some(disk)]
+        ));
+        let volume = Prefix::Verbatim(s("Volume{1}"));
+        assert!(may_resolve(Some(volume), &[Some(volume)]));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_path_on_another_host_is_refused_unresolved() {
+        let dir = scratch("unc");
+        let workspace = Workspace::new(dir.join("inside")).unwrap();
+        for path in [
+            r"\\host.invalid\share\a",
+            r"\\?\UNC\host.invalid\share\a",
+            r"\\.\pipe\a",
+        ] {
+            let refused = workspace.check(Path::new(path)).unwrap_err();
+            assert!(refused.message.contains("outside"), "{path}: {refused}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
