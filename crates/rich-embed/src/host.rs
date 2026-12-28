@@ -329,6 +329,10 @@ pub(crate) const MAX_BUFFERED: usize = 16 * 1024 * 1024;
 pub(crate) const MAX_INPUT: usize = 1024 * 1024;
 /// How long a program has to end once hung up on before it is killed.
 const KILL_GRACE: Duration = Duration::from_secs(1);
+/// How long what is left of its process group has to end, once the program
+/// that was hung up on has.
+#[cfg(unix)]
+const GROUP_GRACE: Duration = Duration::from_millis(200);
 /// How often the waiter looks whether the program has ended.
 const WAIT_TURN: Duration = Duration::from_millis(20);
 
@@ -441,7 +445,10 @@ pub(crate) fn end_all() {
 ///   paused for room.
 /// - **Kill.** [`kill`](PtyHost::kill) hangs up on the program (SIGHUP, as
 ///   a terminal closing does). One still running 1 s later has its whole
-///   process group killed with SIGKILL. On Windows the program's job
+///   process group killed with SIGKILL; when it ends before that, what is
+///   left of its group is killed 200 ms after it, and its exit is reported
+///   then. What moved to a group of its own (a shell's background job) only
+///   gets the system's SIGHUP. On Windows the program's job
 ///   object is closed, which ends the program and everything in the job
 ///   at once. Once the program has been reaped, `kill` sends nothing: its
 ///   id may name another process by then.
@@ -606,12 +613,30 @@ impl PtyHost for LocalPty {
             // running a moment after it was hung up on (one that ignores
             // SIGHUP) is killed: the waiter never waits for ever.
             let mut killed = false;
+            // When a program that was hung up on was first seen to have
+            // exited.
+            #[cfg(unix)]
+            let mut left: Option<Instant> = None;
             let status = loop {
                 {
                     // Reaped under the lock, and marked so in the same
                     // step: `kill` and `end_all` never signal an id that
                     // may have been reused.
                     let mut output = lock(&shared);
+                    // Hung up on, and gone: what it started in its group
+                    // may ignore SIGHUP, so the group is killed a moment
+                    // later, before the program is reaped and its id can
+                    // name another group.
+                    #[cfg(unix)]
+                    if !killed && output.hung_up.is_some() && output.leader.is_some_and(exited) {
+                        if left.get_or_insert_with(Instant::now).elapsed() < GROUP_GRACE {
+                            drop(output);
+                            thread::sleep(WAIT_TURN);
+                            continue;
+                        }
+                        output.end_tree();
+                        killed = true;
+                    }
                     let reaped = match child.try_wait() {
                         Ok(Some(status)) => Some(ExitStatus::from_pty(&status)),
                         Ok(None) => None,
@@ -716,7 +741,8 @@ impl PtyHost for LocalPty {
     /// on Windows its job object is closed, ending it and what it started
     /// at once). One still running a second later, such as one that
     /// ignores SIGHUP, is killed with SIGKILL, with everything in its
-    /// process group. Nothing is sent once the program has been reaped.
+    /// process group; what is left of the group of one that ended is killed
+    /// 200 ms after it. Nothing is sent once the program has been reaped.
     fn kill(&mut self) -> io::Result<()> {
         let mut output = lock(&self.shared);
         if output.reaped || output.status.is_some() {
@@ -754,6 +780,42 @@ fn kill_group(leader: u32) {
         unsafe {
             libc::killpg(group, libc::SIGKILL);
         }
+    }
+}
+
+/// Whether the program `leader` has exited, without reaping it. `false`
+/// where the system cannot say: it is then reaped at once, and what it
+/// started is not looked for.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn exited(leader: u32) -> bool {
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "freebsd",
+        target_vendor = "apple"
+    ))]
+    {
+        // SAFETY: a zeroed `siginfo_t` is a valid one, and `waitid` writes
+        // only to it. `WNOWAIT` leaves the program to be reaped by its
+        // waiter.
+        unsafe {
+            let mut info: libc::siginfo_t = std::mem::zeroed();
+            let flags = libc::WEXITED | libc::WNOHANG | libc::WNOWAIT;
+            // No signal number: it is still running.
+            libc::waitid(libc::P_PID, leader as libc::id_t, &mut info, flags) == 0
+                && info.si_signo != 0
+        }
+    }
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "freebsd",
+        target_vendor = "apple"
+    )))]
+    {
+        let _ = leader;
+        false
     }
 }
 

@@ -408,9 +408,16 @@ pub(crate) fn run_parent(browser: TcpStream, session: Session<'_>) {
             );
         }
     };
-    let (mut child, tree, listener, secrets) = started;
+    let (mut child, mut tree, listener, secrets) = started;
     let memory = session.spawn.memory;
-    let child_stream = match connected(&listener, &secrets, &mut child, memory, session.stopping) {
+    let child_stream = match connected(
+        &listener,
+        &secrets,
+        &mut child,
+        &mut tree,
+        memory,
+        session.stopping,
+    ) {
         Ok(stream) => stream,
         Err(why) => {
             end(&mut child, tree);
@@ -512,17 +519,21 @@ fn start(session: &Session<'_>) -> io::Result<(Child, Tree, TcpListener, Secrets
 /// server holds (dropped, or closed by the system when the server dies, it
 /// kills every process in the job).
 struct Tree {
+    /// `None` once the group has been killed: the leader is reaped after
+    /// that, and its id may name another group.
     #[cfg(unix)]
-    leader: u32,
+    leader: Option<u32>,
     #[cfg(windows)]
-    _job: win32job::Job,
+    job: Option<win32job::Job>,
 }
 
 impl Tree {
     /// The tree of `child`, just started.
     #[cfg(unix)]
     fn new(child: &Child) -> io::Result<Tree> {
-        Ok(Tree { leader: child.id() })
+        Ok(Tree {
+            leader: Some(child.id()),
+        })
     }
 
     /// The tree of `child`, just started: a job object that kills its
@@ -535,7 +546,7 @@ impl Tree {
         limits.limit_kill_on_job_close();
         let job = win32job::Job::create_with_limit_info(&limits)?;
         job.assign_process(child.as_raw_handle() as isize)?;
-        Ok(Tree { _job: job })
+        Ok(Tree { job: Some(job) })
     }
 
     #[cfg(not(any(unix, windows)))]
@@ -543,12 +554,33 @@ impl Tree {
         Ok(Tree {})
     }
 
-    /// Kill what is left of it.
-    fn kill(self) {
+    /// Kill what is left of it, once. Before `child` is reaped.
+    fn kill(&mut self) {
         #[cfg(unix)]
-        kill_group(self.leader);
-        // On Windows, dropping the job closes its handle, which kills it.
+        if let Some(leader) = self.leader.take() {
+            kill_group(leader);
+        }
+        // Dropping the job closes its handle, which kills it.
+        #[cfg(windows)]
+        drop(self.job.take());
     }
+}
+
+/// Whether `child` has exited, leaving it unreaped where the system can say
+/// so without reaping it: its id then still names it and its group.
+fn exited(child: &mut Child) -> bool {
+    #[cfg(all(
+        unix,
+        not(any(target_os = "cygwin", target_os = "openbsd", target_os = "redox"))
+    ))]
+    {
+        use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
+        if let Some(pid) = i32::try_from(child.id()).ok().and_then(Pid::from_raw) {
+            let options = WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT;
+            return !matches!(waitid(WaitId::Pid(pid), options), Ok(None));
+        }
+    }
+    !matches!(child.try_wait(), Ok(None))
 }
 
 /// The secret a session's process sends, and the reply the server answers.
@@ -593,6 +625,7 @@ fn connected(
     listener: &TcpListener,
     secrets: &Secrets,
     child: &mut Child,
+    tree: &mut Tree,
     memory: Option<u64>,
     stopping: &AtomicBool,
 ) -> Result<TcpStream, String> {
@@ -602,7 +635,11 @@ fn connected(
         if stopping.load(Ordering::SeqCst) {
             return Err("The server stopped.".into());
         }
-        if let Ok(Some(status)) = child.try_wait() {
+        if exited(child) {
+            tree.kill();
+            let status = child
+                .wait()
+                .map_or_else(|error| error.to_string(), |status| status.to_string());
             return Err(format!(
                 "The session's process ended before it started the app ({status}): \
                  it must reach the same serve() call as the server."
@@ -887,17 +924,14 @@ fn header_done(header: &[u8]) -> Option<(u64, u8)> {
 /// End the session's process: a moment to exit, then killed (on Unix with
 /// its process group, on Windows with its job). Its exit status, when it
 /// exited on its own.
-fn end(child: &mut Child, tree: Tree) -> Option<std::process::ExitStatus> {
+fn end(child: &mut Child, mut tree: Tree) -> Option<std::process::ExitStatus> {
     let until = Instant::now() + EXIT_WAIT;
     while Instant::now() < until {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                tree.kill();
-                return Some(status);
-            }
-            Ok(None) => thread::sleep(Duration::from_millis(10)),
-            Err(_) => break,
+        if exited(child) {
+            tree.kill();
+            return child.wait().ok();
         }
+        thread::sleep(Duration::from_millis(10));
     }
     tree.kill();
     let _ = child.kill();
@@ -1005,6 +1039,28 @@ mod tests {
         assert!(!write_until(&mut writer, &big, &stop, true));
         assert!(started.elapsed() < Duration::from_secs(5));
         stopper.join().unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_process_that_exited_is_reaped_after_its_group_is_killed() {
+        use rustix::process::{Pid, test_kill_process_group};
+        let mut command = Command::new("sh");
+        command.args(["-c", "exit 3"]);
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut child = command.spawn().unwrap();
+        let group = Pid::from_child(&child);
+        let mut tree = Tree::new(&child).unwrap();
+        while !exited(&mut child) {
+            thread::sleep(Duration::from_millis(5));
+        }
+        // Not reaped by being looked at: its id still names its group.
+        #[cfg(target_os = "linux")]
+        assert!(test_kill_process_group(group).is_ok());
+        tree.kill();
+        assert_eq!(tree.leader, None);
+        assert_eq!(end(&mut child, tree).unwrap().code(), Some(3));
+        assert!(test_kill_process_group(group).is_err());
     }
 
     #[test]

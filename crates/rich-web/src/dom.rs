@@ -24,7 +24,10 @@
 //!   `[text, style]`, or `[text, style, 2]` for one wide grapheme. A style
 //!   is a number; `0` is the page's own colours, and each other is sent,
 //!   as CSS declarations, in the first frame that uses it. `cursor` is
-//!   where the focused text box's caret is ([`Driver::cursor`]).
+//!   where the focused text box's caret is ([`Driver::cursor`]). Once in a
+//!   while, after thousands of styles, a frame has `"reset":true` too: it
+//!   holds every line, and uses no style sent before it, so the page can
+//!   forget those. A style's number is never used again.
 //! - `{"t":"tree","focus":id|null,"nodes":[node,…]}` when the
 //!   accessibility tree changed: [`Driver::accessibility`], outermost
 //!   first, each node `{"id","depth","rect":[x,y,w,h],"attrs":[[name,
@@ -95,11 +98,19 @@ const ITEM_STATES: [&str; 5] = [
     "aria-setsize",
 ];
 
+/// The styles known at once: past it (and past twice the styles the screen
+/// needed when they were last forgotten), the next frame starts them anew.
+const MAX_STYLES: usize = 4096;
+
 /// What the page was last sent, so only changes go.
 #[derive(Debug, Default)]
 pub struct Dom {
     /// Each style's CSS, by the number the page knows it by.
     styles: HashMap<String, u32>,
+    /// The number of the last style sent.
+    last_style: u32,
+    /// How many styles the last frame that started them anew used.
+    live: usize,
     /// Each line as last sent.
     lines: Vec<Value>,
     size: (u16, u16),
@@ -148,6 +159,13 @@ impl Dom {
         let size = (area.width, area.height);
         if size != self.size {
             self.size = size;
+            self.lines.clear();
+        }
+        // An app whose colours keep changing would grow the styles, and the
+        // page's rules, for as long as it runs.
+        let reset = self.styles.len() >= MAX_STYLES.max(2 * self.live);
+        if reset {
+            self.styles.clear();
             self.lines.clear();
         }
         // The rows to compare: those the frames since the last update
@@ -216,19 +234,26 @@ impl Dom {
                 }
             }
         }
+        if reset {
+            self.live = self.styles.len();
+        }
         let cursor = driver.cursor();
         if changed.is_empty() && new_styles.is_empty() && cursor == self.cursor {
             return None;
         }
         self.cursor = cursor;
-        Some(json!({
+        let mut frame = json!({
             "t": "frame",
             "cols": size.0,
             "rows": size.1,
             "styles": new_styles,
             "lines": changed,
             "cursor": cursor.map(|(x, y)| json!([x, y])),
-        }))
+        });
+        if reset {
+            frame["reset"] = json!(true);
+        }
+        Some(frame)
     }
 
     /// The number `css` goes by, sending it the first time.
@@ -239,7 +264,8 @@ impl Dom {
         if let Some(&id) = self.styles.get(&css) {
             return id;
         }
-        let id = self.styles.len() as u32 + 1;
+        self.last_style += 1;
+        let id = self.last_style;
         new_styles.push(json!([id, css]));
         self.styles.insert(css, id);
         id

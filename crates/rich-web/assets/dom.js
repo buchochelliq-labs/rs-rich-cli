@@ -126,6 +126,12 @@
     if (message.cols !== cols || message.rows !== rows) {
       resize(message.cols, message.rows);
     }
+    if (message.reset) {
+      // Every line is in this message, in styles of its own.
+      while (sheet.cssRules.length) {
+        sheet.deleteRule(sheet.cssRules.length - 1);
+      }
+    }
     message.styles.forEach(function (style) {
       try {
         sheet.insertRule(".s" + style[0] + " { " + style[1] + " }", sheet.cssRules.length);
@@ -375,11 +381,16 @@
       send("d" + bytes);
     }
   });
+  // A paste is text, never keys: every control character but tab, line feed
+  // and carriage return is taken out, so it cannot end itself early.
+  function pasted(text) {
+    return text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "");
+  }
   document.addEventListener("paste", function (e) {
     var text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
     if (text && open) {
       e.preventDefault();
-      send("d" + CSI + "200~" + text + CSI + "201~");
+      send("d" + CSI + "200~" + pasted(text) + CSI + "201~");
     }
   });
 

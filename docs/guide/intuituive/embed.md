@@ -117,7 +117,8 @@ column([
 
 The program is ended when its pane leaves the tree: it is hung up on
 (`SIGHUP`, as when a terminal closes), and one still running a second
-later is killed with `SIGKILL`, with everything in its process group.
+later is killed with `SIGKILL`, with everything in its process group. When
+it ends before that, what is left of its group is killed 200 ms after it.
 
 ### Behind the pane: `PtyHost`
 
@@ -146,8 +147,9 @@ state is touched from another thread.
   refused with `WouldBlock` until the program reads some (a pane drops
   those keys). Its lifecycle is promised on `LocalPty`'s docs: the
   program leads its own process group (a job object on Windows), is hung
-  up on at `kill` and killed with its group a second later, and nothing
-  is sent to it once it has been reaped.
+  up on at `kill` and killed with its group a second later (what is left
+  of its group 200 ms after it, when it ends sooner), and nothing is sent
+  to it once it has been reaped.
 - **`rich_embed::end_all()`** ends every program a `LocalPty` started,
   every browser an engine started, and removes their temporary
   directories: call it on an app's way out, where a pane's `Drop` may not
