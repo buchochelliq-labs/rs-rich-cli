@@ -23,6 +23,7 @@ use std::time::{Duration, Instant};
 use rich_embed::PtyHost;
 use tungstenite::{Message, WebSocket};
 
+use crate::input::whole_paste;
 use crate::session::{PageMessage, close, deliver, parse_message};
 
 /// How long one turn of the loop waits for the page: the longest a
@@ -34,6 +35,10 @@ const CHUNK: usize = 32 * 1024;
 /// (a [`LocalPty`](rich_embed::LocalPty) kills one still running after a
 /// second).
 const END_WAIT: Duration = Duration::from_secs(3);
+
+/// How often a page that is not being read (its input is held for the
+/// program) is pinged, to find out that it has gone.
+const HELD_PING: Duration = Duration::from_secs(1);
 
 /// `max_buffered` split into the window of output sent and not yet drawn,
 /// and the output a host may hold unread.
@@ -120,6 +125,8 @@ fn serve(
     // Input the host refused, its program's input being full: until the
     // host takes it, the page is not read.
     let mut waiting: Option<Vec<u8>> = None;
+    // When the page was last pinged while it is not read.
+    let mut pinged = Instant::now();
     let window = window as u64;
     socket.get_mut().set_read_timeout(Some(TURN))?;
     loop {
@@ -144,6 +151,14 @@ fn serve(
             if page_gone(socket) {
                 return Ok(None);
             }
+            // What the page sent before it went hides its close from
+            // `page_gone`. A ping to a page that has gone is answered with
+            // a reset, and the next one fails; a page still there answers
+            // it, once it is read again.
+            if pinged.elapsed() >= HELD_PING {
+                deliver(socket, Message::Ping(Vec::new().into()))?;
+                pinged = Instant::now();
+            }
             continue;
         }
         let message = match socket.read() {
@@ -165,10 +180,16 @@ fn serve(
             _ => continue,
         };
         // Input as it came: the program reads what a terminal sends. A
+        // paste keeps its markers, and no other control sequence. A
         // program that has gone reports its exit on the next turn.
         if let Some(input) = text.strip_prefix('d') {
-            if refused(host.write(input.as_bytes())) {
-                waiting = Some(input.as_bytes().to_vec());
+            let input = match whole_paste(input) {
+                Some(text) => format!("\x1b[200~{text}\x1b[201~").into_bytes(),
+                None => input.as_bytes().to_vec(),
+            };
+            if refused(host.write(&input)) {
+                waiting = Some(input);
+                pinged = Instant::now();
             }
             continue;
         }
