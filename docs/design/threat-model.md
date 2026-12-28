@@ -1,7 +1,8 @@
 # Threat model
 
 **Status:** written for 0.0.24 ([workstream 9](../plans/0.0.24.md#9-a-threat-model-docs)),
-read against the code on the 0.0.24 branch. It is the starting point of
+read against the code on the 0.0.24 branch, and updated by the 0.1.2
+security review. It is the starting point of
 the structured security review in
 [stage 4 of the plan to 1.0.0](../plans/1.0.0.md#stage-4-hardening-01x),
 which works through the [checklist](#the-review-checklist) at the end.
@@ -21,8 +22,7 @@ other programs:
 4. [Noctiluca and Chrome](#4-noctiluca-and-chrome).
 5. [rs-rich-embed's PTY host](#5-rs-rich-embeds-pty-host).
 6. [TLS, certificates and redirects](#6-tls-certificates-and-redirects).
-7. [ACP agents for Cornacai](#7-acp-agents-for-cornacai) (designed, not
-   built yet).
+7. [ACP agents for Cornacai](#7-acp-agents-for-cornacai).
 8. [The log console](#8-the-log-console-rich-console): `rich console`
    and an intuiTUIve app's events on a local socket.
 
@@ -87,12 +87,15 @@ These apply to more than one surface, and the sections below refer to them.
   unless `--sanitize` is given (see [section 6](#6-tls-certificates-and-redirects)).
 - **A project's config is untrusted.** A `./rich.toml` in the working
   directory may not load plugins, name a theme file, choose files to write,
-  turn sanitizing off, start a browser (`mermaid_backend = "mmdc"`), run
+  have existing files replaced (`overwrite`, `collision = "overwrite"`),
+  name a batch's outputs, turn sanitizing off, start a browser (`mermaid_backend = "mmdc"`), run
   Graphviz or trust its own micro assets; each such key is dropped with a
   note
   ([`config.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-cli/src/config.rs),
-  `UNTRUSTED_*`; [PLUGINS](../PLUGINS.md#security-threat-model)).
-  **verified**.
+  `UNTRUSTED_*`; [PLUGINS](../PLUGINS.md#security-threat-model)). A
+  `highlighter` or `code_theme` this build does not have is passed over with
+  a warning, so a project cannot stop `rich` with one (0.1.2). **verified**
+  (tests).
 - **Parsers of outside input are fuzzed** nightly: markup, ANSI, Markdown,
   DOT, Mermaid, CSV, JSON, JSONL, stylesheets, the VT emulator, tapes,
   WebSocket frames and the page's input, the plugin manifest and WASM
@@ -129,7 +132,7 @@ fence output, markup).
 |---|---|---|---|
 | E | A cloned repository's `./rich.toml` loads its own plugin | `plugins` in a working-directory config is ignored with a note ([`config.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-cli/src/config.rs), `UNTRUSTED_PLUGINS`) | verified |
 | E | A native library runs arbitrary code in `rich` | Trust-only by design. `dylib-plugins` is off by default in the CLI; a library loads only from a path the user gave, canonicalized first so a bare name does not search the system's library paths ([`native.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-ext/src/plugin_loading/native.rs)). The marketplace has no native kind ([`listing.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-marketplace/src/listing.rs), `Kind`) | verified |
-| T | A native plugin built for another ABI corrupts memory | The ABI major is checked before the rest of the descriptor is read; only `repr(C)` data crosses; panics become errors in `export_dylib_plugin!` ([`abi.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-plugin-api/src/abi.rs)) | documented |
+| T | A native plugin built for another ABI corrupts memory | The ABI major is checked before the rest of the descriptor is read; only `repr(C)` data crosses; panics become errors in `export_dylib_plugin!` ([`abi.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-plugin-api/src/abi.rs)) | verified (tests: `another_major_is_refused_before_the_rest_is_read`, `a_dylib_built_for_another_abi_major_is_refused`) |
 | E | A WASM module reaches the file system, network, clock or randomness | A module that imports anything is refused; the linker provides nothing ([`wasm.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-ext/src/plugin_loading/wasm.rs), `load_wasm_bytes`) | verified |
 | E | A malformed module reaches an interpreter bug | wasmparser validates the whole module before wasmi reads it; wasmi's strict enforced limits; portable dispatch, not tail calls; fuzzed (`plugin_wasm`) ([plugin loading](plugin-loading.md)) | verified (validation), documented (dispatch) |
 | D | A module loops for ever or allocates without bound | Fuel per call, instantiation included (50 million by default); a 64 MiB memory cap and 10,000 table elements, one memory, one table, one instance; growth past a cap traps; a module whose memory starts above the cap is refused; the module itself at most 16 MiB (`WasmLimits`) | verified |
@@ -137,8 +140,10 @@ fence output, markup).
 | T | A module returns a pointer or length outside its memory | Reads are bounds-checked through wasmi's `Memory::data`; at most 4 MiB; UTF-8 required | verified |
 | T | Plugin output drives the terminal: cursor moves, titles, OSC 52 clipboard writes, hyperlinks | Every control, ESC included, made visible in transform, highlighter and markup output; `fence-ansi` keeps SGR only and drops OSC ([`mod.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-ext/src/plugin_loading/mod.rs), [output hygiene](plugin-loading.md#output-hygiene)) | verified |
 | S | A plugin shows one URL and links to another | Links and click meta are cleared from every style in plugin output and in highlighter spans (`without_links`, `clear_meta_and_links`) | verified |
-| S | A runtime plugin replaces a built-in or another plugin's capability | `add_plugin`'s name rules and conflict check: a name already provided is refused | documented |
-| D | A highlighter returns millions of spans | At most 10,000 spans per call (`MAX_SPANS`); a span off a character boundary or with a bad style is skipped | verified |
+| S | A runtime plugin replaces a built-in or another plugin's capability | `add_plugin`'s name rules and conflict check: a name already provided is refused, and nothing of the refused plugin is kept | verified (test: `duplicate_ids_and_conflicting_names_are_refused_and_nothing_is_kept`) |
+| D | A highlighter returns millions of spans | At most 10,000 spans per call (`MAX_SPANS`); a span off a character boundary or with a bad style is skipped | verified (read; no test reaches the limit) |
+| D | A `fence-markup` plugin returns markup that is slow to render, or nested deeply enough to end the process | Markup of more than 10,000 tags, 100 open at once or 100 parentheses in one handler tag is shown as plain text; in the core, more than 200 nested brackets are a markup error, as in Python `rich` (0.1.2) | verified (tests: `markup_past_the_tag_limits_is_shown_as_plain_text`) |
+| S | Plugin output reads in a false order (bidirectional controls) | Written as `\u{202E}` in output of every kind (0.1.2) | verified (test: `plugin_output_shows_bidirectional_controls`) |
 
 **Gaps:**
 
@@ -149,12 +154,13 @@ fence output, markup).
 - **Time per render is bounded only per call.** A page with many fences
   calls a plugin once per fence, each with its own 50 million units of fuel;
   there is no budget per render or per process. **gap** (availability).
-- **Load-time cost.** Validation and wasmi's translation of a 16 MiB module
-  are not fuel-metered. **unverified** whether translation is lazy and
-  metered.
-- **Native plugins in the Python package and other hosts.** Whether every
-  host that enables `dylib-plugins` (the Python bindings included) keeps the
-  same "only a path the user chose" rule. **unverified**.
+- **Load-time cost.** Validation is not fuel-metered, but wasmi translates
+  each function lazily, on its first call: a 16 MB module loaded in 0.12 s
+  in the review. **accepted** (0.1.2).
+- **Native plugins in other hosts.** The Python package does not enable
+  `dylib-plugins`, so the CLI is the only host of ours that can load one.
+  **closed** (0.1.2). An app that enables the feature chooses the path
+  itself.
 
 ## 2. The marketplace and its signer
 
@@ -167,8 +173,8 @@ the CLI's [`marketplace.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/bl
 and the marketplace repository's workflows, kept in
 [`docs/marketplace-repo/`](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/docs/marketplace-repo).
 
-**Assets:** the main and backup signing keys; the deploy key (moving to a
-GitHub App in [workstream 8](../plans/0.0.24.md)); the integrity of
+**Assets:** the main and backup signing keys; the GitHub App's
+key, which publishes the signed index; the integrity of
 `index.json`, every listing and every artifact; the user's install
 directory (its lockfile, its state file and the installed files); which
 packages a user believes are official.
@@ -200,7 +206,7 @@ packages a user believes are official.
 | T | A listing's id or file name writes outside the install directory | Ids are lowercase letters, digits and `-`; the file is `<id>/<id>-<version>.<ext>` with an alphanumeric extension; the lockfile accepts only two plain path components; the write is atomic through a temporary file beside it | verified |
 | E | A package installs a native library | Installable kinds are WASM plugins, micro packs and themes; a crate is listed only. A WASM artifact is loaded in the sandbox at install and its manifest compared with the listing | verified |
 | S | A community package passes as official | Reserved ids and names need a maintainer's label; tiers need `tier-approved` ([`check-listings.yml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/marketplace-repo/.github/workflows/check-listings.yml)); the CLI shows the tier and asks before installing unless `--yes` | documented (labels), verified (prompt) |
-| T | A listing pull request weakens its own checks or reads secrets | `pull_request`, not `pull_request_target`; read-only token, no secrets; checks run from the base branch's scripts | documented |
+| T | A listing pull request weakens its own checks or reads secrets | The workflow and its scripts come from `main` (`pull_request_target`, 0.1.2), and only the pull request's listings and artifacts are taken from it, as data; read-only token, no secrets. A pull request's own scripts are tested apart, in `check-scripts` | documented (applies once the marketplace repository takes the change) |
 | S | A leaked main key signs a malicious index | The backup key, kept offline, signs a new generation that revokes the main key; clients walk the chain one generation at a time, and a revoked key never returns ([`keys.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-marketplace/src/keys.rs), `rotate`) | verified |
 | S | A rotation replaces the backup key with only the backup's signature | A generation signed by the backup alone must revoke the main key and keep the same backup | verified |
 | E | The signing job's secrets are taken by a merged listing or a scheduled run | The `marketplace-signing` environment runs from `main` only, after a required reviewer; the key is written to a mode-600 file in `$RUNNER_TEMP` and removed; its shape, never the key, is printed ([`sign-index.yml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/marketplace-repo/.github/workflows/sign-index.yml)) | documented (environment rules are GitHub settings) |
@@ -231,7 +237,11 @@ packages a user believes are official.
   the walk's starting point was kept per location. It is now kept per trust
   root, so once any location has served a revoking generation, an index
   signed by the revoked key is refused everywhere, with an error saying the
-  location is stale or withholding keys
+  location is stale or withholding keys. Since 0.1.2 a generation is
+  remembered as soon as it verifies, even when the index beside it is then
+  refused, and a revoked key's serials no longer hold back the next key's
+  (`a_revocation_is_kept_when_the_index_is_refused`,
+  `a_serial_signed_by_a_revoked_key_is_not_remembered`)
   ([`marketplace.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-cli/src/marketplace.rs),
   `open`, `stale_keys_hint`; tested in
   [`plugin_marketplace.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-cli/tests/plugin_marketplace.rs)).
@@ -264,9 +274,13 @@ packages a user believes are official.
 - **Micro packs are checked at registry load, then read by path** when
   their images are drawn, so a file swapped after the check is read
   unchecked. Low: it needs write access to the install directory. **gap**.
-- **The move to a GitHub App** (workstream 8) changes who can push to the
-  marketplace's `main`; the review covers the App's permissions and key
-  storage. **planned**.
+- **The GitHub App** that pushes the signed index is in use: its key is a
+  secret of the `marketplace-signing` environment and its token is made in
+  the signing job. The App's permissions are GitHub settings, checked by the
+  maintainer. **documented**.
+- **The approval labels are not tied to a commit.** A listing changed after
+  a maintainer labelled it keeps the label, so the reviewer reads the diff
+  again before merging. **gap** (low).
 
 ## 3. `rich serve` and rs-rich-web
 
@@ -301,8 +315,10 @@ process connects back to; `RS_RICH_WEB_SESSION`.
 | S | DNS rebinding makes the attacker's name resolve to `127.0.0.1` | For a loopback or specific address, `Host` must be that address or `localhost`; bound to all interfaces, one of the machine's names and addresses or an `allow_host` name (0.0.24) | verified |
 | T | The page is framed, or loads another site's script | CSP `default-src 'none'`, scripts and styles from itself, `connect-src` to itself, `frame-ancestors 'none'`, `X-Frame-Options: DENY`; xterm.js is vendored, nothing from a CDN; the title is HTML-escaped and the `Host` filtered before it enters the CSP | verified |
 | D | Slow or many connections, or many tabs | 10 seconds to send a request; 64 pending at most, then `503`; sessions capped (8 by default) | verified |
-| D | A huge frame or a flood of input | WebSocket messages and frames at most 1 MiB; terminal size bounded (`MAX_CELLS`); output backpressure (`max_buffered`) and 1 MiB of unread input | verified (limits), documented (backpressure) |
-| E | A crashing or runaway app takes down the server or other tabs | One process per session by default, killed with its process group or job object; optional memory and CPU caps on Unix ([`isolate.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-web/src/isolate.rs)) | documented |
+| D | A huge frame or a flood of input | WebSocket messages and frames at most 1 MiB; terminal size bounded (`MAX_CELLS`); output backpressure (`max_buffered`) and 1 MiB of unread input; a page with too many styles is told to forget them (0.1.2) | verified (tests: `output_waits_for_a_slow_page`, `a_paste_flood_waits_in_the_network_not_in_the_server`, `a_message_past_the_limit_ends_the_session`, `styles_are_forgotten_past_a_limit_and_every_line_sent_again`) |
+| E | A crashing or runaway app takes down the server or other tabs | One process per session by default, killed with its process group or job object; optional memory and CPU caps on Unix ([`isolate.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-web/src/isolate.rs)) | verified (tests on Unix: `a_crash_ends_its_own_session_only`, `running_out_of_memory_ends_its_own_session_only`, `sigkill_of_the_server_leaves_no_orphan`; on Windows: `killing_the_server_leaves_no_orphan`) |
+| T | Pasted text ends its bracketed paste early and is read as keys by the served program | Both pages, and the server, take every control character but tab, line feed and carriage return out of a paste (0.1.2) | verified (tests: `both_pages_take_controls_out_of_a_paste`, `a_message_that_is_one_paste_stays_one_paste`) |
+| D | A closed tab whose program was not reading keeps its session and its place | The page is pinged while input is held, and the session ends a few seconds after it goes (0.1.2) | verified for programs (test: `a_page_that_goes_with_input_unread_ends_its_session`), unverified for apps |
 | S | Another local process connects to a session's loopback port first | The child proves itself with a secret from its environment and the server answers with a second one; 2 seconds to send it | verified |
 | T | A served program's output writes the browser's clipboard | OSC 52 is honoured for apps only, never for programs, whose output can hold anything ([`app.js`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-web/assets/app.js)) | verified |
 
@@ -327,8 +343,9 @@ process connects back to; `RS_RICH_WEB_SESSION`.
   included; a served program can read them. Document it, or offer an
   allow-list. **gap** (low).
 - **xterm.js's handling of links (OSC 8) and other OSC strings** in a served
-  program's output: what the vendored xterm.js 6.0.0 does when one is
-  clicked. **unverified**.
+  program's output: the vendored xterm.js 6.0.0 asks before it opens a
+  link, showing the address, and opens it without access to the page. No
+  other OSC string reaches the browser. **verified** (read, 0.1.2).
 - **Resource caps on Windows** (memory and CPU) are Unix-only. **gap**
   (documented).
 
@@ -367,9 +384,9 @@ the pixel view.
 
 | | Threat | Mitigation | State |
 |---|---|---|---|
-| T | Page text drives the terminal (escape sequences) or styles itself with rich markup | C0, C1 and DEL removed from everything a page says, and square brackets shown as text, never read as markup ([`clean.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/src/clean.rs); [page text is cleaned](../guide/noctiluca/privacy.md#page-text-is-cleaned)) | documented |
+| T | Page text drives the terminal (escape sequences) or styles itself with rich markup | C0, C1 and DEL removed from everything a page says, and square brackets shown as text, never read as markup ([`clean.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/src/clean.rs); [page text is cleaned](../guide/noctiluca/privacy.md#page-text-is-cleaned)) | verified (tests: `no_control_character_survives`, `page_markup_is_escaped`, `escape_sequences_in_a_page_reach_nothing` in a live Chrome) |
 | S | Text reads in a false order (`exe.png` for `gnp.exe`), or a host is confusable | Bidirectional overrides, embeddings, isolates and marks removed; the real host shown, punycode for confusable names ([browser design](browser.md#security)) | documented |
-| S, I | Text the user cannot see (zero-width and other invisible format characters, tag characters) hides words in a name or reaches an agent unseen | Page text drops every character rs-rich-ext's `control_picture` lists, the Mongolian vowel separator, and tag characters outside a subdivision flag; the joiners stay. Socket replies and Ctrl+G's line show any format character left as `\u{…}` (`clean::visible`) (0.1.0, #961) | verified (tests: every code point below U+30000 and the tag block, the socket's replies) |
+| S, I | Text the user cannot see (zero-width and other invisible format characters, tag characters) hides words in a name or reaches an agent unseen | Page text drops every character rs-rich-ext's `control_picture` lists, the Mongolian vowel separator, and tag characters outside a subdivision flag; joiners and variation selectors stay one at a time, where text needs them, and letters drawn as a blank are dropped (0.1.2). Socket replies and Ctrl+G's line show any format character left as `\u{…}` (`clean::visible`) (0.1.0, #961) | verified (tests: every code point below U+30000 and the tag block, the socket's replies) |
 | T | Ctrl+G's text acts as keys in the pane it is sent to (a line end, an escape, shell expansion) | One line, every control character a space, each page field single-quoted; sent as a bracketed paste (tmux `set-buffer` + `paste-buffer -p`, kitty `--stdin --bracketed-paste=auto`, so no escape is read in it, WezTerm's `send-text`); `send = "pane"` is opt-in (0.1.0, #961) | verified (tests per adapter; tmux live), unverified (kitty and WezTerm live) |
 | D | A page holds unbounded memory or time through its size | One DevTools message is at most 256 MiB (rs-rich-embed); the model keeps 20,000 blocks, 20,000 controls and 2,000 media, then marks the page truncated; `bookmarks.toml` is read up to 4 MiB and 10,000 bookmarks, `config.toml` up to 1 MiB; the crate docs' `# Limits` (0.1.0, #961) | verified (tests) |
 | E | Page script reaches Noctiluca's process | No page script runs there; the page is read by two DevTools calls it cannot observe; Noctiluca's one script runs in an isolated world and reports only "something changed" | documented |
@@ -382,14 +399,18 @@ the pixel view.
 | T | A page writes files through downloads | Downloads are denied (`Browser.setDownloadBehavior`); Noctiluca sets no quarantine, and its library has no option to (`ChromeOptions` has no quarantine since 0.1.0, #961) | verified |
 | E | A library caller weakens the browser without knowing it | `ChromeOptions` has no switch list, no quarantine and no DevTools handle in its API (0.1.0, #961): only the binary's `--ssh` adds switches, all on rs-rich-embed's list | verified (API snapshot) |
 | I | A kept profile lands in a directory other users share | `--profile` with no data directory (no `HOME`, no absolute `XDG_DATA_HOME`) is refused rather than placed in the temporary directory; an existing profile directory that is not the user's, or that others can enter, is refused by rs-rich-embed (0.1.0, #959 and #961) | verified (tests) |
-| I | Password fields reach the screen, the model or `--dump` | Never read; shown as a fixed mask; the change-watcher leaves them out | documented |
-| E | A page navigates to `file://` or `chrome://` | Links are followed by clicking them in the page, so Chrome's own rules apply; only the user's address bar and bookmarks call `Page.navigate` directly | verified (link path), unverified (Chrome's behaviour for every scheme) |
+| I | Password fields reach the screen, the model or `--dump` | Never read; shown as a fixed mask; the change-watcher leaves them out | verified (tests: `a_password_value_never_enters_the_model`, `a_form_field_commits_its_draft_and_a_password_stays_masked`) |
+| I | Other local users read the history, the session or the bookmarks | Written 0600 in a 0700 directory; files an earlier version left readable are tightened (0.1.2) | verified (tests: `the_files_and_the_directory_made_for_them_are_the_owners_only`, `files_kept_by_an_earlier_version_become_the_owners_only`) |
+| I | A run stopped by a signal leaves its temporary profile behind | `--dump`, and a run stopped before its session starts, end the browser and remove the profile on SIGINT, SIGTERM and SIGHUP (0.1.2) | verified (tests: `a_dump_stopped_by_a_signal_ends_its_browser_and_removes_its_profile`), unverified (SIGQUIT) |
+| I, T | A page watches or changes what the user searches for in it | Find runs in the isolated world, out of the page's reach (0.1.2) | verified (test: `find_text_does_not_run_the_pages_own_methods`) |
+| D, S | A page stops itself with a dialog, or runs on in a window nobody sees | Dialogs are dismissed and windows closed as they open, and the status bar says so (0.1.2) | verified (tests: `a_dialog_and_a_window_are_answered_and_said`, `chrome_goes_on_after_an_alert_and_keeps_no_window`) |
+| E | A page navigates to `file://` or `chrome://` | Links are followed by clicking them in the page, so Chrome's own rules apply; only the user's address bar and bookmarks call `Page.navigate` directly | verified (link path; Chrome refused `file://` and `chrome://` from a `data:` page by hand in the review) |
 | I | A script or an agent, steered by page text, opens local files through the control socket | The socket's `open` takes `http`, `https`, `about:`, keywords and searches; another scheme needs `[agent] schemes` (0.1.0, #961); `--read-only` refuses `open` | verified (tests) |
-| I | Noctiluca phones home | No telemetry, update check or account; searches go to the configured engine | documented |
+| I | Noctiluca phones home | No telemetry, update check or account of its own; searches go to the configured engine. Chrome is a separate program and may make requests of its own, such as for its components | documented |
 | E | `--ssh`'s host is read as an ssh option (`-oProxyCommand=…` runs a command) | A host starting with `-`, or with spaces or control characters, is refused; the host goes after `--`; the user's own options only through `--ssh-arg` ([`ssh.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/src/ssh.rs), `check_host`) | verified |
 | I | `--ssh`'s tunnel is reachable from the network | `-D 127.0.0.1:PORT`: loopback only, whatever `GatewayPorts` says; nothing listens on any other address | verified (arguments) |
 | I | Another local user finds the tunnel's port | The port is drawn at random from the system's randomness among 10 000–65 535, not taken in the kernel's order (`random_port`); a Unix-socket forward is not an option, as Chrome takes only a TCP SOCKS proxy. This narrows the gap below; it does not close it | verified (the draw) |
-| S, I | Another local user's program takes the tunnel's port first and sees every request | `ExitOnForwardFailure=yes`, so ssh fails rather than run without the port; ready only once the port answers SOCKS5 while ssh lives; on Linux the listener's owner in `/proc/net/tcp` must be this user, or Chrome is not started (`listener_uid`) | verified (Linux) |
+| S, I | Another local user's program takes the tunnel's port first and sees every request | `ExitOnForwardFailure=yes`, so ssh fails rather than run without the port; ready only once the port answers SOCKS5 while ssh lives; on Linux the listener's owner in `/proc/net/tcp` must be this user, or Chrome is not started (`listener_uid`); it is checked for as long as Noctiluca runs, and Noctiluca holds the port itself while ssh is down (0.1.2) | verified (Linux tests: `a_port_that_becomes_another_users_is_given_up_whenever_it_happens`, `a_dropped_tunnel_s_port_is_held_until_ssh_is_started_again`) |
 | I | Requests leave this machine directly despite `--ssh` (DNS, WebRTC, QUIC, loopback) | Chrome's resolver maps every name to "not found" but the proxy's own address, so names go to the far side (SOCKS5 remote DNS); `<-loopback>` sends loopback through the proxy; WebRTC only over the proxy (`disable_non_proxied_udp`); QUIC off (`chrome_switches`) | verified (switches), unverified (Chrome's behaviour: the live test needs Chrome) |
 | T | ssh's messages corrupt the screen, or carry escapes | ssh's standard error is read on a thread, kept (eight lines) and cleaned (`clean`) before the status bar shows one; prompts go to `/dev/tty` before the browser takes the screen; a reconnect never prompts (`BatchMode=yes`) | verified |
 | D | A killed Noctiluca leaves the tunnel running | The tunnel is a child, killed when the `Tunnel` drops; on Linux `PR_SET_PDEATHSIG` stops it if Noctiluca dies | verified (drop), documented (death signal) |
@@ -506,9 +527,11 @@ input the app forwards.
 | S | Text in a cell reads in a false order, or passes for other text (bidirectional controls, zero-width characters) | Control characters never reach a cell; invisible format characters are taken out of each cell's text, keeping its columns (0.1.0, #959: `hidden`) | verified (tests) |
 | T | A paste carries keys or ends a bracketed paste early | Every control character but tab, CR and LF is taken out of a paste, Esc included, so no end marker can be in it or be formed (0.1.0, #959: `paste_bytes`) | verified (tests) |
 | E | Ending a program signals another process that took its id | The waiter reaps under the lock `kill` and `end_all` take, and marks the program reaped in the same step; nothing is sent after (0.1.0, #959) | verified (tests) |
-| T | A malformed sequence crashes the emulator | The VT emulator is fuzzed (`vt`) | documented |
+| T | A malformed sequence crashes the emulator | The VT emulator is fuzzed (`vt`); a character wider than the screen shows as `?` (0.1.2) | verified |
+| D | A short sequence makes the emulator work or allocate far beyond the screen (huge counts, a huge image) | Counts are cut to the screen's size, an image keeps only the cells on the screen, and Sixel is decoded in linear time (0.1.2) | verified (tests in rs-rich-record) |
+| D | A program that keeps changing colours grows the app | A pane keeps at most 4,096 styles (0.1.2) | verified (test: `styles_kept_are_bounded`) |
 | D | A program floods output | Output is read on the host's thread into a buffer of 16 MiB, the oldest dropped; rs-rich-web's sessions add backpressure. Input is held up to 1 MiB. Scrollback is bounded (`DEFAULT_SCROLLBACK`, at most 100,000 rows) | verified (tests) |
-| D | A program that ignores SIGHUP outlives the app | Hung up on, then its process group killed with SIGKILL a second later; `end_all` kills every group at once on the app's way out; on Windows a job object per program ends the tree (0.1.0, #959) | verified (Unix), unverified (Windows) |
+| D | A program that ignores SIGHUP outlives the app | Hung up on, then its process group killed with SIGKILL a second later; `end_all` kills every group at once on the app's way out; when the program itself ends within that second, what it started in its group is killed too (0.1.2); on Windows a job object per program ends the tree (0.1.0, #959) | verified (Unix), unverified (Windows) |
 | I | The program reads the app's environment | It inherits the app's environment, with `TERM=xterm-256color` | verified (by design) |
 
 **Gaps:**
@@ -516,7 +539,8 @@ input the app forwards.
 - **Cell text itself:** vt100 drops C0 and C1 controls before a cell, and
   the pane takes invisible format characters out (0.1.0). **closed**.
 - **Queries the emulator answers** (device attributes, cursor position):
-  a program learns only what any terminal would tell it. **unverified**.
+  a program learns only what any terminal would tell it. **verified**
+  (test: `queries_are_answered`).
 - **Windows:** ConPTY's behaviour, and the job object that ends the
   child's tree there (0.1.0). **unverified** (no Windows run).
 
@@ -577,15 +601,16 @@ store and the bundled roots.
 
 ## 7. ACP agents for Cornacai
 
-**Planned.** Cornacai is a front end for coding agents over the Agent
-Client Protocol (JSON-RPC on stdio), built as two new crates, rs-rich-acp
-and Cornacai ([0.0.24 plan, workstream 1](../plans/0.0.24.md#1-cornacai-all-four-phases-794-acp-new-cornacai-new)).
-Its design note, `docs/design/cornacai.md`, is being written in that
-workstream; this section states the intended model and is reconciled with
-the design note when it lands.
+Code: [`rich-acp`](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/crates/rich-acp/src)
+(the connection, the workspace check) and
+[`cornacai`](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/crates/cornacai/src)
+(the app, its prompts). Cornacai is a front end for coding agents over the
+Agent Client Protocol (JSON-RPC on stdio). Its rules are in its
+[design note](cornacai.md); this section was checked against the code and
+its tests in the 0.1.2 review.
 
-**Assets:** the user's workspace and everything outside it; terminals the
-client starts for the agent; the user's attention and consent (permission
+**Assets:** the user's workspace and everything outside it; the commands
+the client runs for the agent; the user's attention and consent (permission
 prompts); the user's terminal.
 
 **Trust boundaries:**
@@ -600,23 +625,39 @@ prompts); the user's terminal.
 **Entry points:** `initialize`'s answer, `session/update` notifications
 (text, tool calls, plans, diffs), `session/request_permission`,
 `fs/read_text_file`, `fs/write_text_file`, `terminal/*`; the agent's launch
-command (and, in phase 4, the marketplace's `agent` kind).
+command, from the command line, the user's configuration or the
+marketplace's `agent` kind.
 
-| | Threat | Intended mitigation | State |
+| | Threat | Mitigation | State |
 |---|---|---|---|
-| E | The agent reads or writes files it was not given | File-system and terminal capabilities are opt-in, offered in `initialize` from the user's settings; a request for one not offered is refused before the app sees it; paths are confined to the session's workspace, with symbolic links resolved at the time of use | planned |
-| E | The agent writes to files that control execution (`.git/hooks`, editor, agent and MCP settings) | Such writes ask the user even when writes are on | planned |
-| S | A permission prompt misleads the user | Every request is shown, with commands and paths in full; the agent's own words (title, option names) are marked as such; no auto-approve by default | planned |
-| T | Agent text drives the terminal or hides content (escape sequences, bidirectional and zero-width characters) | Agent text, diffs, commands and terminal output are sanitized; Markdown is rendered without raw HTML; links open only on user action | planned |
-| I | Images or links in agent output fetch from an agent-chosen URL | Images only from inline data; nothing fetched without the user | planned |
-| S | An agent claims to be another | Identified by its launch command, never by what it reports about itself | planned |
-| D | A stuck prompt or terminal wait stalls the session | Agent-to-client requests on their own threads; cancelling answers every pending permission request as cancelled | planned |
-| E | A marketplace `agent` listing installs a malicious agent | The `agent` kind (phase 4) is designed with the marketplace's signing and tiers; an agent runs as the user, so it is trust-only like a native plugin | planned |
+| E | The agent uses a file or terminal method it was not offered | rs-rich-acp offers nothing by default and answers "method not found" before the app sees the request. Cornacai offers reads, writes and commands unless `--no-read`, `--no-write`, `--no-terminal` or `[capabilities]` turns one off | verified (tests) |
+| E | The agent acts through its own process instead of asking the client | None: the agent runs as the user. The guide says so | accepted |
+| E | The agent names a path outside the workspace | `Workspace::check`: absolute paths only, links and `..` resolved, compared by component, dangling links refused; also for a command's directory | verified (Linux tests), unverified (macOS, Windows) |
+| T | A path is changed between the check and the use | The resolved path is checked again after the answer and must still be itself, and a file's content must be what was reviewed (0.1.2). A swap in the moment after that check is followed, and hard links are not detected | verified (tests); the rest accepted |
+| E | The agent writes files that control execution (hooks, editor, agent and MCP settings) | Every write through Cornacai is reviewed, and listed names carry a warning, in permission prompts too (0.1.2). The list is one of names, so not complete | verified (tests) |
+| S | A prompt does not show what will run | Commands, environment and the call's other input are shown, hidden characters revealed. A long prompt scrolls, its warnings and options stay on screen, and nothing can be allowed before its end was shown (0.1.2) | verified (tests) |
+| S | A yes answers something else | The refusal has the focus, and a prompt takes no keys for half a second after it opens or is uncovered (0.1.2) | verified (tests) |
+| I | The agent reads secrets in the workspace | Reads are shown in the conversation; names that usually hold secrets ask first (a list of names, so not complete) | verified (tests) |
+| E | A command the agent runs does harm | Each `terminal/create` asks. An allowed command runs as the user with Cornacai's environment and is not confined; it has no access to the user's terminal, and only the direct child is killed | accepted |
+| T | Agent text or command output drives the terminal or hides content | Control characters neutralised; hidden characters revealed in prompts, paths and diffs; output read as plain text | verified (tests) |
+| I | Links or images in agent text fetch from an agent-chosen URL | Nothing is fetched; images are placeholders; only `http`, `https` and `mailto` stay links, with the target shown | verified (tests) |
+| I | On Windows, a network path the agent names makes Cornacai contact its host | A share or device no root is on is refused before it is resolved (0.1.2) | verified (tests of the decision), unverified (a Windows run) |
+| S | An agent claims to be another | Known by its launch command; the name it reports is only displayed | verified |
+| E | A cloned repository chooses the agent, or steers it | Cornacai's configuration comes only from the user's directory and command line. The agent starts in the workspace and may load the repository's own settings; the guide says to look at them first | documented |
+| D | A prompt or wait stalls the session | Requests run on their own threads (64 at most); a cancel answers the open permission requests | verified (tests) |
+| D | An agent that stops reading stalls the client | Cancelling does not wait on the app's thread; shutdown and drop do not wait for a blocked write (0.1.2) | verified (tests) |
+| D | The agent exhausts memory | Limits on messages (16 MiB in Cornacai, 64 MiB by default in rs-rich-acp), waiting updates (4 MiB), reads, command output and answers. Parsing can multiply a message's size about fifty times, and a conversation has no total limit | gap (low) |
+| I | Another local user reads the session files | `sessions.jsonl` is 0600 in a 0700 directory on Unix; conversations are kept only on request; Windows relies on the profile directory | verified (Unix tests) |
+| R | No record of what was approved | The conversation shows it; nothing is written to disk unless conversations are kept | gap (low) |
+| E | A marketplace `agent` listing starts a malicious agent | Signed listing; a bare program name; nothing downloaded or installed; who published it, its tier and its command are shown. The agent runs as the user, so it is trust-only like a native plugin | verified |
 
-**Gaps** to settle in the design: whether a terminal the agent starts is
-confined at all (it runs as the user); an audit log of every approved
-action; and the session store's location and permissions once sessions are
-saved.
+**Gaps:**
+
+- **Total memory** of a long conversation. **gap** (low).
+- **An audit log** of what was approved, kept after the session. **gap**
+  (low), as for Noctiluca's control socket.
+- **Windows:** device names, alternate streams and short names in a path
+  have not been tried on a Windows machine. **unverified**.
 
 ## 8. The log console (`rich console`)
 
@@ -643,7 +684,7 @@ socket's path (`--socket`, `INTUITUIVE_CONSOLE`).
 |---|---|---|---|
 | I, T | Another local user connects to the console, or the app connects to another user's console | The socket's directory must be the user's alone (made 0700 when missing; one others can enter or write is refused, never changed); the socket is made 0600 and checked right after the bind, inside that directory, so no one else can reach it before (the process-wide umask is left alone); the console drops a connection whose peer is another user, and the app refuses a path that is not a socket of its own user or a listener of another user (`SO_PEERCRED` on Linux and Android, `getpeereid` on macOS and the BSDs; the directory's mode elsewhere). On Windows the same rules through a named pipe: the directory made with a DACL granting the user's SID alone, the pipe's DACL granting the user alone (`O:<sid>D:P(A;;GA;;;<sid>)`), `PIPE_REJECT_REMOTE_CLIENTS`, `FILE_FLAG_FIRST_PIPE_INSTANCE`, an unguessable name in an address file only the user can read, and the app checking the pipe's owner (see the control socket's rows in [Noctiluca](#4-noctiluca-and-chrome)). Never a TCP port | verified (Linux tests: modes, refusals, the user's own peer; Windows tests: the DACLs and owners, the anonymous logon refused) |
 | T | A path planted at the socket's place: a symbolic link, or a file the console would delete | A symbolic link at the path, or as the directory, is refused, by both sides; anything at the path but a stale socket of the user's is refused and left alone | verified |
-| T | Event text drives the terminal | The console prints events through rs-rich-ext's structured event presentation, as `rich log` does | documented |
+| T | Event text drives the terminal | Every string of a record, field names included, has its control and bidirectional characters made visible before it is matched or shown (0.1.2); a line over 1 MiB is left out with a note | verified (tests: `records_are_cleaned_before_they_are_matched_and_shown`, `long_and_undecodable_lines_do_not_end_a_connection`) |
 | D | A slow console stalls the app | Events go through a bounded queue on a thread of their own; a full queue drops them | documented |
 
 **Gaps:**
@@ -667,19 +708,21 @@ says, not in a public issue.
 
 - [ ] A `./rich.toml` (every table and profile) cannot load a plugin; test
       each of the `UNTRUSTED_*` keys.
-- [ ] Native plugins: the descriptor checks in `read_descriptor`, the
+- [x] Native plugins: the descriptor checks in `read_descriptor`, the
       panic guard in `export_dylib_plugin!`, and every host that enables
-      `dylib-plugins` (the Python bindings included).
+      `dylib-plugins` (0.1.2: the CLI alone).
 - [ ] WASM: a module with any import is refused; memory, table, fuel and
       module-size limits each have a test that hits them; no host function
       can be reached.
-- [ ] WASM: load-time cost of the largest allowed module; whether wasmi's
-      translation is metered.
+- [x] WASM: load-time cost of the largest allowed module (0.1.2: lazy
+      translation, 0.12 s for 16 MB).
 - [ ] Decide on a per-render or per-process budget for plugin calls.
 - [ ] Output sanitizing: every capability kind, with ESC, C1, OSC 8,
       OSC 52 and bidirectional controls in the fixture.
-- [ ] Links and click meta removed from markup and highlighter spans.
-- [ ] Name rules and conflicts in `add_plugin`.
+- [x] Links and click meta removed from markup and highlighter spans
+      (`plugin_output_cannot_carry_a_hyperlink`).
+- [x] Name rules and conflicts in `add_plugin`
+      (`duplicate_ids_and_conflicting_names_are_refused_and_nothing_is_kept`).
 
 ### The marketplace and its signer
 
@@ -690,9 +733,10 @@ says, not in a public issue.
 - [ ] Key rotation: planned, main replaced, backup replaced without main,
       a revoked key returning, generation order; withholding a generation
       (the revocation gap).
-- [ ] Decide whether `marketplace.state.json`'s cached key chain is
-      re-verified from the root on load, and whether the install directory
-      is made private.
+- [x] `marketplace.state.json`'s cached key chain is verified again from
+      the root on load, and the install directory is made private
+      (`the_state_file_cannot_add_a_trusted_key`,
+      `directories_it_makes_are_private`).
 - [ ] Install: size and hash before any write, the path rules, the atomic
       write, the WASM manifest comparison, every kind's maximum size.
 - [ ] Load: every run checks the lockfile; micro packs read after the
@@ -701,9 +745,10 @@ says, not in a public issue.
       pinned by hash, `RS_RICH_CLI_REF` a commit written in the workflows
       (no variable override), the environment's required reviewer and
       branch rule, and the GitHub App's permissions.
-- [ ] Listing checks: reserved names, tier and recommendation labels,
-      `pull_request` only.
-- [ ] A warning when the trust root is not the compiled-in one.
+- [ ] Listing checks: reserved names, tier and recommendation labels, and
+      nothing run from a pull request (`main`'s scripts only).
+- [x] A warning when the trust root is not the compiled-in one
+      (`a_trust_root_that_is_not_the_official_one_is_said`).
 
 ### `rich serve` and rs-rich-web
 
@@ -718,19 +763,24 @@ says, not in a public issue.
 - [ ] Session processes: the hello secret, the kill on close and on server
       death (Unix and Windows), memory and CPU caps; the environment they
       inherit.
-- [ ] xterm.js's OSC handling in program mode (OSC 52 off, OSC 8 links).
+- [x] xterm.js's OSC handling in program mode: OSC 52 off
+      (`a_program_cannot_write_the_clipboard`), OSC 8 links ask first
+      (0.1.2).
 
 ### Noctiluca and Chrome
 
 - [ ] Every string from a page goes through `clean` before the terminal,
       including dialog text, download names and bookmarks.
-- [ ] Sandbox and DevTools switch filters.
+- [x] Sandbox and DevTools switch filters
+      (`every_spelling_of_a_sandbox_switch_is_dropped`,
+      `a_devtools_switch_of_the_callers_is_dropped`).
 - [x] An allow-list for other switches (0.1.0, #959: `ALLOWED_SWITCHES`,
       `unchecked_args`).
 - [ ] The DevTools pipe on Unix; the Windows port's exposure.
 - [ ] Profiles: mode 700, removal on every exit path, kept profiles opt-in.
 - [ ] Downloads denied; the quarantine design before it is wired in.
-- [ ] Password fields never read.
+- [x] Password fields never read
+      (`a_password_value_never_enters_the_model`).
 - [ ] Navigation to `file://`, `chrome://` and `javascript:` from a page.
 - [ ] The control socket (#816), `--read-only`, and prompt injection
       through page text, once it lands.
@@ -750,8 +800,8 @@ says, not in a public issue.
 
 ### The embed PTY host
 
-- [ ] No escape sequence from the child reaches the real terminal (a
-      fixture with OSC 0, 8 and 52, DCS and APC strings).
+- [x] No escape sequence from the child reaches the real terminal
+      (`no_sequence_from_the_program_reaches_the_terminal`).
 - [x] Cell text cannot carry control or invisible format characters
       (0.1.0, #959).
 - [x] Pastes keep no escape sequence (0.1.0, #959).
@@ -769,16 +819,30 @@ says, not in a public issue.
 
 ### ACP agents
 
-- [ ] Capabilities off by default, and refused before the app when not
-      offered.
-- [ ] Workspace confinement: absolute paths, symbolic links, `..`, races
-      between the check and the use.
-- [ ] Writes to hooks and settings ask.
-- [ ] Permission prompts show the full command and path, and mark the
-      agent's words.
-- [ ] Agent text sanitized; no fetches without the user.
-- [ ] Cancellation answers pending requests.
-- [ ] The marketplace's `agent` kind.
+- [x] Capabilities: rs-rich-acp offers none by default and refuses one not
+      offered before the app sees it
+      (`capabilities_not_offered_are_refused`).
+- [x] Workspace confinement: absolute paths, symbolic links, `..`
+      (`inside_outside_and_new_files`, `symlinks_out_are_refused`,
+      `dangling_symlinks_are_refused`), and a path replaced during a review
+      (0.1.2, `a_write_goes_where_it_was_reviewed_or_nowhere`).
+- [x] Writes to hooks and settings ask, with a warning
+      (`execution_controlling_files`, and 0.1.2's
+      `a_change_to_what_runs_is_warned_of_among_many_files`).
+- [x] Permission prompts show the full command and path, and mark the
+      agent's words (0.1.2,
+      `a_long_command_is_read_to_its_end_before_it_can_be_run`,
+      `a_calls_input_is_shown_whatever_its_shape`).
+- [x] Agent text sanitized; no fetches without the user
+      (`links_in_an_answer_show_their_targets`).
+- [x] Cancellation answers pending requests
+      (`cancelling_answers_the_open_permission_request`), also when the
+      agent does not read (0.1.2,
+      `a_cancel_an_agent_does_not_read_does_not_hold_the_app`).
+- [x] The marketplace's `agent` kind
+      (`an_agent_is_found_by_kind_and_recorded_never_installed`).
+- [ ] A Windows run of the workspace check: device names, streams, short
+      names, network shares.
 
 ### The log console
 
