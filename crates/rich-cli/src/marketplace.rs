@@ -759,6 +759,24 @@ struct RootMemory {
     key: Option<String>,
 }
 
+/// The one of `memories` that holds under `keys`: of those whose key is not
+/// revoked, the highest serial, the last one on a tie. When every one's key
+/// is, one of them, which [`is_revoked`] says.
+fn newest(memories: &[RootMemory], keys: &KeySet) -> Option<RootMemory> {
+    memories
+        .iter()
+        .max_by_key(|memory| (!is_revoked(memory, keys), memory.index.serial))
+        .cloned()
+}
+
+/// Whether the key that signed `memory`'s index has been revoked since: its
+/// serial does not bind the key after it.
+fn is_revoked(memory: &RootMemory, keys: &KeySet) -> bool {
+    keys.revoked()
+        .iter()
+        .any(|id| memory.key.as_ref() == Some(&id.to_string()))
+}
+
 /// What one marketplace served last.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct MarketState {
@@ -1400,8 +1418,8 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
     let root = trust_root(options)?;
     let root_id = root.main().id().to_string();
     // The last index accepted under this root, from any location. A
-    // location's own memory from before 0.1.0 is taken into account once,
-    // the higher serial winning, and then moved to the root.
+    // location's own memory from before 0.1.0 is taken into account once
+    // (`newest`), and then moved to the root.
     let legacy = state
         .markets
         .get(&key)
@@ -1411,15 +1429,10 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             // Before 0.1.0 the marketplace had only its first main key.
             key: Some(root_id.clone()),
         });
-    let mut last = match (state.accepted.get(&root_id).cloned(), legacy) {
-        (Some(root_last), Some(location_last))
-            if location_last.index.serial > root_last.index.serial =>
-        {
-            Some(location_last)
-        }
-        (Some(root_last), _) => Some(root_last),
-        (None, location_last) => location_last,
-    };
+    let mut memories: Vec<RootMemory> = legacy
+        .into_iter()
+        .chain(state.accepted.get(&root_id).cloned())
+        .collect();
     // The generations already accepted after this root, from any location,
     // verified again from the root: the state file can only take the walk
     // back to the root, never add a key.
@@ -1439,7 +1452,7 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
     };
     // 0.1.1 and before saved the memory with the chain whose newest main
     // key had signed the index, and did not name that key.
-    if let Some(memory) = &mut last {
+    for memory in &mut memories {
         memory
             .key
             .get_or_insert_with(|| keys.main().id().to_string());
@@ -1478,8 +1491,8 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             // Saved now, so what this generation revokes stays revoked
             // whatever the rest of the walk and the index turn out to be.
             state.chains.insert(root_id.clone(), chain.clone());
-            if let Some(memory) = &last {
-                state.accepted.insert(root_id.clone(), memory.clone());
+            if let Some(memory) = newest(&memories, &keys) {
+                state.accepted.insert(root_id.clone(), memory);
                 state.markets.remove(&key);
             }
             if let Err(failure) = state.save(dir)
@@ -1489,13 +1502,7 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             }
         }
     }
-    // The serial a since revoked key signed does not bind the key after it.
-    let last = last.filter(|memory| {
-        !keys
-            .revoked()
-            .iter()
-            .any(|id| memory.key.as_ref() == Some(&id.to_string()))
-    });
+    let last = newest(&memories, &keys).filter(|memory| !is_revoked(memory, &keys));
 
     let index = location
         .fetch("index.json", MAX_INDEX_BYTES)?

@@ -2067,6 +2067,37 @@ fn a_serial_signed_by_a_revoked_key_is_not_remembered() {
     }
 }
 
+/// A location's memory from before 0.1.0, signed by a key revoked since,
+/// does not take the place of the current key's, however high its serial.
+#[test]
+fn a_revoked_keys_old_memory_does_not_displace_the_current_keys() {
+    let mut w = world();
+    rotate_to_generation_2(&w.market);
+    w.market.publish(10);
+    sign_index(&w.market.dir, "gen2-main", 10);
+    assert_code(&w.plugin(&["search"]), 0);
+    let root = pair("gen1-main").id.clone();
+    let mut state = state_json(&w);
+    assert_eq!(state["accepted"][&root]["serial"], 10, "{state}");
+    let location = format!(
+        "file://{}",
+        std::fs::canonicalize(&w.market.dir).unwrap().display()
+    );
+    state["marketplaces"][&location] = json!({"serial": 100, "sha256": "1".repeat(64)});
+    std::fs::write(
+        w.plugins.join("marketplace.state.json"),
+        serde_json::to_vec_pretty(&state).unwrap(),
+    )
+    .unwrap();
+    w.market.publish(1);
+    sign_index(&w.market.dir, "gen2-main", 1);
+    let out = w.plugin(&["search"]);
+    assert_code(&out, 4);
+    let said = text(&out.stderr);
+    assert!(said.contains("rollback"), "{said}");
+    assert_eq!(state_json(&w)["accepted"][&root]["serial"], 10);
+}
+
 #[test]
 fn the_state_file_cannot_add_a_trusted_key() {
     let w = world();
