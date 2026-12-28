@@ -174,3 +174,23 @@ fn input_a_program_does_not_read_is_bounded() {
     std::thread::sleep(Duration::from_millis(100));
     assert!(pty.write(b"y").is_err());
 }
+
+#[test]
+fn what_ignores_hangups_goes_with_a_program_that_does_not() {
+    // The shell ends when it is hung up on; what it started in its group
+    // ignores that.
+    let script = "(trap '' HUP; sh -c 'echo pid:$PPID'; exec sleep 60) & wait";
+    let mut pty = LocalPty::new(["sh", "-c", script]);
+    pty.start(20, 4).unwrap();
+    let child = read_pid(&mut pty);
+    assert!(running(child));
+    pty.kill().unwrap();
+    let start = Instant::now();
+    while pty.exit_status().is_none() && start.elapsed() < Duration::from_secs(10) {
+        pty.read();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // The program's own end is what is reported.
+    assert!(pty.exit_status().is_some_and(|s| s.signal().is_some()));
+    assert!(!running(child), "it outlived the program");
+}
