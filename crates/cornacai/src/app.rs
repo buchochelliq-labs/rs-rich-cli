@@ -1715,6 +1715,11 @@ impl Ui {
             .map(|d| display(d, &cwd))
             .filter(|d| !d.is_empty() && d != ".")
             .unwrap_or_else(|| "the workspace".into());
+        let leads = request
+            .cwd
+            .as_deref()
+            .map(|d| where_it_is(d, &cwd))
+            .unwrap_or_default();
         // In full: every variable the agent sets, and each argument quoted,
         // so `["rm", "a b"]` and `["rm", "a", "b"]` read differently.
         let line = request.command_line();
@@ -1775,7 +1780,7 @@ impl Ui {
             if several {
                 body.push(label(format!("[muted]In the tab[/] {}", markup(&title))).auto());
             }
-            body.push(label(format!("[muted]In[/] {}", markup(&dir))).auto());
+            body.push(label(format!("[muted]In[/] {}{leads}", markup(&dir))).auto());
             body.push(command_block(&line));
             let mut foot = Vec::new();
             if let Some(warning) = &warning {

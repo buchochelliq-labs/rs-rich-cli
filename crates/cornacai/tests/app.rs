@@ -527,7 +527,8 @@ fn writing_with_nothing_accepted_asks_before_it_refuses() {
     assert!(text.contains("Review the edit"), "{text}");
     assert!(!text.contains("Nothing is accepted yet"), "{text}");
     assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), old);
-    driver.press("y");
+    // The review, uncovered, waits a moment again before it takes keys.
+    answer(&mut driver, "y");
     wait_for(&mut driver, "Nothing is accepted yet", WAIT);
     answer(&mut driver, "n");
     wait_for(&mut driver, "Rejected the write to a.txt", WAIT);

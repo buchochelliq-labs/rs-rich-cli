@@ -67,6 +67,12 @@ pub(crate) struct Bridge {
     pub generation: u64,
 }
 
+/// The error for a path that no longer leads where it did when the user was
+/// asked about it.
+fn moved() -> RpcError {
+    RpcError::internal("the path changed while the user was asked about it")
+}
+
 /// The error a refused write or command answers with.
 fn refused(what: &str) -> RpcError {
     RpcError::new(
@@ -76,6 +82,14 @@ fn refused(what: &str) -> RpcError {
 }
 
 impl Bridge {
+    /// Whether `path`, resolved when the user was asked about it, still is
+    /// the path itself: no folder on it was replaced by a symbolic link
+    /// since. What is then done is done at `path`, not at the name the
+    /// agent gave, which is not followed again.
+    fn unmoved(&self, path: &Path) -> bool {
+        self.workspace.check(path).is_ok_and(|now| now == path)
+    }
+
     /// Runs `job` on the app's thread, if this runtime is still the
     /// current one when it gets there.
     fn run(&self, job: impl FnOnce() + Send + 'static) {
@@ -197,7 +211,7 @@ impl rich_acp::Client for Bridge {
     fn read_text_file(
         &self,
         cx: &RequestContext,
-        request: ReadTextFileRequest,
+        mut request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
         let path = self.workspace.check(&request.path)?;
         if looks_secret(&path, self.workspace.cwd()) {
@@ -218,6 +232,12 @@ impl rich_acp::Client for Bridge {
                 return Err(refused("the read"));
             }
         }
+        // The file asked about (or found to need no asking), whatever the
+        // agent's name for it leads to now.
+        if !self.unmoved(&path) {
+            return Err(moved());
+        }
+        request.path = path.clone();
         let read = fs::read_text_file(&self.workspace, &request, &fs::FsOptions::default())?;
         let (ui, session, bytes) = (self.ui, request.session_id.clone(), read.content.len());
         self.run(move || ui.note_read(&session, &path, bytes));
@@ -278,9 +298,19 @@ impl rich_acp::Client for Bridge {
         }
         let shown_path = markup(&display(&request.path, self.workspace.cwd()));
         match self.answer(cx, &rx) {
+            Some(Review::Write { .. }) if !self.unmoved(&path) => {
+                self.notice(
+                    &request.session_id,
+                    format!(
+                        "[warning]Not written:[/] {shown_path} leads elsewhere than when the \
+                         edit was reviewed."
+                    ),
+                );
+                Err(moved())
+            }
             Some(Review::Write { text, accepted }) => {
                 let accepted_write =
-                    WriteTextFileRequest::new(request.session_id.clone(), &request.path, text);
+                    WriteTextFileRequest::new(request.session_id.clone(), &path, text);
                 let written =
                     fs::write_text_file_if(&self.workspace, &accepted_write, reviewed.as_deref());
                 let what = match (&written, accepted) {
@@ -311,11 +341,12 @@ impl rich_acp::Client for Bridge {
     fn create_terminal(
         &self,
         cx: &RequestContext,
-        request: CreateTerminalRequest,
+        mut request: CreateTerminalRequest,
     ) -> Result<CreateTerminalResponse, RpcError> {
-        if let Some(cwd) = &request.cwd {
-            self.workspace.check(cwd)?;
-        }
+        let cwd = match &request.cwd {
+            Some(cwd) => Some(self.workspace.check(cwd)?),
+            None => None,
+        };
         let (tx, rx) = mpsc::channel();
         let ui = self.ui;
         let shown = request.clone();
@@ -324,6 +355,11 @@ impl rich_acp::Client for Bridge {
             return Err(refused("the command"));
         }
         if self.answer(cx, &rx).unwrap_or(false) {
+            // In the directory asked about, as a write goes to its file.
+            if cwd.as_deref().is_some_and(|cwd| !self.unmoved(cwd)) {
+                return Err(moved());
+            }
+            request.cwd = cwd;
             self.terminals.create(&request)
         } else {
             self.notice(
