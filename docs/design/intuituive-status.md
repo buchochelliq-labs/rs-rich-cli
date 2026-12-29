@@ -15,8 +15,9 @@ rules are in [the demo gaps](intuituive-demo-gaps.md).
 - **Before the tag**, for the maintainer: Required reviewers on the `release`
   environment, without which Actions → start release tags with no approval;
   then the go-ahead.
-- **After it:** the publication notes, 0.1.2's line in `docs-versions.toml`,
-  the fuzz clock's date in [the fuzzing design](fuzzing.md#the-four-week-clock),
+- **The fuzz clock** started on 2026-12-29 and can end on 2027-01-26 at the
+  earliest ([the fuzzing design](fuzzing.md#the-four-week-clock)).
+- **After the release:** the publication notes, 0.1.2's line in `docs-versions.toml`,
   and the commit that opens the next versions. The rest of stage 4 is listed in
   [the plan](../plans/1.0.0.md#stage-4-hardening-01x).
 
