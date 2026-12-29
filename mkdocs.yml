@@ -281,6 +281,7 @@ nav:
       - CLI usability: plans/0.0.7.md
       - Performance and confidence: plans/0.0.6.md
   - Releases:
+      - 0.1.2: releases/0.1.2.md
       - 0.1.1: releases/0.1.1.md
       - 0.1.0: releases/0.1.0.md
       - 0.0.28: releases/0.0.28.md

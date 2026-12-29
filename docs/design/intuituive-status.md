@@ -3,7 +3,25 @@
 Status: handoff note, updated when a session ends mid-round. The loop and its
 rules are in [the demo gaps](intuituive-demo-gaps.md).
 
-## Where things stand (2026-12-22, 0.1.2 open)
+## Where things stand (2026-12-28, 0.1.2 in release)
+
+- **0.1.2 is in release.** The release pull request, on
+  `claude/release-0.1.2`, changes no version (every package was at 0.1.2
+  already) and adds [the release notes](../releases/0.1.2.md) and the
+  CHANGELOG's heading. In it: the security review's fixes (#1069 to #1074), the
+  fuzz finding of 2026-12-26 (#1067), blank pages (#1068, #1075), Noctiluca's
+  real-site rounds (#1044, #1046, #1047, #1049, #1050) and Cornacai for a host
+  program (#1052, #1053). Releases run on rab v2.4.7 (#1078).
+- **Before the tag**, for the maintainer: Required reviewers on the `release`
+  environment, without which Actions → start release tags with no approval;
+  then the go-ahead.
+- **The fuzz clock** started on 2026-12-29 and can end on 2027-01-26 at the
+  earliest ([the fuzzing design](fuzzing.md#the-four-week-clock)).
+- **After the release:** the publication notes, 0.1.2's line in `docs-versions.toml`,
+  and the commit that opens the next versions. The rest of stage 4 is listed in
+  [the plan](../plans/1.0.0.md#stage-4-hardening-01x).
+
+## Where things stood (2026-12-22, 0.1.2 open)
 
 - **The 0.1.2 versions are open**: every package at 0.1.2, with `rs-rich`
   0.1.2 on PyPI, in the commit after 0.1.1's publication notes; 0.1.1's

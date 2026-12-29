@@ -161,11 +161,11 @@ happens:
 - **Stopped:** 2026-12-26, by the `vt` finding of that night below (fixed
   2026-12-28). The night of 2026-12-27 was green, but with the finding
   open, so it does not count.
-- **Starts again:** with the first clean scheduled run of `fuzz.yml` on
-  `main` after that fix merges. Write the date here when it happens.
-- **Earliest the criterion can be met:** four weeks (28 nights) after that
-  date, with no open finding below: 2027-01-26 if the clock starts on
-  2026-12-29. A new finding restarts the clock once it is fixed.
+- **Started again:** 2026-12-29, on `main` at `ff630523`, the first clean
+  night after that fix.
+- **Earliest the criterion can be met:** 2027-01-26, four weeks (28 nights)
+  after that date, with no open finding below. A new finding restarts the
+  clock once it is fixed.
 
 A red night is read the same day (the job's log has the panic and the
 input, and the input is an artifact for 30 days) and recorded below, even
