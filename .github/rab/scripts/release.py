@@ -186,11 +186,12 @@ import tempfile
 import time
 import tomllib
 import zipfile
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-VERSION = "2.4.6"
+VERSION = "2.4.7"
 CONFIG = "rab.yml"
 # release-kit 1.x's name for it: still read, with a warning, until rab 3.0.0.
 OLD_CONFIG = "release-kit.yml"
@@ -645,6 +646,10 @@ def sync(read=None, path=None):
 
 
 def http_status(url, data=None, headers=None):
+    """(status, body) of a question to a registry, 404 included; asked again
+    when it does not answer, answers 5xx or 429, or stops halfway (urllib
+    wraps only a failed connection in URLError: a reply that times out raises
+    TimeoutError, and one cut short IncompleteRead)."""
     request = Request(url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})})
     for attempt in range(4):
         try:
@@ -655,7 +660,7 @@ def http_status(url, data=None, headers=None):
                 return 404, b""
             if error.code < 500 and error.code != 429:
                 raise
-        except URLError:
+        except (OSError, HTTPException):
             pass
         time.sleep(2 ** attempt)
     raise RuntimeError(f"{url}: the registry did not answer; try again")
@@ -3501,8 +3506,8 @@ def site_fetch(url):
         except OSError:
             body = b""
         return error.code, body, details(error, error.headers)
-    except URLError as error:
-        return 0, str(error.reason).encode(), {}
+    except (OSError, HTTPException) as error:  # no connection, or a reply that stopped halfway
+        return 0, str(getattr(error, "reason", None) or error).encode(), {}
 
 
 def served_details(body, details):
